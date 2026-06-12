@@ -1,0 +1,322 @@
+"""
+backend/api/schemas.py
+=======================
+Pydantic v2 request and response schemas for the PhishGuard Pro REST API.
+
+Every schema is a Pydantic ``BaseModel`` subclass.  Flask route handlers
+use them for:
+  - Input validation   (request body → schema.model_validate(data))
+  - Output serialisation (model instance → schema.model_dump())
+
+Pydantic v2 conventions used throughout:
+  - ``model_config = ConfigDict(...)`` replaces v1's inner ``class Config``
+  - ``model_validator(mode="before")`` for cross-field validation
+  - ``Field(...)`` with ``description`` drives future OpenAPI generation
+  - All ``Optional`` fields default to ``None`` unless stated otherwise
+  - JSON serialisation uses ``model.model_dump(mode="json")`` so datetime
+    objects are automatically ISO-8601 encoded
+
+Schema index
+------------
+  Requests
+    ScanRequest      POST /api/v1/scan
+    ReportRequest    POST /api/v1/report
+
+  Responses
+    URLResult        URL sub-result nested inside ScanResponse
+    NLPResult        NLP sub-result nested inside ScanResponse
+    SimilarityResult Embedding similarity sub-result nested inside ScanResponse
+    ScanResponse     Full response for POST /api/v1/scan
+    ReportResponse   Response for POST /api/v1/report
+    StatsResponse    Response for GET /api/v1/stats
+    HistoryResponse  Response for GET /api/v1/history
+    HealthResponse   Response for GET /api/v1/health
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Optional, Any
+
+from pydantic import BaseModel, Field, model_validator, ConfigDict
+
+
+# ============================================================================
+# Request Schemas
+# ============================================================================
+
+class ScanRequest(BaseModel):
+    """
+    Request body for ``POST /api/v1/scan``.
+
+    At least one of ``url`` or ``message`` must be provided.  Both can be
+    provided simultaneously — the scan pipeline will run the URL extractor
+    on the URL and the NLP engine on the message, then fuse their scores.
+
+    Fields
+    ------
+    url
+        The URL to analyse.  Accepts bare domains (``example.com``), URLs
+        with or without a scheme (``http://`` is prepended if missing).
+        Max 2048 characters to mirror the ``PhishingReport.url`` DB column.
+
+    message
+        Free-form text to classify — email body, SMS content, web page
+        excerpt.  Max 10,000 characters; truncated to 512 tokens before
+        DistilBERT inference.
+
+    include_features
+        If True, the response includes the raw URL feature vector extracted
+        by ``feature_extractor.py``.  Useful for debugging and model auditing.
+        Defaults to False to keep responses compact.
+    """
+
+    model_config = ConfigDict(
+        str_strip_whitespace=True,   # auto-strip leading/trailing spaces
+        str_min_length=0,
+        extra="forbid",              # reject unknown fields — no silent data loss
+    )
+
+    url: Optional[str] = Field(
+        default=None,
+        max_length=2048,
+        description="URL to scan for phishing indicators.",
+        examples=["https://secure-paypal-login.tk/verify"],
+    )
+    message: Optional[str] = Field(
+        default=None,
+        max_length=10_000,
+        description="Email body or message text to classify.",
+        examples=["Dear customer, your account has been suspended. Click here to verify."],
+    )
+    include_features: bool = Field(
+        default=False,
+        description="Include raw URL feature vector in response.",
+    )
+
+    @model_validator(mode="after")
+    def at_least_one_input(self) -> "ScanRequest":
+        """Reject requests that supply neither a URL nor a message."""
+        if not self.url and not self.message:
+            raise ValueError(
+                "At least one of 'url' or 'message' must be provided."
+            )
+        return self
+
+
+class ReportRequest(BaseModel):
+    """
+    Request body for ``POST /api/v1/report``.
+
+    Allows users to confirm (or deny) that a previously returned scan result
+    was a genuine phishing attempt.  Confirmed reports are saved to
+    ``PhishingReport`` and their message embeddings are added to the
+    community threat store used by the sentence encoder.
+
+    Fields
+    ------
+    scan_id
+        The ``scan_id`` returned in a previous ``ScanResponse``.
+        Must reference an existing ``ScanRecord`` row.
+
+    confirmed
+        True  → the scan result was correct (a genuine phishing attempt).
+        False → the scan was a false positive; no action is taken.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    scan_id: int = Field(
+        ...,
+        gt=0,
+        description="ID of the ScanRecord to report.",
+        examples=[42],
+    )
+    confirmed: bool = Field(
+        ...,
+        description="True if the scan correctly identified a phishing threat.",
+    )
+
+
+# ============================================================================
+# Response Sub-schemas (nested inside ScanResponse)
+# ============================================================================
+
+class URLResult(BaseModel):
+    """Sub-result block for URL analysis by XGBoost."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    url_score: float = Field(
+        ...,
+        ge=0.0, le=1.0,
+        description="XGBoost phishing probability for the URL (0–1).",
+    )
+    features: Optional[dict[str, Any]] = Field(
+        default=None,
+        description="Raw feature vector (only present when include_features=True).",
+    )
+    whois: Optional[dict[str, Any]] = Field(
+        default=None,
+        description="WHOIS domain registration metadata.",
+    )
+    dns: Optional[dict[str, Any]] = Field(
+        default=None,
+        description="DNS record analysis results.",
+    )
+
+
+class NLPResult(BaseModel):
+    """Sub-result block for NLP analysis by DistilBERT."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    nlp_score: float = Field(
+        ...,
+        ge=0.0, le=1.0,
+        description="DistilBERT phishing probability for the text (0–1).",
+    )
+    nlp_label: str = Field(
+        ...,
+        description='"phishing" or "legitimate".',
+    )
+    mode: str = Field(
+        ...,
+        description='"neural" or "keyword_baseline".',
+    )
+    cues: Optional[dict[str, bool]] = Field(
+        default=None,
+        description="Detected persuasion cues (URGENCY, IMPERSONATION, FEAR, REWARD_BAITING).",
+    )
+    cue_keywords_found: Optional[dict[str, list[str]]] = Field(
+        default=None,
+        description="Specific keywords that triggered each cue.",
+    )
+    embedded_urls: Optional[list[str]] = Field(
+        default=None,
+        description="URLs found embedded in the message text.",
+    )
+
+
+class SimilarityResult(BaseModel):
+    """Sub-result block for semantic similarity matching."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    similarity_score: float = Field(
+        ...,
+        ge=0.0, le=1.0,
+        description="Cosine similarity to the closest known threat in the store.",
+    )
+    is_known_threat: bool = Field(
+        ...,
+        description="True if similarity_score >= the configured threshold (0.80).",
+    )
+    best_match_text: Optional[str] = Field(
+        default=None,
+        description="Text of the closest matched known phishing template.",
+    )
+
+
+# ============================================================================
+# Primary Response Schemas
+# ============================================================================
+
+class ScanResponse(BaseModel):
+    """
+    Full response returned by ``POST /api/v1/scan``.
+
+    The ``verdict`` field uses a three-tier risk labelling:
+      LOW_RISK    combined_score < 0.40
+      MEDIUM_RISK combined_score 0.40 – 0.70
+      HIGH_RISK   combined_score > 0.70
+
+    Sub-result blocks (``url_result``, ``nlp_result``, ``similarity_result``)
+    are ``None`` when the corresponding pipeline did not run.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    scan_id: int = Field(..., description="Primary key of the saved ScanRecord.")
+    verdict: str = Field(
+        ...,
+        description='"LOW_RISK" | "MEDIUM_RISK" | "HIGH_RISK".',
+    )
+    combined_score: float = Field(
+        ...,
+        ge=0.0, le=1.0,
+        description="Weighted fusion of url_score, nlp_score, similarity_score.",
+    )
+    url_result: Optional[URLResult] = Field(
+        default=None,
+        description="URL analysis details (None if no URL was submitted).",
+    )
+    nlp_result: Optional[NLPResult] = Field(
+        default=None,
+        description="NLP analysis details (None if no message was submitted).",
+    )
+    similarity_result: Optional[SimilarityResult] = Field(
+        default=None,
+        description="Semantic similarity result (None if store is empty).",
+    )
+    cues_detected: list[str] = Field(
+        default_factory=list,
+        description='Active cue labels, e.g. ["URGENCY", "FEAR"].',
+    )
+    scan_type: str = Field(
+        ...,
+        description='"url" | "text" | "combined".',
+    )
+    timestamp: str = Field(
+        ...,
+        description="ISO-8601 UTC timestamp of the scan.",
+    )
+
+
+class ReportResponse(BaseModel):
+    """Response returned by ``POST /api/v1/report``."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    success: bool
+    message: str
+    report_id: Optional[int] = Field(
+        default=None,
+        description="ID of the PhishingReport row created/updated.",
+    )
+
+
+class StatsResponse(BaseModel):
+    """Response returned by ``GET /api/v1/stats``."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    total_scans: int
+    total_phishing_scans: int
+    total_legitimate_scans: int
+    phishing_rate: float = Field(..., ge=0.0, le=1.0)
+    total_confirmed_threats: int
+    most_common_attack_type: str
+    total_reports: int
+
+
+class HistoryResponse(BaseModel):
+    """Response returned by ``GET /api/v1/history``."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    count: int
+    scans: list[dict[str, Any]]
+
+
+class HealthResponse(BaseModel):
+    """Response returned by ``GET /api/v1/health``."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    status: str = Field(..., description='"ok" | "degraded" | "error".')
+    database: bool = Field(..., description="True if PostgreSQL is reachable.")
+    distilbert_loaded: bool = Field(..., description="True if DistilBERT model is loaded.")
+    sentence_encoder_loaded: bool = Field(..., description="True if SentenceEncoder is loaded.")
+    xgboost_loaded: bool = Field(..., description="True if XGBoost model is loaded.")
+    version: str = Field(default="1.0.0")

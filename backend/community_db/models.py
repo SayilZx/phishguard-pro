@@ -1,0 +1,347 @@
+"""
+backend/community_db/models.py
+================================
+SQLAlchemy ORM model definitions for the PhishGuard Pro PostgreSQL schema.
+
+Three tables
+------------
+  PhishingReport  — confirmed phishing threats stored by the community.
+                    Includes the message embedding as a JSON array so it can
+                    be loaded directly into the sentence encoder's store.
+
+  ScanRecord      — every scan submitted through the API, whether or not it
+                    was flagged as phishing.  Used for history, stats, and
+                    audit trail.
+
+  APIConsumer     — organisations / users that have been issued an API token
+                    for programmatic access to the scan endpoints.
+
+Design conventions
+------------------
+- All primary keys are auto-incrementing integers (simple, no UUID overhead
+  for a single-node deployment).
+- Timestamps use ``server_default=func.now()`` so PostgreSQL sets them,
+  not Python — avoids drift between app server clock and DB clock.
+- The message_embedding column on PhishingReport stores the float list as
+  JSON.  For large-scale deployments consider pgvector instead.
+- All string columns have explicit max lengths to enforce data integrity
+  at the DB level, not only in application code.
+- ``__repr__`` methods produce readable output in logs and the Flask shell.
+
+Import side effect
+------------------
+Importing this module registers all classes on ``Base.metadata`` from
+``db_connector.py``, which is required before ``Base.metadata.create_all()``
+can discover and create the tables.
+"""
+
+from datetime import datetime
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Column,
+    DateTime,
+    Float,
+    Integer,
+    JSON,
+    String,
+    Text,
+    func,
+    Index,
+    UniqueConstraint,
+)
+
+from backend.community_db.db_connector import Base
+
+
+# ---------------------------------------------------------------------------
+# PhishingReport
+# ---------------------------------------------------------------------------
+
+class PhishingReport(Base):
+    """
+    Stores confirmed phishing threats contributed by the community or by
+    the automated pipeline when a scan exceeds the phishing confidence threshold.
+
+    Columns
+    -------
+    id                  Auto-incrementing primary key.
+    url                 The phishing URL (nullable — report may be text-only).
+    message_text        The raw phishing message / email body (nullable).
+    message_embedding   384-dim Sentence Transformer embedding stored as a
+                        JSON float array.  Used for semantic similarity matching
+                        in the sentence_encoder module.
+    attack_types        JSON list of detected cue labels, e.g.
+                        ["URGENCY", "IMPERSONATION"].
+    url_score           XGBoost phishing probability for the URL (0–1).
+    nlp_score           DistilBERT phishing probability for the text (0–1).
+    combined_score      Weighted fusion of url_score and nlp_score (0–1).
+    confidence          Overall system confidence in the phishing verdict (0–1).
+    report_count        Number of times this URL has been independently reported.
+                        Incremented by save_phishing_report() if the URL exists.
+    source              Where the report originated: "scan", "community", "seed".
+    created_at          UTC timestamp when the record was first inserted.
+    updated_at          UTC timestamp of the most recent update (e.g. report_count++).
+    """
+
+    __tablename__ = "phishing_reports"
+
+    __table_args__ = (
+        # Fast lookups by URL (most common query pattern)
+        Index("ix_phishing_reports_url", "url"),
+        # Fast lookups by confidence for stats queries
+        Index("ix_phishing_reports_confidence", "confidence"),
+    )
+
+    id              = Column(Integer, primary_key=True, autoincrement=True)
+    url             = Column(String(2048), nullable=True, index=False)
+    message_text    = Column(Text, nullable=True)
+    message_embedding = Column(
+        JSON,
+        nullable=True,
+        comment="384-dim float list; loaded into sentence encoder store",
+    )
+    attack_types    = Column(
+        JSON,
+        nullable=False,
+        default=list,
+        comment='e.g. ["URGENCY", "IMPERSONATION"]',
+    )
+    url_score       = Column(Float, nullable=True,  comment="XGBoost P(phishing) 0-1")
+    nlp_score       = Column(Float, nullable=True,  comment="DistilBERT P(phishing) 0-1")
+    combined_score  = Column(Float, nullable=True,  comment="Weighted fusion 0-1")
+    confidence      = Column(Float, nullable=False, default=0.0)
+    report_count    = Column(Integer, nullable=False, default=1,
+                             comment="Incremented on duplicate URL reports")
+    source          = Column(
+        String(32),
+        nullable=False,
+        default="scan",
+        comment='"scan" | "community" | "seed"',
+    )
+    created_at      = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        comment="Set by PostgreSQL — not the app server clock",
+    )
+    updated_at      = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    def to_dict(self) -> dict:
+        """Serialise to a plain dict for JSON API responses."""
+        return {
+            "id":               self.id,
+            "url":              self.url,
+            "message_text":     self.message_text,
+            "attack_types":     self.attack_types or [],
+            "url_score":        self.url_score,
+            "nlp_score":        self.nlp_score,
+            "combined_score":   self.combined_score,
+            "confidence":       self.confidence,
+            "report_count":     self.report_count,
+            "source":           self.source,
+            "created_at":       self.created_at.isoformat() if self.created_at else None,
+            "updated_at":       self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+    def __repr__(self) -> str:
+        return (
+            f"<PhishingReport id={self.id} "
+            f"confidence={self.confidence:.2f} "
+            f"reports={self.report_count} "
+            f"url={str(self.url)[:60]!r}>"
+        )
+
+
+# ---------------------------------------------------------------------------
+# ScanRecord
+# ---------------------------------------------------------------------------
+
+class ScanRecord(Base):
+    """
+    Stores a record for every scan request processed by the API — both
+    URL scans and NLP text scans.  Provides the data for the history
+    endpoint and the analytics dashboard.
+
+    Columns
+    -------
+    id              Auto-incrementing primary key.
+    url_scanned     The URL that was submitted (nullable if text-only scan).
+    message_scanned Truncated message text (first 1000 chars, nullable).
+    url_score       XGBoost phishing probability for the URL (nullable).
+    nlp_score       DistilBERT phishing probability for the text (nullable).
+    similarity_score
+                    Cosine similarity to the closest known threat in the
+                    embedding store (nullable — 0.0 if store is empty).
+    combined_score  Weighted final phishing probability (0–1).
+    verdict         Final human-readable verdict: "phishing" | "legitimate".
+    cues_detected   JSON list of cue labels found by predict_with_cues().
+    scan_type       "url" | "text" | "combined" — which pipeline ran.
+    ip_address      Client IP for rate limiting and audit (nullable).
+    scanned_at      UTC timestamp of the scan, set by PostgreSQL.
+    """
+
+    __tablename__ = "scan_records"
+
+    __table_args__ = (
+        Index("ix_scan_records_scanned_at", "scanned_at"),
+        Index("ix_scan_records_verdict",    "verdict"),
+        Index("ix_scan_records_url",        "url_scanned"),
+    )
+
+    id               = Column(Integer, primary_key=True, autoincrement=True)
+    url_scanned      = Column(String(2048), nullable=True)
+    message_scanned  = Column(String(1000), nullable=True,
+                              comment="First 1000 chars of submitted text")
+    url_score        = Column(Float, nullable=True)
+    nlp_score        = Column(Float, nullable=True)
+    similarity_score = Column(Float, nullable=True,
+                              comment="Cosine similarity to nearest known threat")
+    combined_score   = Column(Float, nullable=False, default=0.0)
+    verdict          = Column(
+        String(16),
+        nullable=False,
+        default="legitimate",
+        comment='"phishing" | "legitimate"',
+    )
+    cues_detected    = Column(
+        JSON,
+        nullable=False,
+        default=list,
+        comment='e.g. ["URGENCY", "FEAR"]',
+    )
+    scan_type        = Column(
+        String(16),
+        nullable=False,
+        default="url",
+        comment='"url" | "text" | "combined"',
+    )
+    ip_address       = Column(String(45), nullable=True,
+                              comment="IPv4 or IPv6, max 45 chars")
+    scanned_at       = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+    def to_dict(self) -> dict:
+        """Serialise to a plain dict for JSON API responses."""
+        return {
+            "id":               self.id,
+            "url_scanned":      self.url_scanned,
+            "message_scanned":  self.message_scanned,
+            "url_score":        self.url_score,
+            "nlp_score":        self.nlp_score,
+            "similarity_score": self.similarity_score,
+            "combined_score":   self.combined_score,
+            "verdict":          self.verdict,
+            "cues_detected":    self.cues_detected or [],
+            "scan_type":        self.scan_type,
+            "scanned_at":       self.scanned_at.isoformat() if self.scanned_at else None,
+        }
+
+    def __repr__(self) -> str:
+        return (
+            f"<ScanRecord id={self.id} "
+            f"verdict={self.verdict!r} "
+            f"score={self.combined_score:.3f} "
+            f"type={self.scan_type!r} "
+            f"at={self.scanned_at}>"
+        )
+
+
+# ---------------------------------------------------------------------------
+# APIConsumer
+# ---------------------------------------------------------------------------
+
+class APIConsumer(Base):
+    """
+    Organisations or users that have been issued an API key for programmatic
+    access to PhishGuard Pro's REST endpoints.
+
+    Tokens are validated on every request by the ``validate_api_token()``
+    query function before the route handler runs.
+
+    Columns
+    -------
+    id              Auto-incrementing primary key.
+    api_token       Unique bearer token issued to the consumer.
+                    Should be a securely generated hex string (32+ bytes).
+                    Stored as plain text here — hash it (bcrypt/sha256)
+                    before storing in a production deployment.
+    org_name        Human-readable name of the organisation or user.
+    email           Contact email address (optional but recommended).
+    is_active       False to revoke access without deleting the record.
+    rate_limit_rpm  Per-minute request limit override for this consumer.
+                    NULL means use the global RATE_LIMIT_PER_MINUTE default.
+    total_requests  Running count of API requests made by this consumer.
+    created_at      UTC timestamp when the token was first issued.
+    last_seen_at    UTC timestamp of the most recent valid request.
+    """
+
+    __tablename__ = "api_consumers"
+
+    __table_args__ = (
+        UniqueConstraint("api_token", name="uq_api_consumers_token"),
+        Index("ix_api_consumers_api_token", "api_token"),
+        Index("ix_api_consumers_is_active", "is_active"),
+    )
+
+    id              = Column(Integer, primary_key=True, autoincrement=True)
+    api_token       = Column(
+        String(128),
+        nullable=False,
+        unique=True,
+        comment="Bearer token — hash in production",
+    )
+    org_name        = Column(String(256), nullable=False)
+    email           = Column(String(256), nullable=True)
+    is_active       = Column(Boolean, nullable=False, default=True)
+    rate_limit_rpm  = Column(
+        Integer,
+        nullable=True,
+        comment="NULL = use global setting",
+    )
+    total_requests  = Column(
+        BigInteger,
+        nullable=False,
+        default=0,
+        comment="Incremented by validate_api_token()",
+    )
+    created_at      = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+    last_seen_at    = Column(
+        DateTime(timezone=True),
+        nullable=True,
+        comment="Updated on each valid API request",
+    )
+
+    def to_dict(self) -> dict:
+        """Serialise to a plain dict — api_token is intentionally excluded."""
+        return {
+            "id":             self.id,
+            "org_name":       self.org_name,
+            "email":          self.email,
+            "is_active":      self.is_active,
+            "rate_limit_rpm": self.rate_limit_rpm,
+            "total_requests": self.total_requests,
+            "created_at":     self.created_at.isoformat() if self.created_at else None,
+            "last_seen_at":   self.last_seen_at.isoformat() if self.last_seen_at else None,
+        }
+
+    def __repr__(self) -> str:
+        return (
+            f"<APIConsumer id={self.id} "
+            f"org={self.org_name!r} "
+            f"active={self.is_active} "
+            f"requests={self.total_requests}>"
+        )

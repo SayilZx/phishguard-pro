@@ -1,0 +1,323 @@
+"""
+backend/app.py
+===============
+Flask application factory for PhishGuard Pro.
+
+Entry point for the entire application.  All initialisation happens inside
+``create_app()`` so the app can be created multiple times with different
+configurations (production vs. test).
+
+Start-up sequence inside create_app()
+--------------------------------------
+  1. Create Flask instance, configure from settings.py
+  2. Enable CORS (flask-cors)
+  3. Initialise database — create tables if they don't exist
+  4. Load XGBoost model from models/ folder (graceful fallback if missing)
+  5. Initialise DistilBERT classifier singleton
+  6. Initialise SentenceEncoder singleton
+  7. Register API blueprint  (/api/v1/*)
+  8. Register frontend template routes  (/, /result, /dashboard)
+  9. Register global 404 / 500 error handlers
+
+Running the server
+------------------
+  # Development
+  source venv/bin/activate
+  python backend/app.py
+
+  # Or via Flask CLI
+  FLASK_APP=backend/app.py flask run --port 5000
+"""
+
+import sys
+from pathlib import Path
+
+# ---------------------------------------------------------------------------
+# Make sure the project root is on sys.path so all imports resolve correctly
+# when this file is run directly (python backend/app.py).
+# ---------------------------------------------------------------------------
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from flask import Flask, jsonify, render_template, send_from_directory
+from flask_cors import CORS
+from flask_talisman import Talisman
+
+from config.settings import settings
+from backend.utils.logger import get_logger
+from backend.extensions import limiter
+
+log = get_logger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# create_app() — application factory
+# ---------------------------------------------------------------------------
+
+def create_app() -> Flask:
+    """
+    Create, configure, and return the Flask application instance.
+
+    Returns:
+        A fully configured Flask app ready to serve requests.
+
+    Raises:
+        Nothing — every initialisation step is wrapped in try/except so the
+        app always starts, even if the database or models are unavailable.
+    """
+    app = Flask(
+        __name__,
+        template_folder=str(PROJECT_ROOT / "frontend" / "templates"),
+        static_folder=str(PROJECT_ROOT / "frontend" / "static"),
+        static_url_path="/static",
+    )
+
+    # ── Flask core config ────────────────────────────────────────────────────
+    app.config["SECRET_KEY"]        = settings.FLASK_SECRET_KEY
+    app.config["ENV"]               = settings.FLASK_ENV
+    app.config["DEBUG"]             = settings.FLASK_DEBUG
+    app.config["JSON_SORT_KEYS"]    = False    # preserve response key order
+    app.config["MAX_CONTENT_LENGTH"] = 1 * 1024 * 1024   # 1 MB max request body
+
+    # Slots for ML model references (populated below, read in route handlers)
+    app.config["XGB_MODEL"]        = None
+    app.config["NLP_CLASSIFIER"]   = None
+    app.config["SENTENCE_ENCODER"] = None
+
+    # ── CORS ────────────────────────────────────────────────────────────────
+    # Allow all origins in development; restrict to your domain in production.
+    CORS(
+        app,
+        resources={r"/api/*": {"origins": "*"}},
+        supports_credentials=False,
+    )
+    log.info("CORS enabled for /api/* (all origins).")
+
+    # ── Rate limiting ────────────────────────────────────────────────────────
+    limiter.init_app(app)
+    log.info("Rate limiter enabled (200/day, 60/min global defaults).")
+
+    # ── Security headers (Talisman) ──────────────────────────────────────────
+    # Disabled in debug mode so the browser dev-tools / hot-reload work freely.
+    _csp = {
+        "default-src": "'self'",
+        "script-src":  ["'self'", "'unsafe-inline'",
+                        "https://cdn.jsdelivr.net"],
+        "style-src":   ["'self'", "'unsafe-inline'",
+                        "https://fonts.googleapis.com"],
+        "font-src":    ["'self'", "https://fonts.gstatic.com"],
+        "img-src":     ["'self'", "data:"],
+        "connect-src": "'self'",
+        "frame-ancestors": "'none'",
+    }
+    Talisman(
+        app,
+        force_https=False,                 # local dev — no HTTPS
+        strict_transport_security=False,   # only meaningful with HTTPS
+        content_security_policy=_csp,
+        frame_options="DENY",              # X-Frame-Options: DENY
+        x_content_type_options=True,       # X-Content-Type-Options: nosniff
+        referrer_policy="strict-origin-when-cross-origin",
+        session_cookie_secure=False,       # no HTTPS in dev
+    )
+    log.info("Security headers applied (CSP, X-Frame-Options: DENY, nosniff).")
+
+    # ── Database initialisation ─────────────────────────────────────────────
+    _init_database(app)
+
+    # ── ML model loading ─────────────────────────────────────────────────────
+    _load_xgboost(app)
+    _load_distilbert(app)
+    _load_sentence_encoder(app)
+
+    # ── Blueprint registration ───────────────────────────────────────────────
+    from backend.api.routes import api_bp
+    app.register_blueprint(api_bp)
+    log.info("API blueprint registered at /api/v1")
+
+    # ── Frontend routes ──────────────────────────────────────────────────────
+    _register_frontend_routes(app)
+
+    # ── Global error handlers ────────────────────────────────────────────────
+    _register_error_handlers(app)
+
+    log.info(
+        "PhishGuard Pro started — env=%s debug=%s port=%d",
+        settings.FLASK_ENV, settings.FLASK_DEBUG, settings.FLASK_PORT,
+    )
+    return app
+
+
+# ---------------------------------------------------------------------------
+# Initialisation helpers
+# ---------------------------------------------------------------------------
+
+def _init_database(app: Flask) -> None:
+    """Create all ORM-mapped tables on first run."""
+    with app.app_context():
+        try:
+            from backend.community_db.db_connector import init_db
+            init_db()
+            log.info("Database initialised successfully.")
+        except Exception as exc:
+            log.error(
+                "Database initialisation failed: %s\n"
+                "Continuing without DB — all database operations will fail.\n"
+                "Check DB_HOST / DB_PASSWORD in your .env file.",
+                exc,
+            )
+
+
+def _load_xgboost(app: Flask) -> None:
+    """
+    Load the trained XGBoost model from disk.
+
+    Model file: settings.XGBOOST_MODEL_PATH  (default: models/xgboost_url_classifier.json)
+
+    Falls back gracefully to None if:
+      - The model file does not exist (not yet trained).
+      - The xgboost package is not installed.
+      - The file is corrupt or incompatible.
+
+    When None, the URL scan pipeline uses a heuristic fallback score.
+    Train the model by running:  python scripts/train_xgboost.py
+    """
+    model_path: Path = settings.XGBOOST_MODEL_PATH
+
+    if not model_path.exists():
+        log.warning(
+            "XGBoost model not found at %s. "
+            "URL scans will use a heuristic fallback. "
+            "Run scripts/train_xgboost.py to create the model.",
+            model_path,
+        )
+        return
+
+    try:
+        import xgboost as xgb
+        model = xgb.Booster()
+        model.load_model(str(model_path))
+        app.config["XGB_MODEL"] = model
+        log.info("XGBoost model loaded from %s", model_path)
+    except ImportError:
+        log.error("xgboost package not installed — URL model unavailable.")
+    except Exception as exc:
+        log.error("XGBoost model load failed: %s", exc)
+
+
+def _load_distilbert(app: Flask) -> None:
+    """
+    Initialise the DistilBERT classifier singleton and attach it to the app.
+
+    The singleton is imported from distilbert_classifier.py.  If that module
+    already instantiated the singleton at import time, this just retrieves it.
+    If instantiation failed, ``classifier`` will be in keyword_baseline mode.
+    """
+    try:
+        from backend.nlp_engine.distilbert_classifier import classifier
+        app.config["NLP_CLASSIFIER"] = classifier
+        log.info(
+            "DistilBERT classifier attached — mode=%r loaded=%s",
+            classifier.mode, classifier.is_loaded,
+        )
+    except Exception as exc:
+        log.error(
+            "DistilBERT classifier could not be attached: %s — "
+            "NLP scans will be unavailable.",
+            exc,
+        )
+
+
+def _load_sentence_encoder(app: Flask) -> None:
+    """
+    Initialise the SentenceEncoder singleton and attach it to the app.
+
+    Falls back gracefully if sentence-transformers is not installed or
+    the model cannot be downloaded.
+    """
+    try:
+        from backend.nlp_engine.sentence_encoder import encoder
+        app.config["SENTENCE_ENCODER"] = encoder
+        log.info(
+            "SentenceEncoder attached — model=%r loaded=%s dim=%d",
+            encoder._model_name, encoder.is_loaded, encoder.embedding_dim,
+        )
+    except Exception as exc:
+        log.error(
+            "SentenceEncoder could not be attached: %s — "
+            "Similarity matching will be unavailable.",
+            exc,
+        )
+
+
+def _register_frontend_routes(app: Flask) -> None:
+    """Register routes that serve the Jinja2 HTML frontend templates."""
+
+    @app.route("/")
+    def index():
+        """Landing page with URL and text scan forms."""
+        return render_template("index.html")
+
+    @app.route("/result")
+    def result():
+        """Scan result page — populated by JS after a successful scan."""
+        return render_template("result.html")
+
+    @app.route("/dashboard")
+    def dashboard():
+        """Analytics dashboard — fetches stats from /api/v1/stats."""
+        return render_template("dashboard.html")
+
+    log.info("Frontend routes registered: /, /result, /dashboard")
+
+
+def _register_error_handlers(app: Flask) -> None:
+    """Register global JSON error handlers for common HTTP error codes."""
+
+    @app.errorhandler(400)
+    def bad_request(exc):
+        return jsonify({"error": "Bad request.", "detail": str(exc)}), 400
+
+    @app.errorhandler(404)
+    def not_found(exc):
+        return jsonify({"error": "Resource not found."}), 404
+
+    @app.errorhandler(405)
+    def method_not_allowed(exc):
+        return jsonify({"error": "Method not allowed."}), 405
+
+    @app.errorhandler(413)
+    def request_too_large(exc):
+        return jsonify({"error": "Request body too large. Maximum size is 1 MB."}), 413
+
+    @app.errorhandler(429)
+    def rate_limited(exc):
+        return jsonify({"error": "Rate limit exceeded. Please slow down.", "retry_after": str(exc.description)}), 429
+
+    @app.errorhandler(500)
+    def internal_error(exc):
+        log.error("500 Internal Server Error: %s", exc, exc_info=True)
+        return jsonify({"error": "Internal server error."}), 500
+
+    log.info("Global error handlers registered (400, 404, 405, 429, 500).")
+
+
+# ---------------------------------------------------------------------------
+# Development server entry point
+# ---------------------------------------------------------------------------
+
+if __name__ == "__main__":
+    app = create_app()
+    log.info(
+        "Starting PhishGuard Pro development server on http://127.0.0.1:%d",
+        settings.FLASK_PORT,
+    )
+    app.run(
+        host="127.0.0.1",
+        port=settings.FLASK_PORT,
+        debug=settings.FLASK_DEBUG,
+        use_reloader=settings.FLASK_DEBUG,
+        # use_reloader=False avoids double model loading in debug mode;
+        # set to True if you want hot reload during development.
+    )

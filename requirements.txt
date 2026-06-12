@@ -1,0 +1,66 @@
+# ============================================================
+#  PhishGuard Pro — Python Dependencies
+#  Tested on Python 3.10 / Apple M1 (arm64) macOS.
+#
+#  Install:
+#    source venv/bin/activate
+#    pip install -r requirements.txt
+#
+#  PyTorch for Apple Silicon ships as a standard wheel since
+#  torch 2.x — no separate index URL needed on Python 3.10.
+# ============================================================
+
+# ── Web Framework ────────────────────────────────────────────
+flask==3.0.3
+flask-cors==4.0.1
+
+# ── Machine Learning / Data Science ──────────────────────────
+# scikit-learn: preprocessing, metrics, train/test split
+scikit-learn==1.5.1
+
+# xgboost: URL feature classifier (supports arm64 natively)
+xgboost==2.1.1
+
+pandas==2.2.2
+
+# numpy pinned below 2.0 for broad compatibility with torch + sklearn
+numpy==1.26.4
+
+# ── NLP / Transformers ────────────────────────────────────────
+# transformers: DistilBERT tokeniser + model weights
+transformers==4.44.2
+
+# sentence-transformers: semantic similarity engine
+sentence-transformers==3.1.1
+
+# torch: arm64 wheel from PyPI works on M1 without Rosetta
+torch==2.4.1
+
+# datasets: HuggingFace dataset loader used in training scripts
+datasets==2.21.0
+
+tqdm==4.66.5
+
+# ── URL / Domain Analysis ─────────────────────────────────────
+# requests: HTTP probing (TLS check, redirect chain)
+requests==2.32.3
+
+# python-whois: domain registration / age lookup
+python-whois==0.9.4
+
+# dnspython: A / MX / NS / TTL record queries
+dnspython==2.6.1
+
+# ── Database ──────────────────────────────────────────────────
+# psycopg2-binary: PostgreSQL adapter (binary wheel, no libpq build needed)
+psycopg2-binary==2.9.9
+
+# sqlalchemy: ORM + connection pooling
+sqlalchemy==2.0.35
+
+# ── Utilities ─────────────────────────────────────────────────
+# python-dotenv: loads .env into os.environ at startup
+python-dotenv==1.0.1
+
+# pydantic v2: request/response schema validation in the API layer
+pydantic==2.9.2
