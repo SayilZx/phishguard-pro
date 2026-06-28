@@ -3,51 +3,31 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PhishGuard Pro — AI-Powered Phishing Detection</title>
-  <meta name="description" content="Scan URLs and messages for phishing using XGBoost and DistilBERT AI.">
+  <title>PhishGuard Pro — Phishing Detection</title>
+  <meta name="description" content="Check a URL or message for phishing using XGBoost, DistilBERT and semantic similarity.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/style.css">
 </head>
-<body data-page="index" data-theme="dark">
-
-  <!-- ── Animated background ──────────────────────────────────── -->
-  <div class="bg-canvas" aria-hidden="true">
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
-    <div class="orb orb-3"></div>
-    <div class="orb orb-4"></div>
-    <div class="beam beam-1"></div>
-    <div class="beam beam-2"></div>
-  </div>
+<body data-page="index" data-theme="light">
 
   <!-- ── Navigation ─────────────────────────────────────────────── -->
   <nav class="nav">
     <div class="nav-inner">
       <a href="/" class="nav-brand">
-        <!-- Geometric segmented shield SVG — gold/amber gradient -->
-        <svg class="nav-shield" width="34" height="38" viewBox="0 0 34 38" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="sg" x1="0" y1="0" x2="34" y2="38" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#B8860B"/>
-              <stop offset="100%" stop-color="#8B6914"/>
-            </linearGradient>
-          </defs>
-          <path d="M17 1.5L3 7.5V19C3 27.2 9.6 35 17 37C24.4 35 31 27.2 31 19V7.5L17 1.5Z" fill="url(#sg)" opacity="0.92"/>
-          <path d="M17 1.5V37" stroke="#F5EDD8" stroke-width="0.7" opacity="0.35"/>
-          <path d="M3 13.5H31" stroke="#F5EDD8" stroke-width="0.7" opacity="0.35"/>
-          <path d="M4.5 22H29.5" stroke="#F5EDD8" stroke-width="0.7" opacity="0.35"/>
-          <circle cx="17" cy="19" r="2.8" fill="#F5EDD8" opacity="0.90"/>
+        <svg class="nav-shield" width="24" height="27" viewBox="0 0 34 38" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M17 1.5L3 7.5V19C3 27.2 9.6 35 17 37C24.4 35 31 27.2 31 19V7.5L17 1.5Z" fill="#4A5C38"/>
+          <path d="M11.5 19.5L15.5 23.5L23 15" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <span class="nav-wordmark">PHISHGUARD</span>
-        <span class="nav-pro">PRO</span>
+        <span class="nav-wordmark">PhishGuard Pro</span>
       </a>
       <div class="nav-right">
         <a href="/dashboard" class="nav-link">Dashboard</a>
+        <span class="live-indicator"><span class="live-dot" id="live-dot"></span>Live</span>
         <button class="theme-toggle" id="theme-toggle" aria-label="Toggle light/dark mode" title="Toggle theme">
           <span class="theme-icon theme-icon-sun">☀</span>
-          <span class="theme-icon theme-icon-moon">☽</span>
+          <span class="theme-icon theme-icon-moon">☾</span>
         </button>
       </div>
     </div>
@@ -57,218 +37,101 @@
   <main class="main">
     <div class="container">
 
-      <!-- ── Hero ───────────────────────────────────────────────── -->
-      <section class="hero">
-        <div class="hero-badge">AI-Powered Phishing Detection</div>
-        <h1 class="hero-headline">
-          <span class="hl-line hl-line--1">See through</span>
-          <span class="hl-line hl-line--2">every disguise</span>
-          <span class="hl-line hl-line--3">instantly</span>
-        </h1>
-        <p class="hero-sub">
-          Three-layer AI analysis — XGBoost URL scanning, DistilBERT NLP,
-          and semantic similarity matching against the community threat database.
-        </p>
+      <header style="margin-bottom:1.5rem">
+        <h1 class="page-title">Phishing detection</h1>
+        <p class="page-sub">Paste a link or message and PhishGuard Pro analyses it across three layers — XGBoost URL scanning, a DistilBERT NLP engine, and semantic similarity against the community threat database.</p>
+      </header>
 
-        <!-- 4-node animated pipeline -->
-        <div class="pipeline">
-          <div class="pipeline-node" data-step="1">
-            <div class="pipeline-dot"></div>
-            <div class="pipeline-label">Ingest</div>
+      <!-- ── Scan Panel ─────────────────────────────────────────── -->
+      <div class="scan-panel">
+        <form id="scan-form" novalidate>
+
+          <!-- Underline tabs -->
+          <div class="tabs" role="tablist">
+            <button type="button" class="tab-btn active" id="tab-link"     data-tab="url">Link</button>
+            <button type="button" class="tab-btn"        id="tab-message"  data-tab="message">Message</button>
+            <button type="button" class="tab-btn"        id="tab-combined" data-tab="combined">Combined</button>
           </div>
-          <div class="pipeline-connector"></div>
-          <div class="pipeline-node" data-step="2">
-            <div class="pipeline-dot"></div>
-            <div class="pipeline-label">URL · XGB</div>
+
+          <!-- Link -->
+          <div class="tab-panel active" id="panel-url">
+            <div class="form-group">
+              <label class="form-label" for="url-input">URL</label>
+              <input type="text" id="url-input" class="form-input"
+                     placeholder="Paste a URL to check" autocomplete="off" spellcheck="false">
+              <div class="form-error"></div>
+              <div class="form-hint">http:// is added automatically if missing.</div>
+            </div>
           </div>
-          <div class="pipeline-connector"></div>
-          <div class="pipeline-node" data-step="3">
-            <div class="pipeline-dot"></div>
-            <div class="pipeline-label">NLP · BERT</div>
+
+          <!-- Message -->
+          <div class="tab-panel" id="panel-message">
+            <div class="form-group">
+              <label class="form-label" for="message-input">Message</label>
+              <textarea id="message-input" class="form-textarea" rows="5"
+                        placeholder="Paste an email or message to check"></textarea>
+              <div class="form-error"></div>
+              <div class="form-hint">Embedded URLs in the message are extracted automatically.</div>
+            </div>
           </div>
-          <div class="pipeline-connector"></div>
-          <div class="pipeline-node" data-step="4">
-            <div class="pipeline-dot pipeline-dot--verdict"></div>
-            <div class="pipeline-label">Verdict</div>
+
+          <!-- Combined -->
+          <div class="tab-panel" id="panel-combined">
+            <div class="form-group">
+              <label class="form-label" for="url-input-combined">URL <span class="text-muted">(optional)</span></label>
+              <input type="text" id="url-input-combined" class="form-input"
+                     placeholder="Paste a URL" autocomplete="off" spellcheck="false">
+              <div class="form-error"></div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="message-input-combined">Message <span class="text-muted">(optional)</span></label>
+              <textarea id="message-input-combined" class="form-textarea" rows="4"
+                        placeholder="Paste an email or message"></textarea>
+              <div class="form-error"></div>
+            </div>
           </div>
+
+          <button type="submit" class="btn btn--primary">Analyse</button>
+        </form>
+
+        <!-- Loading -->
+        <div id="loading" class="loading-state hidden">
+          <div class="loading-spinner"></div>
+          <div class="loading-text">Analysing…</div>
+        </div>
+
+        <!-- Inline result -->
+        <div id="result-panel" class="result-section hidden"></div>
+      </div>
+
+      <!-- ── Recent Scans ───────────────────────────────────────── -->
+      <section style="margin-top:2rem">
+        <h2 class="section-card__title" style="margin-bottom:.85rem">Recent scans</h2>
+        <div id="history-list" class="history-list">
+          <div class="history-loading">Loading recent scans…</div>
         </div>
       </section>
 
-      <!-- ── Analysis Panel (Mac window) ───────────────────────── -->
-      <div class="analysis-panel">
-
-        <!-- Titlebar with red/yellow/green dots -->
-        <div class="panel-titlebar">
-          <div class="window-dots">
-            <span class="dot dot-red"></span>
-            <span class="dot dot-yellow"></span>
-            <span class="dot dot-green"></span>
-          </div>
-          <div class="panel-title">PhishGuard Pro · Threat Analysis</div>
-          <div style="width:52px"></div><!-- spacer to centre title -->
+      <!-- ── Stats Bar ──────────────────────────────────────────── -->
+      <section class="stats-bar" style="margin-top:1.5rem">
+        <div class="stat-card">
+          <div class="stat-icon">🔍</div>
+          <div class="stat-value" id="stat-total-scans">—</div>
+          <div class="stat-label">Total Scans</div>
         </div>
-
-        <!-- Panel body — also carries scan-card class for main.js tab scoping -->
-        <div class="panel-body scan-card">
-
-          <!-- Segmented tabs: Link / Message / Combined -->
-          <div class="tabs">
-            <button class="tab-btn active" data-tab="url">🔗 Link</button>
-            <button class="tab-btn" data-tab="message">✉️ Message</button>
-            <button class="tab-btn" data-tab="combined">⚡ Combined</button>
-          </div>
-
-          <!-- ── URL / Link tab ─────────────────────────────────── -->
-          <div class="tab-panel active" id="panel-url">
-            <form id="form-url" novalidate>
-              <div class="form-group">
-                <label class="form-label" for="input-url">Suspicious URL</label>
-                <!-- input-wrap: positions icon absolutely so it never overlaps text -->
-                <div class="input-wrap">
-                  <span class="input-icon" aria-hidden="true">🔗</span>
-                  <input
-                    type="text"
-                    id="input-url"
-                    class="form-input"
-                    placeholder="Paste a URL to scan…"
-                    autocomplete="off"
-                    spellcheck="false"
-                  >
-                </div>
-                <div class="form-error"></div>
-                <div class="form-hint">Paste any URL — http:// will be added automatically if missing.</div>
-              </div>
-              <button type="submit" class="btn btn--primary">🔍 Scan Link</button>
-            </form>
-          </div>
-
-          <!-- ── Message tab ────────────────────────────────────── -->
-          <div class="tab-panel" id="panel-message">
-            <form id="form-message" novalidate>
-              <div class="form-group">
-                <label class="form-label" for="input-message">Email or Message Text</label>
-                <!-- input-wrap--textarea: icon anchored top-left, not vertically centered -->
-                <div class="input-wrap input-wrap--textarea">
-                  <span class="input-icon" aria-hidden="true">✉️</span>
-                  <textarea
-                    id="input-message"
-                    class="form-textarea"
-                    rows="5"
-                    placeholder="Paste the full email or SMS body here…&#10;&#10;e.g. 'Dear customer, your account has been suspended. Click the link below to verify your details immediately.'"
-                  ></textarea>
-                </div>
-                <div class="form-error"></div>
-                <div class="form-hint">The NLP engine will also extract any URLs embedded in the message.</div>
-              </div>
-              <button type="submit" class="btn btn--primary">🧠 Analyse Message</button>
-            </form>
-          </div>
-
-          <!-- ── Combined tab ───────────────────────────────────── -->
-          <div class="tab-panel" id="panel-combined">
-            <form id="form-combined" novalidate>
-              <div class="form-group">
-                <label class="form-label" for="input-url-combined">URL (optional)</label>
-                <div class="input-wrap">
-                  <span class="input-icon" aria-hidden="true">🔗</span>
-                  <input
-                    type="text"
-                    id="input-url-combined"
-                    class="form-input"
-                    placeholder="Paste a URL (optional)…"
-                    autocomplete="off"
-                    spellcheck="false"
-                  >
-                </div>
-                <div class="form-error"></div>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="input-message-combined">Message (optional)</label>
-                <div class="input-wrap input-wrap--textarea">
-                  <span class="input-icon" aria-hidden="true">✉️</span>
-                  <textarea
-                    id="input-message-combined"
-                    class="form-textarea"
-                    rows="4"
-                    placeholder="Paste the full message body here…"
-                  ></textarea>
-                </div>
-                <div class="form-error"></div>
-                <div class="form-hint">Runs XGBoost URL + DistilBERT NLP + similarity in parallel for the most accurate verdict.</div>
-              </div>
-              <button type="submit" class="btn btn--primary">⚡ Run Full Analysis</button>
-            </form>
-          </div>
-
-          <!-- ── Loading ────────────────────────────────────────── -->
-          <div id="loading" class="loading-state hidden">
-            <div class="loading-spinner"></div>
-            <div class="loading-text">Analysing with AI models…</div>
-          </div>
-
-          <!-- ── Inline results ─────────────────────────────────── -->
-          <div id="result-section" class="result-section hidden"></div>
-
-        </div><!-- /panel-body -->
-      </div><!-- /analysis-panel -->
-
-      <!-- ── Stats + Live Threat Feed ──────────────────────────── -->
-      <div class="bottom-grid">
-
-        <!-- Glass stat cards -->
-        <div class="stats-col">
-          <div class="stat-card">
-            <div class="stat-icon">🔍</div>
-            <div class="stat-value" id="stat-total-scans">—</div>
-            <div class="stat-label">Total Scans</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-icon">🚨</div>
-            <div class="stat-value" id="stat-total-threats">—</div>
-            <div class="stat-label">Threats in DB</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-icon">🧠</div>
-            <div class="stat-value">100%</div>
-            <div class="stat-label">NLP Accuracy</div>
-          </div>
+        <div class="stat-card">
+          <div class="stat-icon">📈</div>
+          <div class="stat-value" id="stat-phishing-rate">—</div>
+          <div class="stat-label">Phishing Rate</div>
         </div>
-
-        <!-- Live threat feed -->
-        <div class="threat-feed">
-          <div class="threat-feed-title">⚡ Live Threat Feed</div>
-          <div id="threat-feed-list">
-            <div class="feed-loading">Loading recent scans…</div>
-          </div>
+        <div class="stat-card">
+          <div class="stat-icon">🏷️</div>
+          <div class="stat-value" id="stat-top-attack" style="font-size:1.15rem">—</div>
+          <div class="stat-label">Top Attack Type</div>
         </div>
+      </section>
 
-      </div>
-
-      <!-- ── Recent Scans table ─────────────────────────────────── -->
-      <div class="section-card" style="margin-top:1.5rem">
-        <div class="section-card__title">Recent Scans</div>
-        <div style="overflow-x:auto">
-          <table class="scans-table">
-            <thead>
-              <tr>
-                <th>Input</th>
-                <th>Verdict</th>
-                <th>Score</th>
-                <th>When</th>
-              </tr>
-            </thead>
-            <tbody id="recent-scans-body">
-              <tr>
-                <td colspan="4" style="text-align:center;color:var(--text-muted);padding:1.5rem">
-                  No scans yet — submit one above!
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-    </div><!-- /container -->
+    </div>
   </main>
 
   <!-- ── Footer ─────────────────────────────────────────────────── -->
@@ -276,9 +139,9 @@
     <div class="footer-inner">
       <span class="footer-brand">PhishGuard Pro</span>
       <span class="footer-divider">·</span>
-      <span>(GERLONG, Sunday Sayilnen)</span>
+      <span>GERLONG, Sunday Sayilnen</span>
       <span class="footer-divider">·</span>
-      <span>(2021/1/81041CS)</span>
+      <span>2021/1/81041CS</span>
       <span class="footer-divider">·</span>
       <span>Cyber Security Science, FUT Minna</span>
     </div>
