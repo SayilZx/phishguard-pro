@@ -619,5 +619,5 @@ def method_not_allowed(exc):
 
 @api_bp.errorhandler(500)
 def internal_error(exc):
-    log.error("Unhandled 500: %s", describe_exception(exc))
+    # Already logged by PhishGuardFlask.log_exception in backend/app.py
     return _error("Internal server error.", 500)

@@ -252,11 +252,16 @@ def extract_hostname(url: str) -> str:
         host = unquote(host).rstrip(".")
         if not host.isascii():
             host = _to_ascii_host(host)
-        host = _normalise_ipv4(host.lower().rstrip("."))
+        host = host.lower().rstrip(".")
+        if ":" in host:
+            host = str(ipaddress.IPv6Address(host))
+        else:
+            host = _normalise_ipv4(host)
     except ValueError as exc:   # includes idna.IDNAError
         raise ValueError("URL has no valid host.") from exc
 
-    if not host or _INVALID_HOST_CHARS_RE.search(host):
+    # Invisible characters can vanish in conversion and leave an empty label
+    if "" in host.split(".") or _INVALID_HOST_CHARS_RE.search(host):
         raise ValueError("URL has no valid host.")
     return host
 

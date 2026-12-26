@@ -44,7 +44,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from flask import Flask, jsonify, render_template, send_from_directory
+from flask import Flask, jsonify, render_template, request, send_from_directory
 from flask_cors import CORS
 from flask_talisman import Talisman
 from limits import parse as parse_limit
@@ -58,6 +58,17 @@ from backend.extensions import limiter
 from backend.utils.logger import describe_exception, get_logger
 
 log = get_logger(__name__)
+
+
+class PhishGuardFlask(Flask):
+    """Flask, but unhandled exceptions are logged without message or traceback."""
+
+    def log_exception(self, exc_info) -> None:
+        # Exception text and traceback lines can quote submitted messages
+        log.error(
+            "Unhandled exception on %s [%s]: %s",
+            request.path, request.method, describe_exception(exc_info[1]),
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -80,7 +91,7 @@ def create_app() -> Flask:
     settings.validate()
     parse_limit(settings.AUTH_FAILURE_LIMIT)   # fail at start-up, not per request
 
-    app = Flask(
+    app = PhishGuardFlask(
         __name__,
         template_folder=str(PROJECT_ROOT / "frontend" / "templates"),
         static_folder=str(PROJECT_ROOT / "frontend" / "static"),
@@ -369,7 +380,7 @@ def _register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(500)
     def internal_error(exc):
-        log.error("500 Internal Server Error: %s", describe_exception(getattr(exc, "original_exception", None) or exc))
+        # Already logged by PhishGuardFlask.log_exception
         return jsonify({"error": "Internal server error."}), 500
 
     log.info("Global error handlers registered (400, 404, 405, 413, 429, 500, 503).")
