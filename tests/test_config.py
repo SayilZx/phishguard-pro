@@ -268,6 +268,17 @@ def test_r8_secret_key_is_never_printed(make_app, logs, capfd):
         assert key not in shown and key[:8] not in shown and key[-8:] not in shown
 
 
+def test_database_password_is_not_shown_when_settings_are_printed(monkeypatch):
+    from config.settings import Settings
+
+    monkeypatch.setenv("DB_PASSWORD", "Vq8Zt3-database-password")
+    settings = Settings()
+    assert settings.DB_PASSWORD == "Vq8Zt3-database-password"
+    for shown in (repr(settings), str(settings), f"{settings}",
+                  repr(settings.DATABASE_URL), str(settings.DATABASE_URL)):
+        assert "Vq8Zt3" not in shown and "DB_PASSWORD" not in shown
+
+
 # --- HTTPS -------------------------------------------------------------------
 
 def https_app(make_app, monkeypatch, environment):

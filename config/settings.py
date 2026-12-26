@@ -95,7 +95,10 @@ class Settings:
     DB_PORT: int = field(default_factory=lambda: int(os.getenv("DB_PORT", "5432")))
     DB_NAME: str = field(default_factory=lambda: os.getenv("DB_NAME", "phishguard"))
     DB_USER: str = field(default_factory=lambda: os.getenv("DB_USER", "postgres"))
-    DB_PASSWORD: str = field(default_factory=lambda: os.getenv("DB_PASSWORD", ""))
+    DB_PASSWORD: str = field(
+        default_factory=lambda: os.getenv("DB_PASSWORD", ""),
+        repr=False,     # never print the password
+    )
 
     @property
     def DATABASE_URL(self) -> URL:
