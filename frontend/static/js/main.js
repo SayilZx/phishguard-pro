@@ -72,9 +72,14 @@ function initTokenBox(reload) {
       return;
     }
     clearFieldError(input);
-    if (token !== PhishAPI.getToken()) sessionStorage.removeItem('phishguard_last_result');
-    PhishAPI.setToken(token);
     input.value = '';
+    if (token !== PhishAPI.getToken()) {
+      // Nothing shown for the previous token may stay on the page
+      sessionStorage.removeItem('phishguard_last_result');
+      PhishAPI.setToken(token);
+      window.location.reload();
+      return;
+    }
     setTokenStatus('Token saved for this tab.');
     reload();
   });
@@ -174,12 +179,14 @@ async function submitScan(payload, submitBtn) {
   const loadingEl = document.getElementById('loading');
   const resultEl  = document.getElementById('result-panel');
 
+  const token = PhishAPI.getToken();
   submitBtn.disabled = true;
   loadingEl?.classList.remove('hidden');
   resultEl?.classList.add('hidden');
 
   try {
     const result = await PhishAPI.scan(payload);
+    if (PhishAPI.getToken() !== token) return;   // belongs to the previous token
     loadingEl?.classList.add('hidden');
     resultEl?.classList.remove('hidden');
     renderResultCard(result, resultEl);
@@ -190,6 +197,7 @@ async function submitScan(payload, submitBtn) {
     loadHistory();
     loadIndexStats();
   } catch (err) {
+    if (PhishAPI.getToken() !== token) return;
     loadingEl?.classList.add('hidden');
     handleAuthError(err);
     showToast('error', err.message || 'Scan failed. Is the server running?');
@@ -396,6 +404,7 @@ function renderHistoryItem(s) {
         <span class="history-icon">${icon}</span>
         <span class="history-input">${_esc(raw.substring(0, 70))}${raw.length > 70 ? '…' : ''}</span>
         <span class="pill pill--${tier}">${TIER_META[tier].label}</span>
+        ${s.partial ? '<span class="detail-tag">Partial</span>' : ''}
         <span class="history-time">${_esc(time)}</span>
         <span class="history-caret">▼</span>
       </button>
@@ -404,6 +413,7 @@ function renderHistoryItem(s) {
           <div class="history-detail__pad">
             <div class="detail-text">${_esc(raw) || '<span class="text-muted">—</span>'}</div>
             <div class="detail-scores">${scores}</div>
+            ${s.partial ? `<p class="text-sm">${_esc(partialNotice(s))}</p>` : ''}
             <div class="detail-meta">
               <span class="detail-tag">Type: ${_esc(s.scan_type || 'unknown')}</span>
               <span class="detail-tag">Similarity match: ${(s.similarity_score || 0) >= 0.8 ? 'yes' : 'no'}</span>
@@ -469,7 +479,7 @@ async function loadDashHistory() {
       return `<tr>
         <td class="text-xs text-muted">#${_esc(s.id || i + 1)}</td>
         <td>${input}</td>
-        <td><span class="pill pill--${tier}">${TIER_META[tier].label}</span></td>
+        <td><span class="pill pill--${tier}">${TIER_META[tier].label}</span>${s.partial ? ` <span class="detail-tag" title="${_esc(partialNotice(s))}">Partial</span>` : ''}</td>
         <td style="font-weight:700;color:var(--text)">${score}%</td>
         <td>${cues || '<span class="text-xs text-muted">—</span>'}</td>
       </tr>`;
@@ -720,7 +730,7 @@ document.addEventListener('DOMContentLoaded', () => {
     loadHistory();
     loadIndexStats();
   } else if (page === 'dashboard') {
-    initTokenBox(() => window.location.reload());   // redraws the charts too
+    initTokenBox(initDashboard);
     initDashboard();
   } else if (page === 'result') {
     initTokenBox(() => {});
