@@ -8,44 +8,47 @@ Registered on the app under the ``/api/v1`` prefix in ``backend/app.py``.
 Endpoints
 ---------
   POST  /api/v1/scan      Full phishing scan (URL and/or message text)
-  POST  /api/v1/report    Community confirmation of a phishing scan result
-  GET   /api/v1/history   Last N scan records
+  POST  /api/v1/report    The caller's answer on one of their own scans
+  GET   /api/v1/history   The caller's last N scan records
   GET   /api/v1/stats     Aggregate detection statistics
-  GET   /api/v1/health    Liveness / readiness probe
+  GET   /api/v1/health    Liveness / readiness probe (public)
+
+Every endpoint except /health needs a bearer token.  backend/api/auth.py checks
+it, and the rate limits below are applied, before a handler reads the body.
 
 Scan pipeline (POST /api/v1/scan)
 ----------------------------------
   1. Validate input with ScanRequest (Pydantic).
-  2. Optional: validate API token from Authorization header.
-  3. Check community DB embedding store for known-threat similarity.
-  4. If URL provided → feature_extractor + XGBoost model.
-  5. If message provided → preprocessor + DistilBERT classifier.
+  2. Compare the message with community reports (supporting signal only).
+  3. If URL provided → feature_extractor + trained XGBoost model, WHOIS, DNS.
+  4. If message provided → fine-tuned DistilBERT classifier.
+  5. If neither check was completed by a trained model → 503, nothing saved.
   6. Fuse scores:
        combined = (url_score × 0.5) + (nlp_score × 0.4) + (similarity_score × 0.1)
-     Weights fall back gracefully when a pipeline did not run.
+     Weights are redistributed when a pipeline did not run.
   7. Map combined score → verdict tier:
        < 0.40  → LOW_RISK
        0.40–0.70 → MEDIUM_RISK
        > 0.70  → HIGH_RISK
-  8. Save ScanRecord to PostgreSQL.
-  9. Return ScanResponse.
+  8. Save ScanRecord for the token owner.
+  9. Return ScanResponse, naming the checks that failed.
 
 Error handling
 --------------
-All route handlers are wrapped in try/except blocks.  Validation errors
-return 422; unexpected errors return 500 with a structured JSON body.
-Model/DB errors never propagate raw stack traces to the client.
+Validation errors return 422 without echoing input, database failures return
+503 (handler in backend/app.py) and unexpected errors return 500.  Log entries
+describe exceptions by type and location because messages can quote user input.
 """
 
 from __future__ import annotations
 
-import traceback
+import math
 from datetime import datetime, timezone
 from typing import Any, Optional
 
 from flask import Blueprint, request, jsonify, current_app, g
-from pydantic import ValidationError
-from backend.extensions import limiter
+from pydantic import BaseModel, ValidationError
+from sqlalchemy.exc import SQLAlchemyError
 
 from backend.api.schemas import (
     ScanRequest, ReportRequest,
@@ -54,15 +57,18 @@ from backend.api.schemas import (
 )
 from backend.community_db.db_connector import get_db, ping_db
 from backend.community_db.queries import (
-    save_scan_record,
-    save_phishing_report,
+    claim_scan_report,
     get_all_embeddings,
+    get_owned_scan,
     get_recent_scans,
     get_stats,
-    validate_api_token,
+    save_phishing_report,
+    save_scan_record,
 )
-from backend.utils.logger import get_logger
-from backend.utils.helpers import sanitise_url, is_valid_url, truncate
+from backend.extensions import client_ip, limiter
+from backend.utils.helpers import extract_hostname, loggable_host
+from backend.utils.logger import describe_exception, get_logger
+from config.settings import settings
 
 log = get_logger(__name__)
 
@@ -70,6 +76,34 @@ log = get_logger(__name__)
 # Blueprint
 # ---------------------------------------------------------------------------
 api_bp = Blueprint("api", __name__, url_prefix="/api/v1")
+
+CHECK_URL = "url"
+CHECK_MESSAGE = "message"
+
+
+# ---------------------------------------------------------------------------
+# Rate limits (keyed by token owner, see backend/extensions.py)
+# ---------------------------------------------------------------------------
+
+def _has_own_limit() -> bool:
+    """True when the token owner has an explicit rate_limit_rpm."""
+    return g.api_consumer["rate_limit_rpm"] is not None
+
+
+def _minute_limit() -> str:
+    rpm = g.api_consumer["rate_limit_rpm"]
+    if rpm is None:
+        rpm = settings.RATE_LIMIT_PER_MINUTE
+    return f"{max(rpm, 0)} per minute"
+
+
+def _day_limit() -> str:
+    return f"{settings.RATE_LIMIT_PER_DAY} per day"
+
+
+# One allowance shared by all protected routes
+_minute_allowance = limiter.shared_limit(_minute_limit, scope="api-minute")
+_day_allowance = limiter.shared_limit(_day_limit, scope="api-day")
 
 
 # ---------------------------------------------------------------------------
@@ -84,35 +118,37 @@ def _error(message: str, status: int = 400, details: Any = None) -> tuple:
     return jsonify(body), status
 
 
-def _get_client_ip() -> str:
-    """Extract client IP, respecting X-Forwarded-For from a proxy."""
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.remote_addr or "unknown"
-
-
-def _validate_token_if_present(session) -> Optional[dict]:
+def _parse_body(schema: type[BaseModel]) -> tuple[Optional[BaseModel], Optional[tuple]]:
     """
-    If an Authorization header is present, validate the bearer token.
+    Validate the JSON body.  Returns (model, None) or (None, 422 response).
 
-    Returns:
-        The token validation dict if the header was present and valid.
-        None if no Authorization header was sent (anonymous scan — allowed).
-
-    Raises:
-        Nothing — returns an error tuple via _error() for the route to return.
+    Pydantic's own error objects contain the submitted values, and unknown
+    field names are also user input, so only safe parts are reported.
     """
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header:
-        return None                       # anonymous request — permitted
+    try:
+        body = request.get_json(silent=True)
+    except RecursionError:   # absurdly nested JSON
+        body = None
+    if not isinstance(body, dict):
+        return None, _error("The request body must be a JSON object.", 422)
 
-    if not auth_header.startswith("Bearer "):
-        return None                       # malformed header — ignore token check
-
-    token = auth_header[len("Bearer "):].strip()
-    result = validate_api_token(session, token)
-    return result
+    try:
+        return schema.model_validate(body), None
+    except ValidationError as exc:
+        details = [
+            {
+                "field": (
+                    str(err["loc"][0])
+                    if err["loc"] and err["loc"][0] in schema.model_fields
+                    else None
+                ),
+                "type": err["type"],
+                "message": err["msg"],
+            }
+            for err in exc.errors(include_input=False, include_url=False, include_context=False)
+        ]
+        log.info("%s rejected: %s", schema.__name__, sorted({d["type"] for d in details}))
+        return None, _error("Invalid request body.", 422, details)
 
 
 def _map_verdict(combined_score: float) -> str:
@@ -155,222 +191,187 @@ def _fuse_scores(
     return round(min(max(combined, 0.0), 1.0), 4)
 
 
+def _probability(value: Any) -> float:
+    """Clamp a model output to [0, 1]; reject anything that is not a number."""
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("Model returned a non-finite score.")
+    return round(min(max(number, 0.0), 1.0), 4)
+
+
+def _lookup(name: str, func, host: str) -> Optional[dict]:
+    """Run a WHOIS/DNS lookup.  These add context, so failure is tolerated."""
+    try:
+        return func(host)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("%s lookup failed: %s", name, describe_exception(exc))
+        return None
+
+
+def _check_url(url: str, include_features: bool) -> Optional[dict]:
+    """Score a URL with the trained XGBoost model, or None if that is impossible."""
+    model = current_app.config.get("XGB_MODEL")
+    if model is None:
+        log.warning("URL check unavailable: no trained XGBoost model is loaded.")
+        return None
+
+    try:
+        import pandas as pd
+        import xgboost as xgb
+        from backend.url_extractor.dns_checker import check_dns
+        from backend.url_extractor.feature_extractor import FEATURE_NAMES, extract_features
+        from backend.url_extractor.whois_lookup import lookup_whois
+
+        host = extract_hostname(url)
+        features = extract_features(url)
+        row = pd.DataFrame([{name: features.get(name, 0) for name in FEATURE_NAMES}])
+        url_score = _probability(model.predict(xgb.DMatrix(row))[0])
+    except Exception as exc:  # noqa: BLE001
+        log.error("URL check failed: %s", describe_exception(exc))
+        return None
+
+    return {
+        "url_score": url_score,
+        "features":  features if include_features else None,
+        "whois":     _lookup("WHOIS", lookup_whois, host),
+        "dns":       _lookup("DNS", check_dns, host),
+    }
+
+
+def _check_message(message: str) -> Optional[dict]:
+    """Score text with the fine-tuned classifier, or None if that is impossible."""
+    classifier = current_app.config.get("NLP_CLASSIFIER")
+    if classifier is None:
+        log.warning("Message check unavailable: no classifier is loaded.")
+        return None
+
+    try:
+        from backend.nlp_engine.preprocessor import clean_text, extract_urls_from_text
+
+        if not clean_text(message):
+            log.info("Message check not possible: no text left after cleaning.")
+            return None
+
+        output = classifier.predict_with_cues(message)
+        # Keyword scores are a heuristic, not an analysis by a trained model
+        if output.get("mode") != "neural":
+            log.warning("Message check unavailable: the trained model did not run.")
+            return None
+
+        return {
+            "nlp_score":          _probability(output["probability"]),
+            "nlp_label":          output["label"],
+            "mode":               output["mode"],
+            "cues":               output.get("cues"),
+            "cue_keywords_found": output.get("cue_keywords_found"),
+            "embedded_urls":      extract_urls_from_text(message),
+        }
+    except Exception as exc:  # noqa: BLE001
+        log.error("Message check failed: %s", describe_exception(exc))
+        return None
+
+
+def _check_similarity(message: str) -> Optional[dict]:
+    """Compare a message with community reports, or None without a result."""
+    encoder = current_app.config.get("SENTENCE_ENCODER")
+    if not encoder or not encoder.is_loaded:
+        return None
+
+    with get_db() as session:
+        store = get_all_embeddings(session)
+    if not store:
+        return None
+
+    try:
+        match = encoder.is_known_threat(message, store)
+        score = _probability(match["similarity"])
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Similarity check failed: %s", describe_exception(exc))
+        return None
+
+    # The encoder answers 0.0 when it could not encode the text.  That is not
+    # evidence of safety, so it must not pull the combined score down.
+    if score == 0.0:
+        return None
+
+    return {
+        "similarity_score": score,
+        "is_known_threat":  bool(match["is_threat"]),
+        "best_match_text":  None,   # could be another user's message
+    }
+
+
 # ---------------------------------------------------------------------------
 # POST /api/v1/scan
 # ---------------------------------------------------------------------------
 
 @api_bp.route("/scan", methods=["POST"])
-@limiter.limit("10 per minute; 100 per day")
+@_minute_allowance
+@_day_allowance
+@limiter.limit("10 per minute", exempt_when=_has_own_limit)
+@limiter.limit("100 per day")
 def scan():
     """
     Main phishing scan endpoint.
 
-    Accepts JSON body matching ScanRequest schema.
-    Runs whichever analysis pipelines are appropriate for the supplied inputs,
-    fuses the scores, saves a ScanRecord, and returns a ScanResponse.
+    Accepts JSON body matching ScanRequest schema.  Runs the checks the input
+    asks for, fuses the scores, saves a ScanRecord for the token owner and
+    returns a ScanResponse.
     """
-    # ── 1. Parse and validate request body ──────────────────────────────────
-    try:
-        body = request.get_json(force=False, silent=True) or {}
-        scan_req = ScanRequest.model_validate(body)
-    except ValidationError as exc:
-        log.warning("ScanRequest validation failed: %s", exc)
-        return _error("Invalid request body.", 422, exc.errors())
-    except Exception as exc:
-        log.error("Unexpected error parsing request: %s", exc)
-        return _error("Could not parse request body.", 400)
-
-    client_ip = _get_client_ip()
-    log.info(
-        "Scan request — url=%s message=%s ip=%s",
-        truncate(scan_req.url or "", 60),
-        truncate(scan_req.message or "", 40),
-        client_ip,
-    )
-
-    # Retrieve singletons attached to the app context by create_app()
-    xgb_model    = current_app.config.get("XGB_MODEL")
-    classifier   = current_app.config.get("NLP_CLASSIFIER")
-    encoder      = current_app.config.get("SENTENCE_ENCODER")
-
-    url_result_data:        Optional[dict] = None
-    nlp_result_data:        Optional[dict] = None
-    similarity_result_data: Optional[dict] = None
-
-    url_score:        Optional[float] = None
-    nlp_score:        Optional[float] = None
-    similarity_score: Optional[float] = None
-
-    cues_detected:    list[str] = []
-    embedded_urls:    list[str] = []
+    scan_req, error = _parse_body(ScanRequest)
+    if error:
+        return error
 
     try:
-        with get_db() as session:
+        log.info(
+            "Scan request — host=%s message_chars=%d ip=%s",
+            loggable_host(scan_req.url), len(scan_req.message or ""), client_ip(),
+        )
 
-            # ── 2. Optional API token validation ────────────────────────────
-            token_result = _validate_token_if_present(session)
-            if token_result is not None and not token_result["valid"]:
-                return _error(token_result["reason"], 401)
+        requested = [
+            name for name, value in (
+                (CHECK_URL, scan_req.url), (CHECK_MESSAGE, scan_req.message),
+            ) if value
+        ]
+        url_data = _check_url(scan_req.url, scan_req.include_features) if scan_req.url else None
+        nlp_data = _check_message(scan_req.message) if scan_req.message else None
 
-            # ── 3. Community DB similarity check ────────────────────────────
-            if encoder and encoder.is_loaded and scan_req.message:
-                try:
-                    embedding_store = get_all_embeddings(session)
-                    if embedding_store:
-                        threat_result = encoder.is_known_threat(
-                            scan_req.message,
-                            embedding_store,
-                        )
-                        similarity_score = threat_result["similarity"]
-                        similarity_result_data = {
-                            "similarity_score": similarity_score,
-                            "is_known_threat":  threat_result["is_threat"],
-                            "best_match_text":  threat_result.get("best_match_text"),
-                        }
-                        log.debug(
-                            "Similarity check: score=%.4f is_threat=%s",
-                            similarity_score, threat_result["is_threat"],
-                        )
-                except Exception as exc:
-                    log.warning("Similarity check failed: %s — skipping", exc)
+        completed = [
+            name for name, data in ((CHECK_URL, url_data), (CHECK_MESSAGE, nlp_data)) if data
+        ]
+        failed = [name for name in requested if name not in completed]
 
-            # ── 4. URL pipeline ──────────────────────────────────────────────
-            if scan_req.url:
-                try:
-                    from backend.url_extractor.feature_extractor import extract_features
-                    from backend.url_extractor.whois_lookup import lookup_whois
-                    from backend.url_extractor.dns_checker import check_dns
-                    import numpy as np
-
-                    clean_url = sanitise_url(scan_req.url)
-                    features  = extract_features(clean_url)
-
-                    # Parse domain for WHOIS / DNS
-                    from urllib.parse import urlparse
-                    parsed_url = urlparse(clean_url)
-                    domain     = parsed_url.netloc.split(":")[0]
-
-                    whois_data = lookup_whois(domain)
-                    dns_data   = check_dns(domain)
-
-                    # XGBoost inference
-                    if xgb_model is not None:
-                        from backend.url_extractor.feature_extractor import FEATURE_NAMES
-                        import pandas as pd
-                        feature_row = pd.DataFrame([
-                            {k: features.get(k, 0) for k in FEATURE_NAMES}
-                        ])
-                        import xgboost as xgb
-                        dmatrix  = xgb.DMatrix(feature_row)
-                        raw_prob = float(xgb_model.predict(dmatrix)[0])
-                        url_score = round(min(max(raw_prob, 0.0), 1.0), 4)
-                    else:
-                        # Fallback: score based on suspicious feature count
-                        suspicious_hits = sum([
-                            features.get("has_ip_address", 0),
-                            features.get("has_suspicious_keywords", 0),
-                            features.get("has_url_shortener", 0),
-                            features.get("has_at_symbol", 0),
-                            int(features.get("num_subdomains", 0) >= 3),
-                            int(features.get("url_entropy", 0) > 4.5),
-                            int(whois_data.get("is_recently_registered", 0) == 1),
-                            int(dns_data.get("has_mx_record", 1) == 0),
-                        ])
-                        url_score = round(min(suspicious_hits / 8.0, 1.0), 4)
-                        log.warning(
-                            "XGBoost model not loaded — using heuristic fallback "
-                            "(url_score=%.4f)", url_score,
-                        )
-
-                    url_result_data = {
-                        "url_score": url_score,
-                        "features":  features if scan_req.include_features else None,
-                        "whois":     whois_data,
-                        "dns":       dns_data,
-                    }
-
-                except Exception as exc:
-                    log.error(
-                        "URL pipeline failed for %r: %s",
-                        scan_req.url, exc, exc_info=True,
-                    )
-                    url_score = None   # exclude from fusion rather than crash
-
-            # ── 5. NLP pipeline ──────────────────────────────────────────────
-            if scan_req.message:
-                try:
-                    from backend.nlp_engine.preprocessor import (
-                        clean_text, extract_urls_from_text,
-                    )
-
-                    # Extract any URLs embedded in the message body
-                    embedded_urls = extract_urls_from_text(scan_req.message)
-
-                    if classifier is not None:
-                        nlp_output = classifier.predict_with_cues(scan_req.message)
-                    else:
-                        # Module-level singleton fallback
-                        from backend.nlp_engine.distilbert_classifier import classifier as clf
-                        nlp_output = clf.predict_with_cues(scan_req.message)
-
-                    nlp_score = nlp_output["probability"]
-                    active_cues: list[str] = [
-                        cue for cue, active in nlp_output.get("cues", {}).items()
-                        if active
-                    ]
-                    cues_detected = active_cues
-
-                    nlp_result_data = {
-                        "nlp_score":          nlp_score,
-                        "nlp_label":          nlp_output["label"],
-                        "mode":               nlp_output["mode"],
-                        "cues":               nlp_output.get("cues"),
-                        "cue_keywords_found": nlp_output.get("cue_keywords_found"),
-                        "embedded_urls":      embedded_urls,
-                    }
-
-                except Exception as exc:
-                    log.error(
-                        "NLP pipeline failed: %s", exc, exc_info=True,
-                    )
-                    nlp_score = None
-
-            # ── 6. Score fusion ──────────────────────────────────────────────
-            combined_score = _fuse_scores(url_score, nlp_score, similarity_score)
-            verdict        = _map_verdict(combined_score)
-
-            # Determine scan_type label
-            ran_url = url_score is not None
-            ran_nlp = nlp_score is not None
-            if ran_url and ran_nlp:
-                scan_type = "combined"
-            elif ran_url:
-                scan_type = "url"
-            else:
-                scan_type = "text"
-
-            log.info(
-                "Scan complete — verdict=%s combined=%.4f url=%.4f nlp=%.4f sim=%.4f",
-                verdict, combined_score,
-                url_score        or 0.0,
-                nlp_score        or 0.0,
-                similarity_score or 0.0,
+        # ── Fail safely: no analysis means no verdict ────────────────────────
+        if not completed:
+            log.error("Scan refused: none of the requested checks could be completed.")
+            return _error(
+                "The scan could not be completed: no trained model was able to "
+                "analyse this input. This is not a sign that it is safe.",
+                503,
+                {"checks_requested": requested, "checks_failed": failed},
             )
 
-            # ── 7. Compute message embedding for storage ──────────────────────
-            message_embedding: Optional[list[float]] = None
-            if scan_req.message and encoder and encoder.is_loaded:
-                try:
-                    vec = encoder.encode(scan_req.message)
-                    message_embedding = vec.tolist()
-                except Exception as exc:
-                    log.warning("Could not encode message for storage: %s", exc)
+        similarity_data = _check_similarity(scan_req.message) if scan_req.message else None
 
-            # ── 8. Save ScanRecord ────────────────────────────────────────────
+        url_score        = url_data["url_score"] if url_data else None
+        nlp_score        = nlp_data["nlp_score"] if nlp_data else None
+        similarity_score = similarity_data["similarity_score"] if similarity_data else None
+
+        combined_score = _fuse_scores(url_score, nlp_score, similarity_score)
+        verdict        = _map_verdict(combined_score)
+        cues_detected  = [
+            cue for cue, active in ((nlp_data or {}).get("cues") or {}).items() if active
+        ]
+        if len(completed) == 2:
+            scan_type = "combined"
+        else:
+            scan_type = "url" if url_data else "text"
+
+        with get_db() as session:
             record = save_scan_record(
                 session,
-                url_scanned      = scan_req.url,
-                message_scanned  = scan_req.message,
+                url_scanned      = scan_req.url or None,
+                message_scanned  = scan_req.message or None,
                 url_score        = url_score,
                 nlp_score        = nlp_score,
                 similarity_score = similarity_score,
@@ -378,29 +379,31 @@ def scan():
                 verdict          = "phishing" if combined_score >= 0.7 else "legitimate",
                 cues_detected    = cues_detected,
                 scan_type        = scan_type,
-                ip_address       = client_ip,
+                ip_address       = client_ip()[:45],
+                consumer_id      = g.api_consumer["consumer_id"],
             )
-
-            # ── 9. Build and return ScanResponse ─────────────────────────────
             response_data = ScanResponse(
-                scan_id        = record.id,
-                verdict        = verdict,
-                combined_score = combined_score,
-                url_result     = URLResult(**url_result_data)
-                                 if url_result_data else None,
-                nlp_result     = NLPResult(**nlp_result_data)
-                                 if nlp_result_data else None,
-                similarity_result = SimilarityResult(**similarity_result_data)
-                                    if similarity_result_data else None,
-                cues_detected  = cues_detected,
-                scan_type      = scan_type,
-                timestamp      = datetime.now(tz=timezone.utc).isoformat(),
+                scan_id           = record.id,
+                verdict           = verdict,
+                combined_score    = combined_score,
+                url_result        = URLResult(**url_data) if url_data else None,
+                nlp_result        = NLPResult(**nlp_data) if nlp_data else None,
+                similarity_result = SimilarityResult(**similarity_data)
+                                    if similarity_data else None,
+                cues_detected     = cues_detected,
+                scan_type         = scan_type,
+                timestamp         = datetime.now(tz=timezone.utc).isoformat(),
+                checks_requested  = requested,
+                checks_completed  = completed,
+                checks_failed     = failed,
+                partial           = bool(failed),
             )
+        return jsonify(response_data.model_dump(mode="json")), 200
 
-            return jsonify(response_data.model_dump(mode="json")), 200
-
+    except SQLAlchemyError:
+        raise   # answered with 503 by the application error handler
     except Exception as exc:
-        log.error("Unhandled exception in /scan: %s", exc, exc_info=True)
+        log.error("Unhandled exception in /scan: %s", describe_exception(exc))
         return _error("Internal server error during scan.", 500)
 
 
@@ -409,60 +412,49 @@ def scan():
 # ---------------------------------------------------------------------------
 
 @api_bp.route("/report", methods=["POST"])
+@_minute_allowance
+@_day_allowance
 @limiter.limit("20 per hour")
 def report():
     """
-    Community confirmation endpoint.
+    Record the caller's answer on one of their own scans, once per scan.
 
-    Accepts a ``scan_id`` and ``confirmed`` boolean.  When ``confirmed=True``,
-    retrieves the ScanRecord and saves its data to ``PhishingReport``
-    (or increments the report count if the URL was already reported).
+    ``confirmed=True`` adds the threat to ``PhishingReport`` (or increments the
+    count if the URL was already reported).  ``confirmed=False`` records a false
+    positive.  Unknown scans and other users' scans both answer 404.
     """
-    try:
-        body = request.get_json(force=False, silent=True) or {}
-        report_req = ReportRequest.model_validate(body)
-    except ValidationError as exc:
-        return _error("Invalid request body.", 422, exc.errors())
+    report_req, error = _parse_body(ReportRequest)
+    if error:
+        return error
 
-    if not report_req.confirmed:
-        # User indicated false positive — no action required
-        return jsonify(
-            ReportResponse(
-                success=True,
-                message="Thank you for your feedback. No action taken.",
-                report_id=None,
-            ).model_dump()
-        ), 200
-
+    consumer_id = g.api_consumer["consumer_id"]
     try:
         with get_db() as session:
-            from backend.community_db.models import ScanRecord
-            scan_row = (
-                session.query(ScanRecord)
-                .filter(ScanRecord.id == report_req.scan_id)
-                .first()
+            scan_row = get_owned_scan(session, report_req.scan_id, consumer_id)
+            if scan_row is None:
+                return _error("Scan not found.", 404)
+            if scan_row.reported_at is not None:
+                return _error("This scan has already been reported.", 409)
+
+            # Encode before claiming so the row is locked only briefly
+            embedding = (
+                _encode_for_report(scan_row.message_scanned) if report_req.confirmed else None
             )
 
-            if scan_row is None:
-                return _error(
-                    f"ScanRecord {report_req.scan_id} not found.", 404
-                )
+            if not claim_scan_report(session, report_req.scan_id, consumer_id):
+                return _error("This scan has already been reported.", 409)
 
-            # Re-encode message for the embedding store
-            message_embedding: Optional[list[float]] = None
-            encoder = current_app.config.get("SENTENCE_ENCODER")
-            if encoder and encoder.is_loaded and scan_row.message_scanned:
-                try:
-                    vec = encoder.encode(scan_row.message_scanned)
-                    message_embedding = vec.tolist()
-                except Exception as exc:
-                    log.warning("Could not re-encode message for report: %s", exc)
+            if not report_req.confirmed:
+                return jsonify(ReportResponse(
+                    success=True,
+                    message="Thank you for your feedback. No action taken.",
+                ).model_dump()), 200
 
             phishing_report = save_phishing_report(
                 session,
                 url               = scan_row.url_scanned,
-                message_text      = scan_row.message_scanned,
-                message_embedding = message_embedding,
+                message_text      = None,   # the text stays private to its owner
+                message_embedding = embedding,
                 attack_types      = scan_row.cues_detected or [],
                 url_score         = scan_row.url_score,
                 nlp_score         = scan_row.nlp_score,
@@ -470,23 +462,34 @@ def report():
                 confidence        = scan_row.combined_score or 0.0,
                 source            = "community",
             )
-
             log.info(
                 "Community report confirmed — scan_id=%d report_id=%d",
                 report_req.scan_id, phishing_report.id,
             )
+            return jsonify(ReportResponse(
+                success=True,
+                message="Report saved. Thank you for helping protect the community.",
+                report_id=phishing_report.id,
+            ).model_dump()), 201
 
-            return jsonify(
-                ReportResponse(
-                    success=True,
-                    message="Report saved. Thank you for helping protect the community.",
-                    report_id=phishing_report.id,
-                ).model_dump()
-            ), 201
-
+    except SQLAlchemyError:
+        raise
     except Exception as exc:
-        log.error("Unhandled exception in /report: %s", exc, exc_info=True)
+        log.error("Unhandled exception in /report: %s", describe_exception(exc))
         return _error("Internal server error while saving report.", 500)
+
+
+def _encode_for_report(message: Optional[str]) -> Optional[list[float]]:
+    """Embedding for the community store, or None if it cannot be computed."""
+    encoder = current_app.config.get("SENTENCE_ENCODER")
+    if not message or not encoder or not encoder.is_loaded:
+        return None
+    try:
+        vector = encoder.encode(message)
+        return vector.tolist() if vector.any() else None   # all zeros = failure
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Could not encode message for report: %s", describe_exception(exc))
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -494,33 +497,33 @@ def report():
 # ---------------------------------------------------------------------------
 
 @api_bp.route("/history", methods=["GET"])
+@_minute_allowance
+@_day_allowance
 def history():
     """
-    Return the most recent scan records.
+    Return the caller's most recent scan records.
 
     Query parameters
     ----------------
     limit   int  Max records to return (default 10, max 100).
     verdict str  Filter by "phishing" or "legitimate" (optional).
     """
-    try:
-        limit = int(request.args.get("limit", 10))
-        verdict_filter = request.args.get("verdict", None)
-    except (ValueError, TypeError):
-        limit = 10
-        verdict_filter = None
-
-    limit = max(1, min(limit, 100))
+    limit = max(1, min(request.args.get("limit", 10, type=int), 100))
+    verdict_filter = request.args.get("verdict")
 
     try:
         with get_db() as session:
-            scans = get_recent_scans(session, limit=limit, verdict_filter=verdict_filter)
-
+            scans = get_recent_scans(
+                session, limit=limit, verdict_filter=verdict_filter,
+                consumer_id=g.api_consumer["consumer_id"],
+            )
         response = HistoryResponse(count=len(scans), scans=scans)
         return jsonify(response.model_dump(mode="json")), 200
 
+    except SQLAlchemyError:
+        raise
     except Exception as exc:
-        log.error("Unhandled exception in /history: %s", exc, exc_info=True)
+        log.error("Unhandled exception in /history: %s", describe_exception(exc))
         return _error("Could not retrieve scan history.", 500)
 
 
@@ -529,6 +532,8 @@ def history():
 # ---------------------------------------------------------------------------
 
 @api_bp.route("/stats", methods=["GET"])
+@_minute_allowance
+@_day_allowance
 def stats():
     """Return aggregate detection statistics for the dashboard."""
     try:
@@ -538,8 +543,10 @@ def stats():
         response = StatsResponse(**raw_stats)
         return jsonify(response.model_dump(mode="json")), 200
 
+    except SQLAlchemyError:
+        raise
     except Exception as exc:
-        log.error("Unhandled exception in /stats: %s", exc, exc_info=True)
+        log.error("Unhandled exception in /stats: %s", describe_exception(exc))
         return _error("Could not retrieve statistics.", 500)
 
 
@@ -597,5 +604,5 @@ def method_not_allowed(exc):
 
 @api_bp.errorhandler(500)
 def internal_error(exc):
-    log.error("Unhandled 500: %s", exc, exc_info=True)
+    log.error("Unhandled 500: %s", describe_exception(exc))
     return _error("Internal server error.", 500)

@@ -9,8 +9,9 @@ configurations (production vs. test).
 
 Start-up sequence inside create_app()
 --------------------------------------
+  0. Refuse unsafe production settings (settings.validate())
   1. Create Flask instance, configure from settings.py
-  2. Enable CORS (flask-cors)
+  2. Enable CORS (flask-cors), then authentication, then rate limiting
   3. Initialise database — create tables if they don't exist
   4. Load XGBoost model from models/ folder (graceful fallback if missing)
   5. Initialise DistilBERT classifier singleton
@@ -29,7 +30,9 @@ Running the server
   FLASK_APP=backend/app.py flask run --port 5000
 """
 
+import math
 import sys
+import time
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -43,10 +46,15 @@ if str(PROJECT_ROOT) not in sys.path:
 from flask import Flask, jsonify, render_template, send_from_directory
 from flask_cors import CORS
 from flask_talisman import Talisman
+from limits import parse as parse_limit
+from limits.errors import StorageError
+from sqlalchemy.exc import SQLAlchemyError
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config.settings import settings
-from backend.utils.logger import get_logger
+from backend.api.auth import authenticate_request, service_unavailable
 from backend.extensions import limiter
+from backend.utils.logger import describe_exception, get_logger
 
 log = get_logger(__name__)
 
@@ -63,9 +71,14 @@ def create_app() -> Flask:
         A fully configured Flask app ready to serve requests.
 
     Raises:
-        Nothing — every initialisation step is wrapped in try/except so the
-        app always starts, even if the database or models are unavailable.
+        ConfigurationError: If the settings are unsafe for production.
+
+    An unavailable database or model does not stop the app from starting;
+    affected requests answer 503 until it is available.
     """
+    settings.validate()
+    parse_limit(settings.AUTH_FAILURE_LIMIT)   # fail at start-up, not per request
+
     app = Flask(
         __name__,
         template_folder=str(PROJECT_ROOT / "frontend" / "templates"),
@@ -81,6 +94,7 @@ def create_app() -> Flask:
     app.config["MAX_CONTENT_LENGTH"] = 1 * 1024 * 1024   # 1 MB max request body
 
     # Slots for ML model references (populated below, read in route handlers)
+    app.config["DB_READY"]         = False
     app.config["XGB_MODEL"]        = None
     app.config["NLP_CLASSIFIER"]   = None
     app.config["SENTENCE_ENCODER"] = None
@@ -94,9 +108,24 @@ def create_app() -> Flask:
     )
     log.info("CORS enabled for /api/* (all origins).")
 
-    # ── Rate limiting ────────────────────────────────────────────────────────
+    # ── Reverse proxy ────────────────────────────────────────────────────────
+    # Forwarded headers are client-controlled unless a known proxy sets them.
+    if settings.TRUSTED_PROXY_COUNT > 0:
+        app.wsgi_app = ProxyFix(
+            app.wsgi_app,
+            x_for=settings.TRUSTED_PROXY_COUNT,
+            x_proto=settings.TRUSTED_PROXY_COUNT,
+            x_host=0, x_port=0, x_prefix=0,
+        )
+
+    # ── Authentication, then rate limiting ───────────────────────────────────
+    # Hooks run in registration order: limits are counted per token owner, so
+    # the owner must be known first.
+    app.before_request(authenticate_request)
+    app.config["RATELIMIT_STORAGE_URI"] = settings.RATE_LIMIT_STORAGE_URI or "memory://"
+    app.config["RATELIMIT_STORAGE_OPTIONS"] = {"wrap_exceptions": True}
     limiter.init_app(app)
-    log.info("Rate limiter enabled (200/day, 60/min global defaults).")
+    log.info("Authentication and rate limiting enabled.")
 
     # ── Security headers (Talisman) ──────────────────────────────────────────
     # Disabled in debug mode so the browser dev-tools / hot-reload work freely.
@@ -157,15 +186,18 @@ def _init_database(app: Flask) -> None:
     """Create all ORM-mapped tables on first run."""
     with app.app_context():
         try:
-            from backend.community_db.db_connector import init_db
+            from backend.community_db.db_connector import SchemaOutdatedError, init_db
             init_db()
+            app.config["DB_READY"] = True
             log.info("Database initialised successfully.")
+        except SchemaOutdatedError as exc:
+            log.error("%s Protected endpoints answer 503 until then.", exc)
         except Exception as exc:
             log.error(
                 "Database initialisation failed: %s\n"
-                "Continuing without DB — all database operations will fail.\n"
+                "Protected endpoints answer 503 until the database is reachable.\n"
                 "Check DB_HOST / DB_PASSWORD in your .env file.",
-                exc,
+                describe_exception(exc),
             )
 
 
@@ -180,7 +212,7 @@ def _load_xgboost(app: Flask) -> None:
       - The xgboost package is not installed.
       - The file is corrupt or incompatible.
 
-    When None, the URL scan pipeline uses a heuristic fallback score.
+    When None, the API reports the URL check as not completed.
     Train the model by running:  python scripts/train_xgboost.py
     """
     model_path: Path = settings.XGBOOST_MODEL_PATH
@@ -188,7 +220,7 @@ def _load_xgboost(app: Flask) -> None:
     if not model_path.exists():
         log.warning(
             "XGBoost model not found at %s. "
-            "URL scans will use a heuristic fallback. "
+            "URL checks will be reported as unavailable. "
             "Run scripts/train_xgboost.py to create the model.",
             model_path,
         )
@@ -212,7 +244,8 @@ def _load_distilbert(app: Flask) -> None:
 
     The singleton is imported from distilbert_classifier.py.  If that module
     already instantiated the singleton at import time, this just retrieves it.
-    If instantiation failed, ``classifier`` will be in keyword_baseline mode.
+    Without a fine-tuned model ``classifier`` is in keyword_baseline mode,
+    which the API does not accept as a completed message check.
     """
     try:
         from backend.nlp_engine.distilbert_classifier import classifier
@@ -293,14 +326,35 @@ def _register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(429)
     def rate_limited(exc):
-        return jsonify({"error": "Rate limit exceeded. Please slow down.", "retry_after": str(exc.description)}), 429
+        response = jsonify({
+            "error": "Rate limit exceeded. Please slow down.",
+            "limit": str(exc.description),
+        })
+        response.status_code = 429
+        try:
+            wait = max(1, math.ceil(limiter.current_limit.reset_at - time.time()))
+            response.headers["Retry-After"] = str(wait)
+        except Exception as error:  # noqa: BLE001 — the header is only a hint
+            log.debug("Retry-After unavailable: %s", describe_exception(error))
+        return response
+
+    @app.errorhandler(SQLAlchemyError)
+    def database_unavailable(exc):
+        log.error("Database failure: %s", describe_exception(exc))
+        return service_unavailable()
+
+    @app.errorhandler(StorageError)
+    def limiter_unavailable(exc):
+        # Without counters limits cannot be enforced, so do not serve the request
+        log.error("Rate-limit storage failure: %s", type(exc.storage_error).__name__)
+        return service_unavailable()
 
     @app.errorhandler(500)
     def internal_error(exc):
-        log.error("500 Internal Server Error: %s", exc, exc_info=True)
+        log.error("500 Internal Server Error: %s", describe_exception(getattr(exc, "original_exception", None) or exc))
         return jsonify({"error": "Internal server error."}), 500
 
-    log.info("Global error handlers registered (400, 404, 405, 429, 500).")
+    log.info("Global error handlers registered (400, 404, 405, 413, 429, 500, 503).")
 
 
 # ---------------------------------------------------------------------------

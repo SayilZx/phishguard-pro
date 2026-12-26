@@ -59,7 +59,9 @@ engine = create_engine(
     pool_pre_ping=True,   # issue a cheap SELECT 1 before using a connection
                           # (catches dropped connections without an app-level error)
     # ── Query behaviour ──────────────────────────────────────────────────────
-    echo=settings.FLASK_DEBUG,   # log all SQL to stdout only in debug/dev mode
+    echo=settings.FLASK_DEBUG,   # log all SQL to stdout only when debugging
+    hide_parameters=True,         # never put submitted values in logs or errors
+    connect_args={"connect_timeout": 3},
     future=True,                  # use the SQLAlchemy 2.x API style
 )
 
@@ -111,11 +113,11 @@ def get_session() -> Generator[Session, None, None]:
         session.commit()
     except SQLAlchemyError as exc:
         session.rollback()
-        log.error("Database error — transaction rolled back: %s", exc, exc_info=True)
+        log.error("Database error — transaction rolled back: %s", type(exc).__name__)
         raise
     except Exception as exc:
         session.rollback()
-        log.error("Unexpected error — transaction rolled back: %s", exc, exc_info=True)
+        log.error("Unexpected error — transaction rolled back: %s", type(exc).__name__)
         raise
     finally:
         session.close()
@@ -135,7 +137,8 @@ def create_all_tables() -> None:
     # Import models so their Table definitions are attached to Base.metadata
     import backend.community_db.models  # noqa: F401  (side-effect import)
 
-    log.info("Creating database tables on: %s", settings.DATABASE_URL)
+    log.info("Creating database tables on: %s:%s/%s",
+             settings.DB_HOST, settings.DB_PORT, settings.DB_NAME)
     Base.metadata.create_all(bind=engine)
     log.info("All tables created (or already exist).")
 
@@ -151,5 +154,5 @@ def ping_database() -> bool:
             conn.execute(text("SELECT 1"))
         return True
     except SQLAlchemyError as exc:
-        log.error("Database ping failed: %s", exc)
+        log.error("Database ping failed: %s", type(exc).__name__)
         return False

@@ -38,7 +38,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional, Any
 
-from pydantic import BaseModel, Field, model_validator, ConfigDict
+from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
+
+from backend.utils.helpers import extract_hostname, sanitise_url
 
 
 # ============================================================================
@@ -94,6 +96,31 @@ class ScanRequest(BaseModel):
         description="Include raw URL feature vector in response.",
     )
 
+    @field_validator("url", "message")
+    @classmethod
+    def storable_text(cls, value: Optional[str]) -> Optional[str]:
+        """Reject characters PostgreSQL cannot store (NUL, lone surrogates)."""
+        if value is not None:
+            if "\x00" in value:
+                raise ValueError("Text must not contain NUL characters.")
+            if any("\ud800" <= ch <= "\udfff" for ch in value):
+                raise ValueError("Text must be valid Unicode.")
+        return value
+
+    @field_validator("url")
+    @classmethod
+    def usable_url(cls, value: Optional[str]) -> Optional[str]:
+        """Reject URLs that name no host or are too long to index."""
+        if value:
+            if len(value.encode("utf-8")) > 2048:
+                raise ValueError("URL is too long.")
+            try:
+                extract_hostname(value)
+                sanitise_url(value)
+            except ValueError:
+                raise ValueError("URL has no valid host.") from None
+        return value
+
     @model_validator(mode="after")
     def at_least_one_input(self) -> "ScanRequest":
         """Reject requests that supply neither a URL nor a message."""
@@ -117,11 +144,11 @@ class ReportRequest(BaseModel):
     ------
     scan_id
         The ``scan_id`` returned in a previous ``ScanResponse``.
-        Must reference an existing ``ScanRecord`` row.
+        Must reference one of the caller's own scans, not yet reported.
 
     confirmed
         True  → the scan result was correct (a genuine phishing attempt).
-        False → the scan was a false positive; no action is taken.
+        False → the scan was a false positive; nothing is shared.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -214,7 +241,7 @@ class SimilarityResult(BaseModel):
     )
     best_match_text: Optional[str] = Field(
         default=None,
-        description="Text of the closest matched known phishing template.",
+        description="Always null: matched text may belong to another user.",
     )
 
 
@@ -232,7 +259,8 @@ class ScanResponse(BaseModel):
       HIGH_RISK   combined_score > 0.70
 
     Sub-result blocks (``url_result``, ``nlp_result``, ``similarity_result``)
-    are ``None`` when the corresponding pipeline did not run.
+    are ``None`` when the corresponding pipeline did not run or failed; see
+    ``checks_failed`` and ``partial``.
     """
 
     model_config = ConfigDict(extra="ignore")
@@ -270,6 +298,22 @@ class ScanResponse(BaseModel):
     timestamp: str = Field(
         ...,
         description="ISO-8601 UTC timestamp of the scan.",
+    )
+    checks_requested: list[str] = Field(
+        ...,
+        description='Checks the input asked for: "url" and/or "message".',
+    )
+    checks_completed: list[str] = Field(
+        ...,
+        description="Checks a trained model completed.",
+    )
+    checks_failed: list[str] = Field(
+        default_factory=list,
+        description="Requested checks that no trained model could complete.",
+    )
+    partial: bool = Field(
+        default=False,
+        description="True when the verdict rests on only some requested checks.",
     )
 
 

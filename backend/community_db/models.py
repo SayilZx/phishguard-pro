@@ -43,6 +43,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     Float,
+    ForeignKey,
     Integer,
     JSON,
     String,
@@ -185,6 +186,9 @@ class ScanRecord(Base):
     scan_type       "url" | "text" | "combined" — which pipeline ran.
     ip_address      Client IP for rate limiting and audit (nullable).
     scanned_at      UTC timestamp of the scan, set by PostgreSQL.
+    consumer_id     Token owner who submitted the scan.  NULL for scans made
+                    before ownership existed; those are visible to nobody.
+    reported_at     When the owner answered the report prompt (NULL = not yet).
     """
 
     __tablename__ = "scan_records"
@@ -193,6 +197,7 @@ class ScanRecord(Base):
         Index("ix_scan_records_scanned_at", "scanned_at"),
         Index("ix_scan_records_verdict",    "verdict"),
         Index("ix_scan_records_url",        "url_scanned"),
+        Index("ix_scan_records_consumer_scanned", "consumer_id", "scanned_at"),
     )
 
     id               = Column(Integer, primary_key=True, autoincrement=True)
@@ -229,6 +234,13 @@ class ScanRecord(Base):
         nullable=False,
         server_default=func.now(),
     )
+    consumer_id      = Column(
+        Integer,
+        ForeignKey("api_consumers.id", ondelete="SET NULL",
+                   name="fk_scan_records_consumer_id"),
+        nullable=True,
+    )
+    reported_at      = Column(DateTime(timezone=True), nullable=True)
 
     def to_dict(self) -> dict:
         """Serialise to a plain dict for JSON API responses."""
@@ -271,15 +283,13 @@ class APIConsumer(Base):
     Columns
     -------
     id              Auto-incrementing primary key.
-    api_token       Unique bearer token issued to the consumer.
-                    Should be a securely generated hex string (32+ bytes).
-                    Stored as plain text here — hash it (bcrypt/sha256)
-                    before storing in a production deployment.
+    token_hash      SHA-256 hex digest of the bearer token.  The token itself is
+                    shown once when issued and is never stored.
     org_name        Human-readable name of the organisation or user.
     email           Contact email address (optional but recommended).
     is_active       False to revoke access without deleting the record.
     rate_limit_rpm  Per-minute request limit override for this consumer.
-                    NULL means use the global RATE_LIMIT_PER_MINUTE default.
+                    NULL means use the global defaults.
     total_requests  Running count of API requests made by this consumer.
     created_at      UTC timestamp when the token was first issued.
     last_seen_at    UTC timestamp of the most recent valid request.
@@ -288,17 +298,15 @@ class APIConsumer(Base):
     __tablename__ = "api_consumers"
 
     __table_args__ = (
-        UniqueConstraint("api_token", name="uq_api_consumers_token"),
-        Index("ix_api_consumers_api_token", "api_token"),
+        UniqueConstraint("token_hash", name="uq_api_consumers_token_hash"),
         Index("ix_api_consumers_is_active", "is_active"),
     )
 
     id              = Column(Integer, primary_key=True, autoincrement=True)
-    api_token       = Column(
-        String(128),
+    token_hash      = Column(
+        String(64),
         nullable=False,
-        unique=True,
-        comment="Bearer token — hash in production",
+        comment="SHA-256 hex digest of the bearer token",
     )
     org_name        = Column(String(256), nullable=False)
     email           = Column(String(256), nullable=True)
@@ -326,7 +334,7 @@ class APIConsumer(Base):
     )
 
     def to_dict(self) -> dict:
-        """Serialise to a plain dict — api_token is intentionally excluded."""
+        """Serialise to a plain dict — token_hash is intentionally excluded."""
         return {
             "id":             self.id,
             "org_name":       self.org_name,

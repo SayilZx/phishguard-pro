@@ -17,22 +17,27 @@ Public functions
   save_scan_record()         Insert a new ScanRecord row.
   save_phishing_report()     Upsert a PhishingReport (insert or increment count).
   get_all_embeddings()       Return all stored message embeddings for similarity engine.
-  get_recent_scans()         Return last N ScanRecord rows for history display.
+  get_recent_scans()         Return a token owner's last N ScanRecord rows.
+  get_owned_scan()           Return a scan only if the token owner submitted it.
+  claim_scan_report()        Atomically mark a scan as reported, once.
   get_stats()                Aggregate counts and most common attack type.
+  hash_api_token()           SHA-256 digest under which a token is stored.
+  create_api_consumer()      Issue a new random token.
   validate_api_token()       Check token validity and update usage metadata.
 """
 
+import hashlib
 import secrets
 from datetime import datetime, timezone
 from typing import Optional, Any
 
 import numpy as np
-from sqlalchemy import func, desc
+from sqlalchemy import func, desc, update
 from sqlalchemy.orm import Session
 
 from backend.community_db.models import PhishingReport, ScanRecord, APIConsumer
-from backend.utils.logger import get_logger
-from backend.utils.helpers import truncate
+from backend.utils.logger import describe_exception, get_logger
+from backend.utils.helpers import loggable_host
 
 log = get_logger(__name__)
 
@@ -54,6 +59,7 @@ def save_scan_record(
     cues_detected:    list[str]       = None,
     scan_type:        str             = "url",
     ip_address:       Optional[str]   = None,
+    consumer_id:      Optional[int]   = None,
 ) -> ScanRecord:
     """
     Insert a new ScanRecord into the database.
@@ -74,6 +80,7 @@ def save_scan_record(
         cues_detected:    List of cue labels from predict_with_cues().
         scan_type:        "url" | "text" | "combined"
         ip_address:       Client IP for audit trail.
+        consumer_id:      Token owner; without one nobody can read the scan.
 
     Returns:
         The newly created and session-added ScanRecord instance.
@@ -98,6 +105,7 @@ def save_scan_record(
         cues_detected    = cues_detected or [],
         scan_type        = scan_type,
         ip_address       = ip_address,
+        consumer_id      = consumer_id,
     )
 
     session.add(record)
@@ -105,12 +113,12 @@ def save_scan_record(
     session.flush()
 
     log.info(
-        "ScanRecord #%d saved — verdict=%r score=%.3f type=%r url=%s",
+        "ScanRecord #%d saved — verdict=%r score=%.3f type=%r host=%s",
         record.id,
         verdict,
         combined_score,
         scan_type,
-        truncate(url_scanned or "", 60),
+        loggable_host(url_scanned),
     )
     return record
 
@@ -166,6 +174,7 @@ def save_phishing_report(
         existing = (
             session.query(PhishingReport)
             .filter(PhishingReport.url == url)
+            .with_for_update()   # concurrent reports must not lose a count
             .first()
         )
 
@@ -190,8 +199,8 @@ def save_phishing_report(
         session.flush()
 
         log.info(
-            "PhishingReport #%d updated — report_count=%d url=%s",
-            existing.id, existing.report_count, truncate(url or "", 60),
+            "PhishingReport #%d updated — report_count=%d host=%s",
+            existing.id, existing.report_count, loggable_host(url),
         )
         return existing
 
@@ -213,8 +222,8 @@ def save_phishing_report(
     session.flush()
 
     log.info(
-        "PhishingReport #%d inserted — confidence=%.3f source=%r url=%s",
-        report.id, confidence, source, truncate(url or "", 60),
+        "PhishingReport #%d inserted — confidence=%.3f source=%r host=%s",
+        report.id, confidence, source, loggable_host(url),
     )
     return report
 
@@ -240,7 +249,7 @@ def get_all_embeddings(session: Session) -> list[dict[str, Any]]:
         [
           {
             "embedding": np.ndarray,  shape (384,), dtype float32
-            "text":      str,         original message text (may be "")
+            "text":      "",          report text is never loaded: it has no owner
             "meta": {
               "id":           int,
               "url":          str | None,
@@ -276,7 +285,7 @@ def get_all_embeddings(session: Session) -> list[dict[str, Any]]:
 
             store.append({
                 "embedding": embedding,
-                "text":      row.message_text or "",
+                "text":      "",
                 "meta": {
                     "id":           row.id,
                     "url":          row.url,
@@ -307,15 +316,18 @@ def get_recent_scans(
     session: Session,
     limit: int = 20,
     verdict_filter: Optional[str] = None,
+    *,
+    consumer_id: int,
 ) -> list[dict]:
     """
-    Return the most recent ScanRecord rows for the history dashboard.
+    Return one token owner's most recent ScanRecord rows.
 
     Args:
         session:        Active SQLAlchemy session.
         limit:          Maximum number of records to return (default 20, max 100).
         verdict_filter: If "phishing" or "legitimate", filters by verdict.
-                        None returns all records.
+                        None returns both.
+        consumer_id:    Token owner whose scans are returned.
 
     Returns:
         List of ScanRecord.to_dict() dicts, ordered newest first.
@@ -323,7 +335,11 @@ def get_recent_scans(
     """
     limit = min(limit, 100)  # safety cap
 
-    query = session.query(ScanRecord).order_by(desc(ScanRecord.scanned_at))
+    query = (
+        session.query(ScanRecord)
+        .filter(ScanRecord.consumer_id == consumer_id)
+        .order_by(desc(ScanRecord.scanned_at), desc(ScanRecord.id))
+    )
 
     if verdict_filter in ("phishing", "legitimate"):
         query = query.filter(ScanRecord.verdict == verdict_filter)
@@ -335,6 +351,42 @@ def get_recent_scans(
         len(rows), limit, verdict_filter,
     )
     return [row.to_dict() for row in rows]
+
+
+# ---------------------------------------------------------------------------
+# get_owned_scan / claim_scan_report
+# ---------------------------------------------------------------------------
+
+def get_owned_scan(
+    session: Session, scan_id: int, consumer_id: int
+) -> Optional[ScanRecord]:
+    """Return the scan if it belongs to this token owner, otherwise None."""
+    return (
+        session.query(ScanRecord)
+        .filter(ScanRecord.id == scan_id, ScanRecord.consumer_id == consumer_id)
+        .first()
+    )
+
+
+def claim_scan_report(session: Session, scan_id: int, consumer_id: int) -> bool:
+    """
+    Mark a scan as reported, once.
+
+    The check and the write are a single UPDATE, so of several simultaneous
+    requests only one gets True.  The claim is undone if the caller's
+    transaction rolls back.
+    """
+    result = session.execute(
+        update(ScanRecord)
+        .where(
+            ScanRecord.id == scan_id,
+            ScanRecord.consumer_id == consumer_id,
+            ScanRecord.reported_at.is_(None),
+        )
+        .values(reported_at=func.now())
+        .execution_options(synchronize_session=False)
+    )
+    return result.rowcount == 1
 
 
 # ---------------------------------------------------------------------------
@@ -408,7 +460,7 @@ def get_stats(session: Session) -> dict[str, Any]:
         if tally:
             most_common_attack = max(tally, key=tally.__getitem__)
     except Exception as exc:  # noqa: BLE001
-        log.warning("get_stats: attack type tally failed: %s", exc)
+        log.warning("get_stats: attack type tally failed: %s", describe_exception(exc))
 
     stats = {
         "total_scans":            total_scans,
@@ -424,83 +476,102 @@ def get_stats(session: Session) -> dict[str, Any]:
     return stats
 
 
+# API tokens
 # ---------------------------------------------------------------------------
-# validate_api_token
-# ---------------------------------------------------------------------------
+# Tokens carry 256 bits of randomness, so a plain SHA-256 digest cannot be
+# reversed by guessing; a slow password hash would add nothing but latency.
+TOKEN_BYTES: int = 32
 
-def validate_api_token(
+
+def hash_api_token(token: str) -> str:
+    """Return the SHA-256 hex digest under which a token is stored."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def create_api_consumer(
     session: Session,
-    token: str,
-) -> dict[str, Any]:
+    org_name: str,
+    email: Optional[str] = None,
+    rate_limit_rpm: Optional[int] = None,
+) -> tuple[APIConsumer, str]:
+    """
+    Issue a new API token.
+
+    Args:
+        session:        Active SQLAlchemy session.
+        org_name:       Owner of the token.
+        email:          Optional contact address.
+        rate_limit_rpm: Optional requests-per-minute limit (1 or more).
+
+    Returns:
+        (consumer, raw_token).  The raw token is not stored and must never be
+        logged; show it to its owner once.
+    """
+    if not org_name or not org_name.strip():
+        raise ValueError("org_name must not be empty.")
+    if rate_limit_rpm is not None and rate_limit_rpm < 1:
+        raise ValueError("rate_limit_rpm must be 1 or more.")
+
+    raw_token = secrets.token_urlsafe(TOKEN_BYTES)
+    consumer = APIConsumer(
+        token_hash     = hash_api_token(raw_token),
+        org_name       = org_name.strip(),
+        email          = email,
+        is_active      = True,
+        rate_limit_rpm = rate_limit_rpm,
+        total_requests = 0,
+    )
+    session.add(consumer)
+    session.flush()
+    log.info("API consumer #%d created.", consumer.id)
+    return consumer, raw_token
+
+
+def validate_api_token(session: Session, token: str) -> dict[str, Any]:
     """
     Validate an API bearer token and update usage metadata.
 
-    Looks up the token in APIConsumer.  If found and active:
-      - Increments ``total_requests`` by 1.
-      - Updates ``last_seen_at`` to the current UTC time.
-      - Flushes the changes (caller commits via get_db()).
-
-    Args:
-        session: Active SQLAlchemy session.
-        token:   The raw bearer token string from the Authorization header.
+    A match on an active consumer increments ``total_requests`` and sets
+    ``last_seen_at``; the caller commits via get_db().  Unknown and inactive
+    tokens give the same answer so callers cannot tell them apart.
 
     Returns:
         {
           "valid":          bool,
           "org_name":       str | None,
-          "rate_limit_rpm": int | None,   # None = use global default
+          "rate_limit_rpm": int | None,   # None = use global defaults
           "consumer_id":    int | None,
-          "reason":         str,          # human-readable explanation
+          "reason":         str,
         }
-
-    Security note:
-        Token comparison uses ``secrets.compare_digest()`` to prevent
-        timing attacks (constant-time string comparison).
     """
-    if not token or not token.strip():
-        return {
-            "valid": False, "org_name": None,
-            "rate_limit_rpm": None, "consumer_id": None,
-            "reason": "No token provided.",
-        }
-
-    # Fetch all active consumers and compare with constant-time digest.
-    # For a large consumer base, switch to a DB-level unique-index lookup
-    # after hashing the incoming token before querying.
-    consumer: Optional[APIConsumer] = (
-        session.query(APIConsumer)
-        .filter(APIConsumer.is_active == True)  # noqa: E712
-        .filter(APIConsumer.api_token == token)
-        .first()
-    )
+    consumer: Optional[APIConsumer] = None
+    if token and token.strip():
+        consumer = (
+            session.query(APIConsumer)
+            .filter(
+                APIConsumer.token_hash == hash_api_token(token),
+                APIConsumer.is_active.is_(True),
+            )
+            .first()
+        )
 
     if consumer is None:
-        log.warning(
-            "validate_api_token: unknown or inactive token (last 8 chars: …%s)",
-            token[-8:],
-        )
+        log.warning("API token rejected: unknown or inactive.")
         return {
             "valid": False, "org_name": None,
             "rate_limit_rpm": None, "consumer_id": None,
             "reason": "Invalid or inactive API token.",
         }
 
-    # Constant-time comparison as a defence-in-depth measure
-    if not secrets.compare_digest(consumer.api_token, token):
-        return {
-            "valid": False, "org_name": None,
-            "rate_limit_rpm": None, "consumer_id": None,
-            "reason": "Invalid API token.",
-        }
-
-    # ── Valid — update usage metadata ────────────────────────────────────────
-    consumer.total_requests += 1
-    consumer.last_seen_at = datetime.now(tz=timezone.utc)
-    session.flush()
-
-    log.debug(
-        "validate_api_token: ✓ org=%r consumer_id=%d total_requests=%d",
-        consumer.org_name, consumer.id, consumer.total_requests,
+    # Increment in SQL so parallel requests do not overwrite each other
+    session.execute(
+        update(APIConsumer)
+        .where(APIConsumer.id == consumer.id)
+        .values(
+            total_requests=APIConsumer.total_requests + 1,
+            last_seen_at=datetime.now(tz=timezone.utc),
+        )
+        .execution_options(synchronize_session=False)
     )
 
     return {

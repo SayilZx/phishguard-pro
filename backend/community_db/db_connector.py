@@ -17,13 +17,11 @@ Architecture
   init_db()       — creates all ORM-mapped tables on first run.
   ping_db()       — lightweight health check (SELECT 1).
 
-Retry logic
------------
-The engine is created with pool_pre_ping=True so SQLAlchemy tests each
-connection before handing it to a session.  On top of that, connect_with_retry()
-wraps the initial engine creation with up to MAX_RETRIES attempts, backing
-off exponentially.  This handles the common "database not yet ready" race
-condition during Docker / CI start-up.
+Availability
+------------
+The engine connects on demand with a short timeout and pool_pre_ping=True, so
+the application starts without a database and recovers when it returns.
+Callers see SQLAlchemyError while it is down; the API answers 503.
 
 Usage in Flask routes
 ---------------------
@@ -36,25 +34,24 @@ Usage in Flask routes
         return jsonify(record)
 """
 
-import time
 from contextlib import contextmanager
 from typing import Generator
 
-from sqlalchemy import create_engine, text, event
-from sqlalchemy.exc import OperationalError, SQLAlchemyError
+from sqlalchemy import create_engine, event, inspect, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker, declarative_base, Session
 from sqlalchemy.pool import QueuePool
 
 from config.settings import settings
-from backend.utils.logger import get_logger
+from backend.utils.logger import describe_exception, get_logger
 
 log = get_logger(__name__)
 
 # ---------------------------------------------------------------------------
-# Retry configuration for initial engine / connection creation
+# Limits that keep requests from hanging when the database is unreachable
 # ---------------------------------------------------------------------------
-MAX_RETRIES: int = 5
-RETRY_BACKOFF_BASE: float = 1.5   # seconds; doubles each attempt: 1.5, 3, 6, 12, 24
+CONNECT_TIMEOUT_SECONDS: int = 3
+POOL_TIMEOUT_SECONDS: int = 10
 
 # ---------------------------------------------------------------------------
 # Declarative base
@@ -64,84 +61,29 @@ RETRY_BACKOFF_BASE: float = 1.5   # seconds; doubles each attempt: 1.5, 3, 6, 12
 Base = declarative_base()
 
 
-# ---------------------------------------------------------------------------
-# Engine factory with retry
-# ---------------------------------------------------------------------------
-
-def _create_engine_with_retry() -> object:
-    """
-    Attempt to create a SQLAlchemy Engine, retrying on OperationalError.
-
-    Retries are useful when the application starts before PostgreSQL is
-    fully ready (Docker Compose, CI pipelines, fresh VM boot).
-
-    Returns:
-        A connected SQLAlchemy Engine instance.
-
-    Raises:
-        OperationalError: If all retry attempts are exhausted.
-    """
-    last_exc: Exception | None = None
-
-    for attempt in range(1, MAX_RETRIES + 1):
-        try:
-            engine = create_engine(
-                settings.DATABASE_URL,
-                # ── Connection pool ──────────────────────────────────────────
-                poolclass=QueuePool,
-                pool_size=5,          # persistent connections kept open
-                max_overflow=10,      # burst capacity beyond pool_size
-                pool_timeout=30,      # seconds to wait for a free connection
-                pool_recycle=1800,    # recycle connections every 30 min
-                pool_pre_ping=True,   # test each connection before use
-                # ── Behaviour ────────────────────────────────────────────────
-                echo=settings.FLASK_DEBUG,  # log SQL only in dev mode
-                future=True,                # SQLAlchemy 2.x API
-            )
-
-            # Verify the connection is actually reachable
-            with engine.connect() as conn:
-                conn.execute(text("SELECT 1"))
-
-            log.info(
-                "Database engine created successfully on attempt %d/%d — %s",
-                attempt, MAX_RETRIES, settings.DB_HOST,
-            )
-            return engine
-
-        except OperationalError as exc:
-            last_exc = exc
-            wait = RETRY_BACKOFF_BASE ** attempt
-            log.warning(
-                "DB connection attempt %d/%d failed: %s. Retrying in %.1fs…",
-                attempt, MAX_RETRIES, exc.orig, wait,
-            )
-            time.sleep(wait)
-
-    log.error(
-        "All %d DB connection attempts exhausted. Last error: %s",
-        MAX_RETRIES, last_exc,
-    )
-    raise last_exc  # type: ignore[misc]
+class SchemaOutdatedError(RuntimeError):
+    """The database was created by an older version and needs migrating."""
 
 
 # ---------------------------------------------------------------------------
-# Engine — created once at module import time
+# Engine
+# create_engine() does not connect, so importing this module is fast and works
+# while the database is down.  Connections are opened on demand, which lets the
+# application recover by itself once the database is reachable again.
 # ---------------------------------------------------------------------------
-try:
-    engine = _create_engine_with_retry()
-except OperationalError as exc:
-    # Non-fatal at import time: let the app start in a degraded state.
-    # Routes that use get_db() will fail individually rather than crashing
-    # the entire application on start-up (useful for running tests without
-    # a live database).
-    log.error(
-        "FATAL: Could not connect to database: %s\n"
-        "PhishGuard will start but all DB operations will fail.\n"
-        "Check DB_HOST / DB_PASSWORD in your .env file.",
-        exc,
-    )
-    engine = None  # type: ignore[assignment]
+engine = create_engine(
+    settings.DATABASE_URL,
+    poolclass=QueuePool,
+    pool_size=5,          # persistent connections kept open
+    max_overflow=10,      # burst capacity beyond pool_size
+    pool_timeout=POOL_TIMEOUT_SECONDS,
+    pool_recycle=1800,    # recycle connections every 30 min
+    pool_pre_ping=True,   # test each connection before use
+    connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
+    echo=settings.FLASK_DEBUG,  # log SQL only when debugging
+    hide_parameters=True,       # never put submitted values in logs or errors
+    future=True,                # SQLAlchemy 2.x API
+)
 
 
 # ---------------------------------------------------------------------------
@@ -159,18 +101,19 @@ SessionLocal = sessionmaker(
 # ---------------------------------------------------------------------------
 # Connection lifecycle events (debug logging)
 # ---------------------------------------------------------------------------
-if engine is not None:
-    @event.listens_for(engine, "connect")
-    def _on_connect(dbapi_conn, connection_record) -> None:
-        log.debug("Pool: new physical connection opened.")
+@event.listens_for(engine, "connect")
+def _on_connect(dbapi_conn, connection_record) -> None:
+    log.debug("Pool: new physical connection opened.")
 
-    @event.listens_for(engine, "checkout")
-    def _on_checkout(dbapi_conn, connection_record, connection_proxy) -> None:
-        log.debug("Pool: connection checked out for request.")
 
-    @event.listens_for(engine, "checkin")
-    def _on_checkin(dbapi_conn, connection_record) -> None:
-        log.debug("Pool: connection returned to pool.")
+@event.listens_for(engine, "checkout")
+def _on_checkout(dbapi_conn, connection_record, connection_proxy) -> None:
+    log.debug("Pool: connection checked out for request.")
+
+
+@event.listens_for(engine, "checkin")
+def _on_checkin(dbapi_conn, connection_record) -> None:
+    log.debug("Pool: connection returned to pool.")
 
 
 # ---------------------------------------------------------------------------
@@ -191,7 +134,6 @@ def get_db() -> Generator[Session, None, None]:
         underlying connection to the pool.
 
     Raises:
-        RuntimeError: If the engine is None (DB unreachable at startup).
         SQLAlchemyError: Propagated after rollback for the caller to handle.
 
     Example:
@@ -201,30 +143,14 @@ def get_db() -> Generator[Session, None, None]:
         with get_db() as session:
             record_id = save_scan_record(session, payload)
     """
-    if engine is None:
-        raise RuntimeError(
-            "Database engine is not available. "
-            "Check your .env configuration and PostgreSQL status."
-        )
-
     session: Session = SessionLocal()
     try:
         yield session
         session.commit()
         log.debug("Session committed successfully.")
-    except SQLAlchemyError as exc:
-        session.rollback()
-        log.error(
-            "SQLAlchemyError — transaction rolled back: %s",
-            exc, exc_info=True,
-        )
-        raise
     except Exception as exc:
         session.rollback()
-        log.error(
-            "Unexpected error — transaction rolled back: %s",
-            exc, exc_info=True,
-        )
+        log.error("Transaction rolled back: %s", describe_exception(exc))
         raise
     finally:
         session.close()
@@ -247,12 +173,9 @@ def init_db() -> None:
     Any future model modules must also be imported here.
 
     Raises:
-        RuntimeError: If the engine is not available.
+        SchemaOutdatedError: If an older schema still needs the migration.
         SQLAlchemyError: If table creation fails.
     """
-    if engine is None:
-        raise RuntimeError("Cannot init_db — database engine is not available.")
-
     # Side-effect import: registers all ORM classes on Base.metadata
     import backend.community_db.models  # noqa: F401
 
@@ -261,10 +184,19 @@ def init_db() -> None:
 
     try:
         Base.metadata.create_all(bind=engine)
-        log.info("Database tables created (or already exist).")
     except SQLAlchemyError as exc:
-        log.error("init_db() failed: %s", exc, exc_info=True)
+        log.error("init_db() failed: %s", describe_exception(exc))
         raise
+
+    # create_all() never alters existing tables, so detect older schemas here
+    existing = inspect(engine)
+    for table in Base.metadata.sorted_tables:
+        present = {column["name"] for column in existing.get_columns(table.name)}
+        if set(table.columns.keys()) - present:
+            raise SchemaOutdatedError(
+                f"Table {table.name} is out of date. Run scripts/migrate_database.py."
+            )
+    log.info("Database tables created (or already exist).")
 
 
 # ---------------------------------------------------------------------------
@@ -281,12 +213,10 @@ def ping_db() -> bool:
 
     Used by the ``GET /api/v1/health`` endpoint.
     """
-    if engine is None:
-        return False
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         return True
     except SQLAlchemyError as exc:
-        log.error("ping_db() failed: %s", exc)
+        log.error("ping_db() failed: %s", describe_exception(exc))
         return False

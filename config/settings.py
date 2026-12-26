@@ -24,6 +24,32 @@ from dotenv import load_dotenv
 PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
 
+# Environments in which development conveniences are allowed.  Anything else,
+# including a misspelt or empty value, is treated as production.
+NON_PRODUCTION_ENVS: frozenset[str] = frozenset({"development", "testing"})
+
+DEFAULT_SECRET_KEY: str = "dev-secret-change-in-production"
+
+# Placeholder values that must never protect a production deployment.
+INSECURE_SECRET_KEYS: frozenset[str] = frozenset({
+    DEFAULT_SECRET_KEY,
+    "change-me",
+    "changeme",
+    "secret",
+    "your_secret_key_here",
+})
+
+_TRUE_VALUES: frozenset[str] = frozenset({"1", "true", "yes", "on"})
+
+
+class ConfigurationError(RuntimeError):
+    """Raised when the application must not start with the current settings."""
+
+
+def _env_bool(name: str) -> bool:
+    """True only when the variable is explicitly set to a truthy word."""
+    return os.getenv(name, "").strip().lower() in _TRUE_VALUES
+
 
 # ---------------------------------------------------------------------------
 # Settings dataclass — every attribute maps 1-to-1 to an env variable.
@@ -33,19 +59,18 @@ class Settings:
 
     # ── Flask ────────────────────────────────────────────────────────────────
     FLASK_ENV: str = field(
-        default_factory=lambda: os.getenv("FLASK_ENV", "development")
+        default_factory=lambda: os.getenv("FLASK_ENV", "development").strip().lower()
     )
     FLASK_SECRET_KEY: str = field(
         default_factory=lambda: os.getenv(
-            "FLASK_SECRET_KEY", "dev-secret-change-in-production"
+            "FLASK_SECRET_KEY", DEFAULT_SECRET_KEY
         )
     )
     FLASK_PORT: int = field(
         default_factory=lambda: int(os.getenv("FLASK_PORT", "5000"))
     )
-    FLASK_DEBUG: bool = field(
-        default_factory=lambda: os.getenv("FLASK_ENV", "development") == "development"
-    )
+    # Off unless explicitly enabled; refused in production
+    FLASK_DEBUG: bool = field(default_factory=lambda: _env_bool("FLASK_DEBUG"))
 
     # ── PostgreSQL / Database ─────────────────────────────────────────────────
     DB_HOST: str = field(default_factory=lambda: os.getenv("DB_HOST", "localhost"))
@@ -109,13 +134,27 @@ class Settings:
     )
 
     # ── Rate Limiting ─────────────────────────────────────────────────────────
-    # Maximum API requests allowed per minute per IP address
+    # Storage backend for counters, e.g. redis://localhost:6379/0.
+    # In-memory counters are per process, so production refuses them.
+    RATE_LIMIT_STORAGE_URI: str = field(
+        default_factory=lambda: os.getenv("RATE_LIMIT_STORAGE_URI", "memory://").strip()
+    )
+    # Default requests per minute per token owner (APIConsumer.rate_limit_rpm wins)
     RATE_LIMIT_PER_MINUTE: int = field(
         default_factory=lambda: int(os.getenv("RATE_LIMIT_PER_MINUTE", "30"))
     )
-    # Maximum API requests allowed per day per IP address
+    # Maximum requests per day per token owner
     RATE_LIMIT_PER_DAY: int = field(
         default_factory=lambda: int(os.getenv("RATE_LIMIT_PER_DAY", "500"))
+    )
+    # Failed authentication attempts allowed per client IP
+    AUTH_FAILURE_LIMIT: str = field(
+        default_factory=lambda: os.getenv("AUTH_FAILURE_LIMIT", "20 per minute").strip()
+    )
+    # Number of reverse proxies in front of the app whose X-Forwarded-For /
+    # X-Forwarded-Proto entries can be trusted.  0 = use the socket address.
+    TRUSTED_PROXY_COUNT: int = field(
+        default_factory=lambda: int(os.getenv("TRUSTED_PROXY_COUNT", "0"))
     )
 
     # ── Logging ───────────────────────────────────────────────────────────────
@@ -139,6 +178,45 @@ class Settings:
     EMBEDDINGS_DIR: Path = field(
         default_factory=lambda: PROJECT_ROOT / "data" / "embeddings"
     )
+
+    # ── Start-up checks ───────────────────────────────────────────────────────
+    @property
+    def is_production(self) -> bool:
+        """True for every environment that is not explicitly non-production."""
+        return self.FLASK_ENV not in NON_PRODUCTION_ENVS
+
+    def validate(self) -> None:
+        """
+        Refuse unsafe or meaningless settings before the app starts.
+
+        Raises:
+            ConfigurationError: With every problem found.  Secret values are
+                                never included in the message.
+        """
+        problems: list[str] = []
+
+        if self.TRUSTED_PROXY_COUNT < 0:
+            problems.append("TRUSTED_PROXY_COUNT must be 0 or more.")
+        if self.RATE_LIMIT_PER_MINUTE < 1 or self.RATE_LIMIT_PER_DAY < 1:
+            problems.append("RATE_LIMIT_PER_MINUTE and RATE_LIMIT_PER_DAY must be 1 or more.")
+
+        if self.is_production:
+            key = (self.FLASK_SECRET_KEY or "").strip()
+            if not key or key.lower() in INSECURE_SECRET_KEYS:
+                problems.append("FLASK_SECRET_KEY must be set to a private random value.")
+            uri = (self.RATE_LIMIT_STORAGE_URI or "").strip().lower()
+            if not uri or uri.startswith(("memory", "async+memory")):
+                problems.append(
+                    "RATE_LIMIT_STORAGE_URI must name a shared store such as Redis, "
+                    "not in-memory storage."
+                )
+            if self.FLASK_DEBUG:
+                problems.append("FLASK_DEBUG must be off.")
+
+        if problems:
+            raise ConfigurationError(
+                f"Refusing to start (FLASK_ENV={self.FLASK_ENV!r}): " + " ".join(problems)
+            )
 
 
 # ---------------------------------------------------------------------------
