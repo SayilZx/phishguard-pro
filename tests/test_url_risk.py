@@ -73,6 +73,8 @@ def test_converted_score_is_shown_combined_and_saved(app, user):
     assert both["combined_score"] == pytest.approx((0.70 * 0.5 + 0.2 * 0.4) / 0.9, abs=1e-4)
     saved = user.client.get("/api/v1/history", headers=user.headers).get_json()["scans"]
     assert {scan["url_score"] for scan in saved} == {0.70}
+    # Exactly 0.70 is still MEDIUM_RISK, so it is not saved as phishing either
+    assert {scan["verdict"] for scan in saved} == {"legitimate"}
 
 
 def test_model_without_cutoffs_is_unavailable(app, user, client):

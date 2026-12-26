@@ -109,7 +109,7 @@ class PhishingReport(Base):
         default=list,
         comment='e.g. ["URGENCY", "IMPERSONATION"]',
     )
-    url_score       = Column(Float, nullable=True,  comment="XGBoost P(phishing) 0-1")
+    url_score       = Column(Float, nullable=True,  comment="Converted URL risk score 0-1")
     nlp_score       = Column(Float, nullable=True,  comment="DistilBERT P(phishing) 0-1")
     combined_score  = Column(Float, nullable=True,  comment="Weighted fusion 0-1")
     confidence      = Column(Float, nullable=False, default=0.0)

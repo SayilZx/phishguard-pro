@@ -146,7 +146,7 @@ Please read these results with care. The original figures for the email model an
   | MEDIUM_RISK or higher | 63.1% | 12.5% |
   | HIGH_RISK | 42.4% | 2.7% |
 
-  It also warned about 8 of 72 ordinary Nigerian pages and 8 of 38 others. Most legitimate `http` pages are flagged. Correcting three features did not make this version better than version 2; the lower false alarm rate comes from the new risk levels, which also catch less phishing. Details are in section 7 of the [technical summary](docs/technical_summary.md).
+  It also warned about 8 of 72 ordinary Nigerian pages and 8 of 38 others. Most legitimate `http` pages are flagged. Correcting three features and retraining did not make this version better than version 2 overall; the lower false alarm rate comes from the new risk levels, which also catch less phishing. Details are in section 7 of the [technical summary](docs/technical_summary.md).
 - **Email model: no meaningful accuracy score yet.** The recorded perfect score came from 100 built-in synthetic emails. The data has only 10 different sentences, and the same sentences were used for training. It says nothing about accuracy on real emails.
 - **Ten hand-written samples (earlier models):** 7 of 10 were correct. Three of the five legitimate samples were flagged as phishing.
 

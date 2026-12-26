@@ -136,7 +136,7 @@ User Input (URL and/or message text)
 | `scripts/evaluate_url_model.py` | The one test of version 2, kept as a record. It needs the feature code of commit `49d427f`. |
 | `scripts/evaluate_url_model_v2_1.py` | The one fresh test of version 2.1. Refuses to run again once a result is recorded. |
 | `scripts/fresh_test_sites.py` | The ordinary sites of the fresh test, fixed before the test. |
-| `scripts/url_metrics.py` | Measurements and confidence intervals shared by the two scripts above. |
+| `scripts/url_metrics.py` | Measurements and confidence intervals shared by the URL training and evaluation scripts. |
 | `scripts/train_distilbert.py` | Fine-tunes DistilBERT. Tries to download two email datasets; if both fail it uses a built-in set of 10 sentences repeated 50 times (500 rows). Saves to `models/distilbert_phishing/`. |
 | `scripts/seed_database.py` | Inserts 20 sample `PhishingReport` rows (URGENCY × 10, FEAR × 9, IMPERSONATION × 8, REWARD_BAITING × 6; a row can have several). Creates one development consumer with a random token, printed once. Safe to run again; a later run adds missing embeddings for the sample URLs, even if a user reported the URL first, if the Sentence Transformer is available. |
 | `scripts/create_token.py` | Issues an API token (`--org`, optional `--email` and `--rpm`) and prints it once. |
@@ -390,7 +390,7 @@ Returns the caller's own recent scans. Scans made before tokens had owners are n
 }
 ```
 
-`checks_failed` lists the checks (`"url"`, `"message"`) that were asked for but not completed, and `partial` is `true` when there is one. `verdict` has only two values here: `"phishing"` when the combined score is 0.70 or more, otherwise `"legitimate"`. For a partial scan it covers only the part that was checked.
+`checks_failed` lists the checks (`"url"`, `"message"`) that were asked for but not completed, and `partial` is `true` when there is one. `verdict` has only two values here: `"phishing"` when the combined score is above 0.70, otherwise `"legitimate"`. For a partial scan it covers only the part that was checked.
 
 ---
 
@@ -480,7 +480,7 @@ Every completed scan. The owner can read it through `/history`. Rows are not del
 | `nlp_score` | FLOAT | Yes | DistilBERT probability (null if the message check did not run). |
 | `similarity_score` | FLOAT | Yes | Cosine similarity to nearest known threat (null if there was no result or the message check did not run). |
 | `combined_score` | FLOAT | No | Weighted fusion (always present). |
-| `verdict` | VARCHAR(16) | No | `"phishing"` when `combined_score` is 0.70 or more, otherwise `"legitimate"`. |
+| `verdict` | VARCHAR(16) | No | `"phishing"` when `combined_score` is above 0.70 (HIGH_RISK), otherwise `"legitimate"`. |
 | `cues_detected` | JSON | No | List of active cue labels. |
 | `scan_type` | VARCHAR(16) | No | `"url"` \| `"text"` \| `"combined"`. |
 | `ip_address` | VARCHAR(45) | Yes | Client IP (IPv4 or IPv6). |
@@ -704,14 +704,14 @@ The URL model was rebuilt on real data and measured twice on 2026-12-26: version
 
 **The URL model is one weak signal, not a reliable detector.** On new domains it misses 36.9% of phishing URLs, and at HIGH_RISK it misses 57.6%. A LOW_RISK answer does not mean that a URL is safe.
 
-Version 2.1 uses the data, split and training recipe of version 2. Two things are new:
+Version 2.1 uses the data, split and training recipe of version 2. The first change was prompted by the results of version 2 on its test, so version 2.1 needed fresh rows. Two things are new:
 
 - Three features use the registered domain from the Public Suffix List, so `cbn.gov.ng` no longer counts as a subdomain of `gov.ng`.
 - The risk levels come from two cut-offs chosen on the validation set (section 5.1).
 
 **Fresh test**
 
-Measured once, on 2026-12-26, by `scripts/evaluate_url_model_v2_1.py`: 27,683 phishing and 21,419 legitimate URLs on 35,561 domains that were never in training, validation or an earlier test. The model, the cut-offs, the rows and the site list were committed first. All numbers are in `data/processed/url_evaluation_v2.1.json`; 95% intervals are in brackets, in percent.
+Measured once, on 2026-12-26, by `scripts/evaluate_url_model_v2_1.py`: 27,683 phishing and 21,419 legitimate URLs on 35,561 domains that were never in training, validation or an earlier test. The cut-offs, the site list and the checksums of the model and the rows were committed first; the model and the rows themselves are not in git. All numbers are in `data/processed/url_evaluation_v2.1.json`; 95% intervals are in brackets, in percent.
 
 | Metric | v2.1 | v2, as used before | v2, new cut-offs |
 |--|--|--|--|
@@ -728,8 +728,8 @@ Measured once, on 2026-12-26, by `scripts/evaluate_url_model_v2_1.py`: 27,683 ph
 
 Always guessing "phishing" would score 56.4% accuracy here; at MEDIUM or HIGH the model scores 73.8%.
 
-- *v2, as used before* is the earlier model with its raw score at 0.40 and 0.70. *v2, new cut-offs* has cut-offs chosen by the rule of v2.1 (0.543 and 0.821). It separates the effect of the features from the effect of the cut-offs.
-- **The corrected features did not make the model better.** Against v2 with cut-offs by the same rule, AUC-ROC changed by -0.8 points (-1.0 to -0.6), phishing caught at MEDIUM or HIGH by -1.6 points (-2.1 to -1.2) and at HIGH by -1.7 points (-2.2 to -1.3). The changes in false alarms (-0.2 points (-0.5 to +0.1) and +0.1 points (-0.0 to +0.3)) are within chance: both ranges include zero. This comparison was calculated after the test and changed nothing.
+- *v2, as used before* is the earlier model with its raw score at 0.40 and 0.70. *v2, new cut-offs* has cut-offs chosen by the rule of v2.1 (0.543 and 0.821). It separates the effect of the new cut-offs from the effect of the corrected features and the retraining, which also chose the depth and number of trees again.
+- **The corrected features and the retraining did not make the model better overall.** Against v2 with cut-offs by the same rule, AUC-ROC changed by -0.8 points (-1.0 to -0.6), phishing caught at MEDIUM or HIGH by -1.6 points (-2.1 to -1.2) and at HIGH by -1.7 points (-2.2 to -1.3). The changes in false alarms (-0.2 points (-0.5 to +0.1) and +0.1 points (-0.0 to +0.3)) are within chance: both ranges include zero. The ranges do not include the variation between training runs. By part, AUC-ROC was higher on homepages (77.3% against 75.3%) and lower on pages with a path (87.6% against 89.4%) and on `https` (79.7% against 80.7%). The changes and their ranges were calculated after the test and changed nothing.
 - **The app gives fewer false alarms because of the new cut-offs, and it also catches less.** Compared with v2 as used before, false alarms at MEDIUM or HIGH went from 20.4% to 12.5% and phishing caught from 72.5% to 63.1%.
 - **The limits set on validation data were not met here.** They were 10% and 2% false alarms; the fresh test gave 12.5% and 2.7%.
 - Version 2.1 stays in the app. It was fixed before the test, and choosing between the models now would use up the test.
@@ -774,13 +774,13 @@ All sites that version 2.1 wrongly warned about. Only the site is named, because
 | Other technology or reference | freebsd.org | 0.772 | HIGH |
 | Other technology or reference | haskell.org | 0.669 | MEDIUM |
 
-- On these pages, Nigerian sites were not warned about more often than the others. The groups are small, so a difference cannot be excluded.
-- The sites were taken in a fixed order from `scripts/fresh_test_sites.py`, skipping sites in earlier data and sites without a page in Common Crawl. Three Nigerian news sites fewer than planned were found.
+- At MEDIUM or higher, Nigerian sites were warned about less often than the others (8 of 72 against 8 of 38), but at HIGH_RISK more often (4 of 72 against 1 of 38). The groups are too small to say whether there is a real difference.
+- The sites were taken in a fixed order from `scripts/fresh_test_sites.py`, skipping sites in earlier data and sites for which no page was found in the parts of the Common Crawl index that were searched. Three Nigerian news sites fewer than planned were found.
 
 **Why these numbers cannot be compared with the first test below**
 
 - The first test took one quarter of all domains. The fresh test has the domains that belong to training or validation by the split rule but first appeared in the source's newer part, so well-known sites that were already in training are missing.
-- 56.4% of the rows are phishing, against 36.4% in the first test, and 21.4% of the legitimate rows are homepages, against 10.9%.
+- 56.4% of the rows are phishing, against 36.4% in the first test, and 21.4% of the legitimate rows are homepages, against 10.8%.
 - The ordinary pages are from other sites, and more of them are Nigerian.
 
 Only models measured on the same rows can be compared.
@@ -832,7 +832,7 @@ After removing repeated URLs, URLs with both labels, and more than 100 rows per 
 | Phishing, missed (FN) | 3,103 | 3,557 | 5,347 | 1,459 |
 | Phishing, warned (TP) | 7,293 | 6,839 | 5,049 | 8,937 |
 
-- *App* is the score from which the app no longer says LOW_RISK when only the URL is checked. *Balanced* and *careful* were chosen on the validation set; the app does not use them.
+- *App* is the raw score from which the app, with version 2, no longer said LOW_RISK when only the URL was checked. *Balanced* and *careful* were chosen on the validation set; the app did not use them.
 - *Old recipe* is the earlier method, trained again on the committed `url_features.csv` and measured on the same rows. Its URLs were not kept, so any overlap with the test set is unknown; overlap would help it.
 - The test result is lower than the validation result (balanced accuracy 84.5% at the balanced threshold). The model caught 81% of the phishing URLs in the validation set and 66% in the test set. The loss is on `https` phishing: 76% against 56%. More phishing homepages start with `www.` in the test period, and the model misses most of those, but that explains only a small part. The rest is not explained; the test set is both newer and from other domains.
 - **Homepages are hard to judge.** For URLs without a path, balanced accuracy at the app's cut-off is 68.2%, and 24.2% of legitimate ones are warned about.
@@ -957,7 +957,8 @@ The recorded result should not be compared with published models such as Atawneh
 ### L3 — The false alarm limits hold only for data like the validation set
 
 **Observed:** The cut-offs were set for at most 10% (MEDIUM_RISK) and 2% (HIGH_RISK) false alarms. The fresh test gave 12.5% and 2.7%.  
-**Cause:** New sites and new phishing differ from the validation data. The cut-offs also apply to the URL score alone, not to a combined score with a message.  
+**Cause:** Not established. The legitimate URLs of the fresh test are newer, from other domains, and include more homepages than those of the validation set.  
+**Also:** The cut-offs apply to the URL score alone, not to a combined score with a message.  
 **Next step:** Check the false alarm rate on real use and set the cut-offs again when the model is retrained.
 
 ### L4 — The email model has not been tested on real emails

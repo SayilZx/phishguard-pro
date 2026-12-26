@@ -158,7 +158,7 @@ def _parse_body(schema: type[BaseModel]) -> tuple[Optional[BaseModel], Optional[
 
 
 def _map_verdict(combined_score: float) -> str:
-    """Map a combined probability score to a three-tier risk label."""
+    """Map a combined risk score to a three-tier risk label."""
     if combined_score < MEDIUM_FROM:
         return "LOW_RISK"
     if combined_score <= HIGH_ABOVE:
@@ -404,7 +404,7 @@ def scan():
                 nlp_score        = nlp_score,
                 similarity_score = similarity_score,
                 combined_score   = combined_score,
-                verdict          = "phishing" if combined_score >= 0.7 else "legitimate",
+                verdict          = "phishing" if combined_score > HIGH_ABOVE else "legitimate",
                 cues_detected    = cues_detected,
                 scan_type        = scan_type,
                 ip_address       = client_ip()[:45],
