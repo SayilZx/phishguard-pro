@@ -58,7 +58,7 @@ cp .env.example .env
 # Edit .env with your database details and a secret key
 
 # 5. Only if you have a database from an older version: back it up, then
-#    (the script lists any old tokens that must be replaced)
+#    (the script lists the ids of token owners who need a new token)
 python scripts/migrate_database.py
 
 # 6. Create an API token (shown once, so copy it)

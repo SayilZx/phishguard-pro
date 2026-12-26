@@ -131,7 +131,7 @@ User Input (URL and/or message text)
 |------|---------|
 | `scripts/train_xgboost.py` | Trains the XGBoost model on phishing URLs from PhishTank (up to 10,000) and a built-in list of legitimate URLs, using an 80/20 split. `scale_pos_weight` is kept between 0.1 and 10.0. Saves `models/xgboost_url_classifier.json`. |
 | `scripts/train_distilbert.py` | Fine-tunes DistilBERT. Tries to download two email datasets; if both fail it uses a built-in set of 10 sentences repeated 50 times (500 rows). Saves to `models/distilbert_phishing/`. |
-| `scripts/seed_database.py` | Inserts 20 sample `PhishingReport` rows (URGENCY × 10, FEAR × 9, IMPERSONATION × 8, REWARD_BAITING × 6; a row can have several). Creates one development consumer with a random token, printed once. Safe to run again; a later run adds embeddings that are missing from the sample rows, if the Sentence Transformer is available. |
+| `scripts/seed_database.py` | Inserts 20 sample `PhishingReport` rows (URGENCY × 10, FEAR × 9, IMPERSONATION × 8, REWARD_BAITING × 6; a row can have several). Creates one development consumer with a random token, printed once. Safe to run again; a later run adds missing embeddings for the sample URLs, even if a user reported the URL first, if the Sentence Transformer is available. |
 | `scripts/create_token.py` | Issues an API token (`--org`, optional `--email` and `--rpm`) and prints it once. |
 | `scripts/migrate_database.py` | Updates a database made by an older version (see section 9). |
 | `scripts/evaluate_models.py` | Writes the Chapter 4 evaluation report to `data/processed/evaluation_results.txt`, replacing the file. Also prints the score of always guessing the larger class, and how many test emails repeat training emails. |
@@ -762,7 +762,7 @@ WHOIS and DNS results are shown to the user but do not change the score.
 
 Any token owner can confirm their own scan as phishing, and nobody reviews it. A false report can raise the similarity score of other users' messages. Similarity has a weight of 0.1 in the combined score.
 
-A report cannot replace the message embedding another user stored for the same URL, and one token owner cannot raise the count of a URL more than once.
+A report cannot replace the message embedding another user stored for the same URL, and one token owner cannot raise the count of a URL more than once. The first stored embedding for a URL is kept. If it came from a misleading message, a later genuine message for that URL is not stored, although the later user's report still counts.
 
 ### L7 — Low similarity can lower a score
 
@@ -817,7 +817,7 @@ The script hashes existing tokens, so they keep working, with one exception: tok
 
 ### What is stored and logged
 
-Scans are stored with the URL, the first 1,000 characters of the message and the client's IP address. Only the token owner can read them through the API; anyone with database access can read them all. Message text is not written to the log. URLs are normally logged as a hostname only; see L3 for the exception.
+Scans are stored with the URL, the first 1,000 characters of the message and the client's IP address. Only the token owner can read them through the API; anyone with database access can read them all. Message text is not written to the log. URLs are normally logged as a hostname only; see L3 for the exception. An unhandled error is logged by type and place only, but `FLASK_DEBUG` is for local use only: with it on, Flask shows or prints full error details, which can include submitted text.
 
 ---
 
