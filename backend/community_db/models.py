@@ -79,8 +79,8 @@ class PhishingReport(Base):
     nlp_score           DistilBERT phishing probability for the text (0–1).
     combined_score      Weighted fusion of url_score and nlp_score (0–1).
     confidence          Overall system confidence in the phishing verdict (0–1).
-    report_count        Number of times this URL has been independently reported.
-                        Incremented by save_phishing_report() if the URL exists.
+    report_count        Number of different token owners who confirmed this URL,
+                        plus 1 if the row was seeded.
     source              Where the report originated: "scan", "community", "seed".
     created_at          UTC timestamp when the record was first inserted.
     updated_at          UTC timestamp of the most recent update (e.g. report_count++).
@@ -99,7 +99,7 @@ class PhishingReport(Base):
     url             = Column(String(2048), nullable=True, index=False)
     message_text    = Column(Text, nullable=True)
     message_embedding = Column(
-        JSON,
+        JSON(none_as_null=True),
         nullable=True,
         comment="384-dim float list; loaded into sentence encoder store",
     )
@@ -189,6 +189,8 @@ class ScanRecord(Base):
     consumer_id     Token owner who submitted the scan.  NULL for scans made
                     before ownership existed; those are visible to nobody.
     reported_at     When the owner answered the report prompt (NULL = not yet).
+    report_confirmed
+                    The owner's answer: True = phishing, False = false positive.
     """
 
     __tablename__ = "scan_records"
@@ -241,6 +243,17 @@ class ScanRecord(Base):
         nullable=True,
     )
     reported_at      = Column(DateTime(timezone=True), nullable=True)
+    report_confirmed = Column(Boolean, nullable=True)
+
+    @property
+    def checks_failed(self) -> list[str]:
+        """Checks the input asked for that no trained model completed."""
+        failed = []
+        if self.url_scanned and self.url_score is None:
+            failed.append("url")
+        if self.message_scanned and self.nlp_score is None:
+            failed.append("message")
+        return failed
 
     def to_dict(self) -> dict:
         """Serialise to a plain dict for JSON API responses."""
@@ -256,6 +269,8 @@ class ScanRecord(Base):
             "cues_detected":    self.cues_detected or [],
             "scan_type":        self.scan_type,
             "scanned_at":       self.scanned_at.isoformat() if self.scanned_at else None,
+            "checks_failed":    self.checks_failed,
+            "partial":          bool(self.checks_failed),
         }
 
     def __repr__(self) -> str:

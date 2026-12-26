@@ -53,6 +53,9 @@ log = get_logger(__name__)
 CONNECT_TIMEOUT_SECONDS: int = 3
 POOL_TIMEOUT_SECONDS: int = 10
 
+# PostgreSQL advisory lock held while tables are created or migrated
+SCHEMA_LOCK_ID: int = 7_446_021
+
 # ---------------------------------------------------------------------------
 # Declarative base
 # All ORM model classes in models.py inherit from Base so that
@@ -183,7 +186,11 @@ def init_db() -> None:
              settings.DB_HOST, settings.DB_PORT, settings.DB_NAME)
 
     try:
-        Base.metadata.create_all(bind=engine)
+        with engine.begin() as conn:
+            # Several workers may start at once; only one may create tables
+            conn.execute(text("SET LOCAL lock_timeout = '10s'"))
+            conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_LOCK_ID})
+            Base.metadata.create_all(bind=conn)
     except SQLAlchemyError as exc:
         log.error("init_db() failed: %s", describe_exception(exc))
         raise

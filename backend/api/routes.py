@@ -19,10 +19,11 @@ it, and the rate limits below are applied, before a handler reads the body.
 Scan pipeline (POST /api/v1/scan)
 ----------------------------------
   1. Validate input with ScanRequest (Pydantic).
-  2. Compare the message with community reports (supporting signal only).
-  3. If URL provided → feature_extractor + trained XGBoost model, WHOIS, DNS.
-  4. If message provided → fine-tuned DistilBERT classifier.
-  5. If neither check was completed by a trained model → 503, nothing saved.
+  2. If URL provided → feature_extractor + trained XGBoost model, WHOIS, DNS.
+  3. If message provided → fine-tuned DistilBERT classifier.
+  4. If neither check was completed by a trained model → 503, nothing saved.
+  5. If the message check completed → compare with community reports
+     (supporting signal only).
   6. Fuse scores:
        combined = (url_score × 0.5) + (nlp_score × 0.4) + (similarity_score × 0.1)
      Weights are redistributed when a pipeline did not run.
@@ -42,7 +43,6 @@ describe exceptions by type and location because messages can quote user input.
 
 from __future__ import annotations
 
-import math
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -79,6 +79,9 @@ api_bp = Blueprint("api", __name__, url_prefix="/api/v1")
 
 CHECK_URL = "url"
 CHECK_MESSAGE = "message"
+
+# Rounding error allowed on a model score
+_SCORE_TOLERANCE = 1e-6
 
 
 # ---------------------------------------------------------------------------
@@ -192,10 +195,15 @@ def _fuse_scores(
 
 
 def _probability(value: Any) -> float:
-    """Clamp a model output to [0, 1]; reject anything that is not a number."""
+    """
+    Return a model output as a probability.
+
+    Anything clearly outside [0, 1] means the model is broken or not a
+    classifier, so the check fails instead of being clamped to a verdict.
+    """
     number = float(value)
-    if not math.isfinite(number):
-        raise ValueError("Model returned a non-finite score.")
+    if not (-_SCORE_TOLERANCE <= number <= 1 + _SCORE_TOLERANCE):   # also rejects NaN
+        raise ValueError("Model score is not a probability.")
     return round(min(max(number, 0.0), 1.0), 4)
 
 
@@ -351,7 +359,9 @@ def scan():
                 {"checks_requested": requested, "checks_failed": failed},
             )
 
-        similarity_data = _check_similarity(scan_req.message) if scan_req.message else None
+        # Supporting signal only: without the message check it would dilute the
+        # URL score and could turn a warning into LOW_RISK.
+        similarity_data = _check_similarity(scan_req.message) if nlp_data else None
 
         url_score        = url_data["url_score"] if url_data else None
         nlp_score        = nlp_data["nlp_score"] if nlp_data else None
@@ -437,11 +447,14 @@ def report():
                 return _error("This scan has already been reported.", 409)
 
             # Encode before claiming so the row is locked only briefly
-            embedding = (
-                _encode_for_report(scan_row.message_scanned) if report_req.confirmed else None
-            )
+            # and only share text that the message check actually analysed
+            embedding = None
+            if report_req.confirmed and scan_row.nlp_score is not None:
+                embedding = _encode_for_report(scan_row.message_scanned)
 
-            if not claim_scan_report(session, report_req.scan_id, consumer_id):
+            if not claim_scan_report(
+                session, report_req.scan_id, consumer_id, confirmed=report_req.confirmed,
+            ):
                 return _error("This scan has already been reported.", 409)
 
             if not report_req.confirmed:
@@ -461,6 +474,8 @@ def report():
                 combined_score    = scan_row.combined_score,
                 confidence        = scan_row.combined_score or 0.0,
                 source            = "community",
+                consumer_id       = consumer_id,
+                scan_id           = scan_row.id,
             )
             log.info(
                 "Community report confirmed — scan_id=%d report_id=%d",

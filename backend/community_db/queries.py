@@ -32,7 +32,7 @@ from datetime import datetime, timezone
 from typing import Optional, Any
 
 import numpy as np
-from sqlalchemy import func, desc, update
+from sqlalchemy import func, desc, select, update
 from sqlalchemy.orm import Session
 
 from backend.community_db.models import PhishingReport, ScanRecord, APIConsumer
@@ -126,6 +126,25 @@ def save_scan_record(
 # ---------------------------------------------------------------------------
 # save_phishing_report
 # ---------------------------------------------------------------------------
+# Keeps the per-URL lock keys apart from other uses of advisory locks
+_URL_LOCK_SEED: int = 5_081
+
+
+def _has_confirmed_before(
+    session: Session, url: str, consumer_id: Optional[int], scan_id: Optional[int]
+) -> bool:
+    """True if this token owner confirmed the URL through another scan."""
+    if consumer_id is None:
+        return False
+    query = session.query(ScanRecord.id).filter(
+        ScanRecord.consumer_id == consumer_id,
+        ScanRecord.url_scanned == url,
+        ScanRecord.report_confirmed.is_(True),
+    )
+    if scan_id is not None:
+        query = query.filter(ScanRecord.id != scan_id)
+    return query.first() is not None
+
 
 def save_phishing_report(
     session: Session,
@@ -139,14 +158,18 @@ def save_phishing_report(
     combined_score:    Optional[float]      = None,
     confidence:        float                = 0.0,
     source:            str                  = "scan",
+    consumer_id:       Optional[int]        = None,
+    scan_id:           Optional[int]        = None,
 ) -> PhishingReport:
     """
     Save a confirmed phishing threat to PhishingReport.
 
     Upsert behaviour:
       - If a PhishingReport with the same URL already exists, its
-        ``report_count`` is incremented and ``updated_at`` is refreshed.
-        The embedding and scores are updated if the new values are higher.
+        ``report_count`` is incremented unless this token owner has confirmed
+        the URL before.  Scores are updated if the new confidence is higher.
+        An existing embedding is never replaced, only a missing one is filled,
+        so one user cannot erase the match another user contributed.
       - If no existing record is found (or URL is None), a new row is inserted.
 
     Args:
@@ -161,6 +184,8 @@ def save_phishing_report(
         combined_score:    Weighted fusion score.
         confidence:        Overall system confidence (0–1).
         source:            "scan" | "community" | "seed"
+        consumer_id:       Token owner making the report, if any.
+        scan_id:           The scan being reported, already claimed.
 
     Returns:
         The PhishingReport instance (new or updated).
@@ -171,16 +196,21 @@ def save_phishing_report(
     existing: Optional[PhishingReport] = None
 
     if url:
+        # One report at a time per URL, held until the transaction ends, so
+        # simultaneous first reports cannot create two rows.
+        session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(url, _URL_LOCK_SEED)))
+        )
         existing = (
             session.query(PhishingReport)
             .filter(PhishingReport.url == url)
-            .with_for_update()   # concurrent reports must not lose a count
             .first()
         )
 
     if existing is not None:
         # ── Update existing report ───────────────────────────────────────────
-        existing.report_count += 1
+        if not _has_confirmed_before(session, url, consumer_id, scan_id):
+            existing.report_count += 1
         existing.attack_types = list(
             set((existing.attack_types or []) + (attack_types or []))
         )
@@ -190,8 +220,7 @@ def save_phishing_report(
             existing.combined_score = combined_score
             existing.url_score      = url_score
             existing.nlp_score      = nlp_score
-        # Update embedding if a new one is provided
-        if message_embedding is not None:
+        if message_embedding is not None and existing.message_embedding is None:
             existing.message_embedding = message_embedding
         if message_text and not existing.message_text:
             existing.message_text = message_text
@@ -273,6 +302,8 @@ def get_all_embeddings(session: Session) -> list[dict[str, Any]]:
     skipped = 0
 
     for row in rows:
+        if row.message_embedding is None:   # JSON null written by older versions
+            continue
         try:
             embedding = np.array(row.message_embedding, dtype=np.float32)
             if embedding.shape != (384,):
@@ -368,9 +399,11 @@ def get_owned_scan(
     )
 
 
-def claim_scan_report(session: Session, scan_id: int, consumer_id: int) -> bool:
+def claim_scan_report(
+    session: Session, scan_id: int, consumer_id: int, *, confirmed: bool
+) -> bool:
     """
-    Mark a scan as reported, once.
+    Record the owner's answer on a scan, once.
 
     The check and the write are a single UPDATE, so of several simultaneous
     requests only one gets True.  The claim is undone if the caller's
@@ -383,7 +416,7 @@ def claim_scan_report(session: Session, scan_id: int, consumer_id: int) -> bool:
             ScanRecord.consumer_id == consumer_id,
             ScanRecord.reported_at.is_(None),
         )
-        .values(reported_at=func.now())
+        .values(reported_at=func.now(), report_confirmed=confirmed)
         .execution_options(synchronize_session=False)
     )
     return result.rowcount == 1
