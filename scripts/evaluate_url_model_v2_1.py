@@ -5,7 +5,10 @@ The one measurement of URL model v2.1, next to v2, on rows never used before.
 
     python scripts/evaluate_url_model_v2_1.py cutoffs   # v2 cut-offs, validation only
     python scripts/evaluate_url_model_v2_1.py test      # once, when all is final
+    python scripts/evaluate_url_model_v2_1.py difference  # v2.1 minus v2, same rows
 
+``difference`` was written after the test, to say whether the small gap between the
+models is more than chance.  It changes no model, cut-off or test result.
 ``test`` refuses to run again while its result file exists.  It needs
 fresh_test.parquet and fresh_pages.csv from scripts/build_url_dataset.py.
 
@@ -151,11 +154,51 @@ def test() -> None:
     save(RESULTS_JSON, report)
 
 
+def difference(repeats: int = 500) -> None:
+    """v2.1 minus v2 with cut-offs by the same rule, with paired 95% intervals."""
+    rows = pd.read_parquet(RAW_DIR / "fresh_test.parquet")
+    labels = rows["label"].to_numpy()
+    found = versions(rows["clean"])
+    models = []
+    for name in ("v2.1", "v2_new_cutoffs"):
+        raw, cutoffs = found[name]
+        order = np.argsort(raw, kind="stable")
+        models.append((raw >= cutoffs.medium, raw > cutoffs.high, order,
+                       np.unique(raw[order], return_inverse=True)[1]))
+
+    def gaps(weights: np.ndarray) -> list[float]:
+        values = []
+        for medium, high, order, ties in models:
+            phishing, legitimate = weights * (labels == 1), weights * (labels == 0)
+            positive = np.bincount(ties, phishing[order])
+            negative = np.bincount(ties, legitimate[order])
+            below = np.cumsum(negative) - negative
+            values.append([
+                (positive * (below + negative / 2)).sum() / (positive.sum() * negative.sum()),
+                *(np.average(warned, weights=part) for warned in (medium, high)
+                  for part in (legitimate, phishing))])
+        return list(np.subtract(*values))
+
+    groups = pd.factorize(rows["domain"])[0]
+    count, chance = groups.max() + 1, np.random.default_rng(42)
+    samples = np.array([gaps(chance.multinomial(count, np.full(count, 1 / count))[groups])
+                        for _ in range(repeats)])
+    names = ("auc_roc", "medium_false_alarm_rate", "medium_recall", "high_false_alarm_rate",
+             "high_recall")
+    report = json.loads(RESULTS_JSON.read_text(encoding="utf-8"))
+    report["v2.1_minus_v2_new_cutoffs"] = {
+        name: {"value": round(float(value), 4),
+               "ci95": [round(float(v), 4) for v in np.percentile(samples[:, i], [2.5, 97.5])]}
+        for i, (name, value) in enumerate(zip(names, gaps(np.ones(len(rows)))))}
+    save(RESULTS_JSON, report)
+    print(json.dumps(report["v2.1_minus_v2_new_cutoffs"], indent=1))
+
+
 def save(path: Path, report: dict) -> None:
     path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Measure URL model v2.1.")
-    parser.add_argument("command", choices=["cutoffs", "test"])
-    {"cutoffs": choose_v2_cutoffs, "test": test}[parser.parse_args().command]()
+    parser.add_argument("command", choices=["cutoffs", "test", "difference"])
+    {"cutoffs": choose_v2_cutoffs, "test": test, "difference": difference}[parser.parse_args().command]()

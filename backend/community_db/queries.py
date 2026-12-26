@@ -72,10 +72,10 @@ def save_scan_record(
         session:          Active SQLAlchemy session from get_db().
         url_scanned:      URL submitted for scanning (None for text-only scans).
         message_scanned:  First 1000 chars of submitted text (None for URL-only).
-        url_score:        XGBoost phishing probability (None if URL not analysed).
+        url_score:        Converted URL risk score (None if URL not analysed).
         nlp_score:        DistilBERT phishing probability (None if text not analysed).
         similarity_score: Cosine similarity to nearest known threat (None if store empty).
-        combined_score:   Weighted final phishing probability in [0, 1].
+        combined_score:   Weighted final risk score in [0, 1].
         verdict:          "phishing" | "legitimate"
         cues_detected:    List of cue labels from predict_with_cues().
         scan_type:        "url" | "text" | "combined"
@@ -179,7 +179,7 @@ def save_phishing_report(
         message_embedding: 384-dim embedding as a Python list of floats.
                            Stored as JSON; loaded back by get_all_embeddings().
         attack_types:      Cue labels detected, e.g. ["URGENCY", "IMPERSONATION"].
-        url_score:         XGBoost phishing probability.
+        url_score:         Converted URL risk score.
         nlp_score:         DistilBERT phishing probability.
         combined_score:    Weighted fusion score.
         confidence:        Overall system confidence (0–1).

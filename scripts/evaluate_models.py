@@ -11,7 +11,7 @@ Run from the project root:
 What this script does
 ----------------------
   1. Repeat the recorded test results of the URL model.  They are measured once,
-     by scripts/evaluate_url_model.py, and not again here.
+     by scripts/evaluate_url_model_v2_1.py, and not again here.
   2. Load the fine-tuned DistilBERT model from models/distilbert_phishing/
   3. Load the email dataset CSV
   4. Evaluate DistilBERT on email test set:
@@ -62,7 +62,7 @@ log = get_logger(__name__)
 # Paths
 # ---------------------------------------------------------------------------
 PROCESSED_DIR  = settings.DATA_PROCESSED_DIR
-URL_RESULTS    = PROCESSED_DIR / "url_evaluation_v2.json"
+URL_RESULTS    = PROCESSED_DIR / "url_evaluation_v2.1.json"
 EMAIL_CSV      = PROCESSED_DIR / "email_dataset.csv"
 RESULTS_FILE   = PROCESSED_DIR / "evaluation_results.txt"
 MODEL_XGB      = settings.XGBOOST_MODEL_PATH
@@ -173,13 +173,13 @@ def evaluate_xgboost() -> dict:
 
     if not URL_RESULTS.exists():
         out.write(f"  ✗ {URL_RESULTS.name} not found.")
-        out.write("    Run scripts/evaluate_url_model.py first.")
+        out.write("    Run scripts/evaluate_url_model_v2_1.py test first.")
         return {}
 
     record = json.loads(URL_RESULTS.read_text(encoding="utf-8"))
-    out.write(f"  Measured on {record['measured']} by scripts/evaluate_url_model.py")
-    result = record["test"]["new_app"]
-    out.write(f"  Threshold: {result['threshold']}, from which the app no longer says LOW_RISK")
+    out.write(f"  Measured on {record['measured']} by scripts/evaluate_url_model_v2_1.py")
+    result = record["fresh_test"]["all"]["v2.1"]["medium_or_high"]
+    out.write("  A warning is MEDIUM_RISK or HIGH_RISK, a converted score of 0.40 or more")
     out.write(f"  Test set: {result['phishing']:,} phishing and {result['legitimate']:,} legitimate URLs")
     out.write("  Always guessing the larger class would score "
               f"{result['always_guess_bigger_class_accuracy']*100:.1f}%")
@@ -310,6 +310,7 @@ def evaluate_end_to_end() -> None:
     try:
         from backend.url_extractor.feature_extractor import FEATURE_NAMES, extract_model_features
         from backend.nlp_engine.distilbert_classifier import DistilBertClassifier
+        from backend.url_extractor.url_risk import MEDIUM_FROM, load_cutoffs
         import xgboost as xgb
 
         clf = DistilBertClassifier()
@@ -317,6 +318,7 @@ def evaluate_end_to_end() -> None:
         if MODEL_XGB.exists():
             xgb_model = xgb.Booster()
             xgb_model.load_model(str(MODEL_XGB))
+            cutoffs = load_cutoffs(MODEL_XGB)
     except Exception as exc:
         out.write(f"  ✗ Could not load pipeline: {exc}")
         return
@@ -332,12 +334,14 @@ def evaluate_end_to_end() -> None:
             if is_url_input and xgb_model:
                 feat_row = pd.DataFrame([extract_model_features(text)], columns=FEATURE_NAMES)
                 dm    = xgb.DMatrix(feat_row)
-                score = float(xgb_model.predict(dm)[0])
+                score = cutoffs.convert(float(xgb_model.predict(dm)[0]))
+                limit = MEDIUM_FROM       # from here the app warns
             else:
                 result = clf.predict(text)
                 score  = result["probability"]
+                limit  = 0.5
 
-            pred_label = "phishing" if score >= 0.5 else "legitimate"
+            pred_label = "phishing" if score >= limit else "legitimate"
             is_correct = pred_label == true_label
             if is_correct:
                 correct += 1

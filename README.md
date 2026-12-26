@@ -84,6 +84,8 @@ python scripts/train_xgboost.py check
 python scripts/train_xgboost.py train
 ```
 
+Training also writes `models/xgboost_url_classifier.details.json`. Keep it beside the model: without it the URL check is unavailable.
+
 The scripts treat every URL in the data as text and never open one. The list of phishing links changes over time, so a new download gives a slightly different separate check.
 
 ## API
@@ -135,10 +137,17 @@ The user must be allowed to create schemas in that database. One migration test 
 
 ## Test results and what they mean
 
-The original figures are in [evaluation_results.txt](data/processed/evaluation_results.txt). Please read them with care:
+Please read these results with care. The original figures for the email model and the samples are in [evaluation_results.txt](data/processed/evaluation_results.txt).
 
-- **URL model:** rebuilt on real data and tested once on 28,595 URLs from domains it had never seen. At the app's cut-off it caught 70.2% of the phishing URLs and wrongly warned about 16.1% of the legitimate ones (balanced accuracy 77.0%, where guessing scores 50%). It also warned about 11 of 50 ordinary pages, all of them among the 34 Nigerian ones. The earlier 97.95% came from a test with only 100 legitimate URLs. Details are in section 7 of the [technical summary](docs/technical_summary.md).
-- **Email model:** the recorded perfect score came from 100 built-in synthetic emails. The data has only 10 different sentences, and the same sentences were used for training. It says nothing about accuracy on real emails.
+- **URL model (version 2.1): one weak signal, not a reliable detector.** It was tested once on 49,102 URLs from domains it had never seen:
+
+  | Level | Phishing caught | Legitimate URLs wrongly flagged |
+  |--|--|--|
+  | MEDIUM_RISK or higher | 63.1% | 12.5% |
+  | HIGH_RISK | 42.4% | 2.7% |
+
+  It also warned about 8 of 72 ordinary Nigerian pages and 8 of 38 others. Most legitimate `http` pages are flagged. Correcting three features did not make this version better than version 2; the lower false alarm rate comes from the new risk levels, which also catch less phishing. Details are in section 7 of the [technical summary](docs/technical_summary.md).
+- **Email model: no meaningful accuracy score yet.** The recorded perfect score came from 100 built-in synthetic emails. The data has only 10 different sentences, and the same sentences were used for training. It says nothing about accuracy on real emails.
 - **Ten hand-written samples (earlier models):** 7 of 10 were correct. Three of the five legitimate samples were flagged as phishing.
 
 Do not rely on this project as your only protection against phishing.
@@ -146,7 +155,7 @@ Do not rely on this project as your only protection against phishing.
 ## Modules
 
 ### URL Extractor
-Extracts 23 features from the text of a URL for the XGBoost classifier. WHOIS and DNS details are looked up and shown, but do not change the score. Internal names and addresses are not looked up.
+Extracts 23 features from the text of a URL for the XGBoost classifier and converts its output to the app's risk levels. WHOIS and DNS details are looked up and shown, but do not change the score. Internal names and addresses are not looked up.
 
 ### NLP Engine
 Fine-tuned DistilBERT model that classifies message text as phishing or legitimate. Sentence Transformers compare a message with known phishing messages, but only when the DistilBERT check has completed.

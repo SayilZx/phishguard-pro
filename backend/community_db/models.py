@@ -75,7 +75,7 @@ class PhishingReport(Base):
                         in the sentence_encoder module.
     attack_types        JSON list of detected cue labels, e.g.
                         ["URGENCY", "IMPERSONATION"].
-    url_score           XGBoost phishing probability for the URL (0–1).
+    url_score           Converted risk score of the URL (0–1).
     nlp_score           DistilBERT phishing probability for the text (0–1).
     combined_score      Weighted fusion of url_score and nlp_score (0–1).
     confidence          Overall system confidence in the phishing verdict (0–1).
@@ -175,12 +175,12 @@ class ScanRecord(Base):
     id              Auto-incrementing primary key.
     url_scanned     The URL that was submitted (nullable if text-only scan).
     message_scanned Truncated message text (first 1000 chars, nullable).
-    url_score       XGBoost phishing probability for the URL (nullable).
+    url_score       Converted risk score of the URL (nullable).
     nlp_score       DistilBERT phishing probability for the text (nullable).
     similarity_score
                     Cosine similarity to the closest known threat in the
                     embedding store (nullable — 0.0 if store is empty).
-    combined_score  Weighted final phishing probability (0–1).
+    combined_score  Weighted final risk score (0–1).
     verdict         Final human-readable verdict: "phishing" | "legitimate".
     cues_detected   JSON list of cue labels found by predict_with_cues().
     scan_type       "url" | "text" | "combined" — which pipeline ran.

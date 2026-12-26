@@ -182,7 +182,7 @@ def _fuse_scores(
     threat is no evidence of safety.
 
     Returns:
-        Combined phishing probability in [0.0, 1.0].
+        Combined risk score in [0.0, 1.0].
     """
     models = [(url_score, 0.5), (nlp_score, 0.4)]
 
