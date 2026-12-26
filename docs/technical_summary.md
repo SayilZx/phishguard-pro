@@ -153,6 +153,7 @@ User Input (URL and/or message text)
 | `frontend/templates/history.html` | The caller's own scans (`/history`), with a filter by risk level. `/dashboard` redirects here. |
 | `frontend/templates/result.html` | Every check of the last result in this tab (`/result`). |
 | `frontend/templates/privacy.html` | What is stored and what is looked up outside the app (`/privacy`). |
+| `frontend/templates/too_many.html` | Shown with status 429 after the same page was loaded more than 60 times in a minute. The API answers in JSON. |
 | `frontend/templates/_token_box.html`, `_app_scripts.html` | The token box and the script list shared by the check, scans and result pages. |
 | `frontend/static/css/style.css` | Styles for all pages. |
 | `frontend/static/js/link.js` | Finds the real site in a link, in the browser and without a network request. Gives the same site as the backend. |

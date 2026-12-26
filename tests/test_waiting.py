@@ -274,3 +274,66 @@ def test_scans_page_waits_with_the_same_dots(app, user, open_page, width, motion
 def test_no_dots_without_a_token(open_page):
     page = open_page("/history")
     assert page.locator(".dots-wait").count() == 0
+
+
+# --- Too many page loads -----------------------------------------------------
+
+def use_up(client, path="/privacy"):
+    for _ in range(60):
+        assert client.get(path).status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/", "/check", "/history", "/result", "/privacy", "/dashboard"])
+def test_too_many_page_loads_get_a_page(client, path):
+    for _ in range(60):
+        assert client.get(path).status_code in (200, 301)
+    response = client.get(path)
+    assert response.status_code == 429
+    assert response.mimetype == "text/html"
+    assert 1 <= int(response.headers["Retry-After"]) <= 61
+    html = response.get_data(as_text=True)
+    assert "Too many page loads" in html and "try again" in html
+    assert response.headers["Retry-After"] in html
+    assert "Rate limit" not in html and "per 1 minute" not in html
+    policy = response.headers["Content-Security-Policy"]
+    assert "script-src 'self'" in policy and "unsafe" not in policy
+    assert response.headers["X-Frame-Options"] == "DENY"
+
+
+@pytest.mark.parametrize("accept", ["text/html", "*/*", None])
+def test_api_still_answers_in_json(client, new_user, accept):
+    headers = {"Accept": accept} if accept else {}
+    for _ in range(60):
+        client.get("/api/v1/health")
+    user = new_user(rpm=1)
+    client.get("/api/v1/stats", headers=user.headers)
+    for response in (client.get("/api/v1/health", headers=headers),
+                     client.get("/api/v1/stats", headers={**user.headers, **headers})):
+        assert response.status_code == 429
+        assert response.mimetype == "application/json"
+        assert response.get_json()["error"] == "Rate limit exceeded. Please slow down."
+        assert int(response.headers["Retry-After"]) >= 1
+
+
+def test_limit_page_repeats_nothing_from_the_address(client):
+    use_up(client)
+    html = client.get("/privacy?next=//evil.example/<script>x</script>").get_data(as_text=True)
+    assert "evil" not in html and "<script" not in html
+
+
+@SIZES
+@MOTION
+def test_limit_page_in_the_browser(client, open_page, width, motion):
+    use_up(client, "/check")          # the limit is counted for each page
+    page = open_page("/check", width=width, reduced_motion=motion)
+    assert page.inner_text("h1") == "Too many page loads"
+    assert re.search(r"Please wait \d+ seconds?, then try again\.", page.inner_text("main"))
+    assert page.evaluate("getComputedStyle(document.querySelector('h1')).fontFamily").startswith('"Schibsted')
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    again = page.locator("main a")
+    assert again.bounding_box()["height"] >= 44
+    from backend.extensions import limiter
+
+    limiter.reset()
+    again.click()
+    page.wait_for_selector("#scan-form")

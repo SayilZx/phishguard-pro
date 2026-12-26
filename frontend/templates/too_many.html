@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Too many page loads | PhishGuard{% endblock %}
+{% block description %}Please wait and try again.{% endblock %}
+{% block page %}too-many{% endblock %}
+{% block footer_links %}{% endblock %}
+{% block main %}
+<section class="band band--history">
+  <h1>Too many page loads</h1>
+  <p class="verdict__text">Pages were opened very often from your internet connection. Please wait {{ wait }} second{{ "" if wait == 1 else "s" }}, then try again.</p>
+  <p><a class="button button--dark" href="">Try again</a></p>
+</section>
+{% endblock %}

@@ -44,7 +44,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from flask import Flask, jsonify, redirect, render_template, request, url_for
+from flask import Flask, jsonify, make_response, redirect, render_template, request, url_for
 from flask_cors import CORS
 from flask_talisman import Talisman
 from limits import parse as parse_limit
@@ -361,7 +361,7 @@ def _register_frontend_routes(app: Flask) -> None:
 
 
 def _register_error_handlers(app: Flask) -> None:
-    """Register global JSON error handlers for common HTTP error codes."""
+    """Register error handlers.  They answer in JSON, except 429 for a page."""
 
     @app.errorhandler(400)
     def bad_request(exc):
@@ -381,16 +381,23 @@ def _register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(429)
     def rate_limited(exc):
-        response = jsonify({
-            "error": "Rate limit exceeded. Please slow down.",
-            "limit": str(exc.description),
-        })
-        response.status_code = 429
+        wait = None
         try:
             wait = max(1, math.ceil(limiter.current_limit.reset_at - time.time()))
-            response.headers["Retry-After"] = str(wait)
         except Exception as error:  # noqa: BLE001 — the header is only a hint
             log.debug("Retry-After unavailable: %s", describe_exception(error))
+
+        if request.path.startswith("/api/"):
+            response = jsonify({
+                "error": "Rate limit exceeded. Please slow down.",
+                "limit": str(exc.description),
+            })
+        else:
+            # Someone opened pages too often in a browser
+            response = make_response(render_template("too_many.html", wait=wait or 60))
+        response.status_code = 429
+        if wait:
+            response.headers["Retry-After"] = str(wait)
         return response
 
     @app.errorhandler(SQLAlchemyError)
