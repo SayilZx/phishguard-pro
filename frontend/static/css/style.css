@@ -416,6 +416,10 @@ footer {
 .form-error.visible { opacity: 1; max-height: 3rem; }
 .form-hint { font-size: .76rem; color: var(--text-muted); margin-top: .4rem; }
 
+.token-box .form-group { margin-bottom: 0; }
+.token-box__row { display: flex; gap: .5rem; align-items: center; }
+.token-box__row .form-input { flex: 1; min-width: 0; }
+
 /* ==========================================================================
    8. LOADING
    ========================================================================== */

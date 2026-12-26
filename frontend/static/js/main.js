@@ -46,6 +46,48 @@ async function initLiveIndicator() {
 }
 
 /* ============================================================
+   0b. API token box
+   ============================================================ */
+function setTokenStatus(msg) { _setText('token-status', msg); }
+
+/** Point the user at the token box when a request was refused for its token. */
+function handleAuthError(err) {
+  if (err?.status !== 401) return false;
+  setTokenStatus(err.message);
+  return true;
+}
+
+function initTokenBox(reload) {
+  const form  = document.getElementById('token-form');
+  const input = document.getElementById('token-input');
+  if (!form || !input) return;
+
+  if (PhishAPI.getToken()) setTokenStatus('Token saved for this tab.');
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const token = input.value.trim().replace(/^bearer\s+/i, '');
+    if (!/^[\x21-\x7e]+$/.test(token)) {
+      showFieldError(input, token ? 'That does not look like a token.' : 'Please paste your API token.');
+      return;
+    }
+    clearFieldError(input);
+    if (token !== PhishAPI.getToken()) sessionStorage.removeItem('phishguard_last_result');
+    PhishAPI.setToken(token);
+    input.value = '';
+    setTokenStatus('Token saved for this tab.');
+    reload();
+  });
+
+  document.getElementById('token-clear')?.addEventListener('click', () => {
+    // Also drop what the token gave access to
+    PhishAPI.clearToken();
+    sessionStorage.removeItem('phishguard_last_result');
+    window.location.reload();
+  });
+}
+
+/* ============================================================
    1. Tabs (instant switch — used constantly)
    ============================================================ */
 function initTabs() {
@@ -109,6 +151,22 @@ function tierFromVerdict(verdict, score) {
   return tierFromScore(score || 0);   // history stores binary 'phishing'/'legitimate'
 }
 
+const CHECK_LABELS = { url: 'URL check', message: 'message check' };
+
+/** Sentence naming the checks that did not run, or '' for a full scan. */
+function partialNotice(data) {
+  if (!data.partial) return '';
+  const names = (data.checks_failed || []).map(c => CHECK_LABELS[c] || c).join(' and ');
+  return `Partial result: the ${names} could not be completed.`;
+}
+function tierDescription(tier, data) {
+  // Never call something safe when part of it was not checked
+  if (data.partial && tier === 'low') {
+    return 'The part that was checked shows no significant phishing indicators, but not everything was checked. Do not treat this as safe.';
+  }
+  return TIER_META[tier].desc;
+}
+
 /* ============================================================
    4. Scan submission (index)
    ============================================================ */
@@ -133,6 +191,7 @@ async function submitScan(payload, submitBtn) {
     loadIndexStats();
   } catch (err) {
     loadingEl?.classList.add('hidden');
+    handleAuthError(err);
     showToast('error', err.message || 'Scan failed. Is the server running?');
   } finally {
     submitBtn.disabled = false;
@@ -216,7 +275,8 @@ function renderResultCard(data, container) {
       <div class="result-head">
         <div>
           <span class="verdict-badge verdict-badge--${tier}">${meta.label}</span>
-          <p class="result-desc">${meta.desc}</p>
+          <p class="result-desc">${tierDescription(tier, data)}</p>
+          ${data.partial ? `<p class="result-desc"><strong>${_esc(partialNotice(data))}</strong></p>` : ''}
         </div>
         <div class="result-score">
           <div class="result-score__pct">${pct}%</div>
@@ -271,8 +331,14 @@ async function handleReport(scanId, btn) {
     btn.style.color = 'var(--safe)';
     showToast('success', 'Thank you — the threat was added to the community database.');
   } catch (err) {
+    if (err.status === 409) {
+      btn.textContent = 'Already reported';
+      showToast('info', 'You have already reported this scan.');
+      return;
+    }
     btn.disabled = false;
     btn.textContent = 'Confirm as Phishing';
+    handleAuthError(err);
     showToast('error', err.message || 'Report failed.');
   }
 }
@@ -280,6 +346,10 @@ async function handleReport(scanId, btn) {
 /* ============================================================
    7. History (index) — expandable rows, one open at a time
    ============================================================ */
+function loadErrorText(err, fallback) {
+  return [401, 429, 503].includes(err?.status) ? err.message : fallback;
+}
+
 async function loadHistory() {
   const list = document.getElementById('history-list');
   if (!list) return;
@@ -300,8 +370,9 @@ async function loadHistory() {
         if (!wasOpen) item.classList.add('open');
       });
     });
-  } catch {
-    list.innerHTML = `<div class="history-empty">Could not load recent scans.</div>`;
+  } catch (err) {
+    handleAuthError(err);
+    list.innerHTML = `<div class="history-empty">${_esc(loadErrorText(err, 'Could not load recent scans.'))}</div>`;
   }
 }
 
@@ -325,7 +396,7 @@ function renderHistoryItem(s) {
         <span class="history-icon">${icon}</span>
         <span class="history-input">${_esc(raw.substring(0, 70))}${raw.length > 70 ? '…' : ''}</span>
         <span class="pill pill--${tier}">${TIER_META[tier].label}</span>
-        <span class="history-time">${time}</span>
+        <span class="history-time">${_esc(time)}</span>
         <span class="history-caret">▼</span>
       </button>
       <div class="history-detail">
@@ -370,9 +441,10 @@ async function loadDashStats() {
     _setText('stat-total-threats', s.total_confirmed_threats ?? '—');
     _setText('stat-phishing-rate', s.phishing_rate != null ? (s.phishing_rate * 100).toFixed(1) + '%' : '—');
     _setText('stat-top-attack',    s.most_common_attack_type ?? '—');
-  } catch {
+  } catch (err) {
+    const text = handleAuthError(err) ? '—' : 'Error';
     ['stat-total-scans', 'stat-total-threats', 'stat-phishing-rate', 'stat-top-attack']
-      .forEach(id => _setText(id, 'Error'));
+      .forEach(id => _setText(id, text));
   }
 }
 
@@ -395,15 +467,16 @@ async function loadDashHistory() {
         `<span class="cue-tag cue-tag--${_esc(c)}" style="font-size:.65rem;padding:2px 6px">${_esc(c).replace(/_/g, ' ')}</span>`
       ).join(' ');
       return `<tr>
-        <td class="text-xs text-muted">#${s.id || i + 1}</td>
+        <td class="text-xs text-muted">#${_esc(s.id || i + 1)}</td>
         <td>${input}</td>
         <td><span class="pill pill--${tier}">${TIER_META[tier].label}</span></td>
         <td style="font-weight:700;color:var(--text)">${score}%</td>
         <td>${cues || '<span class="text-xs text-muted">—</span>'}</td>
       </tr>`;
     }).join('');
-  } catch {
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">Could not load history.</td></tr>`;
+  } catch (err) {
+    handleAuthError(err);
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">${_esc(loadErrorText(err, 'Could not load history.'))}</td></tr>`;
   }
 }
 
@@ -529,7 +602,8 @@ function initResultPage() {
     <div class="section-card" style="text-align:center;border-left:3px solid ${colorVar}">
       <canvas id="gauge-canvas" width="260" height="160"></canvas>
       <div class="verdict-label" style="color:${colorVar};font-size:1.3rem;margin-top:.5rem">${meta.label}</div>
-      <div class="text-muted text-sm mt-sm">${meta.desc}</div>
+      <div class="text-muted text-sm mt-sm">${tierDescription(tier, data)}</div>
+      ${data.partial ? `<div class="text-sm mt-sm"><strong>${_esc(partialNotice(data))}</strong></div>` : ''}
     </div>
 
     <div class="section-card">
@@ -550,7 +624,7 @@ function initResultPage() {
       active.forEach(([cue]) => {
         const kws = kwMap[cue] || [];
         html += `<div style="margin-bottom:.7rem">
-          <span class="cue-tag cue-tag--${cue}">${cue.replace(/_/g, ' ')}</span>
+          <span class="cue-tag cue-tag--${_esc(cue)}">${_esc(cue).replace(/_/g, ' ')}</span>
           ${kws.length ? `<div class="text-xs text-muted mt-sm">Keywords: <span class="font-mono">${kws.map(_esc).join(', ')}</span></div>` : ''}
         </div>`;
       });
@@ -565,19 +639,19 @@ function initResultPage() {
     Object.entries(f).forEach(([k, v]) => {
       const bad = susp.has(k) && v > 0;
       html += `<div class="feature-item${bad ? ' feature-item--suspicious' : ''}">
-        <span class="feature-item__name">${k.replace(/_/g, ' ')}</span>
-        <span class="feature-item__val">${typeof v === 'number' ? (Number.isInteger(v) ? v : v.toFixed(3)) : v}</span>
+        <span class="feature-item__name">${_esc(k).replace(/_/g, ' ')}</span>
+        <span class="feature-item__val">${typeof v === 'number' ? (Number.isInteger(v) ? v : v.toFixed(3)) : _esc(v)}</span>
       </div>`;
     });
     html += `</div></div>`;
   }
 
-  if (data.url_result?.whois) {
-    const w = data.url_result.whois, d = data.url_result.dns;
+  if (data.url_result?.whois || data.url_result?.dns) {
+    const w = data.url_result.whois || {}, d = data.url_result.dns;
     html += `<div class="section-card"><div class="section-card__title">WHOIS &amp; DNS</div><div class="feature-grid">
       <div class="feature-item${w.is_recently_registered === 1 ? ' feature-item--suspicious' : ''}">
         <span class="feature-item__name">Domain age</span>
-        <span class="feature-item__val">${w.domain_age_days >= 0 ? w.domain_age_days + ' days' : 'Unknown'}</span></div>
+        <span class="feature-item__val">${w.domain_age_days >= 0 ? _esc(w.domain_age_days) + ' days' : 'Unknown'}</span></div>
       <div class="feature-item"><span class="feature-item__name">Registrar</span>
         <span class="feature-item__val" style="font-size:.7rem">${_esc(w.registrar || 'Unknown')}</span></div>`;
     if (d) {
@@ -617,7 +691,8 @@ function initResultPage() {
 function _esc(str) {
   return String(str)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 function _setText(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
 function _relativeTime(iso) {
@@ -640,12 +715,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const page = document.body.dataset.page;
   if (page === 'index') {
+    initTokenBox(() => { loadHistory(); loadIndexStats(); });
     initScanForm();
     loadHistory();
     loadIndexStats();
   } else if (page === 'dashboard') {
+    initTokenBox(() => window.location.reload());   // redraws the charts too
     initDashboard();
   } else if (page === 'result') {
+    initTokenBox(() => {});
     initResultPage();
   }
 });

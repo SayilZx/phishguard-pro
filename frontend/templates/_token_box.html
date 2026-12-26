@@ -1,0 +1,15 @@
+      <!-- ── API token ──────────────────────────────────────────── -->
+      <form id="token-form" class="section-card token-box" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="token-input">API token</label>
+          <div class="token-box__row">
+            <input type="password" id="token-input" class="form-input"
+                   placeholder="Paste your API token" autocomplete="off" spellcheck="false">
+            <button type="submit" class="btn btn--ghost btn--sm">Save</button>
+            <button type="button" class="btn btn--ghost btn--sm" id="token-clear">Clear</button>
+          </div>
+          <div class="form-error"></div>
+          <div class="form-hint" id="token-status" role="status">A token is needed to scan and to see your history.</div>
+        </div>
+      </form>
+
