@@ -334,8 +334,15 @@ def _random_page(index: CrawlIndex, site: str) -> str | None:
 # ---------------------------------------------------------------------------
 
 def registered_domain(host: str) -> str:
-    """``shop.example.co.uk`` -> ``example.co.uk``; an address stays as it is."""
+    """
+    ``shop.example.co.uk`` -> ``example.co.uk``; an address stays as it is.
+
+    Blogger uses one name under dozens of endings (blogspot.hu, blogspot.kr), so
+    all of them count as one domain.
+    """
     found = _suffixes.extract_str(host)
+    if found.domain == "blogspot":
+        return "blogspot.com"
     return f"{found.domain}.{found.suffix}" if found.domain and found.suffix else host
 
 

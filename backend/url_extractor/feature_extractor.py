@@ -366,16 +366,34 @@ def extract_features(url: str) -> dict[str, int | float]:
     return features
 
 
+# The user typed a scheme ("http:", "https:", in any case)
+_TYPED_SCHEME_RE = re.compile(r"https?:", re.IGNORECASE)
+
+# "www." before a host that still has a dot without it, so www.com stays
+_WWW_RE = re.compile(r"^(https?://(?:[^/@]*@)?)www\.(?=[^/:]+\.)")
+
+
 def extract_model_features(url: str) -> dict[str, int | float]:
     """
     The features the URL model is trained on and scored with.
 
-    The query (everything after "?") is left out.  Almost no legitimate URL in
-    the training data has one (16 of 276,729), so a model that sees queries
-    would wrongly learn that a "?" means phishing.  Training, evaluation
-    and the API must all use this function, or the scores mean nothing.
+    Three things are changed first, because in the training data they show how
+    the URLs were collected, or because anyone can change them:
+
+      * The query (everything after "?") is left out.  Almost no legitimate URL
+        in the training data has one (16 of 276,729).
+      * A leading "www." is left out.  Most legitimate training URLs have it and
+        few phishing ones do, but a phishing site can add it for free.
+      * "https://" is assumed when no scheme was typed.  sanitise_url() adds
+        "http://", which the model would count as a sign of phishing.
+
+    Training, evaluation and the API must all use this function, or the scores
+    mean nothing.
 
     Raises:
         ValueError: If the URL has no valid host.
     """
-    return extract_features(sanitise_url(url).split("?", 1)[0])
+    clean = sanitise_url(url).split("?", 1)[0]
+    if not _TYPED_SCHEME_RE.match(url.strip()):
+        clean = "https://" + clean.split("://", 1)[1]
+    return extract_features(_WWW_RE.sub(r"\1", clean))

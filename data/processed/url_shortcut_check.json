@@ -1,124 +1,124 @@
 {
   "set": "train",
-  "rows": 180365,
+  "rows": 179908,
   "share_with_trait": {
     "uses_https": {
-      "phishing": 0.7563,
+      "phishing": 0.7543,
       "legitimate": 0.992
     },
     "starts_with_www": {
-      "phishing": 0.0669,
+      "phishing": 0.0673,
       "legitimate": 0.5955
     },
     "has_path": {
-      "phishing": 0.493,
+      "phishing": 0.4917,
       "legitimate": 0.9121
     },
     "had_query_before_removal": {
-      "phishing": 0.0771,
+      "phishing": 0.0769,
       "legitimate": 0.0001
     },
     "free_hosting": {
-      "phishing": 0.0181,
+      "phishing": 0.0178,
       "legitimate": 0.0014
     }
   },
   "url_length_quartiles": {
     "phishing": [
       26.0,
-      33.0,
+      32.0,
       52.0
     ],
     "legitimate": [
-      42.0,
-      56.0,
-      74.0
+      39.0,
+      53.0,
+      72.0
     ]
   },
   "single_feature": {
     "starts_with_www": {
-      "auc_roc": 0.7643,
-      "balanced_accuracy": 0.7643,
+      "auc_roc": 0.7641,
+      "balanced_accuracy": 0.7641,
       "rule": "< 1"
     },
     "path_length": {
-      "auc_roc": 0.7855,
-      "balanced_accuracy": 0.7571,
+      "auc_roc": 0.7873,
+      "balanced_accuracy": 0.7583,
       "rule": "< 12"
     },
     "num_slashes": {
-      "auc_roc": 0.7793,
-      "balanced_accuracy": 0.7351,
+      "auc_roc": 0.7823,
+      "balanced_accuracy": 0.7365,
       "rule": "< 4"
     },
     "has_path": {
-      "auc_roc": 0.7095,
-      "balanced_accuracy": 0.7095,
+      "auc_roc": 0.7102,
+      "balanced_accuracy": 0.7102,
       "rule": "< 1"
     },
     "url_length": {
-      "auc_roc": 0.7302,
-      "balanced_accuracy": 0.7028,
-      "rule": "< 38"
+      "auc_roc": 0.7107,
+      "balanced_accuracy": 0.6902,
+      "rule": "< 37"
+    },
+    "domain_length": {
+      "auc_roc": 0.6891,
+      "balanced_accuracy": 0.6524,
+      "rule": ">= 19"
     },
     "num_hyphens": {
-      "auc_roc": 0.6668,
-      "balanced_accuracy": 0.6404,
+      "auc_roc": 0.6663,
+      "balanced_accuracy": 0.64,
       "rule": "< 2"
     },
-    "url_entropy": {
-      "auc_roc": 0.6177,
-      "balanced_accuracy": 0.629,
-      "rule": "< 4.0566"
-    },
     "has_https": {
-      "auc_roc": 0.6178,
-      "balanced_accuracy": 0.6178,
+      "auc_roc": 0.6189,
+      "balanced_accuracy": 0.6189,
       "rule": "< 1"
     },
     "has_http": {
-      "auc_roc": 0.6178,
-      "balanced_accuracy": 0.6178,
+      "auc_roc": 0.6189,
+      "balanced_accuracy": 0.6189,
       "rule": ">= 1"
     },
     "num_subdomains": {
-      "auc_roc": 0.6139,
-      "balanced_accuracy": 0.6135,
-      "rule": "< 1"
-    },
-    "domain_length": {
-      "auc_roc": 0.6073,
-      "balanced_accuracy": 0.5952,
-      "rule": ">= 21"
-    },
-    "num_dots": {
-      "auc_roc": 0.6029,
-      "balanced_accuracy": 0.5902,
-      "rule": "< 2"
-    },
-    "domain_has_digits": {
-      "auc_roc": 0.5365,
-      "balanced_accuracy": 0.5365,
+      "auc_roc": 0.6165,
+      "balanced_accuracy": 0.6171,
       "rule": ">= 1"
     },
-    "num_digits": {
-      "auc_roc": 0.5285,
-      "balanced_accuracy": 0.5326,
-      "rule": ">= 10"
+    "url_entropy": {
+      "auc_roc": 0.5892,
+      "balanced_accuracy": 0.6059,
+      "rule": "< 4.03232"
+    },
+    "num_dots": {
+      "auc_roc": 0.5986,
+      "balanced_accuracy": 0.6049,
+      "rule": ">= 2"
+    },
+    "domain_has_digits": {
+      "auc_roc": 0.5369,
+      "balanced_accuracy": 0.5369,
+      "rule": ">= 1"
     },
     "has_suspicious_keywords": {
-      "auc_roc": 0.5307,
-      "balanced_accuracy": 0.5307,
+      "auc_roc": 0.5309,
+      "balanced_accuracy": 0.5309,
       "rule": ">= 1"
     },
     "suspicious_keyword_count": {
-      "auc_roc": 0.5308,
-      "balanced_accuracy": 0.5307,
+      "auc_roc": 0.531,
+      "balanced_accuracy": 0.5309,
       "rule": ">= 1"
     },
+    "num_digits": {
+      "auc_roc": 0.5258,
+      "balanced_accuracy": 0.5303,
+      "rule": ">= 10"
+    },
     "num_underscores": {
-      "auc_roc": 0.5166,
-      "balanced_accuracy": 0.5167,
+      "auc_roc": 0.5172,
+      "balanced_accuracy": 0.5173,
       "rule": "< 1"
     },
     "num_special_chars": {
@@ -127,8 +127,8 @@
       "rule": ">= 1"
     },
     "has_free_hosting": {
-      "auc_roc": 0.5083,
-      "balanced_accuracy": 0.5083,
+      "auc_roc": 0.5082,
+      "balanced_accuracy": 0.5082,
       "rule": ">= 1"
     },
     "has_url_shortener": {
@@ -137,8 +137,8 @@
       "rule": ">= 1"
     },
     "has_ip_address": {
-      "auc_roc": 0.5027,
-      "balanced_accuracy": 0.5027,
+      "auc_roc": 0.5028,
+      "balanced_accuracy": 0.5028,
       "rule": ">= 1"
     },
     "has_at_symbol": {
@@ -164,17 +164,17 @@
   },
   "https_www_path_together": {
     "balanced_accuracy": {
-      "value": 0.7696,
+      "value": 0.7692,
       "ci95": [
-        0.7572,
-        0.7818
+        0.7562,
+        0.781
       ]
     },
     "auc_roc": {
-      "value": 0.8798,
+      "value": 0.8791,
       "ci95": [
-        0.8696,
-        0.891
+        0.8702,
+        0.8887
       ]
     }
   },

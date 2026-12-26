@@ -6,13 +6,16 @@ The one final measurement of the URL model.
     python scripts/evaluate_url_model.py
 
 Run it once, when the model and its thresholds are final.  It refuses to run
-again while data/processed/url_evaluation_v2.json exists, because choosing
+again while data/processed/url_evaluation_v2.json holds a test result, because choosing
 between models by their test result would make that result worthless.
 
 Measured with the thresholds that were chosen on the validation set:
-  1. The test set: domains the model never saw, from a later period.
+  1. The test set: domains the model never saw, from the newer part of the
+     source (from 8 September 2025, the day the older part ends).
   2. A separate check: phishing and ordinary pages from two other sources.
   3. 50 ordinary pages, one from each site in build_url_dataset.ORDINARY_SITES.
+The app itself warns from a score of 0.40, so that is measured as "new_app".
+Rates are plain shares of the rows, without the weights used in training.
 The old training recipe is trained again and measured on the same rows.
 
 Every mistake is written to data/raw/url_v2/mistakes_*.csv.  These files hold
@@ -58,7 +61,8 @@ def train_old_recipe() -> xgb.Booster:
     """
     The recipe of the earlier model: its 11,283 rows, an 80/20 random split and
     early stopping on the test part.  Its URLs were not kept, so rows that are
-    also in the new test set cannot be found.  That could only help this model.
+    also in the new test set cannot be found.  Its built-in legitimate list has
+    some of the 50 ordinary sites.  Both could only help this model.
     """
     rows = pd.read_csv(OLD_FEATURES)
     features, labels = rows[FEATURE_NAMES].astype(float), rows["label"]
@@ -100,7 +104,7 @@ def compare(rows: pd.DataFrame, name: str, new: xgb.Booster, old: xgb.Booster,
               "old_recipe": predict(old, feature_frame(rows["clean"], extract_features))}
     report = {
         f"new_{kind}": measure(labels, scores["new"], value, rows["domain"])
-        for kind, value in thresholds.items()}
+        for kind, value in {**thresholds, "app": APP_MEDIUM}.items()}
     report["old_recipe"] = measure(labels, scores["old_recipe"], OLD_THRESHOLD, rows["domain"])
     for result in report.values():
         result["precision_if_1_percent_is_phishing"] = precision_when_rare(result, 0.01)
@@ -109,6 +113,14 @@ def compare(rows: pd.DataFrame, name: str, new: xgb.Booster, old: xgb.Booster,
         part: measure(labels[mask], scores["new"][mask], thresholds["balanced"],
                       rows["domain"][mask], repeats=300)
         for part, mask in url_parts(features).items()}
+    report["rows_with_trait"] = {
+        trait: {name: round(float(found[labels == value].mean()), 4)
+                for name, value in (("phishing", 1), ("legitimate", 0))}
+        for trait, found in {
+            "https": (features["has_https"] == 1).to_numpy(),
+            "www": rows["clean"].str.contains(r"^https?://www\.", regex=True).to_numpy(),
+            "path": (features["path_length"] > 0).to_numpy(),
+            "query": rows["clean"].str.contains("?", regex=False).to_numpy()}.items()}
     report["app_view"] = {model: app_view(labels, values) for model, values in scores.items()}
 
     write_mistakes(rows.assign(score=scores["new"]), name, thresholds["balanced"])
@@ -133,10 +145,13 @@ def check_ordinary_pages(new: xgb.Booster, old: xgb.Booster, thresholds: dict) -
     rows["clean"] = [describe_url(url)[0] for url in rows["url"]]
     rows["new"] = predict(new, feature_frame(rows["clean"]))
     rows["old_recipe"] = predict(old, feature_frame(rows["clean"], extract_features))
+    without_scheme = rows["clean"].str.split("://", n=1).str[1]
+    rows["typed_without_scheme"] = predict(new, feature_frame(without_scheme))
 
     limits = {"new_balanced": ("new", thresholds["balanced"]),
               "new_careful": ("new", thresholds["careful"]),
-              "new_app_medium_or_high": ("new", APP_MEDIUM),
+              "new_app": ("new", APP_MEDIUM),
+              "new_app_typed_without_scheme": ("typed_without_scheme", APP_MEDIUM),
               "old_recipe": ("old_recipe", OLD_THRESHOLD)}
     report = {"pages": len(rows), "false_alarms": {}}
     for name, (model, limit) in limits.items():
@@ -157,7 +172,7 @@ def wilson(count: int, total: int) -> list[float]:
 
 
 def main() -> None:
-    if RESULTS_JSON.exists():
+    if RESULTS_JSON.exists() and "test" in json.loads(RESULTS_JSON.read_text(encoding="utf-8")):
         raise SystemExit(f"{RESULTS_JSON.name} exists: the test set has already been used.")
     trained = json.loads(MODEL_JSON.read_text(encoding="utf-8"))
     if hashlib.sha256(MODEL_PATH.read_bytes()).hexdigest() != trained["model_sha256"]:
@@ -165,18 +180,22 @@ def main() -> None:
 
     new, old = xgb.Booster(model_file=str(MODEL_PATH)), train_old_recipe()
     thresholds = trained["thresholds"]
-    test = pd.read_parquet(RAW_DIR / "dataset.parquet", filters=[("set", "==", "test")])
     separate = pd.read_parquet(RAW_DIR / "separate_check.parquet")
+    test = pd.read_parquet(RAW_DIR / "dataset.parquet", filters=[("set", "==", "test")])
 
-    report = {
-        "measured": datetime.now(tz=timezone.utc).date().isoformat(),
-        "model_sha256": trained["model_sha256"],
-        "test": compare(test, "test", new, old, thresholds),
-        "separate_check": compare(separate, "separate_check", new, old, thresholds),
-        "ordinary_pages": check_ordinary_pages(new, old, thresholds),
-    }
-    RESULTS_JSON.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    report = {"measured": datetime.now(tz=timezone.utc).date().isoformat(),
+              "model_sha256": trained["model_sha256"]}
+    # The test set comes last, so a problem in the other parts cannot spend it
+    report["ordinary_pages"] = check_ordinary_pages(new, old, thresholds)
+    report["separate_check"] = compare(separate, "separate_check", new, old, thresholds)
+    save(report)
+    report["test"] = compare(test, "test", new, old, thresholds)
+    save(report)
     print(json.dumps(report, indent=2))
+
+
+def save(report: dict) -> None:
+    RESULTS_JSON.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

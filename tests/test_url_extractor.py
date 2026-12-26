@@ -434,3 +434,34 @@ def test_scan_scores_the_url_without_its_query(app, user):
     user.scan(url=url)
     assert rows[0] == rows[1] == features(url)
     assert shown["url_result"]["features"]["query_length"] == 16
+
+
+@pytest.mark.parametrize("typed, scored_as", [
+    ("example.com/help", "https://example.com/help"),
+    ("www.example.com", "https://example.com"),
+    ("https://www.example.com/help", "https://example.com/help"),
+    ("HTTP://www.example.com/help", "http://example.com/help"),     # typed http counts
+    ("https://user@www.example.com/", "https://user@example.com"),
+    ("https://www.com/", "https://www.com"),
+    ("https://www2.example.com/", "https://www2.example.com"),
+    ("https://example.com/www.a.b", "https://example.com/www.a.b"),
+])
+def test_model_ignores_www_and_a_missing_scheme(typed, scored_as):
+    from backend.url_extractor.feature_extractor import extract_model_features
+
+    assert extract_model_features(typed) == features(scored_as)
+
+
+def test_scan_does_not_count_a_missing_scheme_as_http(app, user):
+    rows = []
+
+    class Model:
+        def predict(self, data):
+            rows.append(data.iloc[0].to_dict())
+            return [0.5]
+
+    app.config["XGB_MODEL"] = Model()
+    for typed in ("www.example.com/help", "https://example.com/help"):
+        user.scan(url=typed)
+    assert rows[0] == rows[1]
+    assert rows[0]["has_https"] == 1

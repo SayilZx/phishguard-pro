@@ -31,6 +31,8 @@ def folder(tmp_path, monkeypatch):
     ("https://portal.unilag.edu.ng/a", "unilag.edu.ng"),
     ("http://google.com:80@login.evil.com/a", "evil.com"),
     ("https://victim.vercel.app/a", "vercel.app"),
+    ("https://victim.blogspot.hu/a", "blogspot.com"),       # one platform, many endings
+    ("https://victim.blogspot.co.uk/a", "blogspot.com"),
     ("http://198.51.100.7/a", "198.51.100.7"),
     ("http://[2001:db8::7]/a", "2001:db8::7"),
 ])
@@ -120,12 +122,12 @@ def test_the_test_set_can_be_used_only_once(tmp_path, monkeypatch):
     from scripts import evaluate_url_model
 
     done = tmp_path / "done.json"
-    done.write_text("{}")
+    done.write_text('{"test": {}}')
     monkeypatch.setattr(evaluate_url_model, "RESULTS_JSON", done)
     monkeypatch.setattr(evaluate_url_model.pd, "read_parquet", lambda *a, **k: pytest.fail("read"))
     with pytest.raises(SystemExit):
         evaluate_url_model.main()
-    assert done.read_text() == "{}"
+    assert done.read_text() == '{"test": {}}'
 
 
 def test_measurements_agree_with_scikit_learn():
