@@ -256,8 +256,9 @@ def seed(verbose: bool = True) -> None:
             if existing:
                 skipped += 1
                 status = "already stored"
-                # An earlier run may have had no encoder available
-                if existing.source == "seed" and existing.message_embedding is None:
+                # An earlier run may have had no encoder, or a user may have
+                # reported the URL first without a message
+                if existing.message_embedding is None:
                     existing.message_embedding = _embed(encoder, message, idx)
                     if existing.message_embedding is not None:
                         embedded += 1
