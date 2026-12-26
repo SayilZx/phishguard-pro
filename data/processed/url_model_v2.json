@@ -36,30 +36,30 @@
     "reg_alpha": 0.05,
     "reg_lambda": 1.0,
     "seed": 42,
-    "max_depth": 8
+    "max_depth": 10
   },
   "depths_compared": {
     "4": {
-      "weighted_validation_auc": 0.9222,
-      "trees": 798
+      "weighted_validation_auc": 0.9225,
+      "trees": 843
     },
     "6": {
-      "weighted_validation_auc": 0.9233,
-      "trees": 376
+      "weighted_validation_auc": 0.9247,
+      "trees": 474
     },
     "8": {
-      "weighted_validation_auc": 0.9254,
-      "trees": 209
+      "weighted_validation_auc": 0.925,
+      "trees": 211
     },
     "10": {
-      "weighted_validation_auc": 0.9241,
-      "trees": 68
+      "weighted_validation_auc": 0.9257,
+      "trees": 119
     }
   },
-  "model_sha256": "ee0a66662a41e663e26c96ce9031e6e7c38b72ecc30f6518c4970e3460a14cc1",
+  "model_sha256": "47b2fca0f6df331ff8b6b4044d3f65417bbab24ecd0dc1e8b22403dc15371b10",
   "thresholds": {
-    "balanced": 0.487,
-    "careful": 0.723
+    "balanced": 0.481,
+    "careful": 0.728
   },
   "validation": {
     "balanced": {
@@ -67,54 +67,54 @@
       "phishing": 12671,
       "legitimate": 33218,
       "domains": 20867,
-      "threshold": 0.487,
+      "threshold": 0.481,
       "confusion_matrix": {
-        "true_negative": 29131,
-        "false_positive": 4087,
-        "false_negative": 2398,
-        "true_positive": 10273
+        "true_negative": 29126,
+        "false_positive": 4092,
+        "false_negative": 2356,
+        "true_positive": 10315
       },
       "always_guess_bigger_class_accuracy": 0.7239,
       "balanced_accuracy": {
-        "value": 0.8439,
+        "value": 0.8454,
         "ci95": [
-          0.8325,
-          0.8536
+          0.8352,
+          0.8557
         ]
       },
       "accuracy": {
-        "value": 0.8587,
+        "value": 0.8595,
         "ci95": [
-          0.8495,
-          0.8666
+          0.8515,
+          0.8679
         ]
       },
       "precision": {
-        "value": 0.7154,
+        "value": 0.716,
         "ci95": [
-          0.6901,
-          0.7385
+          0.6915,
+          0.7383
         ]
       },
       "recall": {
-        "value": 0.8107,
+        "value": 0.8141,
         "ci95": [
-          0.7891,
-          0.8284
+          0.7943,
+          0.8313
         ]
       },
       "false_alarm_rate": {
-        "value": 0.123,
+        "value": 0.1232,
         "ci95": [
-          0.1142,
-          0.1333
+          0.114,
+          0.132
         ]
       },
       "auc_roc": {
-        "value": 0.923,
+        "value": 0.9238,
         "ci95": [
-          0.9153,
-          0.9294
+          0.9154,
+          0.9306
         ]
       }
     },
@@ -123,224 +123,224 @@
       "phishing": 12671,
       "legitimate": 33218,
       "domains": 20867,
-      "threshold": 0.723,
+      "threshold": 0.728,
       "confusion_matrix": {
-        "true_negative": 31747,
-        "false_positive": 1471,
-        "false_negative": 4605,
-        "true_positive": 8066
+        "true_negative": 31804,
+        "false_positive": 1414,
+        "false_negative": 4428,
+        "true_positive": 8243
       },
       "always_guess_bigger_class_accuracy": 0.7239,
       "balanced_accuracy": {
-        "value": 0.7961,
+        "value": 0.804,
         "ci95": [
-          0.7832,
-          0.8079
+          0.7924,
+          0.8155
         ]
       },
       "accuracy": {
-        "value": 0.8676,
+        "value": 0.8727,
         "ci95": [
-          0.8579,
-          0.8757
+          0.8645,
+          0.8807
         ]
       },
       "precision": {
-        "value": 0.8458,
+        "value": 0.8536,
         "ci95": [
-          0.8263,
-          0.8635
+          0.8354,
+          0.8698
         ]
       },
       "recall": {
-        "value": 0.6366,
+        "value": 0.6505,
         "ci95": [
-          0.6114,
-          0.6594
+          0.6281,
+          0.6737
         ]
       },
       "false_alarm_rate": {
-        "value": 0.0443,
+        "value": 0.0426,
         "ci95": [
-          0.04,
-          0.0495
+          0.0381,
+          0.0471
         ]
       },
       "auc_roc": {
-        "value": 0.923,
+        "value": 0.9238,
         "ci95": [
-          0.9153,
-          0.9294
+          0.9154,
+          0.9306
         ]
       }
     }
   },
   "validation_parts": {
     "https_only": {
-      "rows": 42644,
-      "phishing": 9663,
-      "legitimate": 32981,
+      "rows": 42648,
+      "phishing": 9666,
+      "legitimate": 32982,
       "domains": 18491,
-      "threshold": 0.487,
+      "threshold": 0.481,
       "confusion_matrix": {
-        "true_negative": 29088,
-        "false_positive": 3893,
-        "false_negative": 2385,
-        "true_positive": 7278
+        "true_negative": 29085,
+        "false_positive": 3897,
+        "false_negative": 2341,
+        "true_positive": 7325
       },
       "always_guess_bigger_class_accuracy": 0.7734,
       "balanced_accuracy": {
-        "value": 0.8176,
+        "value": 0.8198,
         "ci95": [
-          0.8037,
-          0.8304
+          0.8082,
+          0.8314
         ]
       },
       "accuracy": {
-        "value": 0.8528,
+        "value": 0.8537,
         "ci95": [
-          0.8427,
-          0.8608
+          0.8443,
+          0.8623
         ]
       },
       "precision": {
-        "value": 0.6515,
+        "value": 0.6527,
         "ci95": [
-          0.6161,
-          0.6824
+          0.6243,
+          0.6827
         ]
       },
       "recall": {
-        "value": 0.7532,
+        "value": 0.7578,
         "ci95": [
-          0.7282,
-          0.7772
+          0.7352,
+          0.7838
         ]
       },
       "false_alarm_rate": {
-        "value": 0.118,
+        "value": 0.1182,
         "ci95": [
-          0.1099,
-          0.128
+          0.1085,
+          0.1271
         ]
       },
       "auc_roc": {
-        "value": 0.9043,
+        "value": 0.9053,
         "ci95": [
-          0.8939,
-          0.913
+          0.894,
+          0.9149
         ]
       }
     },
     "with_path": {
-      "rows": 36387,
-      "phishing": 5920,
-      "legitimate": 30467,
+      "rows": 36390,
+      "phishing": 5921,
+      "legitimate": 30469,
       "domains": 14909,
-      "threshold": 0.487,
+      "threshold": 0.481,
       "confusion_matrix": {
-        "true_negative": 26914,
-        "false_positive": 3553,
-        "false_negative": 932,
-        "true_positive": 4988
+        "true_negative": 26913,
+        "false_positive": 3556,
+        "false_negative": 911,
+        "true_positive": 5010
       },
       "always_guess_bigger_class_accuracy": 0.8373,
       "balanced_accuracy": {
-        "value": 0.863,
+        "value": 0.8647,
         "ci95": [
-          0.8495,
-          0.8754
+          0.8509,
+          0.8778
         ]
       },
       "accuracy": {
-        "value": 0.8767,
+        "value": 0.8772,
         "ci95": [
-          0.8664,
-          0.8864
+          0.868,
+          0.8861
         ]
       },
       "precision": {
-        "value": 0.584,
+        "value": 0.5849,
         "ci95": [
-          0.5487,
-          0.6235
+          0.5463,
+          0.625
         ]
       },
       "recall": {
-        "value": 0.8426,
+        "value": 0.8461,
         "ci95": [
-          0.8167,
-          0.8647
+          0.8207,
+          0.8679
         ]
       },
       "false_alarm_rate": {
-        "value": 0.1166,
+        "value": 0.1167,
         "ci95": [
           0.1071,
-          0.1264
+          0.127
         ]
       },
       "auc_roc": {
-        "value": 0.9389,
+        "value": 0.9396,
         "ci95": [
-          0.9304,
-          0.9476
+          0.9307,
+          0.9498
         ]
       }
     },
     "homepages": {
-      "rows": 9502,
-      "phishing": 6751,
-      "legitimate": 2751,
-      "domains": 6687,
-      "threshold": 0.487,
+      "rows": 9499,
+      "phishing": 6750,
+      "legitimate": 2749,
+      "domains": 6686,
+      "threshold": 0.481,
       "confusion_matrix": {
-        "true_negative": 2217,
-        "false_positive": 534,
-        "false_negative": 1466,
-        "true_positive": 5285
+        "true_negative": 2213,
+        "false_positive": 536,
+        "false_negative": 1445,
+        "true_positive": 5305
       },
-      "always_guess_bigger_class_accuracy": 0.7105,
+      "always_guess_bigger_class_accuracy": 0.7106,
       "balanced_accuracy": {
-        "value": 0.7944,
+        "value": 0.7955,
         "ci95": [
-          0.7795,
-          0.8109
+          0.7802,
+          0.8089
         ]
       },
       "accuracy": {
-        "value": 0.7895,
+        "value": 0.7915,
         "ci95": [
-          0.7674,
-          0.809
+          0.7734,
+          0.8092
         ]
       },
       "precision": {
         "value": 0.9082,
         "ci95": [
-          0.8956,
-          0.9203
+          0.8965,
+          0.9192
         ]
       },
       "recall": {
-        "value": 0.7828,
+        "value": 0.7859,
         "ci95": [
-          0.752,
-          0.8095
+          0.7614,
+          0.8103
         ]
       },
       "false_alarm_rate": {
-        "value": 0.1941,
+        "value": 0.195,
         "ci95": [
-          0.1778,
-          0.2119
+          0.1768,
+          0.2145
         ]
       },
       "auc_roc": {
-        "value": 0.8576,
+        "value": 0.855,
         "ci95": [
-          0.8418,
-          0.8694
+          0.837,
+          0.8699
         ]
       }
     }

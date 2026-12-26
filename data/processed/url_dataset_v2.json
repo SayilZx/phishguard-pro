@@ -1,0 +1,208 @@
+{
+  "sources": {
+    "phreshphish": {
+      "file": "phreshphish.parquet",
+      "rows": 666315,
+      "sha256": "d862ab69afde8bc7c1a9184be5f5ce631205b9fdc5d36895409b7e1489d2ef16",
+      "downloaded": "2026-12-26",
+      "source": "https://huggingface.co/datasets/phreshphish/phreshphish",
+      "revision": "eca603e0ecd4f698f8d4d226c088659e72681239",
+      "licence": "CC BY 4.0, for anti-phishing research only",
+      "collected": "2024-07-02 to 2025-12-16"
+    },
+    "phishing_database": {
+      "file": "phishing_database.tar.gz",
+      "rows": 785729,
+      "sha256": "61f5f543aca728b504486799fad2492721a7d6f60f35414c15198973ddf5c22e",
+      "downloaded": "2026-12-26",
+      "licence": "MIT",
+      "source": "https://github.com/Phishing-Database/Phishing.Database",
+      "collected": "not stated"
+    },
+    "common_crawl": {
+      "file": "common_crawl.parquet",
+      "rows": 900447,
+      "sha256": "762d0c7553f4b2fb008f09c8f8dffdb0f0209dc1d0e263a0c46ed86be709a05a",
+      "downloaded": "2026-12-26",
+      "source": "https://commoncrawl.org, CC-MAIN-2026-51",
+      "licence": "Common Crawl terms of use; URLs are not republished here",
+      "collected": "2026-12-01 to 2026-12-14"
+    }
+  },
+  "settings": {
+    "seed": 42,
+    "split_shares": {
+      "train": 0.6,
+      "validation": 0.15,
+      "test": 0.25
+    },
+    "domain_cap": 100,
+    "separate_check_domain_cap": 2,
+    "separate_check_rows_per_label": 20000,
+    "tldextract": "5.4.0"
+  },
+  "counts": {
+    "main": {
+      "rows": {
+        "phishing": 298326,
+        "legitimate": 367989
+      },
+      "usable_url": {
+        "phishing": 298325,
+        "legitimate": 362248
+      },
+      "dropped_conflicting_label": {
+        "phishing": 10,
+        "legitimate": 12
+      },
+      "dropped_duplicate": {
+        "phishing": 20007,
+        "legitimate": 82
+      },
+      "unique": {
+        "phishing": 278308,
+        "legitimate": 362154
+      },
+      "dropped_ordinary_site": {
+        "phishing": 26,
+        "legitimate": 17304
+      },
+      "dropped_wrong_period_for_its_set": {
+        "phishing": 108577,
+        "legitimate": 122517
+      },
+      "before_domain_cap": {
+        "test": {
+          "phishing": 10694,
+          "legitimate": 18660
+        },
+        "train": {
+          "phishing": 112214,
+          "legitimate": 154083
+        },
+        "validation": {
+          "phishing": 46797,
+          "legitimate": 49590
+        }
+      },
+      "final": {
+        "test": {
+          "phishing": 10396,
+          "legitimate": 18199,
+          "domains": 16294,
+          "dates": "2025-09-08 to 2025-12-16"
+        },
+        "train": {
+          "phishing": 52277,
+          "legitimate": 127631,
+          "domains": 82743,
+          "dates": "2024-07-02 to 2025-09-08"
+        },
+        "validation": {
+          "phishing": 12671,
+          "legitimate": 33218,
+          "domains": 20867,
+          "dates": "2024-07-03 to 2025-09-08"
+        }
+      }
+    },
+    "separate_check": {
+      "rows": {
+        "phishing": 785729,
+        "legitimate": 900447
+      },
+      "usable_url": {
+        "phishing": 785725,
+        "legitimate": 900447
+      },
+      "dropped_conflicting_label": {
+        "phishing": 0,
+        "legitimate": 0
+      },
+      "dropped_duplicate": {
+        "phishing": 41274,
+        "legitimate": 94447
+      },
+      "unique": {
+        "phishing": 744451,
+        "legitimate": 806000
+      },
+      "dropped_ordinary_site": {
+        "phishing": 45,
+        "legitimate": 2804
+      },
+      "dropped_domain_in_main_source": {
+        "phishing": 265558,
+        "legitimate": 57034
+      },
+      "after_domain_cap": {
+        "phishing": 274637,
+        "legitimate": 25456
+      },
+      "final": {
+        "phishing": 20000,
+        "legitimate": 20000,
+        "domains": 32936
+      }
+    }
+  },
+  "ordinary_pages": {
+    "file": "ordinary_pages.csv",
+    "rows": 50,
+    "sha256": "0a48fc432309c6b0e53e1ecbc917f67b35b21121a69da7ae0c47c57fdfc8d5b5",
+    "downloaded": "2026-12-26",
+    "source": "Common Crawl index, CC-MAIN-2026-51",
+    "sites": [
+      "gtbank.com",
+      "zenithbank.com",
+      "accessbankplc.com",
+      "ubagroup.com",
+      "firstbanknigeria.com",
+      "fcmb.com",
+      "sterling.ng",
+      "kuda.com",
+      "fidelitybank.ng",
+      "providusbank.com",
+      "futminna.edu.ng",
+      "unilag.edu.ng",
+      "ui.edu.ng",
+      "unn.edu.ng",
+      "abu.edu.ng",
+      "oauife.edu.ng",
+      "uniben.edu",
+      "unilorin.edu.ng",
+      "lasu.edu.ng",
+      "uniport.edu.ng",
+      "punchng.com",
+      "vanguardngr.com",
+      "premiumtimesng.com",
+      "businessday.ng",
+      "thisdaylive.com",
+      "thenationonlineng.net",
+      "legit.ng",
+      "nannews.ng",
+      "jumia.com.ng",
+      "nitda.gov.ng",
+      "cbn.gov.ng",
+      "nimc.gov.ng",
+      "jamb.gov.ng",
+      "ncc.gov.ng",
+      "dw.com",
+      "france24.com",
+      "aljazeera.com",
+      "voanews.com",
+      "wikipedia.org",
+      "github.com",
+      "nasa.gov",
+      "python.org",
+      "mozilla.org",
+      "www.gov.uk",
+      "who.int",
+      "mit.edu",
+      "ox.ac.uk",
+      "archive.org",
+      "w3.org",
+      "www.nhs.uk"
+    ]
+  }
+}

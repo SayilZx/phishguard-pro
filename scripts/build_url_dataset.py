@@ -87,8 +87,10 @@ DOMAIN_CAP    = 100         # rows per registered domain, label and set
 EXTERNAL_CAP  = 2           # the same for the separate check
 EXTERNAL_SIZE = 20_000      # rows per label in the separate check
 
-# Chosen before any model was trained.  Their domains are removed from all the
-# other data.  The spare sites replace sites without pages in Common Crawl.
+# Chosen before any model was trained; the last spare sites were added before any
+# model had scored a page of this list.  Their domains are removed from all the
+# other data.  The spare sites, in this order, replace sites that have no pages in
+# Common Crawl, usually because they block its crawler.
 ORDINARY_SITES = {
     "Nigerian bank": [
         "gtbank.com", "zenithbank.com", "accessbankplc.com", "ubagroup.com",
@@ -112,9 +114,11 @@ ORDINARY_SITES = {
 SPARE_SITES = {
     "Nigerian bank": ["polarisbanklimited.com", "kuda.com", "providusbank.com", "keystonebankng.com"],
     "Nigerian university": ["unilorin.edu.ng", "buk.edu.ng", "futa.edu.ng", "unijos.edu.ng"],
-    "Nigerian news": ["businessday.ng", "tribuneonlineng.com", "thenationonlineng.net"],
+    "Nigerian news": ["businessday.ng", "tribuneonlineng.com", "thenationonlineng.net",
+                      "saharareporters.com", "dailypost.ng", "leadership.ng", "independent.ng",
+                      "legit.ng", "nannews.ng"],
     "Other Nigerian": ["nitda.gov.ng", "ncc.gov.ng", "nnpcgroup.com"],
-    "International news": ["dw.com", "france24.com"],
+    "International news": ["dw.com", "france24.com", "voanews.com"],
     "Other international": ["nasa.gov", "debian.org", "un.org"],
 }
 
