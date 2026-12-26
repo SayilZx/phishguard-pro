@@ -10,24 +10,23 @@ Run from the project root:
 
 What this script does
 ----------------------
-  1. Load the trained XGBoost model from models/
+  1. Repeat the recorded test results of the URL model.  They are measured once,
+     by scripts/evaluate_url_model.py, and not again here.
   2. Load the fine-tuned DistilBERT model from models/distilbert_phishing/
-  3. Load the feature CSV or re-extract features from cached URLs
-  4. Load the email dataset CSV
-  5. Evaluate XGBoost on URL test set:
+  3. Load the email dataset CSV
+  4. Evaluate DistilBERT on email test set:
        - Confusion matrix
        - Full classification report
        - AUC-ROC
        - Per-sample inference latency
-  6. Evaluate DistilBERT on email test set:
-       - Same metrics
-  7. Run end-to-end pipeline on 10 hand-crafted test inputs (5 phishing, 5 legit)
-  8. Save all results to data/processed/evaluation_results.txt
-  9. Print a formatted console report suitable for Chapter 4
+  5. Run end-to-end pipeline on 10 hand-crafted test inputs (5 phishing, 5 legit)
+  6. Save all results to data/processed/evaluation_results.txt
+  7. Print a formatted console report suitable for Chapter 4
 
 Output file: data/processed/evaluation_results.txt
 """
 
+import json
 import sys
 import time
 import io
@@ -52,7 +51,7 @@ from sklearn.metrics import (
     confusion_matrix,
 )
 
-from backend.url_extractor.feature_extractor import extract_features, FEATURE_NAMES
+from backend.url_extractor.feature_extractor import FEATURE_NAMES
 from backend.nlp_engine.preprocessor import clean_text
 from backend.utils.logger import get_logger
 from config.settings import settings
@@ -63,7 +62,7 @@ log = get_logger(__name__)
 # Paths
 # ---------------------------------------------------------------------------
 PROCESSED_DIR  = settings.DATA_PROCESSED_DIR
-FEATURE_CSV    = PROCESSED_DIR / "url_features.csv"
+URL_RESULTS    = PROCESSED_DIR / "url_evaluation_v2.json"
 EMAIL_CSV      = PROCESSED_DIR / "email_dataset.csv"
 RESULTS_FILE   = PROCESSED_DIR / "evaluation_results.txt"
 MODEL_XGB      = settings.XGBOOST_MODEL_PATH
@@ -169,83 +168,32 @@ def _cm_table(cm: np.ndarray) -> None:
 # ---------------------------------------------------------------------------
 
 def evaluate_xgboost() -> dict:
-    """Load XGBoost model and evaluate on the held-out URL test set."""
-    _section("1. XGBOOST URL CLASSIFIER — EVALUATION")
+    """Repeat the recorded test results.  The test set is not used a second time."""
+    _section("1. XGBOOST URL CLASSIFIER — RECORDED TEST RESULTS")
 
-    if not MODEL_XGB.exists():
-        out.write(f"  ✗ Model not found at {MODEL_XGB}")
-        out.write("    Run scripts/train_xgboost.py first.")
+    if not URL_RESULTS.exists():
+        out.write(f"  ✗ {URL_RESULTS.name} not found.")
+        out.write("    Run scripts/evaluate_url_model.py first.")
         return {}
 
-    if not FEATURE_CSV.exists():
-        out.write(f"  ✗ Feature CSV not found at {FEATURE_CSV}")
-        out.write("    Run scripts/train_xgboost.py first.")
-        return {}
-
-    try:
-        import xgboost as xgb
-    except ImportError:
-        out.write("  ✗ xgboost not installed.")
-        return {}
-
-    # Load model
-    booster = xgb.Booster()
-    booster.load_model(str(MODEL_XGB))
-    out.write(f"  Model loaded: {MODEL_XGB}")
-
-    # Load features
-    df = pd.read_csv(FEATURE_CSV)
-    for col in FEATURE_NAMES:
-        if col not in df.columns:
-            df[col] = 0
-    df["label"] = df["label"].astype(int)
-
-    X = df[FEATURE_NAMES].fillna(0).astype(float)
-    y = df["label"]
-
-    _, X_test, _, y_test = train_test_split(
-        X, y, test_size=TEST_SIZE, stratify=y, random_state=RANDOM_STATE
-    )
-    out.write(f"  Test set size: {len(X_test):,} URLs")
-    n_phish = int(y_test.sum())
-    baseline = max(n_phish, len(y_test) - n_phish) / len(y_test)
-    out.write(f"  Always guessing the larger class would score {baseline*100:.1f}%")
-
-    dtest = xgb.DMatrix(X_test, label=y_test, feature_names=FEATURE_NAMES)
-
-    # Timed inference
-    t0 = time.perf_counter()
-    probs = booster.predict(dtest)
-    latency_ms = (time.perf_counter() - t0) * 1000
-
-    preds = (probs >= 0.5).astype(int)
-
-    acc  = accuracy_score(y_test, preds)
-    prec = precision_score(y_test, preds, zero_division=0)
-    rec  = recall_score(y_test, preds,    zero_division=0)
-    f1   = f1_score(y_test, preds,        zero_division=0)
-    auc  = roc_auc_score(y_test, probs)
-    cm   = confusion_matrix(y_test, preds)
-
-    out.write(f"\n  Accuracy      : {acc*100:.4f}%")
-    out.write(f"  Precision     : {prec*100:.4f}%")
-    out.write(f"  Recall        : {rec*100:.4f}%")
-    out.write(f"  F1-Score      : {f1*100:.4f}%")
-    out.write(f"  AUC-ROC       : {auc*100:.4f}%")
-    out.write(f"  Total latency : {latency_ms:.1f}ms for {len(X_test):,} samples")
-    out.write(f"  Per-sample    : {latency_ms/len(X_test)*1000:.3f}µs / URL")
-
+    record = json.loads(URL_RESULTS.read_text(encoding="utf-8"))
+    out.write(f"  Measured on {record['measured']} by scripts/evaluate_url_model.py")
+    result = record["test"]["new_balanced"]
+    out.write(f"  Test set: {result['phishing']:,} phishing and {result['legitimate']:,} legitimate URLs")
+    out.write("  Always guessing the larger class would score "
+              f"{result['always_guess_bigger_class_accuracy']*100:.1f}%")
+    for name in ("balanced_accuracy", "accuracy", "precision", "recall", "false_alarm_rate", "auc_roc"):
+        low, high = result[name]["ci95"]
+        out.write(f"  {name:<18}: {result[name]['value']*100:.2f}%  "
+                  f"(95% interval {low*100:.2f}% to {high*100:.2f}%)")
+    cells = result["confusion_matrix"]
     out.write("")
-    _cm_table(cm)
+    _cm_table(np.array([[cells["true_negative"], cells["false_positive"]],
+                        [cells["false_negative"], cells["true_positive"]]]))
 
-    out.write(f"\n  Full Classification Report:")
-    report = classification_report(
-        y_test, preds, target_names=["legitimate", "phishing"]
-    )
-    for line in report.splitlines():
-        out.write("    " + line)
-
-    return {"accuracy": acc, "precision": prec, "recall": rec, "f1": f1, "auc": auc}
+    precision, recall = result["precision"]["value"], result["recall"]["value"]
+    return {"accuracy": result["accuracy"]["value"], "auc": result["auc_roc"]["value"],
+            "f1": 2 * precision * recall / (precision + recall)}
 
 
 # ---------------------------------------------------------------------------
@@ -359,9 +307,8 @@ def evaluate_end_to_end() -> None:
     _section("3. END-TO-END PIPELINE — 10 SAMPLE INPUTS")
 
     try:
-        from backend.url_extractor.feature_extractor import extract_features, FEATURE_NAMES
+        from backend.url_extractor.feature_extractor import FEATURE_NAMES, extract_model_features
         from backend.nlp_engine.distilbert_classifier import DistilBertClassifier
-        from backend.utils.helpers import sanitise_url, is_valid_url
         import xgboost as xgb
 
         clf = DistilBertClassifier()
@@ -382,9 +329,7 @@ def evaluate_end_to_end() -> None:
             score: float = 0.0
 
             if is_url_input and xgb_model:
-                clean = sanitise_url(text)
-                feats = extract_features(clean)
-                feat_row = pd.DataFrame([{k: feats.get(k, 0) for k in FEATURE_NAMES}])
+                feat_row = pd.DataFrame([extract_model_features(text)], columns=FEATURE_NAMES)
                 dm    = xgb.DMatrix(feat_row)
                 score = float(xgb_model.predict(dm)[0])
             else:
