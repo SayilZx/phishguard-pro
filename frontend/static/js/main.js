@@ -1,90 +1,82 @@
 /**
- * main.js — PhishGuard Pro UI controller (Clinical build)
- * --------------------------------------------------------
- * Drives all three pages via a data-page router. All API calls go through
- * window.PhishAPI (api.js) and use the real backend field names:
- *   scan resp: verdict, combined_score, url_result.url_score,
- *              nlp_result.nlp_score, similarity_result.is_known_threat,
- *              cues_detected[], scan_id, scan_type
- *   history:   { count, scans:[{ id,url_scanned,message_scanned,url_score,
- *              nlp_score,similarity_score,combined_score,verdict,
- *              cues_detected,scan_type,scanned_at }] }
- *   stats:     { total_scans, phishing_rate, most_common_attack_type, ... }
+ * main.js — the check, scans and result pages
+ * -------------------------------------------
+ * All requests go through window.PhishAPI (api.js).  Text from the server or
+ * the user is only ever added as text, never as HTML, and a scanned link is
+ * never made clickable.
  *
- * Page hooks (index): #scan-form #url-input #message-input
- *   #url-input-combined #message-input-combined #tab-link #tab-message
- *   #tab-combined #loading #result-panel #history-list #stat-* #live-dot
+ * Fields used
+ *   scan answer:  verdict, combined_score, url_result, nlp_result,
+ *                 similarity_result, cues_detected, scan_id, partial, checks_failed
+ *   history row:  id, url_scanned, message_scanned, url_score, nlp_score,
+ *                 similarity_score, combined_score, cues_detected, scanned_at,
+ *                 partial, checks_failed
  */
 'use strict';
 
-/* ============================================================
-   0. Theme + live indicator
-   ============================================================ */
-function initTheme() {
-  const body = document.body;
-  const btn  = document.getElementById('theme-toggle');
-  const KEY  = 'phishguard_theme';
+const byId = id => document.getElementById(id);
 
-  body.dataset.theme = localStorage.getItem(KEY) || 'light';
-  if (!btn) return;
-  btn.addEventListener('click', () => {
-    const next = body.dataset.theme === 'dark' ? 'light' : 'dark';
-    body.dataset.theme = next;
-    localStorage.setItem(KEY, next);
-  });
+/** Create an element.  Strings become text nodes. */
+function make(tag, className, ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.append(...children.filter(child => child !== null && child !== undefined && child !== ''));
+  return node;
 }
 
-async function initLiveIndicator() {
-  const dot = document.getElementById('live-dot');
-  if (!dot) return;
-  try {
-    const h = await PhishAPI.getHealth();
-    if (h.status === 'error') dot.classList.add('live-dot--down');
-  } catch {
-    dot.classList.add('live-dot--down');
-  }
-}
+/* ------------------------------------------------------------------
+   Token box
+   ------------------------------------------------------------------ */
 
-/* ============================================================
-   0b. API token box
-   ============================================================ */
-function setTokenStatus(msg) { _setText('token-status', msg); }
-
-/** Point the user at the token box when a request was refused for its token. */
+/** Show the token box when a request was refused for its token. */
 function handleAuthError(err) {
   if (err?.status !== 401) return false;
-  setTokenStatus(err.message);
+  showTokenBox(err.message);
   return true;
 }
 
+function showTokenBox(message) {
+  const form = byId('token-form');
+  if (!form) return;
+  if (message) byId('token-status').textContent = message;
+  form.hidden = false;
+}
+
+function updateTokenState() {
+  const saved = Boolean(PhishAPI.getToken());
+  byId('token-clear').hidden = !saved;
+  byId('token-form').hidden = saved;
+}
+
 function initTokenBox(reload) {
-  const form  = document.getElementById('token-form');
-  const input = document.getElementById('token-input');
-  if (!form || !input) return;
+  const form = byId('token-form');
+  const input = byId('token-input');
+  updateTokenState();
 
-  if (PhishAPI.getToken()) setTokenStatus('Token saved for this tab.');
-
-  form.addEventListener('submit', e => {
-    e.preventDefault();
+  form.addEventListener('submit', event => {
+    event.preventDefault();
     const token = input.value.trim().replace(/^bearer\s+/i, '');
     if (!/^[\x21-\x7e]+$/.test(token)) {
-      showFieldError(input, token ? 'That does not look like a token.' : 'Please paste your API token.');
+      showFieldError(input, 'token-error', token ? "That doesn't look like a token." : 'Paste your token first.');
       return;
     }
-    clearFieldError(input);
+    clearFieldError(input, 'token-error');
     input.value = '';
     if (token !== PhishAPI.getToken()) {
+      const isFirst = !PhishAPI.getToken();
       // Nothing shown for the previous token may stay on the page
       sessionStorage.removeItem('phishguard_last_result');
       PhishAPI.setToken(token);
-      window.location.reload();
-      return;
+      if (!isFirst) {
+        window.location.reload();
+        return;
+      }
     }
-    setTokenStatus('Token saved for this tab.');
+    updateTokenState();
     reload();
   });
 
-  document.getElementById('token-clear')?.addEventListener('click', () => {
+  byId('token-clear').addEventListener('click', () => {
     // Also drop what the token gave access to
     PhishAPI.clearToken();
     sessionStorage.removeItem('phishguard_last_result');
@@ -92,648 +84,640 @@ function initTokenBox(reload) {
   });
 }
 
-/* ============================================================
-   1. Tabs (instant switch — used constantly)
-   ============================================================ */
-function initTabs() {
-  document.querySelectorAll('.tabs').forEach(bar => {
-    const scope = bar.closest('form') || bar.parentElement || document;
-    bar.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        bar.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        scope.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
-        const panel = scope.querySelector(`#panel-${btn.dataset.tab}`);
-        if (panel) panel.classList.add('active');
-      });
-    });
-  });
+function showFieldError(input, errorId, message) {
+  input.setAttribute('aria-invalid', 'true');
+  byId(errorId).textContent = message;
+  input.focus();
 }
 
-/* ============================================================
-   2. Validation helpers
-   ============================================================ */
-function showFieldError(input, msg) {
-  input.classList.add('error');
-  const err = input.closest('.form-group')?.querySelector('.form-error');
-  if (err) { err.textContent = msg; err.classList.add('visible'); }
-}
-function clearFieldError(input) {
-  input.classList.remove('error');
-  const err = input.closest('.form-group')?.querySelector('.form-error');
-  if (err) err.classList.remove('visible');
-}
-function validateUrl(raw) {
-  const s = raw.trim();
-  if (!s)              return { ok: false, msg: 'Please enter a URL.' };
-  if (s.length > 2048) return { ok: false, msg: 'URL must be under 2,048 characters.' };
-  return { ok: true };
-}
-function validateMessage(raw) {
-  const s = raw.trim();
-  if (!s)               return { ok: false, msg: 'Please paste some message text.' };
-  if (s.length > 10000) return { ok: false, msg: 'Message must be under 10,000 characters.' };
-  return { ok: true };
+function clearFieldError(input, errorId) {
+  input.removeAttribute('aria-invalid');
+  byId(errorId).textContent = '';
 }
 
-/* ============================================================
-   3. Verdict tiers
-   ============================================================ */
-const TIER_META = {
-  low:    { label: 'Low Risk',    desc: 'No significant phishing indicators detected. This looks safe.' },
-  medium: { label: 'Medium Risk', desc: 'Some suspicious signals were found. Proceed with caution.' },
-  high:   { label: 'High Risk',   desc: 'Strong phishing indicators detected. Do not interact with this content.' },
+/* ------------------------------------------------------------------
+   Risk levels and wording
+   ------------------------------------------------------------------ */
+
+const LEVELS = {
+  low: { name: 'Low risk', short: 'Low' },
+  medium: { name: 'Medium risk', short: 'Medium' },
+  high: { name: 'High risk', short: 'High' },
 };
-function tierFromScore(score) {
+const VERDICT_LEVELS = { LOW_RISK: 'low', MEDIUM_RISK: 'medium', HIGH_RISK: 'high' };
+const CHECK_NAMES = { url: 'link check', message: 'message check' };
+const CUE_TEXT = {
+  URGENCY: 'The message rushes you',
+  FEAR: 'The message tries to scare you',
+  IMPERSONATION: 'The message claims to come from someone you trust',
+  REWARD_BAITING: 'The message promises a prize or reward',
+};
+
+function levelFromScore(score) {
   if (score < 0.40) return 'low';
   if (score <= 0.70) return 'medium';
   return 'high';
 }
-function tierFromVerdict(verdict, score) {
-  if (verdict === 'LOW_RISK')    return 'low';
-  if (verdict === 'MEDIUM_RISK') return 'medium';
-  if (verdict === 'HIGH_RISK')   return 'high';
-  return tierFromScore(score || 0);   // history stores binary 'phishing'/'legitimate'
+
+/** History rows only store "phishing" or "legitimate", so their score decides. */
+function levelOf(scan) {
+  return VERDICT_LEVELS[scan.verdict] || levelFromScore(scan.combined_score || 0);
 }
 
-const CHECK_LABELS = { url: 'URL check', message: 'message check' };
+/** "0.86 of 1".  More decimals only where rounding would suggest another level. */
+function scoreText(score) {
+  const rounded = score.toFixed(2);
+  const text = levelFromScore(Number(rounded)) === levelFromScore(score) ? rounded : score.toFixed(4);
+  return `${text} of 1`;
+}
+
+/** Bring a scan answer and a history row into one form. */
+function normaliseScan(data) {
+  return {
+    id: data.scan_id ?? data.id,
+    url: data.url_scanned || '',
+    message: data.message_scanned || '',
+    hasMessage: Boolean(data.message_scanned || data.has_message),
+    level: levelOf(data),
+    score: data.combined_score || 0,
+    urlScore: data.url_result?.url_score ?? data.url_score ?? null,
+    messageScore: data.nlp_result?.nlp_score ?? data.nlp_score ?? null,
+    similarity: data.similarity_result?.similarity_score ?? data.similarity_score ?? null,
+    cues: data.cues_detected || [],
+    keywords: data.nlp_result?.cue_keywords_found || {},
+    foundLinks: data.nlp_result?.embedded_urls || [],
+    features: data.url_result?.features || null,
+    whois: data.url_result?.whois || null,
+    dns: data.url_result?.dns || null,
+    isNew: Boolean(data.url_result || data.nlp_result),
+    partial: Boolean(data.partial),
+    failed: data.checks_failed || [],
+    when: data.scanned_at || data.timestamp || '',
+  };
+}
+
+/** What the score was worked out from. */
+function basisOf(scan) {
+  if (scan.urlScore === null) return 'message';
+  return scan.messageScore === null ? 'address' : 'address and the message';
+}
+
+function titleOf(scan) {
+  const link = scan.url ? PhishLink.readLink(scan.url) : null;
+  if (link?.bait && link.baitIsName) return "This link doesn't go where it says it does";
+  if (scan.level === 'high') {
+    if (scan.url && scan.hasMessage) return 'We found strong warning signs';
+    return `This ${scan.url ? 'link' : 'message'} has strong warning signs`;
+  }
+  if (scan.level === 'medium') return 'Be careful with this one';
+  if (scan.partial) return 'No strong warning signs in the part we checked';
+  return 'No strong warning signs';
+}
+
+function adviceOf(scan) {
+  if (scan.partial && scan.level === 'low') {
+    return "Not everything was checked, so don't rely on this result. Take care before you sign in or pay.";
+  }
+  if (scan.level === 'low') return "That doesn't prove it's safe. Take care before you sign in or pay.";
+  if (scan.level === 'medium') {
+    return scan.url
+      ? "Go to the company's own website or app instead of using this link."
+      : 'Contact the sender another way before you reply or pay.';
+  }
+  return scan.url ? "Don't open it or type in any details." : "Don't reply, pay or share any details.";
+}
 
 /** Sentence naming the checks that did not run, or '' for a full scan. */
-function partialNotice(data) {
-  if (!data.partial) return '';
-  const names = (data.checks_failed || []).map(c => CHECK_LABELS[c] || c).join(' and ');
-  return `Partial result: the ${names} could not be completed.`;
+function partialNotice(scan) {
+  if (!scan.partial) return '';
+  const names = scan.failed.map(name => CHECK_NAMES[name] || name).join(' and the ');
+  return `Partial result: the ${names || 'other check'} couldn't be finished, so the score covers only part of what you entered.`;
 }
-function tierDescription(tier, data) {
-  // Never call something safe when part of it was not checked
-  if (data.partial && tier === 'low') {
-    return 'The part that was checked shows no significant phishing indicators, but not everything was checked. Do not treat this as safe.';
+
+/** The highlighted link, or the start of the message when there is no link. */
+function showSubject(scan) {
+  const line = byId('verdict-link');
+  line.hidden = !scan.url;
+  line.replaceChildren(...(scan.url ? PhishLink.linkNodes(scan.url) : []));
+  const link = scan.url ? PhishLink.readLink(scan.url) : null;
+  let text = '';
+  if (link?.bait && link.baitIsName) text = 'The name before the @ is bait. The highlighted part is the real site.';
+  else if (link) text = 'The highlighted part is the real site. Make sure it is the one you expected.';
+  else if (scan.message) text = `“${shorten(scan.message, 160)}”`;
+  byId('verdict-text').textContent = text;
+}
+
+function shorten(text, limit) {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return clean.length > limit ? `${clean.slice(0, limit - 1)}…` : clean;
+}
+
+function noticesOf(scan) {
+  const notes = scan.url ? PhishLink.noticeInLink(scan.url) : [];
+  scan.cues.forEach(cue => {
+    const words = (scan.keywords[cue] || []).map(word => `“${word}”`).join(', ');
+    notes.push(`${CUE_TEXT[cue] || cue}${words ? `: ${words}` : ''}.`);
+  });
+  if (scan.similarity !== null && scan.similarity >= 0.8) {
+    notes.push('The message is similar to one that was confirmed as phishing.');
   }
-  return TIER_META[tier].desc;
+  if (scan.whois?.is_recently_registered === 1) {
+    notes.push(`The site was registered only ${countOf(scan.whois.domain_age_days, 'day')} ago.`);
+  } else if (scan.whois && !(scan.whois.domain_age_days >= 0)) {
+    notes.push('We found no record of when the site was registered.');
+  }
+  if (!notes.length) {
+    notes.push(scan.level === 'low'
+      ? `Nothing in the ${basisOf(scan)} stood out.`
+      : `The score comes from the ${basisOf(scan)} as a whole. No single part stood out.`);
+  }
+  return notes;
 }
 
-/* ============================================================
-   4. Scan submission (index)
-   ============================================================ */
-async function submitScan(payload, submitBtn) {
-  const loadingEl = document.getElementById('loading');
-  const resultEl  = document.getElementById('result-panel');
+function countOf(number, word) {
+  return `${Number(number).toLocaleString('en')} ${word}${number === 1 ? '' : 's'}`;
+}
 
+function badge(level, text, isBig) {
+  return make('span', `badge badge--${level}${isBig ? ' badge--big' : ''}`, text);
+}
+
+function badgesOf(scan) {
+  const level = badge(scan.level, LEVELS[scan.level].short);
+  return scan.partial ? [badge('partial', 'Partial'), level] : [level];
+}
+
+/* ------------------------------------------------------------------
+   Reports
+   ------------------------------------------------------------------ */
+
+function reportButton(scan) {
+  if (scan.level !== 'high' || !scan.id) return [];
+  const button = make('button', 'button button--dark', 'Confirm as phishing');
+  const status = make('p', 'report-status');
+  button.type = 'button';
+  button.id = 'report-button';
+  status.setAttribute('role', 'status');
+  button.addEventListener('click', () => handleReport(scan.id, button, status));
+  return [button, status];
+}
+
+async function handleReport(scanId, button, status) {
+  button.disabled = true;
+  button.textContent = 'Sending…';
+  status.textContent = '';
+  try {
+    await PhishAPI.report(scanId, true);
+    button.textContent = 'Confirmed as phishing';
+    status.textContent = 'Thank you. Your report was saved.';
+  } catch (err) {
+    if (err.status === 409) {
+      button.textContent = 'Already confirmed';
+      status.textContent = 'You confirmed this scan before.';
+      return;
+    }
+    button.disabled = false;
+    button.textContent = 'Confirm as phishing';
+    handleAuthError(err);
+    status.textContent = `Your report wasn't saved. ${problemText(err)}`;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Problems
+   ------------------------------------------------------------------ */
+
+let shownScanId = null;
+
+const PROBLEM_TITLES = {
+  401: 'A token is needed',
+  429: 'Too many requests for now',
+  503: "This couldn't be finished",
+};
+
+function problemText(err) {
+  if (!err?.status) return "PhishGuard can't be reached. Check your connection and try again.";
+  return err.message;
+}
+
+/** Replace whatever was shown, so that an old result is not mistaken for a new one. */
+function showProblem(err) {
+  byId('verdict-title').textContent = PROBLEM_TITLES[err?.status] || "This couldn't be finished";
+  byId('verdict-link').hidden = true;
+  byId('verdict-text').textContent = err?.status === 401
+    ? 'Enter your token, then try again.' : problemText(err);
+  byId('summary').hidden = true;
+  byId('noticed').hidden = true;
+  shownScanId = null;
+  document.querySelectorAll('.recent__row').forEach(row => row.setAttribute('aria-pressed', 'false'));
+}
+
+/* ------------------------------------------------------------------
+   Check page
+   ------------------------------------------------------------------ */
+
+const KIND_BUTTONS = { url: 'Check link', message: 'Check message', both: 'Check both' };
+
+function currentKind() {
+  return document.querySelector('.kinds__option[aria-pressed="true"]').dataset.kind;
+}
+
+function initKinds() {
+  const options = [...document.querySelectorAll('.kinds__option')];
+  options.forEach(option => option.addEventListener('click', () => {
+    options.forEach(other => other.setAttribute('aria-pressed', String(other === option)));
+    byId('url-group').hidden = option.dataset.kind === 'message';
+    byId('message-group').hidden = option.dataset.kind === 'url';
+    byId('scan-submit').textContent = KIND_BUTTONS[option.dataset.kind];
+    clearFieldError(byId('url-input'), 'scan-error');
+    clearFieldError(byId('message-input'), 'scan-error');
+  }));
+}
+
+/** Offer message checks only when the server says that their model is loaded. */
+async function offerMessageChecks() {
+  try {
+    const health = await PhishAPI.getHealth();
+    if (health?.distilbert_loaded !== true) return;
+  } catch {
+    return;
+  }
+  document.querySelectorAll('.kinds__option[disabled]').forEach(option => {
+    option.disabled = false;
+    option.querySelector('.kinds__soon').remove();
+  });
+}
+
+function buildPayload(kind) {
+  const urlInput = byId('url-input');
+  const messageInput = byId('message-input');
+  const url = kind === 'message' ? '' : urlInput.value.trim();
+  const message = kind === 'url' ? '' : messageInput.value.trim();
+  clearFieldError(urlInput, 'scan-error');
+  clearFieldError(messageInput, 'scan-error');
+
+  const refuse = (input, text) => { showFieldError(input, 'scan-error', text); return null; };
+  if (kind !== 'message') {
+    if (!url) return refuse(urlInput, 'Paste a link first.');
+    if (url.length > 2048) return refuse(urlInput, 'That link is too long. The limit is 2,048 characters.');
+    if (!PhishLink.readLink(url)) {
+      return refuse(urlInput, "That doesn't look like a link. Paste the whole address, such as https://news.example.");
+    }
+  }
+  if (kind !== 'url') {
+    if (!message) return refuse(messageInput, 'Paste the message first.');
+    if (message.length > 10000) return refuse(messageInput, 'That message is too long. The limit is 10,000 characters.');
+  }
+  const payload = {};
+  if (url) { payload.url = url; payload.include_features = true; }
+  if (message) payload.message = message;
+  return payload;
+}
+
+async function submitScan(payload) {
   const token = PhishAPI.getToken();
-  submitBtn.disabled = true;
-  loadingEl?.classList.remove('hidden');
-  resultEl?.classList.add('hidden');
+  const button = byId('scan-submit');
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Checking…';
 
   try {
     const result = await PhishAPI.scan(payload);
     if (PhishAPI.getToken() !== token) return;   // belongs to the previous token
-    loadingEl?.classList.add('hidden');
-    resultEl?.classList.remove('hidden');
-    renderResultCard(result, resultEl);
-    resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-
-    sessionStorage.setItem('phishguard_last_result', JSON.stringify(result));
-
-    loadHistory();
-    loadIndexStats();
+    // The answer does not repeat the link.  The message text is not kept.
+    const shown = { ...result, url_scanned: payload.url || null, has_message: Boolean(payload.message) };
+    renderResultCard(shown);
+    sessionStorage.setItem('phishguard_last_result', JSON.stringify(shown));
+    byId('url-input').value = '';
+    byId('message-input').value = '';
+    byId('url-input').placeholder = 'Paste another link';
+    byId('message-input').placeholder = 'Paste another message';
+    loadRecent();
   } catch (err) {
     if (PhishAPI.getToken() !== token) return;
-    loadingEl?.classList.add('hidden');
     handleAuthError(err);
-    showToast('error', err.message || 'Scan failed. Is the server running?');
+    showProblem(err);
   } finally {
-    submitBtn.disabled = false;
+    button.disabled = false;
+    button.textContent = label;
   }
 }
 
-function initScanForm() {
-  const form = document.getElementById('scan-form');
-  if (!form) return;
+function renderResultCard(data) {
+  const scan = normaliseScan(data);
+  shownScanId = scan.id;
+  byId('verdict-title').textContent = titleOf(scan);
+  showSubject(scan);
 
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    const tab = form.querySelector('.tab-btn.active')?.dataset.tab || 'url';
-    const submitBtn = form.querySelector('[type="submit"]');
-    const payload = buildPayload(tab, form);
-    if (payload) submitScan(payload, submitBtn);
-  });
-
-  form.querySelectorAll('.form-input, .form-textarea')
-      .forEach(el => el.addEventListener('input', () => clearFieldError(el)));
+  const every = make('a', 'button button--line', 'See every check');
+  every.href = '/result';
+  const summary = byId('summary');
+  summary.replaceChildren(
+    make('div', 'score', badge(scan.level, LEVELS[scan.level].name, true),
+      make('span', '', `Score ${scoreText(scan.score)}`)),
+    ...(scan.partial ? [make('p', 'partial', partialNotice(scan))] : []),
+    make('p', 'advice', adviceOf(scan)),
+    ...reportButton(scan),
+    every,
+  );
+  summary.hidden = false;
+  byId('noticed-list').replaceChildren(...noticesOf(scan).map(text => make('p', '', text)));
+  byId('noticed').hidden = false;
 }
 
-function buildPayload(tab, form) {
-  if (tab === 'url') {
-    const input = form.querySelector('#url-input');
-    const v = validateUrl(input.value);
-    if (!v.ok) { showFieldError(input, v.msg); return null; }
-    clearFieldError(input);
-    return { url: input.value.trim() };
-  }
-  if (tab === 'message') {
-    const input = form.querySelector('#message-input');
-    const v = validateMessage(input.value);
-    if (!v.ok) { showFieldError(input, v.msg); return null; }
-    clearFieldError(input);
-    return { message: input.value.trim() };
-  }
-  // combined
-  const urlIn = form.querySelector('#url-input-combined');
-  const msgIn = form.querySelector('#message-input-combined');
-  let ok = true;
-  if (urlIn.value.trim()) {
-    const v = validateUrl(urlIn.value);
-    if (!v.ok) { showFieldError(urlIn, v.msg); ok = false; } else clearFieldError(urlIn);
-  }
-  if (msgIn.value.trim()) {
-    const v = validateMessage(msgIn.value);
-    if (!v.ok) { showFieldError(msgIn, v.msg); ok = false; } else clearFieldError(msgIn);
-  }
-  if (!urlIn.value.trim() && !msgIn.value.trim()) {
-    showFieldError(urlIn, 'Enter a URL or a message (or both).');
-    ok = false;
-  }
-  if (!ok) return null;
-  const payload = {};
-  if (urlIn.value.trim()) payload.url = urlIn.value.trim();
-  if (msgIn.value.trim()) payload.message = msgIn.value.trim();
-  return payload;
-}
-
-/* ============================================================
-   5. Result card (index) — the 3px left-border moment
-   ============================================================ */
-function renderResultCard(data, container) {
-  if (!container) return;
-  const tier = tierFromVerdict(data.verdict, data.combined_score);
-  const meta = TIER_META[tier];
-  const pct  = Math.round((data.combined_score || 0) * 100);
-
-  const subs = [];
-  if (data.url_result) subs.push(['URL', Math.round(data.url_result.url_score * 100)]);
-  if (data.nlp_result) subs.push(['NLP', Math.round(data.nlp_result.nlp_score * 100)]);
-  if (data.similarity_result) subs.push(['Similarity', Math.round(data.similarity_result.similarity_score * 100)]);
-  subs.push(['Combined', pct]);
-
-  const cues = data.cues_detected || [];
-  const knownThreat = !!data.similarity_result?.is_known_threat;
-
-  let html = `
-    <div class="result-card result-card--${tier}">
-      <div class="result-head">
-        <div>
-          <span class="verdict-badge verdict-badge--${tier}">${meta.label}</span>
-          <p class="result-desc">${tierDescription(tier, data)}</p>
-          ${data.partial ? `<p class="result-desc"><strong>${_esc(partialNotice(data))}</strong></p>` : ''}
-        </div>
-        <div class="result-score">
-          <div class="result-score__pct">${pct}%</div>
-          <div class="result-score__label">Phishing score</div>
-        </div>
-      </div>
-
-      <div class="result-meta">
-        <div class="result-meta__label">Score breakdown</div>
-        <div class="detail-scores">
-          ${subs.map(([l, v]) => `<div><div class="detail-score__value">${v}%</div><div class="detail-score__label">${l}</div></div>`).join('')}
-        </div>
-      </div>`;
-
-  if (cues.length) {
-    html += `
-      <div class="result-meta">
-        <div class="result-meta__label">Detected cues</div>
-        <div class="cues-list">
-          ${cues.map(c => `<span class="cue-tag cue-tag--${_esc(c)}">${_esc(c).replace(/_/g, ' ')}</span>`).join('')}
-        </div>
-      </div>`;
-  }
-
-  if (knownThreat) {
-    html += `<div class="similarity-line">Similar threat found in the community database.</div>`;
-  }
-
-  html += `<div class="result-actions">`;
-  if (tier === 'high') {
-    html += `<button class="btn btn--outline-danger btn--sm" id="btn-report">Confirm as Phishing</button>`;
-  }
-  html += `<a href="/result" class="result-link">View full details →</a>`;
-  html += `</div></div>`;
-
-  container.innerHTML = html;
-
-  const reportBtn = document.getElementById('btn-report');
-  if (reportBtn) reportBtn.addEventListener('click', () => handleReport(data.scan_id, reportBtn));
-}
-
-/* ============================================================
-   6. Report
-   ============================================================ */
-async function handleReport(scanId, btn) {
-  btn.disabled = true;
-  btn.textContent = 'Reporting…';
+/** Load the short list.  Returns true when the server accepted the token. */
+async function loadRecent() {
+  const token = PhishAPI.getToken();
+  const section = byId('recent');
+  const list = byId('recent-list');
+  if (!token) return false;
+  section.hidden = false;
   try {
-    await PhishAPI.report(scanId, true);
-    btn.textContent = '✓ Reported';
-    btn.style.borderColor = 'var(--safe)';
-    btn.style.color = 'var(--safe)';
-    showToast('success', 'Thank you — the threat was added to the community database.');
+    const wanted = Number(/^#scan-(\d+)$/.exec(window.location.hash)?.[1]);
+    const { scans } = await PhishAPI.getHistory(wanted ? 100 : 5);
+    if (PhishAPI.getToken() !== token) return false;
+    const chosen = scans.find(scan => scan.id === wanted);
+    if (wanted) window.history.replaceState(null, '', window.location.pathname);
+    if (chosen) showPastScan(chosen);
+    list.replaceChildren(...(scans.length
+      ? scans.slice(0, 5).map(renderRecentRow)
+      : [make('p', 'quiet', 'No scans yet.')]));
+    return true;
   } catch (err) {
-    if (err.status === 409) {
-      btn.textContent = 'Already reported';
-      showToast('info', 'You have already reported this scan.');
-      return;
-    }
-    btn.disabled = false;
-    btn.textContent = 'Confirm as Phishing';
+    if (PhishAPI.getToken() !== token) return false;
     handleAuthError(err);
-    showToast('error', err.message || 'Report failed.');
+    list.replaceChildren(make('p', 'quiet', `Your scans couldn't be loaded. ${problemText(err)}`));
+    return false;
   }
 }
 
-/* ============================================================
-   7. History (index) — expandable rows, one open at a time
-   ============================================================ */
-function loadErrorText(err, fallback) {
-  return [401, 429, 503].includes(err?.status) ? err.message : fallback;
+function showPastScan(row) {
+  renderResultCard(row);
+  sessionStorage.setItem('phishguard_last_result', JSON.stringify(row));
+}
+
+function nameOf(scan) {
+  if (!scan.url) return `“${shorten(scan.message, 60)}”`;
+  return PhishLink.readLink(scan.url)?.site || shorten(scan.url, 60);
+}
+
+function renderRecentRow(row) {
+  const scan = normaliseScan(row);
+  const button = make('button', 'recent__row', make('span', 'recent__name', nameOf(scan)),
+    make('span', 'recent__badges', ...badgesOf(scan)));
+  button.type = 'button';
+  button.setAttribute('aria-pressed', String(scan.id === shownScanId));
+  button.addEventListener('click', () => {
+    showPastScan(row);
+    document.querySelectorAll('.recent__row').forEach(other =>
+      other.setAttribute('aria-pressed', String(other === button)));
+    byId('verdict').scrollIntoView({ block: 'nearest' });
+  });
+  return button;
+}
+
+function initCheckPage() {
+  initTokenBox(async () => {
+    if (!await loadRecent()) return;
+    byId('verdict-title').textContent = 'Your token is saved for this tab';
+    byId('verdict-text').textContent = 'You can check a link now.';
+    byId('url-input').focus();
+  });
+  initKinds();
+  offerMessageChecks();
+  byId('scan-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const payload = buildPayload(currentKind());
+    if (!payload) return;
+    submitScan(payload);
+  });
+  loadRecent();
+}
+
+/* ------------------------------------------------------------------
+   Scans page
+   ------------------------------------------------------------------ */
+
+function whenText(iso) {
+  const date = new Date(iso);
+  if (!iso || Number.isNaN(date.getTime())) return '';
+  const now = new Date();
+  const minutes = Math.floor((now - date) / 60000);
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const startOfDay = day => new Date(day.getFullYear(), day.getMonth(), day.getDate());
+  const days = Math.round((startOfDay(now) - startOfDay(date)) / 86400000);
+  if (days <= 0) return `${countOf(Math.floor(minutes / 60), 'hour')} ago`;
+  if (days === 1) return 'Yesterday';
+  const options = { day: 'numeric', month: 'long' };
+  if (date.getFullYear() !== now.getFullYear()) options.year = 'numeric';
+  return date.toLocaleDateString('en-GB', options);
+}
+
+function historyTitle(scans) {
+  const high = scans.filter(scan => scan.level === 'high').length;
+  if (!scans.length) return "You haven't checked anything yet";
+  if (scans.length === 1) return high ? 'Your only scan was high risk' : "Your only scan wasn't high risk";
+  if (!high) return `None of your last ${scans.length} scans were high risk`;
+  return `${high} of your last ${scans.length} scans ${high === 1 ? 'was' : 'were'} high risk`;
+}
+
+function renderHistoryItem(row) {
+  const scan = normaliseScan(row);
+  const what = make('span', 'row__what link-text',
+    ...(scan.url ? PhishLink.linkNodes(scan.url) : [`“${shorten(scan.message, 120)}”`]));
+  // The row leads to our own page about the scan, never to the scanned link
+  const item = make('a', 'row', what, make('span', 'row__when', whenText(scan.when)),
+    make('span', 'row__badges', ...badgesOf(scan)));
+  item.href = `/check#scan-${Number(scan.id)}`;
+  item.dataset.level = scan.level;
+  return item;
 }
 
 async function loadHistory() {
-  const list = document.getElementById('history-list');
-  if (!list) return;
+  const token = PhishAPI.getToken();
+  const list = byId('history-list');
+  const filters = byId('history-filters');
+  const text = byId('history-text');
+  if (!token) return;
   try {
-    const data  = await PhishAPI.getHistory(10);
-    const scans = data.scans || [];
-    if (!scans.length) {
-      list.innerHTML = `<div class="history-empty">No scans yet — run one above.</div>`;
-      return;
-    }
-    list.innerHTML = scans.map(renderHistoryItem).join('');
+    const { scans: rows } = await PhishAPI.getHistory(100);
+    if (PhishAPI.getToken() !== token) return;
+    byId('history-title').textContent = historyTitle(rows.map(normaliseScan));
+    filters.hidden = !rows.length;
+    text.hidden = true;
 
-    list.querySelectorAll('.history-row').forEach(row => {
-      row.addEventListener('click', () => {
-        const item = row.closest('.history-item');
-        const wasOpen = item.classList.contains('open');
-        list.querySelectorAll('.history-item.open').forEach(i => i.classList.remove('open'));
-        if (!wasOpen) item.classList.add('open');
-      });
+    const show = level => {
+      const items = rows.map(renderHistoryItem).filter(item => level === 'all' || item.dataset.level === level);
+      const start = make('a', '', 'Check a link');
+      start.href = '/check';
+      list.replaceChildren(...(items.length ? items : [rows.length
+        ? make('p', 'rows__empty', `None of these scans were ${level} risk.`)
+        : make('p', 'rows__empty', 'Your scans will appear here. ', start)]));
+    };
+    filters.querySelectorAll('.pill').forEach(pill => {
+      pill.onclick = () => {
+        filters.querySelectorAll('.pill').forEach(other =>
+          other.setAttribute('aria-pressed', String(other === pill)));
+        show(pill.dataset.level);
+      };
     });
+    show(filters.querySelector('[aria-pressed="true"]').dataset.level);
   } catch (err) {
+    if (PhishAPI.getToken() !== token) return;
     handleAuthError(err);
-    list.innerHTML = `<div class="history-empty">${_esc(loadErrorText(err, 'Could not load recent scans.'))}</div>`;
+    byId('history-title').textContent = err?.status === 401
+      ? PROBLEM_TITLES[401] : "Your scans couldn't be loaded";
+    text.textContent = err?.status === 401 ? 'Enter your token to see your scans.' : problemText(err);
+    text.hidden = false;
+    filters.hidden = true;
+    list.replaceChildren();
   }
 }
 
-function renderHistoryItem(s) {
-  const isUrl = !!s.url_scanned;
-  const raw   = isUrl ? s.url_scanned : (s.message_scanned || '');
-  const tier  = tierFromScore(s.combined_score || 0);
-  const time  = s.scanned_at ? _relativeTime(s.scanned_at) : '—';
-  const icon  = isUrl ? '🔗' : '✉️';
-  const cues  = s.cues_detected || [];
+/* ------------------------------------------------------------------
+   Result page
+   ------------------------------------------------------------------ */
 
-  const scores = [
-    ['URL', s.url_score], ['NLP', s.nlp_score], ['Combined', s.combined_score],
-  ].filter(([, v]) => v != null)
-   .map(([l, v]) => `<div><div class="detail-score__value">${Math.round(v * 100)}%</div><div class="detail-score__label">${l}</div></div>`)
-   .join('');
+const yesNo = value => (value ? 'Yes' : 'No');
+const FEATURE_LABELS = {
+  url_length: ['Characters in the link'],
+  domain_length: ['Characters in the host name'],
+  has_ip_address: ['A number instead of a name', yesNo],
+  has_https: ['Uses https', yesNo],
+  has_http: ['Uses http', yesNo],
+  num_dots: ['Dots'],
+  num_hyphens: ['Hyphens'],
+  num_underscores: ['Underscores'],
+  num_slashes: ['Slashes'],
+  num_special_chars: ['Characters such as @, %, =, ? and &'],
+  num_digits: ['Digits'],
+  num_subdomains: ['Names in front of the real site'],
+  has_suspicious_keywords: ['Has words that fake pages often use', yesNo],
+  suspicious_keyword_count: ['Number of such words'],
+  has_url_shortener: ['Shortened link', yesNo],
+  url_entropy: ['How random the characters look', value => Number(value).toFixed(2)],
+  has_at_symbol: ['Has an @', yesNo],
+  has_double_slash: ['Has an extra double slash', yesNo],
+  domain_has_digits: ['Digits in the name of the real site', yesNo],
+  path_length: ['Characters after the host name'],
+  query_length: ['Characters after a question mark'],
+  has_port: ['Uses an unusual port', yesNo],
+  has_free_hosting: ['On a free hosting service', yesNo],
+};
 
-  return `
-    <div class="history-item">
-      <button type="button" class="history-row">
-        <span class="history-icon">${icon}</span>
-        <span class="history-input">${_esc(raw.substring(0, 70))}${raw.length > 70 ? '…' : ''}</span>
-        <span class="pill pill--${tier}">${TIER_META[tier].label}</span>
-        ${s.partial ? '<span class="detail-tag">Partial</span>' : ''}
-        <span class="history-time">${_esc(time)}</span>
-        <span class="history-caret">▼</span>
-      </button>
-      <div class="history-detail">
-        <div class="history-detail__inner">
-          <div class="history-detail__pad">
-            <div class="detail-text">${_esc(raw) || '<span class="text-muted">—</span>'}</div>
-            <div class="detail-scores">${scores}</div>
-            ${s.partial ? `<p class="text-sm">${_esc(partialNotice(s))}</p>` : ''}
-            <div class="detail-meta">
-              <span class="detail-tag">Type: ${_esc(s.scan_type || 'unknown')}</span>
-              <span class="detail-tag">Similarity match: ${(s.similarity_score || 0) >= 0.8 ? 'yes' : 'no'}</span>
-              ${cues.map(c => `<span class="cue-tag cue-tag--${_esc(c)}">${_esc(c).replace(/_/g, ' ')}</span>`).join('')}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>`;
+function checkList(rows) {
+  const list = make('dl', 'checks');
+  rows.forEach(([name, value]) => list.append(make('div', '', make('dt', '', name), make('dd', '', String(value)))));
+  return list;
 }
 
-/* ============================================================
-   8. Stats bar (index)
-   ============================================================ */
-async function loadIndexStats() {
-  try {
-    const s = await PhishAPI.getStats();
-    _setText('stat-total-scans',  s.total_scans ?? '—');
-    _setText('stat-phishing-rate', s.phishing_rate != null ? (s.phishing_rate * 100).toFixed(1) + '%' : '—');
-    _setText('stat-top-attack',   s.most_common_attack_type ?? '—');
-  } catch { /* non-fatal */ }
+function panel(title, ...children) {
+  return make('section', '', make('h2', '', title), ...children);
 }
 
-/* ============================================================
-   9. Dashboard page (retained)
-   ============================================================ */
-async function initDashboard() {
-  await Promise.all([loadDashStats(), loadDashHistory(), loadDashAttackChart()]);
+/** One line for each check: its score, or why there is none. */
+function scoreRows(scan) {
+  const line = (name, score, wanted) => {
+    if (score !== null) return [name, scoreText(score)];
+    if (scan.failed.includes(wanted)) return [name, "Couldn't be finished"];
+    return null;
+  };
+  return [
+    line('Link check', scan.urlScore, 'url'),
+    line('Message check', scan.messageScore, 'message'),
+    scan.similarity ? ['Likeness to confirmed phishing', scoreText(scan.similarity)] : null,
+    ['Overall', scoreText(scan.score)],
+  ].filter(Boolean);
 }
 
-async function loadDashStats() {
-  try {
-    const s = await PhishAPI.getStats();
-    _setText('stat-total-scans',   s.total_scans ?? '—');
-    _setText('stat-total-threats', s.total_confirmed_threats ?? '—');
-    _setText('stat-phishing-rate', s.phishing_rate != null ? (s.phishing_rate * 100).toFixed(1) + '%' : '—');
-    _setText('stat-top-attack',    s.most_common_attack_type ?? '—');
-  } catch (err) {
-    const text = handleAuthError(err) ? '—' : 'Error';
-    ['stat-total-scans', 'stat-total-threats', 'stat-phishing-rate', 'stat-top-attack']
-      .forEach(id => _setText(id, text));
+function recordRows(scan) {
+  const { whois, dns } = scan;
+  const known = (value, text) => (value >= 0 ? text : 'Not known');
+  const rows = [];
+  if (whois) {
+    rows.push(['Registered', known(whois.domain_age_days, `${countOf(whois.domain_age_days, 'day')} ago`)]);
+    rows.push(['Registration ends', known(whois.days_until_expiry, `In ${countOf(whois.days_until_expiry, 'day')}`)]);
+    rows.push(['Registered through', whois.registrar || 'Not known']);
   }
-}
-
-async function loadDashHistory() {
-  const tbody = document.getElementById('dash-history-body');
-  if (!tbody) return;
-  try {
-    const data = await PhishAPI.getHistory(20);
-    if (!data.scans || !data.scans.length) {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:1.5rem">No scans yet.</td></tr>`;
-      return;
-    }
-    tbody.innerHTML = data.scans.map((s, i) => {
-      const input = s.url_scanned
-        ? `<span class="font-mono text-xs">${_esc((s.url_scanned || '').substring(0, 50))}…</span>`
-        : `<span class="text-xs">${_esc((s.message_scanned || '').substring(0, 50))}…</span>`;
-      const score = Math.round((s.combined_score || 0) * 100);
-      const tier  = tierFromScore(s.combined_score || 0);
-      const cues  = (s.cues_detected || []).map(c =>
-        `<span class="cue-tag cue-tag--${_esc(c)}" style="font-size:.65rem;padding:2px 6px">${_esc(c).replace(/_/g, ' ')}</span>`
-      ).join(' ');
-      return `<tr>
-        <td class="text-xs text-muted">#${_esc(s.id || i + 1)}</td>
-        <td>${input}</td>
-        <td><span class="pill pill--${tier}">${TIER_META[tier].label}</span>${s.partial ? ` <span class="detail-tag" title="${_esc(partialNotice(s))}">Partial</span>` : ''}</td>
-        <td style="font-weight:700;color:var(--text)">${score}%</td>
-        <td>${cues || '<span class="text-xs text-muted">—</span>'}</td>
-      </tr>`;
-    }).join('');
-  } catch (err) {
-    handleAuthError(err);
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">${_esc(loadErrorText(err, 'Could not load history.'))}</td></tr>`;
+  if (dns) {
+    rows.push(['Internet address', dns.ip_address || (dns.has_a_record ? 'Found' : 'Not found')]);
+    rows.push(['Country of that address', dns.ip_country_code || 'Not known']);
+    rows.push(['Mail servers', dns.has_mx_record ? 'Found' : 'Not found']);
+    rows.push(['Name servers', dns.has_ns_record ? 'Found' : 'Not found']);
   }
+  return rows;
 }
 
-async function loadDashAttackChart() {
-  const canvas = document.getElementById('attack-chart');
-  if (!canvas) return;
-  if (!window.Chart) { setTimeout(loadDashAttackChart, 200); return; }
-  try {
-    const data = await PhishAPI.getHistory(100);
-    const tally = {};
-    (data.scans || []).forEach(s => (s.cues_detected || []).forEach(c => { tally[c] = (tally[c] || 0) + 1; }));
-    if (!Object.keys(tally).length) return;
+function renderResultPage(scan) {
+  byId('verdict-title').textContent = titleOf(scan);
+  showSubject(scan);
 
-    const labels = Object.keys(tally);
-    const values = labels.map(l => tally[l]);
-    const colors = { URGENCY: '#C0392B', FEAR: '#B45309', IMPERSONATION: '#4A5C38', REWARD_BAITING: '#2E7D32' };
-    const isDark = document.body.dataset.theme === 'dark';
-    const tick = isDark ? '#8A917C' : '#6B7560';
-    const grid = isDark ? 'rgba(138,145,124,.14)' : 'rgba(26,31,23,.07)';
-    const surf = isDark ? '#1A1E15' : '#ffffff';
-    const titleClr = isDark ? '#ECEFE4' : '#1A1F17';
+  const summary = make('section', 'summary',
+    make('div', 'score', badge(scan.level, LEVELS[scan.level].name, true),
+      make('span', '', `Score ${scoreText(scan.score)}`)),
+    ...(scan.partial ? [make('p', 'partial', partialNotice(scan))] : []),
+    make('p', 'advice', adviceOf(scan)),
+    ...reportButton(scan));
+  summary.setAttribute('aria-label', 'Risk score');
 
-    new Chart(canvas, {
-      type: 'bar',
-      data: { labels, datasets: [{ label: 'Detections', data: values,
-        backgroundColor: labels.map(l => colors[l] || '#4A5C38'), borderRadius: 5, borderSkipped: false }] },
-      options: {
-        responsive: true,
-        plugins: {
-          legend: { display: false },
-          tooltip: { backgroundColor: surf, titleColor: titleClr, bodyColor: tick, borderColor: grid, borderWidth: 1 },
-        },
-        scales: {
-          x: { ticks: { color: tick }, grid: { color: grid } },
-          y: { ticks: { color: tick, stepSize: 1 }, grid: { color: grid } },
-        },
-      },
-    });
-  } catch { /* optional */ }
-}
+  const panels = [summary, panel('Scores', checkList(scoreRows(scan)),
+    make('p', 'quiet', 'Below 0.40 is low risk, 0.40 to 0.70 is medium risk and above 0.70 is high risk.'))];
+  panels.push(panel('What we noticed', ...noticesOf(scan).map(text => make('p', '', text))));
 
-/* ============================================================
-   10. Toasts
-   ============================================================ */
-function showToast(type, message, durationMs = 4000) {
-  let container = document.getElementById('toast-container');
-  if (!container) {
-    container = document.createElement('div');
-    container.id = 'toast-container';
-    container.className = 'toast-container';
-    document.body.appendChild(container);
+  if (scan.foundLinks.length) {
+    panels.push(panel('Links in the message', make('ul', '', ...scan.foundLinks.map(link => make('li', '', link))),
+      make('p', 'quiet', "These links weren't checked. Check each one on its own.")));
   }
-  const icons = { success: '✓', error: '✗', info: 'i' };
-  const toast = document.createElement('div');
-  toast.className = `toast toast--${type}`;
-  toast.innerHTML = `<span>${icons[type] || ''}</span><span>${_esc(message)}</span>`;
-  container.appendChild(toast);
-  setTimeout(() => {
-    toast.style.opacity = '0';
-    toast.style.transform = 'translateX(24px)';
-    toast.style.transition = 'opacity .25s ease, transform .25s ease';
-    setTimeout(() => toast.remove(), 260);
-  }, durationMs);
+  const records = recordRows(scan);
+  if (records.length) {
+    panels.push(panel('Public records about the site', checkList(records),
+      make('p', 'quiet', "These don't change the score.")));
+  }
+  if (scan.features) {
+    const rows = Object.entries(FEATURE_LABELS).filter(([name]) => name in scan.features)
+      .map(([name, [label, format = String]]) => [label, format(scan.features[name])]);
+    const details = panel('What we measured in the address', checkList(rows));
+    details.className = 'wide';
+    panels.push(details);
+  }
+  if (!scan.isNew) {
+    panels.push(make('p', 'quiet wide', 'This is a saved scan. We keep its scores, but not the public records or the measurements.'));
+  }
+  byId('result-content').replaceChildren(...panels);
 }
 
-/* ============================================================
-   11. Confidence gauge (result detail page)
-   ============================================================ */
-function renderGauge(canvasId, score) {
-  const canvas = document.getElementById(canvasId);
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  const w = canvas.width, h = canvas.height;
-  const cx = w / 2, cy = h * 0.72;
-  const r  = Math.min(w, h) * 0.38;
-  const start = Math.PI, end = 2 * Math.PI;
-  const angle = start + score * Math.PI;
-
-  const isDark   = document.body.dataset.theme === 'dark';
-  const trackClr = isDark ? 'rgba(138,145,124,.20)' : 'rgba(26,31,23,.08)';
-  const textClr  = isDark ? '#ECEFE4' : '#1A1F17';
-  const subClr   = isDark ? '#8A917C' : '#6B7560';
-  const fillClr  = score < 0.4 ? '#2E7D32' : score < 0.7 ? '#B45309' : '#C0392B';
-
-  ctx.clearRect(0, 0, w, h);
-  ctx.beginPath(); ctx.arc(cx, cy, r, start, end);
-  ctx.strokeStyle = trackClr; ctx.lineWidth = 16; ctx.lineCap = 'round'; ctx.stroke();
-  ctx.beginPath(); ctx.arc(cx, cy, r, start, angle);
-  ctx.strokeStyle = fillClr; ctx.lineWidth = 16; ctx.lineCap = 'round'; ctx.stroke();
-
-  ctx.fillStyle = textClr;
-  ctx.font = `700 ${Math.round(r * 0.55)}px Inter, sans-serif`;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(Math.round(score * 100) + '%', cx, cy - r * 0.08);
-  ctx.fillStyle = subClr;
-  ctx.font = `500 ${Math.round(r * 0.2)}px Inter, sans-serif`;
-  ctx.fillText('Phishing score', cx, cy + r * 0.32);
-}
-
-/* ============================================================
-   12. Result detail page (retained)
-   ============================================================ */
 function initResultPage() {
-  const el = document.getElementById('result-content');
-  const raw = sessionStorage.getItem('phishguard_last_result');
-  if (!raw) {
-    if (el) el.innerHTML = `<div class="section-card text-center"><p class="text-muted">No scan result found. <a href="/">Run a scan first</a>.</p></div>`;
+  initTokenBox(() => {});
+  byId('token-form').hidden = true;      // needed here only if a report is refused
+  let scan = null;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('phishguard_last_result'));
+    if (typeof saved?.combined_score === 'number') scan = normaliseScan(saved);
+  } catch { /* nothing saved, or not readable */ }
+  if (!scan) {
+    byId('verdict-title').textContent = 'No result to show yet';
+    const start = make('a', '', 'Check a link');
+    start.href = '/check';
+    byId('verdict-text').replaceChildren('A result stays only in the tab where you made it. ', start);
     return;
   }
-  let data;
-  try { data = JSON.parse(raw); } catch {
-    if (el) el.innerHTML = `<div class="section-card text-center"><p class="text-muted">Result data was corrupted. <a href="/">Run a new scan</a>.</p></div>`;
-    return;
-  }
-
-  const tier = tierFromVerdict(data.verdict, data.combined_score);
-  const meta = TIER_META[tier];
-  const score = data.combined_score || 0;
-  const scorePct = Math.round(score * 100);
-  const colorVar = tier === 'low' ? 'var(--safe)' : tier === 'medium' ? 'var(--warn)' : 'var(--danger)';
-
-  let html = `
-    <div class="section-card" style="text-align:center;border-left:3px solid ${colorVar}">
-      <canvas id="gauge-canvas" width="260" height="160"></canvas>
-      <div class="verdict-label" style="color:${colorVar};font-size:1.3rem;margin-top:.5rem">${meta.label}</div>
-      <div class="text-muted text-sm mt-sm">${tierDescription(tier, data)}</div>
-      ${data.partial ? `<div class="text-sm mt-sm"><strong>${_esc(partialNotice(data))}</strong></div>` : ''}
-    </div>
-
-    <div class="section-card">
-      <div class="section-card__title">Score breakdown</div>
-      <div class="sub-scores">
-        <div class="sub-score-card"><div class="sub-score-card__value">${scorePct}%</div><div class="sub-score-card__label">Combined</div></div>
-        ${data.url_result ? `<div class="sub-score-card"><div class="sub-score-card__value">${Math.round(data.url_result.url_score * 100)}%</div><div class="sub-score-card__label">URL</div></div>` : ''}
-        ${data.nlp_result ? `<div class="sub-score-card"><div class="sub-score-card__value">${Math.round(data.nlp_result.nlp_score * 100)}%</div><div class="sub-score-card__label">NLP</div></div>` : ''}
-        ${data.similarity_result ? `<div class="sub-score-card"><div class="sub-score-card__value">${Math.round(data.similarity_result.similarity_score * 100)}%</div><div class="sub-score-card__label">Similarity</div></div>` : ''}
-      </div>
-    </div>`;
-
-  if (data.nlp_result?.cues) {
-    const kwMap = data.nlp_result.cue_keywords_found || {};
-    const active = Object.entries(data.nlp_result.cues).filter(([, v]) => v);
-    if (active.length) {
-      html += `<div class="section-card"><div class="section-card__title">Detected phishing cues</div>`;
-      active.forEach(([cue]) => {
-        const kws = kwMap[cue] || [];
-        html += `<div style="margin-bottom:.7rem">
-          <span class="cue-tag cue-tag--${_esc(cue)}">${_esc(cue).replace(/_/g, ' ')}</span>
-          ${kws.length ? `<div class="text-xs text-muted mt-sm">Keywords: <span class="font-mono">${kws.map(_esc).join(', ')}</span></div>` : ''}
-        </div>`;
-      });
-      html += `</div>`;
-    }
-  }
-
-  if (data.url_result?.features) {
-    const f = data.url_result.features;
-    const susp = new Set(['has_ip_address', 'has_suspicious_keywords', 'has_url_shortener', 'has_at_symbol', 'has_double_slash', 'is_recently_registered']);
-    html += `<div class="section-card"><div class="section-card__title">URL feature breakdown</div><div class="feature-grid">`;
-    Object.entries(f).forEach(([k, v]) => {
-      const bad = susp.has(k) && v > 0;
-      html += `<div class="feature-item${bad ? ' feature-item--suspicious' : ''}">
-        <span class="feature-item__name">${_esc(k).replace(/_/g, ' ')}</span>
-        <span class="feature-item__val">${typeof v === 'number' ? (Number.isInteger(v) ? v : v.toFixed(3)) : _esc(v)}</span>
-      </div>`;
-    });
-    html += `</div></div>`;
-  }
-
-  if (data.url_result?.whois || data.url_result?.dns) {
-    const w = data.url_result.whois || {}, d = data.url_result.dns;
-    html += `<div class="section-card"><div class="section-card__title">WHOIS &amp; DNS</div><div class="feature-grid">
-      <div class="feature-item${w.is_recently_registered === 1 ? ' feature-item--suspicious' : ''}">
-        <span class="feature-item__name">Domain age</span>
-        <span class="feature-item__val">${w.domain_age_days >= 0 ? _esc(w.domain_age_days) + ' days' : 'Unknown'}</span></div>
-      <div class="feature-item"><span class="feature-item__name">Registrar</span>
-        <span class="feature-item__val" style="font-size:.7rem">${_esc(w.registrar || 'Unknown')}</span></div>`;
-    if (d) {
-      html += `
-        <div class="feature-item${!d.has_a_record ? ' feature-item--suspicious' : ''}"><span class="feature-item__name">A record</span><span class="feature-item__val">${d.has_a_record ? '✓' : '✗'}</span></div>
-        <div class="feature-item${!d.has_mx_record ? ' feature-item--suspicious' : ''}"><span class="feature-item__name">MX record</span><span class="feature-item__val">${d.has_mx_record ? '✓' : '✗'}</span></div>`;
-    }
-    html += `</div></div>`;
-  }
-
-  if (data.similarity_result?.is_known_threat) {
-    const sr = data.similarity_result;
-    html += `<div class="section-card" style="border-left:3px solid var(--danger)">
-      <div class="section-card__title" style="color:var(--danger)">Known threat match</div>
-      <p class="text-muted text-sm">Semantically similar to a confirmed phishing template (${Math.round(sr.similarity_score * 100)}% match).</p>
-      ${sr.best_match_text ? `<div class="detail-text mt-md">${_esc(sr.best_match_text)}</div>` : ''}
-    </div>`;
-  }
-
-  if (tier === 'high') {
-    html += `<div class="report-area">
-      <div class="report-area__text">Help protect others — confirm this is a phishing threat.</div>
-      <button class="btn btn--danger btn--sm" id="btn-report-detail">Confirm as Phishing</button>
-    </div>`;
-  }
-
-  if (el) el.innerHTML = html;
-  renderGauge('gauge-canvas', score);
-
-  const btn = document.getElementById('btn-report-detail');
-  if (btn) btn.addEventListener('click', () => handleReport(data.scan_id, btn));
+  renderResultPage(scan);
 }
 
-/* ============================================================
-   Helpers
-   ============================================================ */
-function _esc(str) {
-  return String(str)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-function _setText(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
-function _relativeTime(iso) {
-  const ms = new Date(iso).getTime();
-  if (!iso || isNaN(ms)) return '—';
-  const s = Math.floor((Date.now() - ms) / 1000);
-  if (s < 60)    return `${s}s ago`;
-  if (s < 3600)  return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
+/* ------------------------------------------------------------------ */
+
+const PAGES = {
+  check: initCheckPage,
+  history: () => { initTokenBox(loadHistory); showTokenNeeded(); loadHistory(); },
+  result: initResultPage,
+};
+
+function showTokenNeeded() {
+  if (PhishAPI.getToken()) return;
+  const text = byId('history-text');
+  text.textContent = 'Enter your token to see them.';
+  text.hidden = false;
 }
 
-/* ============================================================
-   Router
-   ============================================================ */
-document.addEventListener('DOMContentLoaded', () => {
-  initTheme();
-  initTabs();
-  initLiveIndicator();
-
-  const page = document.body.dataset.page;
-  if (page === 'index') {
-    initTokenBox(() => { loadHistory(); loadIndexStats(); });
-    initScanForm();
-    loadHistory();
-    loadIndexStats();
-  } else if (page === 'dashboard') {
-    initTokenBox(initDashboard);
-    initDashboard();
-  } else if (page === 'result') {
-    initTokenBox(() => {});
-    initResultPage();
-  }
-});
+PAGES[document.body.dataset.page]?.();

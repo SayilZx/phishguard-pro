@@ -1,20 +1,15 @@
 /**
- * api.js — PhishGuard Pro API Client
- * ------------------------------------
- * Wraps every fetch() call to the Flask backend.
- * All functions return Promises and throw structured errors on failure.
+ * api.js — PhishGuard API client
+ * ------------------------------
+ * Every function returns a Promise and throws an Error with a `status` and a
+ * plain message when the request fails.
  *
- * Usage:
- *   import * as API from '/static/js/api.js';
- *   const result = await API.scan({ url: 'http://evil.tk' });
- *
- * Functions:
- *   scan(payload)          POST /api/v1/scan
- *   report(scanId)         POST /api/v1/report
- *   getHistory(limit)      GET  /api/v1/history
- *   getStats()             GET  /api/v1/stats
- *   getHealth()            GET  /api/v1/health
+ *   PhishAPI.scan(payload)        POST /api/v1/scan
+ *   PhishAPI.report(scanId)       POST /api/v1/report
+ *   PhishAPI.getHistory(limit)    GET  /api/v1/history
+ *   PhishAPI.getHealth()          GET  /api/v1/health
  */
+'use strict';
 
 const BASE = '/api/v1';
 
@@ -36,7 +31,7 @@ function _apiError(status, message, details = null) {
 /** Plain-language message for a failed response. */
 function _errorMessage(response, data) {
   if (response.status === 401) {
-    return 'Your API token was not accepted. Check it and save it again.';
+    return 'Your token was not accepted. Check it and enter it again.';
   }
   if (response.status === 429) {
     const wait = parseInt(response.headers.get('Retry-After'), 10);
@@ -47,7 +42,7 @@ function _errorMessage(response, data) {
   if (response.status === 503) {
     return data?.error || 'The service is temporarily unavailable. Please try again shortly.';
   }
-  return data?.error || data?.detail || `HTTP ${response.status}`;
+  return data?.error || data?.detail || 'Something went wrong. Please try again.';
 }
 
 function _formatWait(seconds) {
@@ -62,29 +57,24 @@ function _formatWait(seconds) {
  * responses into thrown Error objects with the server's error message.
  *
  * @param {string} path         - API path, e.g. '/scan'
- * @param {object} [options]    - fetch options (method, body), plus
- *                                `isPublic` for endpoints that need no token
+ * @param {object} [options]    - fetch options (method, body)
  * @returns {Promise<any>}      - Parsed JSON response body
  */
 async function _request(path, options = {}) {
-  const { isPublic = false, ...fetchOptions } = options;
   const headers = { 'Content-Type': 'application/json' };
+  // Saved by the token box (initTokenBox in main.js)
+  const token = getToken();
+  if (!token) throw _apiError(401, 'A token is needed to score a link and to see your scans. The person who runs this PhishGuard can give you one.');
+  headers['Authorization'] = `Bearer ${token}`;
 
-  if (!isPublic) {
-    // The token is saved by the token box (initTokenBox in main.js)
-    const token = getToken();
-    if (!token) throw _apiError(401, 'Enter your API token first.');
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
-  const response = await fetch(BASE + path, { ...fetchOptions, headers });
+  const response = await fetch(BASE + path, { ...options, headers });
 
   let data;
   try {
     data = await response.json();
   } catch {
     // Response body is not JSON (e.g. 502 from a proxy)
-    throw _apiError(response.status, `Server returned ${response.status} with non-JSON body.`);
+    throw _apiError(response.status, 'PhishGuard gave an answer we could not read. Please try again.');
   }
 
   if (!response.ok) {
@@ -144,23 +134,19 @@ async function getHistory(limit = 10, verdictFilter = null) {
 }
 
 /**
- * GET /api/v1/stats
- * @returns {Promise<StatsResponse>}
- */
-async function getStats() {
-  return _request('/stats');
-}
-
-/**
  * GET /api/v1/health
+ *
+ * It answers 503 when any model is missing, with the same JSON, so the body
+ * counts and not the status.
  * @returns {Promise<HealthResponse>}
  */
 async function getHealth() {
-  return _request('/health', { isPublic: true });
+  const response = await fetch(`${BASE}/health`);
+  return response.json();
 }
 
 // Expose as a module-style global object so non-module HTML scripts can use it
 window.PhishAPI = {
-  scan, report, getHistory, getStats, getHealth,
+  scan, report, getHistory, getHealth,
   getToken, setToken, clearToken,
 };

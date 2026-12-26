@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% set active = "check" %}
+{% block title %}Check a link | PhishGuard{% endblock %}
+{% block description %}Check a link and see its risk score, the real site and what we noticed.{% endblock %}
+{% block page %}check{% endblock %}
+{% block scripts %}{% include "_app_scripts.html" %}{% endblock %}
+{% block main %}
+<section class="band band--check">
+  <form id="scan-form" class="scan-form" novalidate>
+    <div class="kinds" role="group" aria-label="What to check">
+      <button type="button" class="kinds__option" data-kind="url" aria-pressed="true">Link</button>
+      <button type="button" class="kinds__option" data-kind="message" aria-pressed="false" disabled>Message <span class="kinds__soon">Coming soon</span></button>
+      <button type="button" class="kinds__option" data-kind="both" aria-pressed="false" disabled>Both <span class="kinds__soon">Coming soon</span></button>
+    </div>
+    <div class="scan-form__fields">
+      <div id="url-group">
+        <label for="url-input" class="visually-hidden">Link to check</label>
+        <input type="text" id="url-input" class="field" placeholder="Paste a link" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="scan-error">
+      </div>
+      <div id="message-group" hidden>
+        <label for="message-input" class="visually-hidden">Message to check</label>
+        <textarea id="message-input" class="field field--text" rows="4" placeholder="Paste the message" autocomplete="off" spellcheck="false" aria-describedby="scan-error"></textarea>
+      </div>
+    </div>
+    <button type="submit" class="button button--main scan-form__submit" id="scan-submit">Check link</button>
+    <p class="form-error" id="scan-error" role="alert"></p>
+  </form>
+  {% include "_token_box.html" %}
+  <div class="verdict" id="verdict" aria-live="polite">
+    <h1 id="verdict-title">Check a link before you open it</h1>
+    <p class="link-text link-text--large" id="verdict-link" hidden></p>
+    <p class="verdict__text" id="verdict-text">Paste it above to get a risk score and see what we noticed. We never open the link.</p>
+  </div>
+  <noscript><p class="notice">This page needs JavaScript to check links.</p></noscript>
+</section>
+<div class="columns">
+  <section class="summary" id="summary" aria-label="Risk score" hidden></section>
+  <section id="noticed" hidden>
+    <h2>What we noticed</h2>
+    <div id="noticed-list"></div>
+    <p class="quiet">PhishGuard misses some phishing and warns about some safe pages. If you're unsure, contact the sender another way.</p>
+  </section>
+  <section class="recent" id="recent" hidden>
+    <h2>Recent scans</h2>
+    <div id="recent-list"></div>
+  </section>
+</div>
+{% endblock %}

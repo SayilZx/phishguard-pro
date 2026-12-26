@@ -1,157 +1,115 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PhishGuard Pro — Phishing Detection</title>
-  <meta name="description" content="Check a URL or message for phishing using XGBoost, DistilBERT and semantic similarity.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/style.css">
-</head>
-<body data-page="index" data-theme="light">
-
-  <!-- ── Navigation ─────────────────────────────────────────────── -->
-  <nav class="nav">
-    <div class="nav-inner">
-      <a href="/" class="nav-brand">
-        <svg class="nav-shield" width="24" height="27" viewBox="0 0 34 38" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M17 1.5L3 7.5V19C3 27.2 9.6 35 17 37C24.4 35 31 27.2 31 19V7.5L17 1.5Z" fill="#4A5C38"/>
-          <path d="M11.5 19.5L15.5 23.5L23 15" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span class="nav-wordmark">PhishGuard Pro</span>
-      </a>
-      <div class="nav-right">
-        <a href="/dashboard" class="nav-link">Dashboard</a>
-        <span class="live-indicator"><span class="live-dot" id="live-dot"></span>Live</span>
-        <button class="theme-toggle" id="theme-toggle" aria-label="Toggle light/dark mode" title="Toggle theme">
-          <span class="theme-icon theme-icon-sun">☀</span>
-          <span class="theme-icon theme-icon-moon">☾</span>
-        </button>
+{% extends "base.html" %}
+{% block title %}PhishGuard: see where a link really goes{% endblock %}
+{% block description %}Paste a link to see the real site it goes to, before you open it.{% endblock %}
+{% block body_class %}landing{% endblock %}
+{% block page %}landing{% endblock %}
+{% block scripts %}<script src="/static/vendor/tldts-icann-7.0.0/tldts-icann.umd.min.js" defer></script>
+  <script src="/static/js/link.js" defer></script>
+  <script src="/static/js/landing.js" defer></script>{% endblock %}
+{% block nav %}
+    <nav class="site-nav" aria-label="Main">
+      <a class="wide-only" href="#tricks">Spot the tricks</a>
+      <a class="wide-only" href="#limits">How well it works</a>
+      <a class="site-nav__strong" href="/check">Check a link</a>
+    </nav>
+{% endblock %}
+{% block footer_links %}<a href="https://unsplash.com/photos/a-man-sitting-on-a-womans-lap-with-a-cell-phone-Q4TM8vV2OSk" rel="noopener noreferrer">Photo by Ninthgrid</a>{% endblock %}
+{% macro dots(filled, label, colour) %}
+<div class="dots dots--{{ colour }}" role="img" aria-label="{{ label }}">{% for n in range(100) %}<span{% if n < filled %} class="on"{% endif %}></span>{% endfor %}</div>
+{% endmacro %}
+{% macro card(place, sender, text, lead, site, result, look, trick=false) %}
+<div class="card card--{{ look }}{% if trick %} card--trick{% endif %}{% if place == 0 %} is-read is-done{% endif %}" data-place="{{ place }}" data-result="{{ result }}">
+  <strong class="card__from">{{ sender }}</strong>
+  <span class="card__text">{{ text }}</span>
+  <span class="card__link"><span class="card__lead">{{ lead }}</span><strong class="card__site">{{ site }}</strong></span>
+  <span class="card__result">{% if place == 0 %}{{ result }}{% else %}Reading the address{% endif %}</span>
+</div>
+{% endmacro %}
+{% block main %}
+<section class="hero-band">
+  <div class="hero">
+    <div class="hero__lead">
+      <h1>See where a link really goes before you open it</h1>
+      <form id="reader-form" class="reader" novalidate>
+        <label for="reader-input">Paste a link from a text, email or chat</label>
+        <input id="reader-input" class="field" type="text" value="https://bank.example@verify-account.example/login" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <button type="submit" class="button button--main">Read this link</button>
+      </form>
+    </div>
+    <div class="deck">
+      <div class="deck__stage" id="deck" role="img" aria-label="Example messages passing through PhishGuard. The real site in each link is highlighted, then the message gets a result.">
+        <div class="phone"><div class="phone__speaker"></div><div class="phone__title">Messages</div></div>
+        {{ card(0, "Parcel service", "We couldn't deliver your parcel. Pay the fee here:", "parcel.example.", "pay-now.example", "High risk", "high") }}
+        {{ card(1, "Your bank", "New sign-in on your account. Was this you?", "bank.example@", "verify-account.example", "High risk", "high", true) }}
+        {{ card(2, "Ada", "Here's the jollof recipe I told you about:", "www.", "recipes.example", "No strong warning signs", "low") }}
       </div>
+      <button type="button" class="text-button" id="deck-pause" hidden>Pause the examples</button>
     </div>
-  </nav>
+  </div>
+  <div class="reading" id="reading" aria-live="polite">
+    <p class="link-text reading__link" id="reading-link"><span class="link-dim">https://</span><span class="link-dim link-bait">bank.example@</span><strong class="link-site">verify-account.example</strong><span class="link-dim">/login</span></p>
+    <p class="reading__text" id="reading-text">The name before the @ is bait. This link really goes to verify-account.example.</p>
+  </div>
+  <div class="samples">
+    <span class="samples__label">Or try one:</span>
+    <button type="button" class="pill pill--soft" data-link="https://bank.example@verify-account.example/login" aria-pressed="true">A name before an @</button>
+    <button type="button" class="pill pill--soft" data-link="https://bank.example.secure-check.example/account" aria-pressed="false">A name at the start</button>
+    <button type="button" class="pill pill--soft" data-link="https://www.news.example/world/today" aria-pressed="false">An ordinary link</button>
+  </div>
+  <p class="hero-band__note">This happens on your device. Nothing you type here is sent to us, and the link is never opened.</p>
+  <noscript><p class="notice">Reading your own link needs JavaScript. The examples below work without it.</p></noscript>
+</section>
 
-  <!-- ── Main ───────────────────────────────────────────────────── -->
-  <main class="main">
-    <div class="container">
+<section class="block" id="tricks">
+  <h2>Three tricks that make a bad link look good</h2>
+  <div class="trick">
+    <p class="link-text trick__link"><span class="link-dim link-bait">bank.example@</span><strong class="link-site">login-help.example</strong></p>
+    <p class="trick__text"><strong>A trusted name before an @.</strong> Browsers ignore everything in front of it.</p>
+  </div>
+  <div class="trick">
+    <p class="link-text trick__link"><span class="link-dim">bank.example.</span><strong class="link-site">secure-check.example</strong></p>
+    <p class="trick__text"><strong>A trusted name at the start.</strong> The real site is at the end, just before the first single slash.</p>
+  </div>
+  <div class="trick">
+    <p class="link-text trick__link"><strong class="link-site">rnybank.example</strong></p>
+    <p class="trick__text"><strong>Letters that look alike.</strong> That's an r and an n, not an m. Read it slowly.</p>
+  </div>
+</section>
 
-      <header style="margin-bottom:1.5rem">
-        <h1 class="page-title">Phishing detection</h1>
-        <p class="page-sub">Paste a link or message and PhishGuard Pro analyses it across three layers — XGBoost URL scanning, a DistilBERT NLP engine, and semantic similarity against the community threat database.</p>
-      </header>
+<section class="friend">
+  <img class="friend__photo" src="/static/img/second-look-720.webp" srcset="/static/img/second-look-720.webp 720w, /static/img/second-look-1440.webp 1440w" sizes="(max-width: 900px) 90vw, 50vw" width="1440" height="960" loading="lazy" decoding="async" alt="A woman looks over a man's shoulder at the phone in his hand.">
+  <div class="friend__text">
+    <h2>Every link deserves a second look</h2>
+    <p>Scam messages rush you on purpose. PhishGuard helps you slow down and check the address, like a friend looking over your shoulder.</p>
+  </div>
+</section>
 
-{% include "_token_box.html" %}
-      <!-- ── Scan Panel ─────────────────────────────────────────── -->
-      <div class="scan-panel">
-        <form id="scan-form" novalidate>
+<section class="limits" id="limits">
+  <div class="limits__intro">
+    <h2>It won't catch everything, and we'll tell you so</h2>
+    <p>PhishGuard also scores each link's risk. We tested that score once on 49,102 links from websites it had never seen.</p>
+  </div>
+  <div>
+    {{ dots(63, "63 of 100 dots filled", "amber") }}
+    <p class="limits__result">It warned about 63 in 100 phishing links and missed the rest.</p>
+  </div>
+  <div>
+    {{ dots(13, "About 13 of 100 dots filled", "white") }}
+    <p class="limits__result">It also warned about 1 in 8 safe links, so treat a warning as a reason to check.</p>
+  </div>
+</section>
 
-          <!-- Underline tabs -->
-          <div class="tabs" role="tablist">
-            <button type="button" class="tab-btn active" id="tab-link"     data-tab="url">Link</button>
-            <button type="button" class="tab-btn"        id="tab-message"  data-tab="message">Message</button>
-            <button type="button" class="tab-btn"        id="tab-combined" data-tab="combined">Combined</button>
-          </div>
+<section class="block promises">
+  <h2>What happens to your links</h2>
+  <div class="promises__list">
+    <p><strong>We never open them.</strong> We read the address and look up public records about the site.</p>
+    <p><strong>Your history is yours.</strong> Other people using PhishGuard can't see your scans.</p>
+    <p><strong>We say what we keep.</strong> For each saved scan, that's the link, up to 1,000 characters of any message and your IP address.</p>
+  </div>
+</section>
 
-          <!-- Link -->
-          <div class="tab-panel active" id="panel-url">
-            <div class="form-group">
-              <label class="form-label" for="url-input">URL</label>
-              <input type="text" id="url-input" class="form-input"
-                     placeholder="Paste a URL to check" autocomplete="off" spellcheck="false">
-              <div class="form-error"></div>
-              <div class="form-hint">http:// is added automatically if missing.</div>
-            </div>
-          </div>
-
-          <!-- Message -->
-          <div class="tab-panel" id="panel-message">
-            <div class="form-group">
-              <label class="form-label" for="message-input">Message</label>
-              <textarea id="message-input" class="form-textarea" rows="5"
-                        placeholder="Paste an email or message to check"></textarea>
-              <div class="form-error"></div>
-              <div class="form-hint">Embedded URLs in the message are extracted automatically.</div>
-            </div>
-          </div>
-
-          <!-- Combined -->
-          <div class="tab-panel" id="panel-combined">
-            <div class="form-group">
-              <label class="form-label" for="url-input-combined">URL <span class="text-muted">(optional)</span></label>
-              <input type="text" id="url-input-combined" class="form-input"
-                     placeholder="Paste a URL" autocomplete="off" spellcheck="false">
-              <div class="form-error"></div>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="message-input-combined">Message <span class="text-muted">(optional)</span></label>
-              <textarea id="message-input-combined" class="form-textarea" rows="4"
-                        placeholder="Paste an email or message"></textarea>
-              <div class="form-error"></div>
-            </div>
-          </div>
-
-          <button type="submit" class="btn btn--primary">Analyse</button>
-        </form>
-
-        <!-- Loading -->
-        <div id="loading" class="loading-state hidden">
-          <div class="loading-spinner"></div>
-          <div class="loading-text">Analysing…</div>
-        </div>
-
-        <!-- Inline result -->
-        <div id="result-panel" class="result-section hidden"></div>
-      </div>
-
-      <!-- ── Recent Scans ───────────────────────────────────────── -->
-      <section style="margin-top:2rem">
-        <h2 class="section-card__title" style="margin-bottom:.85rem">Recent scans</h2>
-        <div id="history-list" class="history-list">
-          <div class="history-loading">Loading recent scans…</div>
-        </div>
-      </section>
-
-      <!-- ── Stats Bar ──────────────────────────────────────────── -->
-      <section class="stats-bar" style="margin-top:1.5rem">
-        <div class="stat-card">
-          <div class="stat-icon">🔍</div>
-          <div class="stat-value" id="stat-total-scans">—</div>
-          <div class="stat-label">Total Scans</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon">📈</div>
-          <div class="stat-value" id="stat-phishing-rate">—</div>
-          <div class="stat-label">Phishing Rate</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon">🏷️</div>
-          <div class="stat-value" id="stat-top-attack" style="font-size:1.15rem">—</div>
-          <div class="stat-label">Top Attack Type</div>
-        </div>
-      </section>
-
-    </div>
-  </main>
-
-  <!-- ── Footer ─────────────────────────────────────────────────── -->
-  <footer>
-    <div class="footer-inner">
-      <span class="footer-brand">PhishGuard Pro</span>
-      <span class="footer-divider">·</span>
-      <span>GERLONG, Sunday Sayilnen</span>
-      <span class="footer-divider">·</span>
-      <span>2021/1/81041CS</span>
-      <span class="footer-divider">·</span>
-      <span>Cyber Security Science, FUT Minna</span>
-    </div>
-  </footer>
-
-  <div id="toast-container" class="toast-container"></div>
-
-  <script src="/static/js/api.js"></script>
-  <script src="/static/js/main.js"></script>
-
-</body>
-</html>
+<section class="call">
+  <h2>Get a risk score and keep your scans in one place</h2>
+  <a class="button button--dark call__button" href="/check">Check a link</a>
+</section>
+{% endblock %}

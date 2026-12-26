@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Privacy | PhishGuard{% endblock %}
+{% block description %}What PhishGuard stores, what it looks up and what stays in your browser.{% endblock %}
+{% block page %}privacy{% endblock %}
+{% block footer_links %}{% endblock %}
+{% block main %}
+<section class="band band--history">
+  <h1>What we keep, and what we look up</h1>
+  <p class="verdict__text">Plain facts about what this version of PhishGuard does with your links and messages.</p>
+</section>
+<div class="facts">
+  <section>
+    <h2>The link reader on the front page</h2>
+    <div>
+      <p>It works in your browser. The link you type there isn't sent to us or to anyone else, and it isn't saved.</p>
+    </div>
+  </section>
+  <section>
+    <h2>When you check a link or message</h2>
+    <div>
+      <p>We save each finished check in our database, under your token:</p>
+      <ul>
+        <li><strong>The link</strong>, in full. That includes anything personal inside it, such as an email address or a reset code.</li>
+        <li><strong>The message</strong>, up to its first 1,000 characters.</li>
+        <li><strong>Your IP address</strong>, which is the internet address your request came from.</li>
+        <li><strong>The result:</strong> the scores, the warning signs found in a message, and the date and time.</li>
+      </ul>
+      <p>If no check could be finished, we don't save the link or message.</p>
+      <p>Other people using PhishGuard can't see your scans. The person who runs the server can.</p>
+    </div>
+  </section>
+  <section>
+    <h2>When you confirm something as phishing</h2>
+    <div>
+      <p>We add the link and its scores to a separate list of confirmed reports, and count how often it's reported. We don't write your name or token on that list, but your own scan is marked as confirmed.</p>
+      <p>We don't copy the text of your message to the list. If the message was checked, we may save a set of numbers that describes it, so that similar messages can be recognised.</p>
+    </div>
+  </section>
+  <section>
+    <h2>What we look up outside PhishGuard</h2>
+    <div>
+      <p>We never open the link. To show public records about the site, we send its name to two kinds of service:</p>
+      <ul>
+        <li><strong>Registration records (WHOIS)</strong>, to see when the site was registered.</li>
+        <li><strong>The internet's address book (DNS)</strong>, to see if the site has an address and can get email.</li>
+      </ul>
+      <p>They get the site's name, not the rest of the link, your message or your IP address. We skip names and addresses that belong to private networks.</p>
+    </div>
+  </section>
+  <section>
+    <h2>Server logs</h2>
+    <div>
+      <p>For each check, the server's log file notes the site's name, the length of the message, the result and your IP address. It doesn't note the full link or the text. Old log entries are overwritten as the file fills up.</p>
+    </div>
+  </section>
+  <section>
+    <h2>Your token and this browser</h2>
+    <div>
+      <p>Your token and your last result stay in this browser tab until you close it or choose &ldquo;Forget my token&rdquo;. We use no cookies for this and no tracking.</p>
+      <p>On the server we keep a scrambled form of the token that can't be turned back, the name and any email address it was issued to, how many requests it made and when it was last used.</p>
+    </div>
+  </section>
+  <section>
+    <h2>Deleting your data</h2>
+    <div>
+      <p>There is no delete button yet, and saved scans aren't deleted automatically. To have something removed, ask the person who gave you your token.</p>
+    </div>
+  </section>
+</div>
+{% endblock %}

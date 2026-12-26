@@ -1,73 +1,18 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Scan Detail — PhishGuard Pro</title>
-  <meta name="description" content="Full breakdown of every signal detected by the PhishGuard Pro analysis pipeline.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/style.css">
-</head>
-<body data-page="result" data-theme="light">
-
-  <!-- ── Navigation ─────────────────────────────────────────────── -->
-  <nav class="nav">
-    <div class="nav-inner">
-      <a href="/" class="nav-brand">
-        <svg class="nav-shield" width="24" height="27" viewBox="0 0 34 38" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M17 1.5L3 7.5V19C3 27.2 9.6 35 17 37C24.4 35 31 27.2 31 19V7.5L17 1.5Z" fill="#4A5C38"/>
-          <path d="M11.5 19.5L15.5 23.5L23 15" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span class="nav-wordmark">PhishGuard Pro</span>
-      </a>
-      <div class="nav-right">
-        <a href="/" class="nav-link">← New Scan</a>
-        <a href="/dashboard" class="nav-link">Dashboard</a>
-        <span class="live-indicator"><span class="live-dot" id="live-dot"></span>Live</span>
-        <button class="theme-toggle" id="theme-toggle" aria-label="Toggle light/dark mode" title="Toggle theme">
-          <span class="theme-icon theme-icon-sun">☀</span>
-          <span class="theme-icon theme-icon-moon">☾</span>
-        </button>
-      </div>
-    </div>
-  </nav>
-
-  <!-- ── Main ───────────────────────────────────────────────────── -->
-  <main class="main">
-    <div class="container">
-      <header style="margin-bottom:1.5rem">
-        <h1 class="page-title">Scan detail</h1>
-        <p class="page-sub">Full breakdown of every signal detected by the three-layer pipeline — XGBoost URL classifier, DistilBERT NLP engine, and semantic similarity matching.</p>
-      </header>
-
-{% include "_token_box.html" %}
-      <div id="result-content">
-        <div class="loading-state">
-          <div class="loading-spinner"></div>
-          <div class="loading-text">Loading result…</div>
-        </div>
-      </div>
-    </div>
-  </main>
-
-  <footer>
-    <div class="footer-inner">
-      <span class="footer-brand">PhishGuard Pro</span>
-      <span class="footer-divider">·</span>
-      <span>GERLONG, Sunday Sayilnen</span>
-      <span class="footer-divider">·</span>
-      <span>2021/1/81041CS</span>
-      <span class="footer-divider">·</span>
-      <span>Cyber Security Science, FUT Minna</span>
-    </div>
-  </footer>
-
-  <div id="toast-container" class="toast-container"></div>
-
-  <script src="/static/js/api.js"></script>
-  <script src="/static/js/main.js"></script>
-
-</body>
-</html>
+{% extends "base.html" %}
+{% set active = "check" %}
+{% block title %}Every check | PhishGuard{% endblock %}
+{% block description %}Every check behind the last risk score in this browser tab.{% endblock %}
+{% block page %}result{% endblock %}
+{% block scripts %}{% include "_app_scripts.html" %}{% endblock %}
+{% block main %}
+<section class="band band--check">
+  <div class="verdict">
+    <h1 id="verdict-title">Every check</h1>
+    <p class="link-text link-text--large" id="verdict-link" hidden></p>
+    <p class="verdict__text" id="verdict-text"></p>
+  </div>
+  {% include "_token_box.html" %}
+  <noscript><p class="notice">This page needs JavaScript to show a result.</p></noscript>
+</section>
+<div class="columns" id="result-content"></div>
+{% endblock %}

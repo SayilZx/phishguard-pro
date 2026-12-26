@@ -17,7 +17,7 @@ Start-up sequence inside create_app()
   5. Initialise DistilBERT classifier singleton
   6. Initialise SentenceEncoder singleton
   7. Register API blueprint  (/api/v1/*)
-  8. Register frontend template routes  (/, /result, /dashboard)
+  8. Register frontend template routes  (/, /check, /history, /result, /privacy)
   9. Register global 404 / 500 error handlers
 
 Running the server
@@ -44,7 +44,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from flask import Flask, jsonify, render_template, request, send_from_directory
+from flask import Flask, jsonify, redirect, render_template, request, url_for
 from flask_cors import CORS
 from flask_talisman import Talisman
 from limits import parse as parse_limit
@@ -135,15 +135,17 @@ def create_app() -> Flask:
     log.info("Authentication and rate limiting enabled.")
 
     # ── Security headers (Talisman) ──────────────────────────────────────────
+    # The pages have no inline code or styles and load nothing from other hosts
     _csp = {
         "default-src": "'self'",
-        "script-src":  ["'self'", "'unsafe-inline'",
-                        "https://cdn.jsdelivr.net"],
-        "style-src":   ["'self'", "'unsafe-inline'",
-                        "https://fonts.googleapis.com"],
-        "font-src":    ["'self'", "https://fonts.gstatic.com"],
-        "img-src":     ["'self'", "data:"],
+        "script-src":  "'self'",
+        "style-src":   "'self'",
+        "font-src":    "'self'",
+        "img-src":     "'self'",
         "connect-src": "'self'",
+        "object-src":  "'none'",
+        "base-uri":    "'none'",
+        "form-action": "'self'",
         "frame-ancestors": "'none'",
     }
     Talisman(
@@ -323,24 +325,39 @@ def _load_sentence_encoder(app: Flask) -> None:
 
 
 def _register_frontend_routes(app: Flask) -> None:
-    """Register routes that serve the Jinja2 HTML frontend templates."""
+    """Register the pages.  They hold no user data; their scripts call the API."""
 
     @app.route("/")
     def index():
-        """Landing page with URL and text scan forms."""
+        """Landing page.  Its link reader runs in the browser only."""
         return render_template("index.html")
+
+    @app.route("/check")
+    def check_page():
+        """Scan a link or message."""
+        return render_template("check.html")
+
+    @app.route("/history")
+    def history_page():
+        """The caller's own scans."""
+        return render_template("history.html")
 
     @app.route("/result")
     def result():
-        """Scan result page — populated by JS after a successful scan."""
+        """Every check of the scan shown last in this browser tab."""
         return render_template("result.html")
+
+    @app.route("/privacy")
+    def privacy():
+        """What is stored and looked up."""
+        return render_template("privacy.html")
 
     @app.route("/dashboard")
     def dashboard():
-        """Analytics dashboard — fetches stats from /api/v1/stats."""
-        return render_template("dashboard.html")
+        """Address of the old dashboard."""
+        return redirect(url_for("history_page"), code=301)
 
-    log.info("Frontend routes registered: /, /result, /dashboard")
+    log.info("Frontend routes registered: /, /check, /history, /result, /privacy")
 
 
 def _register_error_handlers(app: Flask) -> None:

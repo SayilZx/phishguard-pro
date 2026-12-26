@@ -1,15 +1,11 @@
-      <!-- ── API token ──────────────────────────────────────────── -->
-      <form id="token-form" class="section-card token-box" novalidate>
-        <div class="form-group">
-          <label class="form-label" for="token-input">API token</label>
-          <div class="token-box__row">
-            <input type="password" id="token-input" class="form-input"
-                   placeholder="Paste your API token" autocomplete="off" spellcheck="false">
-            <button type="submit" class="btn btn--ghost btn--sm">Save</button>
-            <button type="button" class="btn btn--ghost btn--sm" id="token-clear">Clear</button>
-          </div>
-          <div class="form-error"></div>
-          <div class="form-hint" id="token-status" role="status">A token is needed to scan and to see your history.</div>
-        </div>
-      </form>
-
+<form id="token-form" class="token-box" novalidate hidden>
+  <h2 class="token-box__title">Enter your token</h2>
+  <p id="token-status" role="status">A token is needed to score a link and to see your scans. The person who runs this PhishGuard can give you one.</p>
+  <label for="token-input">API token</label>
+  <div class="token-box__row">
+    <input type="password" id="token-input" class="field" autocomplete="off" spellcheck="false" aria-describedby="token-hint token-error">
+    <button type="submit" class="button button--dark">Use this token</button>
+  </div>
+  <p class="form-error" id="token-error" role="alert"></p>
+  <p class="quiet" id="token-hint">It stays in this browser tab and is gone when you close it.</p>
+</form>
