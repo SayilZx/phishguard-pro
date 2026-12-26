@@ -11,9 +11,10 @@ What it does, in one transaction
 --------------------------------
   1. Creates any missing tables.
   2. api_consumers: replaces the plain-text api_token column with token_hash.
-     Existing tokens are hashed in place, so they keep working.
+     Existing tokens are hashed in place, so they keep working, except tokens
+     containing whitespace: those cannot be sent any more and must be reissued.
   3. Deactivates the fixed seed token that was published in the source code.
-  4. scan_records: adds consumer_id and reported_at.  Older scans have no known
+  4. scan_records: adds consumer_id, reported_at and report_confirmed.  Older scans have no known
      owner, so they stay stored but no API caller can read them.
 
 It is safe to run again: steps that are already done are skipped.  Afterwards
@@ -24,6 +25,7 @@ still contain them.
 
 import sys
 from pathlib import Path
+from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -34,31 +36,37 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.exc import SQLAlchemyError
 
 import backend.community_db.models  # noqa: F401  (registers the tables)
-from backend.community_db.db_connector import Base, engine
+from backend.community_db.db_connector import SCHEMA_LOCK_ID, Base, engine
 from backend.utils.logger import describe_exception
 
 # SHA-256 of the fixed token that scripts/seed_database.py used to insert
 PUBLISHED_SEED_TOKEN_HASH = "ab9ff2c4541141a1b5fbd3989f9856b9156b2a1b622e2f72954c162302b066ee"
-
-# Any fixed number: stops two migrations from running at the same time
-_ADVISORY_LOCK_ID = 7_446_021
 
 
 def _columns(conn: Connection, table: str) -> set[str]:
     return {column["name"] for column in inspect(conn).get_columns(table)}
 
 
-def _migrate_tokens(conn: Connection) -> None:
+def _migrate_tokens(conn: Connection) -> list[int]:
+    """Hash plain-text tokens.  Returns consumers whose token needs reissuing."""
     columns = _columns(conn, "api_consumers")
+    unusable: list[int] = []
 
     if "token_hash" not in columns:
         conn.execute(text("ALTER TABLE api_consumers ADD COLUMN token_hash VARCHAR(64)"))
     if "api_token" in columns:
+        # While the old column exists it is the truth: recompute every hash, in
+        # case an interrupted earlier attempt left wrong ones behind.
         conn.execute(text(
-            "UPDATE api_consumers "
-            "SET token_hash = encode(sha256(convert_to(api_token, 'UTF8')), 'hex') "
-            "WHERE token_hash IS NULL"
+            "ALTER TABLE api_consumers DROP CONSTRAINT IF EXISTS uq_api_consumers_token_hash"
         ))
+        conn.execute(text(
+            "UPDATE api_consumers SET token_hash = "
+            "coalesce(encode(sha256(convert_to(api_token, 'UTF8')), 'hex'), token_hash)"
+        ))
+        unusable = list(conn.execute(text(
+            "SELECT id FROM api_consumers WHERE api_token ~ '[[:space:]]' ORDER BY id"
+        )).scalars())
         # Also drops the old column's index and unique constraints
         conn.execute(text("ALTER TABLE api_consumers DROP COLUMN api_token"))
 
@@ -69,12 +77,16 @@ def _migrate_tokens(conn: Connection) -> None:
             "ALTER TABLE api_consumers "
             "ADD CONSTRAINT uq_api_consumers_token_hash UNIQUE (token_hash)"
         ))
+    return unusable
 
 
 def _migrate_scans(conn: Connection) -> None:
     conn.execute(text("ALTER TABLE scan_records ADD COLUMN IF NOT EXISTS consumer_id INTEGER"))
     conn.execute(text(
         "ALTER TABLE scan_records ADD COLUMN IF NOT EXISTS reported_at TIMESTAMP WITH TIME ZONE"
+    ))
+    conn.execute(text(
+        "ALTER TABLE scan_records ADD COLUMN IF NOT EXISTS report_confirmed BOOLEAN"
     ))
     foreign_keys = {fk["name"] for fk in inspect(conn).get_foreign_keys("scan_records")}
     if "fk_scan_records_consumer_id" not in foreign_keys:
@@ -88,13 +100,13 @@ def _migrate_scans(conn: Connection) -> None:
     ))
 
 
-def migrate() -> dict[str, int]:
+def migrate() -> dict[str, Any]:
     """Update the schema.  Any failure rolls everything back."""
     with engine.begin() as conn:
-        conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": _ADVISORY_LOCK_ID})
+        conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_LOCK_ID})
         Base.metadata.create_all(bind=conn)
         plain_text = "api_token" in _columns(conn, "api_consumers")
-        _migrate_tokens(conn)
+        unusable = _migrate_tokens(conn)
         _migrate_scans(conn)
         deactivated = conn.execute(
             text("UPDATE api_consumers SET is_active = FALSE "
@@ -105,7 +117,8 @@ def migrate() -> dict[str, int]:
             text("SELECT count(*) FROM scan_records WHERE consumer_id IS NULL")
         ).scalar_one()
 
-    return {"tokens_hashed": int(plain_text), "deactivated": deactivated, "ownerless": ownerless}
+    return {"tokens_hashed": int(plain_text), "deactivated": deactivated, "ownerless": ownerless,
+            "unusable": unusable}
 
 
 def scrub_old_tokens() -> None:
@@ -131,6 +144,10 @@ def main() -> int:
         except SQLAlchemyError as exc:
             print(f"Warning: clean-up failed ({describe_exception(exc)}). Run this in psql to "
                   "remove the old plain-text values: VACUUM FULL api_consumers;", file=sys.stderr)
+    if result["unusable"]:
+        ids = ", ".join(f"#{consumer_id}" for consumer_id in result["unusable"])
+        print(f"{len(result['unusable'])} tokens contain whitespace, are no longer accepted and "
+              f"must be reissued with scripts/create_token.py (consumers {ids}).")
     if result["deactivated"]:
         print("The published seed token was deactivated. "
               "Issue a new one with scripts/create_token.py.")

@@ -24,6 +24,7 @@ matching even before any real scans have been submitted.
 Safe to re-run
 --------------
 Each PhishingReport is inserted only if its URL is not already stored.
+A stored sample without an embedding gets one if the encoder is available.
 The APIConsumer is inserted only if the development consumer does not exist.
 Its token cannot be shown again; use scripts/create_token.py for another one.
 """
@@ -196,6 +197,18 @@ TEST_EMAIL    = "dev@phishguard.local"
 # Main seeding logic
 # ---------------------------------------------------------------------------
 
+def _embed(encoder: SentenceEncoder | None, message: str, idx: int) -> list[float] | None:
+    """Embedding of a sample, or None if it cannot be computed."""
+    if encoder is None or not encoder.is_loaded:
+        return None
+    try:
+        vector = encoder.encode(message)
+        return vector.tolist() if vector.any() else None   # all zeros = failure
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Embedding failed for seed #%d: %s", idx, describe_exception(exc))
+        return None
+
+
 def seed(verbose: bool = True) -> None:
     """Run the full database seeding pipeline."""
 
@@ -234,23 +247,26 @@ def seed(verbose: bool = True) -> None:
     _print(f"\n[3/4] Inserting {len(SEED_PHISHING)} phishing report samples …")
     inserted = 0
     skipped  = 0
+    embedded = 0
 
     with get_db() as session:
         for idx, (url, message, attack_types, confidence) in enumerate(SEED_PHISHING, 1):
 
-            if session.query(PhishingReport.id).filter(PhishingReport.url == url).first():
+            existing = session.query(PhishingReport).filter(PhishingReport.url == url).first()
+            if existing:
                 skipped += 1
-                _print(f"  [{idx:02d}] {'already stored':30s} — {url[:50]}")
+                status = "already stored"
+                # An earlier run may have had no encoder available
+                if existing.source == "seed" and existing.message_embedding is None:
+                    existing.message_embedding = _embed(encoder, message, idx)
+                    if existing.message_embedding is not None:
+                        embedded += 1
+                        status = "embedding added"
+                _print(f"  [{idx:02d}] {status:30s} — {url[:50]}")
                 continue
 
-            # Generate embedding
-            embedding: list[float] | None = None
-            if encoder and encoder.is_loaded:
-                try:
-                    vec      = encoder.encode(message)
-                    embedding = vec.tolist()
-                except Exception as exc:
-                    log.warning("Embedding failed for seed #%d: %s", idx, describe_exception(exc))
+            embedding = _embed(encoder, message, idx)
+            embedded += embedding is not None
 
             save_phishing_report(
                 session,
@@ -307,10 +323,7 @@ def seed(verbose: bool = True) -> None:
     for t, count in sorted(type_counts.items()):
         _print(f"    {t:<20} {count} samples")
 
-    embed_count = sum(
-        1 for _ in range(inserted) if encoder and encoder.is_loaded
-    )
-    _print(f"\n  Message embeddings stored: {embed_count}/{inserted} new reports")
+    _print(f"\n  Message embeddings stored: {embedded}")
     _print("")
     if token is not None:
         # Always shown, even with verbose=False: this is the only opportunity
