@@ -147,13 +147,19 @@ User Input (URL and/or message text)
 
 | File | Purpose |
 |------|---------|
-| `frontend/templates/index.html` | Main scanner page: token box, scan form with tabs, result card, recent scans and statistics. |
-| `frontend/templates/dashboard.html` | Dashboard: token box, statistics, two charts, scan history and system health. |
-| `frontend/templates/result.html` | Full details of the last scan in this tab, with a button to confirm a high-risk result as phishing. |
-| `frontend/templates/_token_box.html` | The token box shared by the three pages. |
-| `frontend/static/css/style.css` | Styles, with light and dark themes. |
+| `frontend/templates/base.html` | Header, footer and head shared by all pages. |
+| `frontend/templates/index.html` | Landing page (`/`): link reader, examples, test results and what is kept. |
+| `frontend/templates/check.html` | Scan page (`/check`): scan form, result and recent scans. "Message" and "Both" say "Coming soon" unless `/health` reports that DistilBERT is loaded. |
+| `frontend/templates/history.html` | The caller's own scans (`/history`), with a filter by risk level. `/dashboard` redirects here. |
+| `frontend/templates/result.html` | Every check of the last result in this tab (`/result`). |
+| `frontend/templates/privacy.html` | What is stored and what is looked up outside the app (`/privacy`). |
+| `frontend/templates/_token_box.html`, `_app_scripts.html` | The token box and the script list shared by the check, scans and result pages. |
+| `frontend/static/css/style.css` | Styles for all pages. |
+| `frontend/static/js/link.js` | Finds the real site in a link, in the browser and without a network request. Gives the same site as the backend. |
+| `frontend/static/js/landing.js` | The link reader and the animations of the landing page. |
 | `frontend/static/js/api.js` | API client (`window.PhishAPI`). Keeps the token in `sessionStorage`, so it is gone when the tab closes, and turns 401, 429 and 503 answers into plain messages. |
-| `frontend/static/js/main.js` | Page logic: token box, scan form, results, history, charts and theme. Partial scans are marked in the result and in both history lists. Saving a different token reloads the page, so nothing from the previous token stays on it. |
+| `frontend/static/js/main.js` | Page logic of the check, scans and result pages. Adds text only as text, never as HTML. Partial scans are marked everywhere. Saving a different token reloads the page, so nothing from the previous token stays on it. |
+| `frontend/static/vendor/tldts-icann-7.0.0/` | Public Suffix List library for `link.js`, unchanged. See `CREDITS.md` for this, the font and the photo. |
 
 ### Data & Models (`models/`, `data/raw/` and logs are not committed)
 
@@ -211,6 +217,8 @@ Failed token checks are limited per IP address (`AUTH_FAILURE_LIMIT`, default 20
 | `401` | Token missing, malformed, wrong or inactive. The answer has a `WWW-Authenticate` header and does not say which of these it was. |
 | `429` | A limit was reached. |
 | `503` | The database or the rate-limit store cannot be reached. The request is not let through. |
+
+**Page security.** The `Content-Security-Policy` header lets the pages load scripts, styles, fonts, images and data only from the app itself. Inline scripts and styles are blocked, and no other site can show the pages in a frame.
 
 **Other websites.** Browsers may call the API from another origin only if it is listed in `CORS_ALLOWED_ORIGINS`. The list is empty by default.
 
@@ -988,9 +996,9 @@ A similarity below the threshold is not reported as a known threat, but it still
 
 `/stats` shows totals over all token owners. A user can see how many scans exist in total, but not whose they are or what they contain.
 
-### L9 — Dashboard health panel
+### L9 — Two copies of the Public Suffix List
 
-`/health` returns `503` when any part is missing. The dashboard then shows "Could not reach health endpoint" instead of naming the missing part.
+The pages and the backend each have their own copy of the list, both from April 2025. Update them together: a test compares every rule. Domain endings created later are treated as unknown, and the last part then counts as the ending.
 
 ### L10 — A user can find out that something was already reported
 

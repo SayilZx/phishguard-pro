@@ -68,7 +68,17 @@ python scripts/create_token.py --org "Your name"
 python backend/app.py
 ```
 
-Open http://127.0.0.1:5000 and paste the token into the "API token" box. The page keeps it only for that browser tab.
+Open http://127.0.0.1:5000. On a Mac, AirPlay often uses port 5000 already; start the app with `FLASK_PORT=5001 python backend/app.py` and open http://127.0.0.1:5001 instead.
+
+| Page | What it does |
+|---|---|
+| `/` | Landing page. Its link reader shows the real site in a link. It runs in the browser and sends nothing. |
+| `/check` | Checks a link. Paste your token into the "API token" box; the page keeps it only for that browser tab. |
+| `/history` | Your own scans. |
+| `/result` | Every check behind the last result in that tab. |
+| `/privacy` | What is stored and what is looked up outside the app. |
+
+Checking messages is shown as "Coming soon" until the email model is loaded.
 
 `.env.example` sets `FLASK_ENV=development`, so the copied `.env` works on your own computer. Keep that line: if `FLASK_ENV` is missing or empty, the app treats the machine as a production server and refuses to start with unsafe settings.
 
@@ -111,7 +121,7 @@ Rate limits need a shared store such as Redis. Read [Security and Operation](doc
 
 ## Running the tests
 
-The tests need a PostgreSQL database whose name ends in `_test`; they refuse to run on any other. They do not use the trained models or your `.env` file.
+The tests need a PostgreSQL database whose name ends in `_test`; they refuse to run on any other. They do not use the trained models or your `.env` file. The page tests need Google Chrome, which must already be installed.
 
 ```bash
 pip install -r requirements-dev.txt
@@ -164,4 +174,4 @@ Fine-tuned DistilBERT model that classifies message text as phishing or legitima
 PostgreSQL store for reported phishing URLs, each user's scan history and token hashes. The text of a reported message is not shared with other users.
 
 ## License
-MIT
+MIT. The photo, the font and the suffix list library have their own licences; see [CREDITS.md](CREDITS.md).
