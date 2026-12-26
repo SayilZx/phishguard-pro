@@ -6,6 +6,8 @@ Builds the URL dataset for the XGBoost model from real, public sources.
     python scripts/build_url_dataset.py download   # the three sources
     python scripts/build_url_dataset.py pages      # 50 ordinary pages
     python scripts/build_url_dataset.py build      # clean, split and count
+    python scripts/build_url_dataset.py fresh-pages  # ordinary pages for the test of v2.1
+    python scripts/build_url_dataset.py fresh      # rows for the test of v2.1, no download
 
 SAFETY: every URL is handled as text.  Nothing here opens, resolves or looks up
 a URL from the data.  The only hosts contacted are the three data providers.
@@ -67,8 +69,11 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from backend.utils.helpers import extract_hostname, sanitise_url
 
+from scripts import fresh_test_sites
+
 RAW_DIR  = PROJECT_ROOT / "data" / "raw" / "url_v2"
 MANIFEST = PROJECT_ROOT / "data" / "processed" / "url_dataset_v2.json"
+FRESH_MANIFEST = PROJECT_ROOT / "data" / "processed" / "url_fresh_test_v2.1.json"
 
 SEED = 42
 
@@ -457,15 +462,94 @@ def build_external(main_domains: set[str], main_keys: set[str], counts: dict) ->
 
 
 # ---------------------------------------------------------------------------
+# Fresh test of model v2.1
+# ---------------------------------------------------------------------------
+
+def earlier_domains() -> set[str]:
+    """Every domain in training, validation or an earlier test."""
+    domains = {site for groups in (ORDINARY_SITES, SPARE_SITES)
+               for names in groups.values() for site in names}
+    for name in ("dataset.parquet", "separate_check.parquet"):
+        domains |= set(pd.read_parquet(RAW_DIR / name, columns=["domain"])["domain"])
+    return domains
+
+
+def build_fresh_rows(counts: dict) -> pd.DataFrame:
+    """
+    Unused rows of the newer part of PhreshPhish, on domains never used before.
+
+    They were left out of the first dataset because the hash of their domain
+    belongs to training or validation, which take only the older part.
+    """
+    frame = pd.read_parquet(RAW_DIR / "phreshphish.parquet")
+    frame["label"] = frame["label"].map({"phish": 1, "benign": 0})
+    frame = frame.sort_values(["date", "url"], kind="stable").reset_index(drop=True)
+    frame = clean_rows(frame, counts)
+    listed = {site for groups in (fresh_test_sites.NIGERIAN, fresh_test_sites.OTHER)
+              for _, names in groups.values() for site in names}
+    frame = frame[(frame["part"] == "test") & ~frame["domain"].isin(earlier_domains() | listed)]
+    counts["unused"] = _by_label(frame)
+    frame = cap_domains(frame, DOMAIN_CAP, ["domain", "label"])
+    counts["final"] = {**_by_label(frame), "domains": int(frame["domain"].nunique()),
+                       "dates": f"{frame['date'].min()} to {frame['date'].max()}"}
+    return frame.reset_index(drop=True)
+
+
+def fresh() -> None:
+    counts: dict = {}
+    frame = build_fresh_rows(counts)
+    path = RAW_DIR / "fresh_test.parquet"
+    frame[["clean", "key", "domain", "label", "date"]].to_parquet(path)
+    manifest = _load_manifest(FRESH_MANIFEST)
+    manifest["rows"] = {"source": f"https://huggingface.co/datasets/{PHRESH_REPO}",
+                        "revision": PHRESH_REVISION, "sha256": _sha256(path), "counts": counts}
+    _save_manifest(manifest, FRESH_MANIFEST)
+    print(json.dumps(counts, indent=2))
+
+
+def collect_fresh_pages() -> None:
+    """One random page of every new ordinary site."""
+    path = RAW_DIR / "fresh_pages.csv"
+    if not path.exists():
+        index, earlier = CrawlIndex(), earlier_domains()
+        groups = [(region, group, wanted, names)
+                  for region, listed in (("Nigerian", fresh_test_sites.NIGERIAN),
+                                         ("Other", fresh_test_sites.OTHER))
+                  for group, (wanted, names) in listed.items()]
+
+        def choose(item: tuple) -> list[dict]:
+            region, group, wanted, names = item
+            rows = []
+            for site in names:
+                if len(rows) < wanted and site not in earlier and (url := _random_page(index, site)):
+                    rows.append({"region": region, "group": group, "site": site, "url": url})
+            print(f"  {group}: {len(rows)} of {wanted}", flush=True)
+            return rows
+
+        with ThreadPoolExecutor(6) as pool:
+            chosen = [row for rows in pool.map(choose, groups) for row in rows]
+        pd.DataFrame(chosen).to_csv(path, index=False)
+    rows = pd.read_csv(path)
+    manifest = _load_manifest(FRESH_MANIFEST)
+    manifest["pages"] = _record(
+        path, len(rows), source=f"Common Crawl index, {CRAWL}",
+        licence="https://commoncrawl.org/terms-of-use; only scores and site names are published",
+        sites={region: part["site"].tolist() for region, part in rows.groupby("region")})
+    _save_manifest(manifest, FRESH_MANIFEST)
+    print({region: len(names) for region, names in manifest["pages"]["sites"].items()})
+
+
+# ---------------------------------------------------------------------------
 # Commands
 # ---------------------------------------------------------------------------
 
-def _load_manifest() -> dict:
-    return json.loads(MANIFEST.read_text(encoding="utf-8")) if MANIFEST.exists() else {}
+def _load_manifest(path: Path | None = None) -> dict:
+    path = path or MANIFEST
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
-def _save_manifest(manifest: dict) -> None:
-    MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+def _save_manifest(manifest: dict, path: Path | None = None) -> None:
+    (path or MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
 
 def download() -> None:
@@ -511,5 +595,7 @@ def build() -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Build the URL dataset.")
-    parser.add_argument("command", choices=["download", "pages", "build"])
-    {"download": download, "pages": collect_ordinary_pages, "build": build}[parser.parse_args().command]()
+    commands = {"download": download, "pages": collect_ordinary_pages, "build": build,
+                "fresh-pages": collect_fresh_pages, "fresh": fresh}
+    parser.add_argument("command", choices=commands)
+    commands[parser.parse_args().command]()

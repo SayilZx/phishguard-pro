@@ -1,0 +1,39 @@
+{
+  "rows": {
+    "source": "https://huggingface.co/datasets/phreshphish/phreshphish",
+    "revision": "eca603e0ecd4f698f8d4d226c088659e72681239",
+    "sha256": "5b5f79af0fb2c45a26cc597cd34ea890d4956ced5427832c292bfedb9f350beb",
+    "counts": {
+      "rows": {
+        "phishing": 298326,
+        "legitimate": 367989
+      },
+      "usable_url": {
+        "phishing": 298325,
+        "legitimate": 362248
+      },
+      "dropped_conflicting_label": {
+        "phishing": 10,
+        "legitimate": 12
+      },
+      "dropped_duplicate": {
+        "phishing": 20007,
+        "legitimate": 82
+      },
+      "unique": {
+        "phishing": 278308,
+        "legitimate": 362154
+      },
+      "unused": {
+        "phishing": 28728,
+        "legitimate": 21419
+      },
+      "final": {
+        "phishing": 27683,
+        "legitimate": 21419,
+        "domains": 35561,
+        "dates": "2025-09-08 to 2025-12-16"
+      }
+    }
+  }
+}

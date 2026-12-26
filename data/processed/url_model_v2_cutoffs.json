@@ -1,0 +1,8 @@
+{
+  "model_sha256": "47b2fca0f6df331ff8b6b4044d3f65417bbab24ecd0dc1e8b22403dc15371b10",
+  "chosen_on": "validation",
+  "risk_cutoffs": {
+    "medium": 0.543,
+    "high": 0.821
+  }
+}

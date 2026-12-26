@@ -225,3 +225,58 @@ def test_published_results_name_sites_and_not_pages():
         for page in found["list"]:
             assert set(page) == {"group", "site", "score"}
             assert page["site"] in known
+
+
+def test_fresh_rows_share_no_domain_with_earlier_data(folder):
+    from scripts import fresh_test_sites
+
+    listed = "lautech.edu.ng"
+    assert listed in fresh_test_sites.NIGERIAN["Nigerian university"][1]
+    write_source(folder, [
+        ("https://a.new.com/1", "benign", "2025-10-01", "test"),
+        ("https://bad.example/1", "phish", "2025-10-01", "test"),
+        ("https://old-part.com/1", "benign", "2025-01-01", "train"),
+        ("https://b.trained.com/1", "phish", "2025-10-01", "test"),
+        ("https://separate.com/1", "phish", "2025-10-01", "test"),
+        ("https://www.gtbank.com/1", "benign", "2025-10-01", "test"),
+        (f"https://{listed}/1", "benign", "2025-10-01", "test"),
+    ])
+    pd.DataFrame({"domain": ["trained.com"]}).to_parquet(folder / "dataset.parquet")
+    pd.DataFrame({"domain": ["separate.com"]}).to_parquet(folder / "separate_check.parquet")
+    assert set(build.build_fresh_rows({})["domain"]) == {"new.com", "bad.example"}
+
+
+def test_fresh_sites_are_new_and_enough():
+    from scripts import fresh_test_sites as listed
+
+    groups = {**listed.NIGERIAN, **listed.OTHER}
+    sites = [site for _, names in groups.values() for site in names]
+    earlier = {site for part in (build.ORDINARY_SITES, build.SPARE_SITES)
+               for names in part.values() for site in names}
+    assert len(sites) == len(set(sites)) and not set(sites) & earlier
+    assert all(build.registered_domain(site) == site for site in sites)
+    assert sum(wanted for wanted, _ in listed.NIGERIAN.values()) >= 60
+    assert sum(wanted for wanted, _ in groups.values()) >= 100
+
+
+def test_the_fresh_test_runs_only_once(tmp_path, monkeypatch):
+    from scripts import evaluate_url_model_v2_1 as fresh
+
+    done = tmp_path / "done.json"
+    done.write_text("{}")
+    monkeypatch.setattr(fresh, "RESULTS_JSON", done)
+    monkeypatch.setattr(fresh.pd, "read_parquet", lambda *a, **k: pytest.fail("read"))
+    with pytest.raises(SystemExit):
+        fresh.test()
+
+
+def test_v2_is_compared_with_the_features_it_was_trained_on():
+    from scripts.evaluate_url_model_v2_1 import v2_features
+    from scripts.url_metrics import feature_frame
+
+    urls = pd.Series(["https://www.futminna.edu.ng/a", "https://a.b7.com", "http://192.0.2.1/x",
+                      "https://x.github.io/", "https://9mobile.com.ng"])
+    old = v2_features(urls, feature_frame(urls))
+    assert old["num_subdomains"].tolist() == [1, 1, 2, 1, 1]
+    assert old["domain_has_digits"].tolist() == [0, 1, 1, 0, 0]
+    assert old["has_free_hosting"].tolist() == [0, 0, 0, 1, 0]
