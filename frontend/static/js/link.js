@@ -40,6 +40,7 @@ function _parseLink(raw) {
   let text = String(raw ?? '').replace(/[\t\r\n]/g, '').trim();
   if (/^[0-9a-f:.]+$/i.test(text) && text.split(':').length > 2) text = `[${text}]`;
 
+  if (/^mailto:/i.test(text)) return null;
   const typed = /^(https?|ftp):[/\\]*/i.exec(text);
   const scheme = typed ? typed[1].toLowerCase() : 'http';
   const rest = typed ? text.slice(typed[0].length) : text.replace(/^[/\\]+/, '');
@@ -49,6 +50,12 @@ function _parseLink(raw) {
   } catch {
     return null;
   }
+}
+
+/** True when the text holds something that reads as a site name, such as bank.com. */
+function _namesSite(text) {
+  return text.split(/[^\p{L}\p{N}.-]+/u).some(word =>
+    /[^.]\.example$/i.test(word) || (tldts.parse(word).isIcann && Boolean(tldts.getDomain(word))));
 }
 
 /**
@@ -63,8 +70,8 @@ function readLink(raw) {
   const isIPv6 = url.hostname.startsWith('[');
   const host = isIPv6 ? url.hostname.slice(1, -1) : url.hostname.replace(/\.+$/, '');
   const isIp = isIPv6 || /^\d+(\.\d+){3}$/.test(host);
-  // Chrome accepts a space in a host and writes it as %20; other browsers refuse it
-  if (!isIp && (!host.includes('.') || /[%\s]/.test(host))) return null;
+  // Browsers let a few stray characters through, such as a copied quotation mark
+  if (!isIp && !/^[\w-]+(\.[\w-]+)+$/.test(host)) return null;
 
   const options = { extractHostname: false, validateHostname: false, detectIp: false };
   const site = isIp ? host : (tldts.getDomain(host, options) || host);
@@ -86,7 +93,8 @@ function readLink(raw) {
     port,
     isIp,
     isHttps: scheme === 'https://',
-    baitIsName: /[^.]\.[^.]/.test(ignored),
+    baitIsName: _namesSite(ignored),
+    isEmail: !scheme && Boolean(bait) && !ignored.includes(':') && rest === authority,
     isInternational: /(^|\.)xn--/.test(host),
   };
 }
@@ -94,7 +102,9 @@ function readLink(raw) {
 /** One or two plain sentences about where the link goes. */
 function explainLink(link) {
   let text;
-  if (link.bait) {
+  if (link.isEmail) {
+    text = `This looks like an email address at ${link.site}, not a link.`;
+  } else if (link.bait) {
     text = `${link.baitIsName ? 'The name before the @ is bait.' : 'Browsers ignore everything before the @.'} `
       + `This link really goes to ${link.site}.`;
   } else if (link.isIp) {
@@ -121,9 +131,9 @@ function noticeInLink(raw) {
   const link = readLink(raw);
   if (!link) return [];
   const notes = [];
-  const lower = String(raw).toLowerCase();
-  const words = LINK_KEYWORDS.filter(word => lower.includes(word))
-    .sort((a, b) => lower.indexOf(a) - lower.indexOf(b));
+  // Whole words only, so not the "bank" in Burbank
+  const found = String(raw).toLowerCase().match(/[a-z]+/g) || [];
+  const words = [...new Set(found)].filter(word => LINK_KEYWORDS.includes(word));
 
   if (link.isIp) notes.push('The address is a number instead of a name.');
   if (words.length) {
@@ -136,6 +146,7 @@ function noticeInLink(raw) {
   if (link.port) notes.push(`It uses port ${link.port.slice(1)}, which ordinary websites rarely do.`);
   if (link.isInternational) notes.push('The name has letters from outside the basic alphabet. Some look like ordinary letters.');
   if (link.scheme === 'http://') notes.push("It uses http, so what you type there isn't protected on the way.");
+  if (link.bait && !notes.length) notes.push('It has an @. Browsers ignore everything in front of that.');
   if (link.isHttps && notes.length) notes.push("HTTPS is on, but that doesn't make a site safe.");
   return notes;
 }
@@ -148,11 +159,11 @@ function _part(tag, className, text) {
 }
 
 /** The link as text, with the real site marked.  Never a clickable link. */
-function linkNodes(raw) {
+function linkNodes(raw, withScheme = true) {
   const link = readLink(raw);
   if (!link) return [_part('span', 'link-dim', String(raw ?? '').replace(/\p{C}/gu, '').slice(0, 200))];
   return [
-    ['span', 'link-dim', link.scheme], ['span', 'link-dim link-bait', link.bait],
+    ['span', 'link-dim', withScheme && link.scheme], ['span', 'link-dim link-bait', link.bait],
     ['span', 'link-dim', link.sub], ['strong', 'link-site', link.site],
     ['span', 'link-dim', link.path],
   ].filter(([, , text]) => text).map(part => _part(...part));

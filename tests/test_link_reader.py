@@ -91,7 +91,8 @@ def test_real_site_is_right_in_the_browser_and_the_backend(reader):
 
 
 @pytest.mark.parametrize("text", ["", "   ", "hello", "hello world", "https://", "http://localhost/",
-                                  "javascript:alert(1)", "data:text/html,x", "https://exa mple.com/"])
+                                  "javascript:alert(1)", "data:text/html,x", "https://exa mple.com/", "mailto:bob@mail.example",
+                                  'https://news.example"', "https://evil..example/", "https://a{b}.example/"])
 def test_text_that_is_not_a_link_is_refused(reader, text):
     assert reader([text]) == [None]
 
@@ -141,6 +142,9 @@ def test_reader_explains_each_kind_of_link(open_page):
     page = open_page("/")
     for link, text in {
         "https://bank.example@verify-account.example/": "The name before the @ is bait. This link really goes to verify-account.example.",
+        "https://google.com:80@evil.com/": "The name before the @ is bait. This link really goes to evil.com.",
+        "https://bob.smith@evil.com/": "Browsers ignore everything before the @. This link really goes to evil.com.",
+        "bob.smith@mail.example": "This looks like an email address at mail.example, not a link.",
         "https://bob@evil.com/": "Browsers ignore everything before the @. This link really goes to evil.com.",
         "https://bank.example.secure-check.example/": "The real site is secure-check.example. Whoever owns it can put any words they like in front.",
         "http://203.0.113.7/": "This link goes to a number, 203.0.113.7, instead of a named site. Ordinary websites rarely do that.",
@@ -149,6 +153,11 @@ def test_reader_explains_each_kind_of_link(open_page):
         "hello": "That doesn't look like a link. Paste the whole address, such as https://news.example.",
     }.items():
         assert read_on_page(page, link) == text
+
+
+def test_only_whole_words_are_named(open_page):
+    notes = open_page("/").evaluate("link => PhishLink.noticeInLink(link)", "https://www.burbank.example/accessories/login")
+    assert notes == ["It uses the word login. Fake sign-in pages often do.", "HTTPS is on, but that doesn't make a site safe."]
 
 
 def test_reader_makes_no_request_and_keeps_nothing(open_page):

@@ -39,6 +39,9 @@ function _errorMessage(response, data) {
       ? `Too many requests. Try again in ${_formatWait(wait)}.`
       : 'Too many requests. Please wait and try again.';
   }
+  if (response.status === 422) {
+    return "PhishGuard couldn't read that. Look for stray characters, such as a copied quotation mark, and try again.";
+  }
   if (response.status === 503) {
     return data?.error || 'The service is temporarily unavailable. Please try again shortly.';
   }

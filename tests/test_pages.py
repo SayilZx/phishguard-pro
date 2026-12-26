@@ -357,6 +357,7 @@ def test_scan_with_a_wrong_token_shows_no_old_result(app, user, open_page):
     page.click("text=Use this token")                    # a different token reloads the page
     page.wait_for_selector("#token-form", state="hidden")
     assert page.evaluate("sessionStorage.getItem('phishguard_last_result')") is None
+    assert page.input_value("#url-input") == BAIT
 
 
 def test_too_many_requests(app, new_user, open_page):
@@ -420,12 +421,12 @@ def assert_clean(page):
     assert page.locator("a[href*='evil'], a[href^='javascript']").count() == 0
 
 
-def test_scanned_text_is_never_run(app, user, open_page, lookups):
+def test_scanned_text_is_never_run(app, user, open_page, monkeypatch):
     class Registrar:
         creation_date = expiration_date = None
         registrar = EVIL_TEXT
 
-    lookups.whois = lambda *args, **kwargs: Registrar
+    monkeypatch.setattr("whois.whois", lambda *args, **kwargs: Registrar)
     models(app, 0.9, message=0.9)
     page = open_page("/check", token=user.token)
     page.click("[data-kind=both]")
@@ -435,6 +436,8 @@ def test_scanned_text_is_never_run(app, user, open_page, lookups):
     assert_clean(page)
     page.click("text=See every check")
     page.wait_for_selector(".checks")
+    records = page.locator("section", has_text="Public records about the site")
+    assert "<img src=x onerror" in records.inner_text()       # the registrar, as text
     assert_clean(page)
     page.click("text=Your scans")
     page.wait_for_selector(".row")
@@ -470,6 +473,141 @@ def test_unusable_saved_result(open_page, saved):
     page.evaluate("saved => sessionStorage.setItem('phishguard_last_result', saved)", saved)
     page.goto(page.url.replace("/check", "/result"))
     assert page.inner_text("h1") == "No result to show yet"
+
+
+# --- Answers that arrive late, and other findings of the review ---------------
+
+def two_scans(app, user):
+    models(app, 0.9)
+    old = user.scan(url="https://old.example/").get_json()["scan_id"]
+    models(app, 0.1)
+    return old
+
+
+def assert_shows_new_scan(page):
+    assert page.inner_text("#verdict-link strong") == "new.example"
+    assert page.inner_text("#summary .badge") == "Low risk"
+    assert "new.example" in page.evaluate("sessionStorage.getItem('phishguard_last_result')")
+    page.wait_for_selector(".recent__row:has-text('new.example')")
+    assert page.locator(".recent__row").count() == 2
+
+
+def test_failed_history_does_not_bring_back_an_old_scan(app, user, open_page):
+    old = two_scans(app, user)
+    page = open_page("/privacy", token=user.token)
+    page.route("**/api/v1/history*", lambda route: route.fulfill(status=503, json={"error": "busy"}), times=1)
+    page.goto(page.url.replace("/privacy", f"/check#scan-{old}"))
+    page.wait_for_selector("text=Your scans couldn't be loaded.")
+    scan_link(page, "https://new.example/")
+    page.wait_for_selector(".recent__row")
+    assert_shows_new_scan(page)
+
+
+def test_late_history_does_not_replace_a_new_scan(app, user, open_page):
+    old = two_scans(app, user)
+    page = open_page("/privacy", token=user.token)
+    page.add_init_script("""
+        const send = window.fetch;
+        let first = true;
+        window.fetch = async (address, options) => {
+            const answer = await send(address, options);
+            if (String(address).includes('/history') && first) {
+                first = false;
+                await new Promise(resolve => { window.releaseHistory = resolve; });
+            }
+            return answer;
+        };""")
+    page.goto(page.url.replace("/privacy", f"/check#scan-{old}"))
+    for _ in range(50):
+        if page.evaluate("Boolean(window.releaseHistory)"):
+            break
+        page.wait_for_timeout(50)
+    scan_link(page, "https://new.example/")
+    assert_shows_new_scan(page)
+    page.evaluate("releaseHistory()")
+    page.wait_for_timeout(200)
+    assert_shows_new_scan(page)
+
+
+def test_what_is_typed_during_a_scan_stays(app, user, open_page):
+    models(app, 0.1)
+    page = open_page("/check", token=user.token)
+    page.wait_for_load_state("networkidle")
+    page.evaluate("""() => {
+        const send = PhishAPI.scan;
+        PhishAPI.scan = async payload => {
+            await new Promise(resolve => { window.releaseScan = resolve; });
+            return send(payload);
+        };
+    }""")
+    page.fill("#url-input", BAIT)
+    page.click("#scan-submit")
+    page.fill("#url-input", "https://second.example/")
+    page.click("[data-kind=both]")
+    page.evaluate("releaseScan()")
+    page.wait_for_selector("#scan-submit:not([disabled])")
+    assert page.input_value("#url-input") == "https://second.example/"
+    assert page.inner_text("#scan-submit") == "Check both"
+
+
+def test_past_scan_opened_before_the_token_is_entered(app, user, open_page):
+    old = two_scans(app, user)
+    page = open_page(f"/check#scan-{old}")
+    page.fill("#token-input", user.token)
+    page.click("text=Use this token")
+    page.wait_for_selector("#summary:not([hidden])")
+    page.wait_for_timeout(200)
+    assert page.inner_text("h1") == "This link has strong warning signs"
+
+
+def test_confirmed_scan_stays_confirmed_in_the_list(app, user, open_page):
+    models(app, 0.9)
+    page = open_page("/check", token=user.token)
+    scan_link(page)
+    page.click("#report-button")
+    page.wait_for_selector("text=Your report was saved.")
+    page.click(".recent__row")
+    assert page.inner_text("#report-button") == "Confirmed as phishing"
+    assert page.locator("#report-button").is_disabled()
+
+
+def test_unknown_registration_is_not_called_a_missing_record(app, user, open_page, lookups):
+    models(app, 0.1)
+    lookups.whois_error = TimeoutError("no answer")
+    page = open_page("/check", token=user.token)
+    scan_link(page, "https://news.example/")
+    assert "We couldn't find out when the site was registered." in page.inner_text("#noticed")
+    scan_link(page, "http://192.168.0.1/")
+    assert "registered" not in page.inner_text("#noticed")
+
+
+def test_at_sign_is_noticed(app, user, open_page):
+    models(app, 0.1)
+    page = open_page("/check", token=user.token)
+    scan_link(page, "https://news.example@other.example/")
+    assert "It has an @." in page.inner_text("#noticed")
+    assert "stood out" not in page.inner_text("#noticed")
+
+
+def test_refused_link_gets_a_plain_message(user, open_page):
+    page = open_page("/check", token=user.token)
+    scan_link(page, "https://a]@other.example/")
+    assert "PhishGuard couldn't read that." in page.inner_text("#verdict-text")
+    scan_link(page, "https://news.example/" + "é" * 1100)
+    assert "too long" in page.inner_text("#scan-error")
+    scan_link(page, "bob.smith@mail.example")
+    assert "looks like an email address" in page.inner_text("#scan-error")
+
+
+def test_links_in_a_message_are_marked_and_cleaned(open_page):
+    page = open_page("/check")
+    page.evaluate("saved => sessionStorage.setItem('phishguard_last_result', JSON.stringify(saved))", {
+        "combined_score": 0.9, "verdict": "HIGH_RISK", "has_message": True,
+        "nlp_result": {"nlp_score": 0.9, "embedded_urls": ["https://bank.example@evil.example/\u202egnp.exe"]}})
+    page.goto(page.url.replace("/check", "/result"))
+    item = page.locator("#result-content li")
+    assert item.locator("strong").inner_text() == "evil.example"
+    assert "\u202e" not in item.text_content()
 
 
 # --- Layout, keyboard and contrast -------------------------------------------
@@ -516,9 +654,15 @@ def test_layout(app, user, open_page, width):
     assert page.evaluate(LAYOUT) == [], "scans"
 
 
-@pytest.mark.parametrize("width", [320, 390])
-def test_cards_show_their_whole_text(open_page, width):
-    page = open_page("/", width=width)
+@pytest.mark.parametrize("size", [1, 2])
+@pytest.mark.parametrize("width", [320, 390, 1280])
+def test_cards_show_their_whole_text(open_page, width, size):
+    """Also with the text at twice its size."""
+    page = open_page("/", width=width, reduced_motion="reduce")
+    page.evaluate("""size => [...document.querySelectorAll('body, body *')]
+        .map(node => [node, parseFloat(getComputedStyle(node).fontSize)])
+        .forEach(([node, pixels]) => { node.style.fontSize = `${pixels * size}px`; })""", size)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     for card in page.locator(".card").all():
         assert card.evaluate("card => card.scrollHeight <= card.clientHeight && card.scrollWidth <= card.clientWidth")
 

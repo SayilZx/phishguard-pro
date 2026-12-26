@@ -28,6 +28,9 @@ function make(tag, className, ...children) {
    Token box
    ------------------------------------------------------------------ */
 
+/* Keeps a typed link over the reload that a new token causes */
+const TYPED_LINK_KEY = 'phishguard_typed_link';
+
 /** Show the token box when a request was refused for its token. */
 function handleAuthError(err) {
   if (err?.status !== 401) return false;
@@ -68,6 +71,7 @@ function initTokenBox(reload) {
       sessionStorage.removeItem('phishguard_last_result');
       PhishAPI.setToken(token);
       if (!isFirst) {
+        if (byId('url-input')?.value) sessionStorage.setItem(TYPED_LINK_KEY, byId('url-input').value);
         window.location.reload();
         return;
       }
@@ -162,9 +166,11 @@ function basisOf(scan) {
   return scan.messageScore === null ? 'address' : 'address and the message';
 }
 
+const isBaited = link => Boolean(link?.bait && link.baitIsName && !link.isEmail);
+
 function titleOf(scan) {
   const link = scan.url ? PhishLink.readLink(scan.url) : null;
-  if (link?.bait && link.baitIsName) return "This link doesn't go where it says it does";
+  if (isBaited(link)) return "This link doesn't go where it says it does";
   if (scan.level === 'high') {
     if (scan.url && scan.hasMessage) return 'We found strong warning signs';
     return `This ${scan.url ? 'link' : 'message'} has strong warning signs`;
@@ -201,7 +207,7 @@ function showSubject(scan) {
   line.replaceChildren(...(scan.url ? PhishLink.linkNodes(scan.url) : []));
   const link = scan.url ? PhishLink.readLink(scan.url) : null;
   let text = '';
-  if (link?.bait && link.baitIsName) text = 'The name before the @ is bait. The highlighted part is the real site.';
+  if (isBaited(link)) text = 'The name before the @ is bait. The highlighted part is the real site.';
   else if (link) text = 'The highlighted part is the real site. Make sure it is the one you expected.';
   else if (scan.message) text = `“${shorten(scan.message, 160)}”`;
   byId('verdict-text').textContent = text;
@@ -223,8 +229,8 @@ function noticesOf(scan) {
   }
   if (scan.whois?.is_recently_registered === 1) {
     notes.push(`The site was registered only ${countOf(scan.whois.domain_age_days, 'day')} ago.`);
-  } else if (scan.whois && !(scan.whois.domain_age_days >= 0)) {
-    notes.push('We found no record of when the site was registered.');
+  } else if (scan.whois && !(scan.whois.domain_age_days >= 0) && !PhishLink.readLink(scan.url)?.isIp) {
+    notes.push("We couldn't find out when the site was registered.");
   }
   if (!notes.length) {
     notes.push(scan.level === 'low'
@@ -251,6 +257,8 @@ function badgesOf(scan) {
    Reports
    ------------------------------------------------------------------ */
 
+const reportedScans = new Set();
+
 function reportButton(scan) {
   if (scan.level !== 'high' || !scan.id) return [];
   const button = make('button', 'button button--dark', 'Confirm as phishing');
@@ -258,6 +266,10 @@ function reportButton(scan) {
   button.type = 'button';
   button.id = 'report-button';
   status.setAttribute('role', 'status');
+  if (reportedScans.has(scan.id)) {
+    button.textContent = 'Confirmed as phishing';
+    button.disabled = true;
+  }
   button.addEventListener('click', () => handleReport(scan.id, button, status));
   return [button, status];
 }
@@ -268,10 +280,12 @@ async function handleReport(scanId, button, status) {
   status.textContent = '';
   try {
     await PhishAPI.report(scanId, true);
+    reportedScans.add(scanId);
     button.textContent = 'Confirmed as phishing';
     status.textContent = 'Thank you. Your report was saved.';
   } catch (err) {
     if (err.status === 409) {
+      reportedScans.add(scanId);
       button.textContent = 'Already confirmed';
       status.textContent = 'You confirmed this scan before.';
       return;
@@ -288,6 +302,8 @@ async function handleReport(scanId, button, status) {
    ------------------------------------------------------------------ */
 
 let shownScanId = null;
+let wantedScanId = null;     // from a row of the scans page: /check#scan-12
+let recentRequest = 0;       // only the answer to the latest request counts
 
 const PROBLEM_TITLES = {
   401: 'A token is needed',
@@ -328,7 +344,7 @@ function initKinds() {
     options.forEach(other => other.setAttribute('aria-pressed', String(other === option)));
     byId('url-group').hidden = option.dataset.kind === 'message';
     byId('message-group').hidden = option.dataset.kind === 'url';
-    byId('scan-submit').textContent = KIND_BUTTONS[option.dataset.kind];
+    if (!byId('scan-submit').disabled) byId('scan-submit').textContent = KIND_BUTTONS[option.dataset.kind];
     clearFieldError(byId('url-input'), 'scan-error');
     clearFieldError(byId('message-input'), 'scan-error');
   }));
@@ -359,8 +375,12 @@ function buildPayload(kind) {
   const refuse = (input, text) => { showFieldError(input, 'scan-error', text); return null; };
   if (kind !== 'message') {
     if (!url) return refuse(urlInput, 'Paste a link first.');
-    if (url.length > 2048) return refuse(urlInput, 'That link is too long. The limit is 2,048 characters.');
-    if (!PhishLink.readLink(url)) {
+    if (new TextEncoder().encode(url).length > 2048) {
+      return refuse(urlInput, 'That link is too long. The limit is 2,048 characters, and some letters count as two or more.');
+    }
+    const link = PhishLink.readLink(url);
+    if (link?.isEmail) return refuse(urlInput, 'That looks like an email address. Paste a link instead.');
+    if (!link) {
       return refuse(urlInput, "That doesn't look like a link. Paste the whole address, such as https://news.example.");
     }
   }
@@ -377,19 +397,19 @@ function buildPayload(kind) {
 async function submitScan(payload) {
   const token = PhishAPI.getToken();
   const button = byId('scan-submit');
-  const label = button.textContent;
+  const typed = [byId('url-input'), byId('message-input')].map(input => [input, input.value]);
+  wantedScanId = null;                         // this scan is what the page shows now
   button.disabled = true;
   button.textContent = 'Checking…';
 
   try {
     const result = await PhishAPI.scan(payload);
     if (PhishAPI.getToken() !== token) return;   // belongs to the previous token
-    // The answer does not repeat the link.  The message text is not kept.
+    // The answer does not repeat the link.  The message is not added.
     const shown = { ...result, url_scanned: payload.url || null, has_message: Boolean(payload.message) };
     renderResultCard(shown);
     sessionStorage.setItem('phishguard_last_result', JSON.stringify(shown));
-    byId('url-input').value = '';
-    byId('message-input').value = '';
+    typed.forEach(([input, value]) => { if (input.value === value) input.value = ''; });
     byId('url-input').placeholder = 'Paste another link';
     byId('message-input').placeholder = 'Paste another message';
     loadRecent();
@@ -399,7 +419,7 @@ async function submitScan(payload) {
     showProblem(err);
   } finally {
     button.disabled = false;
-    button.textContent = label;
+    button.textContent = KIND_BUTTONS[currentKind()];
   }
 }
 
@@ -428,23 +448,24 @@ function renderResultCard(data) {
 /** Load the short list.  Returns true when the server accepted the token. */
 async function loadRecent() {
   const token = PhishAPI.getToken();
+  const request = ++recentRequest;
+  const isCurrent = () => request === recentRequest && PhishAPI.getToken() === token;
   const section = byId('recent');
   const list = byId('recent-list');
   if (!token) return false;
   section.hidden = false;
   try {
-    const wanted = Number(/^#scan-(\d+)$/.exec(window.location.hash)?.[1]);
-    const { scans } = await PhishAPI.getHistory(wanted ? 100 : 5);
-    if (PhishAPI.getToken() !== token) return false;
-    const chosen = scans.find(scan => scan.id === wanted);
-    if (wanted) window.history.replaceState(null, '', window.location.pathname);
+    const { scans } = await PhishAPI.getHistory(wantedScanId ? 100 : 5);
+    if (!isCurrent()) return false;
+    const chosen = scans.find(scan => scan.id === wantedScanId);
+    wantedScanId = null;
     if (chosen) showPastScan(chosen);
     list.replaceChildren(...(scans.length
       ? scans.slice(0, 5).map(renderRecentRow)
       : [make('p', 'quiet', 'No scans yet.')]));
     return true;
   } catch (err) {
-    if (PhishAPI.getToken() !== token) return false;
+    if (!isCurrent()) return false;
     handleAuthError(err);
     list.replaceChildren(make('p', 'quiet', `Your scans couldn't be loaded. ${problemText(err)}`));
     return false;
@@ -477,8 +498,12 @@ function renderRecentRow(row) {
 }
 
 function initCheckPage() {
+  wantedScanId = Number(/^#scan-(\d+)$/.exec(window.location.hash)?.[1]) || null;
+  if (wantedScanId) window.history.replaceState(null, '', window.location.pathname);
+  byId('url-input').value = sessionStorage.getItem(TYPED_LINK_KEY) || byId('url-input').value;
+  sessionStorage.removeItem(TYPED_LINK_KEY);
   initTokenBox(async () => {
-    if (!await loadRecent()) return;
+    if (!await loadRecent() || shownScanId) return;
     byId('verdict-title').textContent = 'Your token is saved for this tab';
     byId('verdict-text').textContent = 'You can check a link now.';
     byId('url-input').focus();
@@ -525,10 +550,11 @@ function historyTitle(scans) {
 function renderHistoryItem(row) {
   const scan = normaliseScan(row);
   const what = make('span', 'row__what link-text',
-    ...(scan.url ? PhishLink.linkNodes(scan.url) : [`“${shorten(scan.message, 120)}”`]));
+    ...(scan.url ? PhishLink.linkNodes(scan.url, false) : [`“${shorten(scan.message, 120)}”`]));
   // The row leads to our own page about the scan, never to the scanned link
-  const item = make('a', 'row', what, make('span', 'row__when', whenText(scan.when)),
-    make('span', 'row__badges', ...badgesOf(scan)));
+  const [level, partial] = badgesOf(scan).reverse();
+  const item = make('a', 'row', what, partial, make('span', 'row__when', whenText(scan.when)),
+    make('span', 'row__badges', level));
   item.href = `/check#scan-${Number(scan.id)}`;
   item.dataset.level = scan.level;
   return item;
@@ -593,7 +619,7 @@ const FEATURE_LABELS = {
   num_special_chars: ['Characters such as @, %, =, ? and &'],
   num_digits: ['Digits'],
   num_subdomains: ['Names in front of the real site'],
-  has_suspicious_keywords: ['Has words that fake pages often use', yesNo],
+  has_suspicious_keywords: ['Has words that fake pages often use, even inside other words', yesNo],
   suspicious_keyword_count: ['Number of such words'],
   has_url_shortener: ['Shortened link', yesNo],
   url_entropy: ['How random the characters look', value => Number(value).toFixed(2)],
@@ -637,7 +663,8 @@ function recordRows(scan) {
   const rows = [];
   if (whois) {
     rows.push(['Registered', known(whois.domain_age_days, `${countOf(whois.domain_age_days, 'day')} ago`)]);
-    rows.push(['Registration ends', known(whois.days_until_expiry, `In ${countOf(whois.days_until_expiry, 'day')}`)]);
+    rows.push(['Registration ends', known(whois.days_until_expiry,
+      whois.days_until_expiry ? `In ${countOf(whois.days_until_expiry, 'day')}` : 'Today or already ended')]);
     rows.push(['Registered through', whois.registrar || 'Not known']);
   }
   if (dns) {
@@ -666,7 +693,8 @@ function renderResultPage(scan) {
   panels.push(panel('What we noticed', ...noticesOf(scan).map(text => make('p', '', text))));
 
   if (scan.foundLinks.length) {
-    panels.push(panel('Links in the message', make('ul', '', ...scan.foundLinks.map(link => make('li', '', link))),
+    const items = scan.foundLinks.map(link => make('li', 'link-text', ...PhishLink.linkNodes(link)));
+    panels.push(panel('Links in the message', make('ul', '', ...items),
       make('p', 'quiet', "These links weren't checked. Check each one on its own.")));
   }
   const records = recordRows(scan);
@@ -677,7 +705,8 @@ function renderResultPage(scan) {
   if (scan.features) {
     const rows = Object.entries(FEATURE_LABELS).filter(([name]) => name in scan.features)
       .map(([name, [label, format = String]]) => [label, format(scan.features[name])]);
-    const details = panel('What we measured in the address', checkList(rows));
+    const details = panel('What we measured in the address', checkList(rows),
+      make('p', 'quiet', 'A link without http:// or https:// is measured here as http://. For the score we use https:// in that case, and leave out a leading www. and everything after a question mark.'));
     details.className = 'wide';
     panels.push(details);
   }

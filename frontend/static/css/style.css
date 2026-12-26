@@ -46,7 +46,7 @@ body {
 }
 .landing { --side: clamp(20px, 6vw, 88px); font-size: 18px; }
 h1, h2, h3, p, ul { margin: 0; }
-h1, h2 { text-wrap: balance; }
+h1, h2 { text-wrap: balance; overflow-wrap: break-word; }
 a { color: var(--navy); }
 a:hover { color: var(--blue); }
 button, input, textarea { font: inherit; color: inherit; }
@@ -276,13 +276,13 @@ main:focus { outline: none; }
   min-width: 0;
   margin: 0 auto;
 }
-.deck__stage { position: relative; width: 100%; height: 452px; }
+.deck__stage { position: relative; width: 100%; min-height: 452px; display: grid; grid-template-columns: minmax(0, 1fr); }
 .deck .text-button { padding: 0 14px; font-size: 16px; font-weight: 600; }
 .phone {
   position: absolute;
   left: 50%;
   width: 262px;
-  height: 452px;
+  height: 100%;
   margin-left: -131px;
   border: 9px solid var(--navy);
   border-radius: 40px;
@@ -291,16 +291,16 @@ main:focus { outline: none; }
 .phone__speaker { width: 74px; height: 8px; margin: 14px auto 0; border-radius: 4px; background: var(--navy); }
 .phone__title { padding: 20px 22px; font-size: 21px; font-weight: 700; }
 .card {
-  position: absolute;
-  top: 116px;
-  right: 0;
-  left: 0;
+  position: relative;
+  grid-area: 1 / 1;      /* on top of each other, as tall as the tallest */
+  margin: 116px 0 80px;
   z-index: 3;
   display: flex;
   flex-direction: column;
-  height: 256px;
+  min-height: 256px;
   padding: 20px 22px 0;
   overflow: hidden;
+  overflow-wrap: anywhere;
   border: 1.5px solid var(--navy);
   border-radius: 20px;
   background: #FFFFFF;
@@ -585,7 +585,16 @@ h2 + .trick { border-top: 2px solid var(--navy); }
   .deck { order: 9; }
   .reader .button, .scan-form__fields, .scan-form__submit, .token-box__row .button { flex-basis: 100%; }
   .row__what { flex-basis: 100%; }
-  .kinds__option { padding: 0 14px; }
+  .kinds__option { padding: 0 14px; line-height: 1.25; }
+  .kinds__soon { display: block; margin: 2px 0 4px; }
+  .row__when { order: 1; margin-right: auto; }
+  .row .badge--partial { order: 2; }
+  .row__badges { order: 3; min-width: 0; }
+}
+
+@media (max-width: 360px) {
+  .kinds__option { padding: 0 8px; }
+  .kinds__soon { padding: 2px 5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
