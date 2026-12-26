@@ -29,9 +29,8 @@ Why these features?
   a_record_ttl    Fast-flux phishing infrastructure rotates A records every
                   60–300 seconds.  TTL < 300 is a strong indicator.
 
-  ip_country_code High-risk hosting regions appear more often in phishing
-                  campaigns.  Passed to the model as a string; the training
-                  script label-encodes it.
+  ip_country_code Shown for information only; no model uses it.  Read from a
+                  local GeoLite2 file, blank unless GEOLITE2_DB_PATH is set.
 
   has_ns_record / ns_count
                   Newly registered phishing domains sometimes use only a
@@ -58,6 +57,7 @@ import dns.exception
 
 from backend.utils.helpers import normalise_lookup_host
 from backend.utils.logger import get_logger
+from config.settings import settings
 
 log = get_logger(__name__)
 
@@ -102,27 +102,38 @@ def _resolve(domain: str, record_type: str) -> dns.resolver.Answer | None:
     return None
 
 
-def _get_ip_country(ip_address: str) -> str:
+@lru_cache(maxsize=1)
+def _open_country_reader(path: str) -> Any | None:
     """
-    Resolve the country code for an IP address using the ip-api.com free tier.
+    Open a GeoLite2 file, or return None if that is not possible.
 
-    Falls back gracefully to "" if the request fails or the IP is private.
-    A lightweight socket-based approach is used to avoid adding an extra
-    dependency — a production version should use GeoLite2 for accuracy.
-
-    Note: ip-api.com rate-limits to 45 requests/minute on the free tier.
-    For high-volume scanning, replace this with a local MaxMind GeoLite2 DB.
+    Failures are cached as well, so a bad path is logged once, not on every
+    scan.  Restart the application after replacing the file.
     """
     try:
-        import urllib.request, json
-        with urllib.request.urlopen(
-            f"http://ip-api.com/json/{ip_address}?fields=countryCode",
-            timeout=4,
-        ) as resp:
-            data = json.loads(resp.read().decode())
-            return data.get("countryCode", _UNKNOWN_STR)
+        import geoip2.database
+        return geoip2.database.Reader(path)
     except Exception as exc:  # noqa: BLE001
-        log.debug("IP geolocation failed for %s: %s", ip_address, exc)
+        log.warning("GeoLite2 file unavailable, countries stay blank: %s", type(exc).__name__)
+        return None
+
+
+def _get_ip_country(ip_address: str) -> str:
+    """
+    Country code of an IP address from the local GeoLite2-Country file.
+
+    No network request is made.  Returns "" when there is no file or the
+    address is not in it (private addresses, for example).
+    """
+    if not settings.GEOLITE2_DB_PATH:
+        return _UNKNOWN_STR
+    reader = _open_country_reader(settings.GEOLITE2_DB_PATH)
+    if reader is None:
+        return _UNKNOWN_STR
+    try:
+        return reader.country(ip_address).country.iso_code or _UNKNOWN_STR
+    except Exception as exc:  # noqa: BLE001
+        log.debug("No country for %s: %s", ip_address, type(exc).__name__)
         return _UNKNOWN_STR
 
 
@@ -161,7 +172,6 @@ def _cached_dns_check(domain: str) -> dict[str, Any]:
         try:
             first_ip = str(a_answer[0])
             result["ip_address"] = first_ip
-            # Geolocation lookup (best-effort)
             result["ip_country_code"] = _get_ip_country(first_ip)
         except Exception as exc:
             log.debug("Could not extract IP from A record for %s: %s", domain, exc)
@@ -217,7 +227,8 @@ def check_dns(domain: str) -> dict[str, int | str]:
             First IP address returned by A record lookup. "" if unavailable.
 
         ip_country_code (str)
-            Two-letter ISO country code of the resolved IP. "" if unavailable.
+            Two-letter ISO country code of the resolved IP. "" if unknown or
+            no GeoLite2 file is configured.
 
         is_fast_flux (int)
             1 if the A record TTL is below the fast-flux threshold (300s).

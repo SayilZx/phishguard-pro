@@ -13,6 +13,7 @@ Usage:
 """
 
 import os
+import re
 from pathlib import Path
 from dataclasses import dataclass, field
 
@@ -44,6 +45,18 @@ _TRUE_VALUES: frozenset[str] = frozenset({"1", "true", "yes", "on"})
 
 class ConfigurationError(RuntimeError):
     """Raised when the application must not start with the current settings."""
+
+
+# scheme://host or scheme://host:port, exactly as a browser sends it in the
+# Origin header: no path, no trailing slash, no wildcard.
+_ORIGIN_RE = re.compile(
+    r"https?://(?:[a-z0-9_.-]+|\[[0-9a-f:.]+\])(?::[0-9]{1,5})?", re.IGNORECASE
+)
+
+
+def _env_list(name: str) -> tuple[str, ...]:
+    """Comma-separated values, without blanks."""
+    return tuple(part.strip() for part in os.getenv(name, "").split(",") if part.strip())
 
 
 def _env_bool(name: str) -> bool:
@@ -157,6 +170,19 @@ class Settings:
         default_factory=lambda: int(os.getenv("TRUSTED_PROXY_COUNT", "0"))
     )
 
+    # ── Cross-origin requests ─────────────────────────────────────────────────
+    # Other websites whose pages may call the API from a browser.
+    # Empty = none: no CORS headers are sent.
+    CORS_ALLOWED_ORIGINS: tuple[str, ...] = field(
+        default_factory=lambda: _env_list("CORS_ALLOWED_ORIGINS")
+    )
+
+    # ── Geolocation ───────────────────────────────────────────────────────────
+    # Path to a local GeoLite2-Country file.  Empty = the country stays blank.
+    GEOLITE2_DB_PATH: str = field(
+        default_factory=lambda: os.getenv("GEOLITE2_DB_PATH", "").strip()
+    )
+
     # ── Logging ───────────────────────────────────────────────────────────────
     LOG_LEVEL: str = field(
         default_factory=lambda: os.getenv("LOG_LEVEL", "INFO").upper()
@@ -200,7 +226,16 @@ class Settings:
         if self.RATE_LIMIT_PER_MINUTE < 1 or self.RATE_LIMIT_PER_DAY < 1:
             problems.append("RATE_LIMIT_PER_MINUTE and RATE_LIMIT_PER_DAY must be 1 or more.")
 
+        for origin in self.CORS_ALLOWED_ORIGINS:
+            if origin != "*" and not _ORIGIN_RE.fullmatch(origin):
+                problems.append(
+                    f"CORS_ALLOWED_ORIGINS entry {origin!r} must look like "
+                    "https://example.com (no path or trailing slash)."
+                )
+
         if self.is_production:
+            if "*" in self.CORS_ALLOWED_ORIGINS:
+                problems.append("CORS_ALLOWED_ORIGINS must list exact origins, not '*'.")
             key = (self.FLASK_SECRET_KEY or "").strip()
             if not key or key.lower() in INSECURE_SECRET_KEYS:
                 problems.append("FLASK_SECRET_KEY must be set to a private random value.")

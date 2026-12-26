@@ -11,7 +11,7 @@ Start-up sequence inside create_app()
 --------------------------------------
   0. Refuse unsafe production settings (settings.validate())
   1. Create Flask instance, configure from settings.py
-  2. Enable CORS (flask-cors), then authentication, then rate limiting
+  2. Enable CORS for configured origins, then authentication, then rate limiting
   3. Initialise database — create tables if they don't exist
   4. Load XGBoost model from models/ folder (graceful fallback if missing)
   5. Initialise DistilBERT classifier singleton
@@ -31,6 +31,7 @@ Running the server
 """
 
 import math
+import re
 import sys
 import time
 from pathlib import Path
@@ -100,13 +101,7 @@ def create_app() -> Flask:
     app.config["SENTENCE_ENCODER"] = None
 
     # ── CORS ────────────────────────────────────────────────────────────────
-    # Allow all origins in development; restrict to your domain in production.
-    CORS(
-        app,
-        resources={r"/api/*": {"origins": "*"}},
-        supports_credentials=False,
-    )
-    log.info("CORS enabled for /api/* (all origins).")
+    _configure_cors(app)
 
     # ── Reverse proxy ────────────────────────────────────────────────────────
     # Forwarded headers are client-controlled unless a known proxy sets them.
@@ -181,6 +176,29 @@ def create_app() -> Flask:
 # ---------------------------------------------------------------------------
 # Initialisation helpers
 # ---------------------------------------------------------------------------
+
+def _configure_cors(app: Flask) -> None:
+    """Let the configured origins call the API; without any, send no CORS headers."""
+    origins = settings.CORS_ALLOWED_ORIGINS
+    if not origins:
+        log.info("CORS disabled: no other origin may call the API from a browser.")
+        return
+
+    # Compiled, escaped patterns make every origin match exactly: flask-cors
+    # treats some plain strings as regular expressions.
+    allowed = "*" if "*" in origins else [
+        re.compile(re.escape(origin.lower()) + r"\Z") for origin in origins
+    ]
+    CORS(
+        app,
+        resources={r"/api/*": {"origins": allowed}},
+        methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
+        expose_headers=["Retry-After"],
+        supports_credentials=False,
+    )
+    log.info("CORS enabled for: %s", ", ".join(origins))
+
 
 def _init_database(app: Flask) -> None:
     """Create all ORM-mapped tables on first run."""
