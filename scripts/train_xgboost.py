@@ -11,7 +11,7 @@ Pipeline
 --------
   1. Download PhishTank dataset (confirmed phishing URLs)
   2. Download UCI ML legitimate URL dataset
-  3. Extract all 22 URL features via feature_extractor.py
+  3. Extract all URL features via feature_extractor.py
   4. Balance classes with random undersampling
   5. 80 / 20 stratified train / test split
   6. Train XGBoost with tuned hyperparameters

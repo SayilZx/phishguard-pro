@@ -207,6 +207,9 @@ def evaluate_xgboost() -> dict:
         X, y, test_size=TEST_SIZE, stratify=y, random_state=RANDOM_STATE
     )
     out.write(f"  Test set size: {len(X_test):,} URLs")
+    n_phish = int(y_test.sum())
+    baseline = max(n_phish, len(y_test) - n_phish) / len(y_test)
+    out.write(f"  Always guessing the larger class would score {baseline*100:.1f}%")
 
     dtest = xgb.DMatrix(X_test, label=y_test, feature_names=FEATURE_NAMES)
 
@@ -274,11 +277,16 @@ def evaluate_distilbert() -> dict:
     df["label"] = df["label"].astype(int)
     df = df.dropna(subset=["text"]).reset_index(drop=True)
 
-    _, X_test, _, y_test = train_test_split(
+    X_train, X_test, _, y_test = train_test_split(
         df["text"].tolist(), df["label"].tolist(),
         test_size=TEST_SIZE, stratify=df["label"], random_state=RANDOM_STATE,
     )
     out.write(f"  Test set size: {len(X_test):,} emails")
+    seen = set(X_train)
+    repeated = sum(text in seen for text in X_test)
+    out.write(f"  Test emails whose exact text is also in the training set: {repeated:,}")
+    if repeated:
+        out.write("  ⚠ These scores do not show how the model does on emails it has not seen.")
 
     tokenizer = DistilBertTokenizerFast.from_pretrained(str(MODEL_BERT))
     model     = DistilBertForSequenceClassification.from_pretrained(str(MODEL_BERT))
@@ -431,11 +439,13 @@ def print_comparison(xgb_results: dict, bert_results: dict) -> None:
     out.write("  └──────────────────────────────────────────────────────────────┘")
     out.write("")
     out.write("  Notes for Chapter 4:")
-    out.write("  • XGBoost uses 22 lexical URL features — baselines use 87+ features")
+    out.write(f"  • XGBoost uses {len(FEATURE_NAMES)} lexical URL features — baselines use 87+ features")
     out.write("    including WHOIS, DNS, and page content. Adding those features")
     out.write("    would close the gap but was excluded for real-time performance.")
     out.write("  • DistilBERT is 40% smaller than BERT-base and 2x faster on CPU,")
     out.write("    making it a valid architectural trade-off for a live API.")
+    out.write("  • The published models were tested on other data sets, so these")
+    out.write("    figures are not a like-for-like comparison.")
     out.write("  • The combined fusion pipeline (URL + NLP + similarity) provides")
     out.write("    broader coverage than either model alone.")
 

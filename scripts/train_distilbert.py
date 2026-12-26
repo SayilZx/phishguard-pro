@@ -201,7 +201,9 @@ def load_dataset() -> pd.DataFrame:
 
     # ── Fallback built-in examples ───────────────────────────────────────────
     if not records:
-        print("  [fallback] Using built-in sample dataset")
+        print("  [fallback] Using built-in sample dataset: 10 sentences repeated 50 times.")
+        print("  [warning] Test scores on it say nothing about real emails, because the")
+        print("            training and test sets contain the same sentences.")
         records = _builtin_samples()
 
     df = pd.DataFrame(records)
