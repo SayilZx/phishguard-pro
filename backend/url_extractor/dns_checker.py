@@ -55,7 +55,7 @@ from typing import Any
 import dns.resolver
 import dns.exception
 
-from backend.utils.helpers import normalise_lookup_host
+from backend.utils.helpers import is_internal_host, normalise_lookup_host
 from backend.utils.logger import get_logger
 from config.settings import settings
 
@@ -158,7 +158,7 @@ def _cached_dns_check(domain: str) -> dict[str, Any]:
         "is_fast_flux":       0,
     }
 
-    if not domain:
+    if not domain or is_internal_host(domain):
         return result
 
     # ── A record (domain → IPv4) ─────────────────────────────────────────────
@@ -171,8 +171,10 @@ def _cached_dns_check(domain: str) -> dict[str, Any]:
         # Pick the first IP address returned
         try:
             first_ip = str(a_answer[0])
-            result["ip_address"] = first_ip
-            result["ip_country_code"] = _get_ip_country(first_ip)
+            # A public name pointing inside a private network must not reveal it
+            if not is_internal_host(first_ip):
+                result["ip_address"] = first_ip
+                result["ip_country_code"] = _get_ip_country(first_ip)
         except Exception as exc:
             log.debug("Could not extract IP from A record for %s: %s", domain, exc)
 
@@ -224,7 +226,8 @@ def check_dns(domain: str) -> dict[str, int | str]:
             Values below 300 suggest fast-flux hosting.
 
         ip_address (str)
-            First IP address returned by A record lookup. "" if unavailable.
+            First IP address returned by A record lookup. "" if unavailable
+            or internal.
 
         ip_country_code (str)
             Two-letter ISO country code of the resolved IP. "" if unknown or

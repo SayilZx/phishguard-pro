@@ -46,7 +46,7 @@ from typing import Any
 
 import whois  # python-whois
 
-from backend.utils.helpers import normalise_lookup_host
+from backend.utils.helpers import is_internal_host, normalise_lookup_host
 from backend.utils.logger import get_logger
 
 log = get_logger(__name__)
@@ -136,15 +136,15 @@ def _cached_whois(domain: str) -> dict[str, Any]:
 
     Returns:
         Dict with keys: creation_date, expiration_date, registrar.
-        All values may be None — callers must handle that.
+        The dates may be None and the registrar "" — callers must handle that.
     """
     result: dict[str, Any] = {
         "creation_date":    None,
         "expiration_date":  None,
-        "registrar":        None,
+        "registrar":        _UNKNOWN_STR,
     }
 
-    if not domain:
+    if not domain or is_internal_host(domain):
         return result
 
     # ── Enforce a hard timeout via threading ────────────────────────────────

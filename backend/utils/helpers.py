@@ -14,6 +14,7 @@ Functions
   is_valid_url(url)          Quick regex check — is this string a URL?
   extract_hostname(url)      The host a browser would really connect to.
   normalise_lookup_host(v)   Host for WHOIS/DNS (no www.), "" if unusable.
+  is_internal_host(host)     Private names/addresses that must not be looked up.
   loggable_host(url)         Hostname only, safe for log messages.
   sanitise_text(text, max_chars)
                              Strip HTML, normalise unicode, truncate.
@@ -30,6 +31,8 @@ import functools
 import html
 from typing import Callable, Optional, TypeVar, Any
 from urllib.parse import urlparse, urlunparse, quote, unquote
+
+import idna
 
 from backend.utils.logger import get_logger
 
@@ -56,6 +59,20 @@ _URL_IGNORED_CHARS_RE = re.compile(r"[\t\r\n]")
 
 # Characters that can never appear in a hostname
 _INVALID_HOST_CHARS_RE = re.compile(r"[\x00-\x20\x7f\"#%/<>?@\[\\\]^`{|}]")
+
+# Number formats browsers accept in an IPv4 address
+_IPV4_NUMBER_RE = re.compile(r"0x[0-9a-f]*|[0-9]+")
+
+# Names and addresses that only mean something inside a private network
+_INTERNAL_SUFFIXES: tuple[str, ...] = (
+    ".localhost", ".local", ".internal", ".intranet", ".lan",
+    ".home", ".corp", ".private", ".home.arpa",
+)
+_INTERNAL_NETWORKS = tuple(ipaddress.ip_network(net) for net in (
+    "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8",
+    "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16",
+    "::/128", "::1/128", "fc00::/7", "fe80::/10", "fec0::/10",
+))
 
 # Loose URL detector: looks for a scheme OR a bare domain-like pattern
 _URL_PATTERN_RE = re.compile(
@@ -110,11 +127,15 @@ def sanitise_url(url: str) -> str:
     if not url or not url.strip():
         raise ValueError("URL must not be empty.")
 
-    url = url.strip()
+    url = _URL_IGNORED_CHARS_RE.sub("", url).strip()
 
-    # Step 1 — add scheme if missing so urlparse works correctly
-    if not _SCHEME_RE.match(url):
-        url = "http://" + url
+    # Step 1 — add the scheme if missing.  Like browsers, accept any number of
+    # slashes after it: "http:evil.com" and "http:///evil.com" are evil.com.
+    scheme_match = _LENIENT_SCHEME_RE.match(url)
+    if scheme_match:
+        url = f"{scheme_match.group(1)}://{url[scheme_match.end():]}"
+    else:
+        url = "http://" + url.lstrip("/\\")
 
     # Step 2 — parse into components
     try:
@@ -141,6 +162,58 @@ def sanitise_url(url: str) -> str:
     return cleaned
 
 
+def _to_ascii_host(host: str) -> str:
+    """ASCII (punycode) form of an international hostname, as browsers do it."""
+    try:
+        return idna.encode(host, uts46=True, transitional=False).decode("ascii")
+    except idna.IDNAError:
+        # Browsers also accept names such as emoji domains that strict
+        # IDNA 2008 rejects.  Characters no browser accepts still raise here.
+        mapped = idna.uts46_remap(host, std3_rules=False, transitional=False)
+        labels = [
+            label if label.isascii() else "xn--" + label.encode("punycode").decode("ascii")
+            for label in mapped.split(".")
+        ]
+        if any(len(label) > 63 for label in labels):
+            raise
+        return ".".join(labels)
+
+
+def _normalise_ipv4(host: str) -> str:
+    """
+    Turn the IPv4 spellings browsers accept into dotted form.
+
+    ``3221226219``, ``0xC0.0.2.235`` and ``192.0.747`` are all addresses.  A
+    host whose last label is not a number is returned unchanged.
+
+    Raises:
+        ValueError: If the host ends in a number but is not a valid address.
+    """
+    parts = host.split(".")
+    if not _IPV4_NUMBER_RE.fullmatch(parts[-1]):
+        return host
+    if len(parts) > 4 or not all(_IPV4_NUMBER_RE.fullmatch(part) for part in parts):
+        raise ValueError("Invalid IPv4 address.")
+
+    numbers = []
+    for part in parts:
+        if part.startswith("0x"):
+            numbers.append(int(part[2:] or "0", 16))
+        elif len(part) > 1 and part.startswith("0"):
+            numbers.append(int(part, 8))
+        else:
+            numbers.append(int(part))
+
+    # The last number fills all the bytes the others leave over
+    *leading, last = numbers
+    if any(number > 255 for number in leading) or last >= 256 ** (4 - len(leading)):
+        raise ValueError("Invalid IPv4 address.")
+    value = last
+    for position, number in enumerate(leading):
+        value += number * 256 ** (3 - position)
+    return str(ipaddress.IPv4Address(value))
+
+
 def extract_hostname(url: str) -> str:
     """
     Return the host a browser would actually connect to for this URL.
@@ -154,7 +227,8 @@ def extract_hostname(url: str) -> str:
 
     Returns:
         Lowercase hostname without port, brackets or trailing dot.
-        International names are returned in their ASCII (IDNA) form.
+        International names are returned in ASCII (IDNA 2008) form and every
+        spelling of an IPv4 address in dotted form.
 
     Raises:
         ValueError: If there is no usable host.
@@ -177,11 +251,11 @@ def extract_hostname(url: str) -> str:
         host = urlparse("//" + authority).hostname or ""
         host = unquote(host).rstrip(".")
         if not host.isascii():
-            host = host.encode("idna").decode("ascii")
-    except ValueError as exc:   # includes UnicodeError from the IDNA codec
+            host = _to_ascii_host(host)
+        host = _normalise_ipv4(host.lower().rstrip("."))
+    except ValueError as exc:   # includes idna.IDNAError
         raise ValueError("URL has no valid host.") from exc
 
-    host = host.lower().rstrip(".")
     if not host or _INVALID_HOST_CHARS_RE.search(host):
         raise ValueError("URL has no valid host.")
     return host
@@ -200,6 +274,24 @@ def normalise_lookup_host(value: str) -> str:
         return ""
     without_www = host.removeprefix("www.")
     return without_www if "." in without_www else host
+
+
+def is_internal_host(host: str) -> bool:
+    """
+    True for names and addresses that belong to a private network.
+
+    These must not be sent to WHOIS or DNS servers: the answer is meaningless
+    and the query would expose or probe the network the server runs in.
+
+    Args:
+        host: Hostname as returned by extract_hostname().
+    """
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return "." not in host or host.endswith(_INTERNAL_SUFFIXES)
+    address = getattr(address, "ipv4_mapped", None) or address
+    return any(address in network for network in _INTERNAL_NETWORKS)
 
 
 def loggable_host(url: Optional[str]) -> str:

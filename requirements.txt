@@ -70,6 +70,9 @@ python-whois==0.9.4
 # dnspython: A / MX / NS / TTL record queries
 dnspython==2.6.1
 
+# idna: hostname conversion for international names, as browsers do it
+idna==3.22
+
 # geoip2: reads the optional local GeoLite2 file (GEOLITE2_DB_PATH)
 geoip2==5.4.0
 
