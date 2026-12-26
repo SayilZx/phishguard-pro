@@ -70,6 +70,8 @@ python backend/app.py
 
 Open http://127.0.0.1:5000 and paste the token into the "API token" box. The page keeps it only for that browser tab.
 
+`.env.example` sets `FLASK_ENV=development`, so the copied `.env` works on your own computer. Keep that line: if `FLASK_ENV` is missing or empty, the app treats the machine as a production server and refuses to start with unsafe settings.
+
 The PostgreSQL database named in `.env` must already exist. The tables are created for you.
 
 The trained models are not in the repository. Create them with `scripts/train_xgboost.py` and `scripts/train_distilbert.py`. Without a trained model, the check that needs it is reported as failed. If only one of two checks can run, the result is marked as partial. If no check can run, the scan answers `503` instead of guessing.
@@ -89,7 +91,37 @@ You can see and report only your own scans. Requests are rate limited per token.
 
 ## Production
 
-Set `FLASK_ENV=production`. The app then refuses to start with a known placeholder secret key, in-memory rate limits, debug mode or `CORS_ALLOWED_ORIGINS=*`. It does not detect short or weak keys, so set `FLASK_SECRET_KEY` to a long random value. Rate limits need a shared store such as Redis. Read [Security and Operation](docs/technical_summary.md#9-security-and-operation) first.
+Set `FLASK_ENV=production`. This is also the default when `FLASK_ENV` is missing or empty; development must be chosen explicitly. In production the app refuses to start with a placeholder secret key, a key shorter than 32 characters, in-memory rate limits, debug mode or `CORS_ALLOWED_ORIGINS=*`. It cannot tell whether a long key is random, so create one with `python -c "import secrets; print(secrets.token_hex(32))"`.
+
+Production also marks session cookies as secure and sends an HSTS header on HTTPS requests, which tells browsers to use only HTTPS for this host for a year. The app does not redirect HTTP to HTTPS; your proxy should do that.
+
+Rate limits need a shared store such as Redis. Read [Security and Operation](docs/technical_summary.md#9-security-and-operation) first.
+
+## Running the tests
+
+The tests need a PostgreSQL database whose name ends in `_test`; they refuse to run on any other. They do not use the trained models or your `.env` file.
+
+```bash
+pip install -r requirements-dev.txt
+createdb phishguard_test
+python -m pytest
+```
+
+By default they connect to `phishguard_test` on `127.0.0.1:5432` as your system user, without a password. Set environment variables to change that:
+
+| Variable | Default |
+|---|---|
+| `TEST_DB_HOST` | `127.0.0.1` |
+| `TEST_DB_PORT` | `5432` |
+| `TEST_DB_USER` | your system user |
+| `TEST_DB_PASSWORD` | empty |
+| `TEST_DB_NAME` | `phishguard_test` (must end in `_test`) |
+
+```bash
+TEST_DB_HOST=127.0.0.1 TEST_DB_USER=tester TEST_DB_PASSWORD=your_password python -m pytest
+```
+
+The user must be allowed to create schemas in that database. One migration test also needs a PostgreSQL superuser.
 
 ## Test results and what they mean
 

@@ -208,6 +208,18 @@ def test_r11_env_example_holds_only_placeholders(make_app):
                  FLASK_SECRET_KEY=values["FLASK_SECRET_KEY"])
 
 
+def test_env_example_chooses_development():
+    """Without it the copied file would count as production and refuse to start."""
+    assert example_variables()["FLASK_ENV"] == "development"
+
+
+def test_readme_explains_the_test_database():
+    readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+    for name in ("TEST_DB_HOST", "TEST_DB_PORT", "TEST_DB_USER", "TEST_DB_PASSWORD", "TEST_DB_NAME",
+                 "requirements-dev.txt", "python -m pytest"):
+        assert name in readme, name
+
+
 # --- R12: documentation ------------------------------------------------------
 
 def test_r12_no_claim_of_100_percent_accuracy():

@@ -56,6 +56,7 @@ User Input (URL and/or message text)
                         ▼
               Weighted Score Fusion
           combined = Σ(score × weight) / Σ(active_weights)
+          (similarity can raise this score, never lower it)
                         │
                         ▼
               Verdict Mapping
@@ -225,7 +226,7 @@ Checks a URL, a message, or both.
 {
   "scan_id": 42,
   "verdict": "HIGH_RISK",
-  "combined_score": 0.9876,
+  "combined_score": 0.9921,
   "scan_type": "combined",
   "cues_detected": ["URGENCY", "IMPERSONATION"],
   "timestamp": "2026-06-05T10:00:00+00:00",
@@ -642,7 +643,9 @@ combined = (url_score × 0.5 + nlp_score × 0.4 + similarity_score × 0.1)
                    sum of weights for pipelines that ran
 ```
 
-When only one pipeline runs, its score becomes the combined score. When two run, their weights are scaled up in proportion. Similarity is added only when the message check completed, so a scan where only the URL check ran uses the URL score alone. A similarity of exactly 0 is left out because it means "no result".
+When only one pipeline runs, its score becomes the combined score. When two run, their weights are scaled up in proportion. Similarity is added only when the message check completed, so a scan where only the URL check ran uses the URL score alone.
+
+Similarity can raise the combined score but never lower it, because a message that does not resemble a known threat is not proof of safety. The score is calculated with and without similarity, and the higher one is used. For example, a message score of 0.42 with a similarity of 0.10 stays at 0.42 (`MEDIUM_RISK`), while 0.38 with a similarity of 0.95 rises to 0.494. A similarity of exactly 0 means "no result" and is not shown or saved.
 
 ### Startup Sequence (create_app)
 
@@ -760,13 +763,13 @@ WHOIS and DNS results are shown to the user but do not change the score.
 
 ### L6 — Community reports are trusted
 
-Any token owner can confirm their own scan as phishing, and nobody reviews it. A false report can raise the similarity score of other users' messages. Similarity has a weight of 0.1 in the combined score.
+Any token owner can confirm their own scan as phishing, and nobody reviews it. A false report can raise the similarity score of other users' messages, and with it their combined score. Similarity has a weight of 0.1 in the combined score.
 
 A report cannot replace the message embedding another user stored for the same URL, and one token owner cannot raise the count of a URL more than once. The first stored embedding for a URL is kept. If it came from a misleading message, a later genuine message for that URL is not stored, although the later user's report still counts.
 
-### L7 — Low similarity can lower a score
+### L7 — Weak similarity can raise a score
 
-A similarity above 0 but below the threshold is still part of the weighted average, so it can pull the combined score below the model scores. This can be enough to move a result down a tier, for example from `MEDIUM_RISK` to `LOW_RISK`.
+A similarity below the threshold is not reported as a known threat, but it still raises the combined score when it is higher than the model score. For example, a message score of 0.30 with a similarity of 0.50 gives 0.34. Similarity never lowers a score.
 
 ### L8 — Statistics cover all users
 
@@ -790,16 +793,18 @@ Tokens are random (32 bytes) and shown once by `scripts/create_token.py`. Only t
 
 ### Production start-up
 
-`FLASK_ENV` values other than `development` and `testing` count as production. If `FLASK_ENV` is not set, the app runs as `development`, so set it on a server. Production refuses to start when:
+`FLASK_ENV` values other than `development` and `testing` count as production, also when `FLASK_ENV` is missing or empty. Development must be chosen explicitly, as `.env.example` does. Production refuses to start when:
 
-- `FLASK_SECRET_KEY` is empty or one of a few known placeholder values, including the default
+- `FLASK_SECRET_KEY` is empty or one of a few known placeholder values, including the default, or has fewer than 32 characters
 - `RATE_LIMIT_STORAGE_URI` is empty or in-memory (use a shared store such as Redis)
 - `FLASK_DEBUG` is on
 - `CORS_ALLOWED_ORIGINS` contains `*`
 
-The app does not check how strong the secret key is. A short or simple key is accepted, so use a long random one.
+The error message names the setting but never shows the key. The app checks only the length, not whether the key is random, so create a random one.
 
-`python backend/app.py` starts Flask's development server on `127.0.0.1`. Use a production WSGI server for a real deployment; none is included in `requirements.txt`. The app does not force HTTPS, so put it behind a proxy that does, because tokens are sent with every request.
+`python backend/app.py` starts Flask's development server on `127.0.0.1`. Use a production WSGI server for a real deployment; none is included in `requirements.txt`. The app does not redirect HTTP to HTTPS, so put it behind a proxy that does, because tokens are sent with every request.
+
+In production, session cookies are marked `Secure`, and answers to HTTPS requests carry `Strict-Transport-Security: max-age=31556926`. Browsers then use only HTTPS for this host for a year, so make sure HTTPS works before you switch to production. Subdomains are not included. Behind a proxy, the header is sent only if the proxy sets `X-Forwarded-Proto: https`. Neither applies in development or testing.
 
 Behind a proxy, set `TRUSTED_PROXY_COUNT` to the number of proxies you run. With the default 0, `X-Forwarded-For` is ignored and every client appears to have the proxy's address.
 
