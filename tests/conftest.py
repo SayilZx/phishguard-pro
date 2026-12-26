@@ -13,6 +13,7 @@ This file also works on commit fe66fe0, so names that only exist in newer code
 are imported inside the fixtures that need them.
 """
 
+import getpass
 import json
 import logging
 import os
@@ -30,6 +31,9 @@ import pytest
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
+
+# TEST_DB_HOST, TEST_DB_PORT, TEST_DB_USER, TEST_DB_PASSWORD and TEST_DB_NAME
+# choose the test database.  They are read from the environment, not from .env.
 
 # ---------------------------------------------------------------------------
 # 1. Database safety check: before any connection and any application import
@@ -51,11 +55,11 @@ TEST_ENV = {
     "FLASK_SECRET_KEY": "only-for-tests",
     "FLASK_PORT": "5000",
     "FLASK_DEBUG": "",
-    "DB_HOST": "127.0.0.1",
-    "DB_PORT": "5432",
+    "DB_HOST": os.environ.get("TEST_DB_HOST") or "127.0.0.1",
+    "DB_PORT": os.environ.get("TEST_DB_PORT") or "5432",
     "DB_NAME": DB_NAME,
-    "DB_USER": "sayilnengerlong",
-    "DB_PASSWORD": "",
+    "DB_USER": os.environ.get("TEST_DB_USER") or getpass.getuser(),
+    "DB_PASSWORD": os.environ.get("TEST_DB_PASSWORD", ""),
     "XGBOOST_MODEL_PATH": "tests/no-such-model.json",
     "DISTILBERT_MODEL_PATH": "tests/no-such-model",
     "DISTILBERT_BASE_MODEL": "no-such-model",
@@ -194,7 +198,7 @@ def _admin_connection():
 
     connection = psycopg2.connect(
         host=TEST_ENV["DB_HOST"], port=TEST_ENV["DB_PORT"], dbname=DB_NAME,
-        user=TEST_ENV["DB_USER"], connect_timeout=3,
+        user=TEST_ENV["DB_USER"], password=TEST_ENV["DB_PASSWORD"], connect_timeout=3,
     )
     connection.autocommit = True
     return connection
@@ -209,6 +213,9 @@ def database_schema():
         assert cursor.fetchone()[0].endswith("_test")
         cursor.execute(f"CREATE SCHEMA {SCHEMA}")
     connection.close()
+    # The application opens its own connection: it must reach the same place
+    [where] = run_sql("SELECT current_database() AS name, current_schema() AS schema")
+    assert where == {"name": DB_NAME, "schema": SCHEMA}
     yield SCHEMA
     connector = sys.modules.get("backend.community_db.db_connector")
     if connector is not None:

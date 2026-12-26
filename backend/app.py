@@ -134,7 +134,6 @@ def create_app() -> Flask:
     log.info("Authentication and rate limiting enabled.")
 
     # ── Security headers (Talisman) ──────────────────────────────────────────
-    # Disabled in debug mode so the browser dev-tools / hot-reload work freely.
     _csp = {
         "default-src": "'self'",
         "script-src":  ["'self'", "'unsafe-inline'",
@@ -148,13 +147,16 @@ def create_app() -> Flask:
     }
     Talisman(
         app,
-        force_https=False,                 # local dev — no HTTPS
-        strict_transport_security=False,   # only meaningful with HTTPS
+        force_https=False,                 # redirecting is the proxy's job
+        # HSTS is sent on HTTPS requests only, and for this host only:
+        # other sites on the same domain may not support HTTPS.
+        strict_transport_security=settings.is_production,
+        strict_transport_security_include_subdomains=False,
         content_security_policy=_csp,
         frame_options="DENY",              # X-Frame-Options: DENY
         x_content_type_options=True,       # X-Content-Type-Options: nosniff
         referrer_policy="strict-origin-when-cross-origin",
-        session_cookie_secure=False,       # no HTTPS in dev
+        session_cookie_secure=settings.is_production,
     )
     log.info("Security headers applied (CSP, X-Frame-Options: DENY, nosniff).")
 

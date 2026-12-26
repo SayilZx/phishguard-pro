@@ -18,6 +18,7 @@ from pathlib import Path
 from dataclasses import dataclass, field
 
 from dotenv import load_dotenv
+from sqlalchemy.engine import URL
 
 # ---------------------------------------------------------------------------
 # Locate the project root (one level above this file) and load .env
@@ -26,7 +27,7 @@ PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
 
 # Environments in which development conveniences are allowed.  Anything else,
-# including a misspelt or empty value, is treated as production.
+# including a missing, empty or misspelt value, is treated as production.
 NON_PRODUCTION_ENVS: frozenset[str] = frozenset({"development", "testing"})
 
 DEFAULT_SECRET_KEY: str = "dev-secret-change-in-production"
@@ -39,6 +40,9 @@ INSECURE_SECRET_KEYS: frozenset[str] = frozenset({
     "secret",
     "your_secret_key_here",
 })
+
+# Shortest secret key that production accepts, in characters.
+MIN_SECRET_KEY_LENGTH: int = 32
 
 _TRUE_VALUES: frozenset[str] = frozenset({"1", "true", "yes", "on"})
 
@@ -72,12 +76,13 @@ class Settings:
 
     # ── Flask ────────────────────────────────────────────────────────────────
     FLASK_ENV: str = field(
-        default_factory=lambda: os.getenv("FLASK_ENV", "development").strip().lower()
+        default_factory=lambda: os.getenv("FLASK_ENV", "").strip().lower() or "production"
     )
     FLASK_SECRET_KEY: str = field(
         default_factory=lambda: os.getenv(
             "FLASK_SECRET_KEY", DEFAULT_SECRET_KEY
-        )
+        ),
+        repr=False,     # never print the key
     )
     FLASK_PORT: int = field(
         default_factory=lambda: int(os.getenv("FLASK_PORT", "5000"))
@@ -93,11 +98,12 @@ class Settings:
     DB_PASSWORD: str = field(default_factory=lambda: os.getenv("DB_PASSWORD", ""))
 
     @property
-    def DATABASE_URL(self) -> str:
-        """Full SQLAlchemy connection string built from individual DB_ vars."""
-        return (
-            f"postgresql+psycopg2://{self.DB_USER}:{self.DB_PASSWORD}"
-            f"@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+    def DATABASE_URL(self) -> URL:
+        """SQLAlchemy URL; special characters in the DB_ values are safe."""
+        return URL.create(
+            "postgresql+psycopg2",
+            username=self.DB_USER, password=self.DB_PASSWORD or None,
+            host=self.DB_HOST, port=self.DB_PORT, database=self.DB_NAME,
         )
 
     # ── Model Paths ───────────────────────────────────────────────────────────
@@ -239,6 +245,10 @@ class Settings:
             key = (self.FLASK_SECRET_KEY or "").strip()
             if not key or key.lower() in INSECURE_SECRET_KEYS:
                 problems.append("FLASK_SECRET_KEY must be set to a private random value.")
+            elif len(key) < MIN_SECRET_KEY_LENGTH:
+                problems.append(
+                    f"FLASK_SECRET_KEY must have at least {MIN_SECRET_KEY_LENGTH} characters."
+                )
             uri = (self.RATE_LIMIT_STORAGE_URI or "").strip().lower()
             if not uri or uri.startswith(("memory", "async+memory")):
                 problems.append(
@@ -247,6 +257,8 @@ class Settings:
                 )
             if self.FLASK_DEBUG:
                 problems.append("FLASK_DEBUG must be off.")
+            if problems:
+                problems.append("For local development, set FLASK_ENV=development.")
 
         if problems:
             raise ConfigurationError(

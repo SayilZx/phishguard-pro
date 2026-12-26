@@ -1,6 +1,8 @@
 """R4 (CORS), R6 and R8 (start-up checks, debug, private logs) and the test guard."""
 
 import ast
+import getpass
+import json
 import os
 import subprocess
 import sys
@@ -40,6 +42,69 @@ def test_suite_refuses_a_database_that_is_not_for_tests(tmp_path, database):
     assert "Refusing to run" in result.stdout + result.stderr
     assert "passed" not in result.stdout
     assert not connected
+
+
+def connection_used_by_the_suite(tmp_path, **variables):
+    """Load conftest.py in a new process, with a psycopg2 that records its arguments."""
+    (tmp_path / "psycopg2.py").write_text(
+        "import json, types\n"
+        "def connect(**arguments):\n"
+        "    print('CONNECT ' + json.dumps(arguments))\n"
+        "    return types.SimpleNamespace()\n")
+    code = ("import json; from tests import conftest; conftest._admin_connection()\n"
+            "print('APP ' + json.dumps(conftest.TEST_ENV))")
+    environment = {name: value for name, value in os.environ.items()
+                   if not name.startswith("TEST_DB_")}
+    result = subprocess.run(
+        [sys.executable, "-c", code], cwd=PROJECT_ROOT, text=True, capture_output=True, timeout=30,
+        env={**environment, "PYTHONPATH": str(tmp_path), **variables})
+    assert result.returncode == 0, result.stderr
+    lines = dict(line.split(" ", 1) for line in result.stdout.splitlines())
+    return json.loads(lines["CONNECT"]), json.loads(lines["APP"])
+
+
+def test_suite_reads_the_database_connection_from_the_environment(tmp_path):
+    connect, application = connection_used_by_the_suite(
+        tmp_path, TEST_DB_HOST="db.example", TEST_DB_PORT="6543",
+        TEST_DB_USER="tester", TEST_DB_PASSWORD="only-a-test", TEST_DB_NAME="other_test")
+    expected = {"host": "db.example", "port": "6543", "user": "tester",
+                "password": "only-a-test", "dbname": "other_test"}
+    assert {name: str(connect.get(name)) for name in expected} == expected
+    # The application under test must use the same database
+    assert {name: application[f"DB_{variable}"] for name, variable in (
+        ("host", "HOST"), ("port", "PORT"), ("user", "USER"),
+        ("password", "PASSWORD"), ("dbname", "NAME"))} == expected
+
+
+@pytest.mark.parametrize("name, value", [
+    ("DB_PASSWORD", "p@ss/w%41rd:?#"), ("DB_USER", "o'neil@corp"),
+    ("DB_HOST", "::1"), ("DB_HOST", "/tmp"),
+    ("DB_PASSWORD", "x@127.0.0.1:5432/other_database?application_name="),
+])
+def test_special_characters_do_not_change_the_database_connection(monkeypatch, name, value):
+    """Otherwise a password could send the tests to a database that is not for tests."""
+    from sqlalchemy import create_engine
+    from config.settings import Settings
+
+    monkeypatch.setenv(name, value)
+    engine = create_engine(Settings().DATABASE_URL)
+    _, arguments = engine.dialect.create_connect_args(engine.url)
+    assert {key: str(arguments.get(key) or "") for key in
+            ("host", "port", "user", "password", "dbname")} == {
+        "host": os.environ["DB_HOST"], "port": os.environ["DB_PORT"],
+        "user": os.environ["DB_USER"], "password": os.environ["DB_PASSWORD"],
+        "dbname": os.environ["DB_NAME"]}
+    assert not set(arguments) - {"host", "port", "user", "password", "dbname"}
+
+
+@pytest.mark.parametrize("empty", [{}, {"TEST_DB_HOST": "", "TEST_DB_PORT": "", "TEST_DB_USER": "",
+                                        "TEST_DB_PASSWORD": ""}], ids=["missing", "empty"])
+def test_suite_connects_as_the_system_user_by_default(tmp_path, empty):
+    connect, application = connection_used_by_the_suite(tmp_path, LOGNAME="someone-else", **empty)
+    assert connect["user"] == application["DB_USER"] == "someone-else"
+    assert (connect["host"], connect["port"]) == ("127.0.0.1", "5432")
+    assert connect["dbname"] == "phishguard_test"
+    assert not connect["password"]
 
 
 def test_suite_blocks_the_outside_network():
@@ -136,6 +201,8 @@ UNSAFE = {
     "example_key": {"FLASK_SECRET_KEY": "your_secret_key_here"},
     "empty_key": {"FLASK_SECRET_KEY": ""},
     "blank_key": {"FLASK_SECRET_KEY": "   "},
+    "short_key": {"FLASK_SECRET_KEY": "kT9xQ2vLm4Zr7Bw1Yd6Hs8Jn3Pf5Gc0"},      # 31 characters
+    "short_key_with_spaces": {"FLASK_SECRET_KEY": "  kT9xQ2vLm4Zr7Bw  " + " " * 20},
     "memory_storage": {"RATE_LIMIT_STORAGE_URI": "memory://"},
     "memory_storage_upper_case": {"RATE_LIMIT_STORAGE_URI": "MEMORY://"},
     "empty_storage": {"RATE_LIMIT_STORAGE_URI": ""},
@@ -150,6 +217,108 @@ def test_r6_r8_production_refuses_unsafe_settings(make_app, environment, change)
     with pytest.raises(RuntimeError) as refusal:
         make_app(**{**SAFE_PRODUCTION, **change, "FLASK_ENV": environment})
     assert SAFE_PRODUCTION["FLASK_SECRET_KEY"] not in str(refusal.value)
+
+
+@pytest.mark.parametrize("change", UNSAFE.values(), ids=UNSAFE.keys())
+def test_r6_r8_missing_flask_env_is_production(make_app, monkeypatch, change):
+    from config.settings import Settings
+
+    monkeypatch.delenv("FLASK_ENV")
+    assert Settings().is_production
+    with pytest.raises(RuntimeError, match="FLASK_ENV"):
+        make_app(**{**{name: value for name, value in SAFE_PRODUCTION.items()
+                       if name != "FLASK_ENV"}, **change})
+
+
+@pytest.mark.parametrize("value", [None, "", "   "])
+def test_r8_missing_or_empty_flask_env_is_reported_as_production(monkeypatch, value):
+    from config.settings import Settings
+
+    monkeypatch.delenv("FLASK_ENV")
+    if value is not None:
+        monkeypatch.setenv("FLASK_ENV", value)
+    assert Settings().FLASK_ENV == "production"
+
+
+def test_r8_secret_key_length_limit(make_app):
+    """31 characters are refused and 32 are enough."""
+    key = "kT9xQ2vLm4Zr7Bw1Yd6Hs8Jn3Pf5Gc0A"
+    assert len(key) == 32
+    make_app(**{**SAFE_PRODUCTION, "FLASK_SECRET_KEY": key})
+    with pytest.raises(RuntimeError, match="FLASK_SECRET_KEY.*32"):
+        make_app(**{**SAFE_PRODUCTION, "FLASK_SECRET_KEY": key[:31]})
+
+
+def test_r8_short_key_is_fine_in_development(make_app):
+    make_app(FLASK_ENV="development", FLASK_SECRET_KEY="short")
+
+
+def test_r8_secret_key_is_never_printed(make_app, logs, capfd):
+    from config.settings import Settings
+
+    short = "kT9xQ2vLm4Zr7Bw1"
+    with pytest.raises(RuntimeError) as refusal:
+        make_app(**{**SAFE_PRODUCTION, "FLASK_SECRET_KEY": short})
+    shown = str(refusal.value) + repr(Settings())
+    make_app(**SAFE_PRODUCTION)
+    shown += repr(Settings())
+    printed = capfd.readouterr()
+    shown += logs.text + printed.out + printed.err
+    for key in (short, SAFE_PRODUCTION["FLASK_SECRET_KEY"]):
+        assert key not in shown and key[:8] not in shown and key[-8:] not in shown
+
+
+# --- HTTPS -------------------------------------------------------------------
+
+def https_app(make_app, monkeypatch, environment):
+    from flask import session
+    from backend.extensions import limiter
+
+    application = make_app(**{**SAFE_PRODUCTION, "FLASK_ENV": environment})
+    monkeypatch.setattr(limiter, "enabled", False)      # there is no Redis to count in
+
+    @application.route("/test-session")
+    def set_session():
+        session["seen"] = True
+        return "ok"
+
+    return application.test_client()
+
+
+def test_production_sends_hsts_and_secure_cookies(make_app, monkeypatch):
+    client = https_app(make_app, monkeypatch, "production")
+    for path in ("/", "/api/v1/stats", "/no-such-page"):
+        header = client.get(path, base_url="https://localhost").headers["Strict-Transport-Security"]
+        assert int(header.split(";")[0].removeprefix("max-age=")) >= 180 * 24 * 3600
+        # Other sites on the same domain are not this application's business
+        assert "includesubdomains" not in header.lower() and "preload" not in header.lower()
+    cookie = client.get("/test-session", base_url="https://localhost").headers["Set-Cookie"]
+    assert "Secure" in cookie and "HttpOnly" in cookie
+
+
+def test_production_does_not_redirect_to_https(make_app, monkeypatch):
+    response = https_app(make_app, monkeypatch, "production").get("/", base_url="http://localhost")
+    assert response.status_code == 200
+    assert "Strict-Transport-Security" not in response.headers     # not valid over HTTP
+
+
+def test_hsts_behind_trusted_proxies(make_app, monkeypatch):
+    """Every proxy adds an entry; the count says which one to believe."""
+    monkeypatch.setenv("TRUSTED_PROXY_COUNT", "2")
+    client = https_app(make_app, monkeypatch, "production")
+    for forwarded, sent in (("https, http", True), ("http, http", False)):
+        response = client.get("/", base_url="http://localhost",
+                              headers={"X-Forwarded-Proto": forwarded})
+        assert ("Strict-Transport-Security" in response.headers) is sent
+
+
+@pytest.mark.parametrize("environment", ["development", "testing"])
+def test_no_hsts_or_secure_cookies_outside_production(make_app, monkeypatch, environment):
+    client = https_app(make_app, monkeypatch, environment)
+    assert "Strict-Transport-Security" not in client.get(
+        "/", base_url="https://localhost").headers
+    cookie = client.get("/test-session", base_url="http://localhost").headers["Set-Cookie"]
+    assert "Secure" not in cookie
 
 
 def test_r8_production_starts_with_safe_settings(make_app):
