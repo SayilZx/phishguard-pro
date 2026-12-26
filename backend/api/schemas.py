@@ -177,7 +177,7 @@ class URLResult(BaseModel):
     url_score: float = Field(
         ...,
         ge=0.0, le=1.0,
-        description="XGBoost phishing probability for the URL (0–1).",
+        description="Risk score of the URL (0–1), converted from the XGBoost output. Not a probability.",
     )
     features: Optional[dict[str, Any]] = Field(
         default=None,

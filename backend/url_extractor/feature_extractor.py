@@ -55,7 +55,10 @@ import ipaddress
 import math
 import re
 from collections import Counter
+from functools import lru_cache
 from urllib.parse import urlparse, ParseResult
+
+import tldextract
 
 from backend.utils.helpers import extract_hostname, sanitise_url
 from backend.utils.logger import describe_exception, get_logger
@@ -103,6 +106,44 @@ _DOUBLE_SLASH_RE = re.compile(r"(?<!:)//")
 
 
 # ---------------------------------------------------------------------------
+# Registered domain
+# ---------------------------------------------------------------------------
+
+def new_suffix_list() -> tldextract.TLDExtract:
+    """The Public Suffix List packaged with tldextract: no download, no cache."""
+    return tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
+
+
+# ICANN part only: github.io is a registered domain here, not a suffix
+_SUFFIXES = new_suffix_list()
+
+
+@lru_cache(maxsize=4096)
+def _split_host(host: str) -> tuple[str, str, str]:
+    """
+    Return (subdomain, name, suffix): ``a.b.com.ng`` -> ``("a", "b", "com.ng")``.
+
+    An IP address is only a name.  When the list does not know the ending, its
+    last part is the suffix, which is the default rule of the list.
+    """
+    if _is_ip_address(host):
+        return "", host, ""
+    found = _SUFFIXES.extract_str(host)
+    if found.suffix:
+        return found.subdomain, found.domain, found.suffix
+    *subdomains, name, suffix = ["", *host.split(".")]
+    return ".".join(filter(None, subdomains)), name or suffix, suffix if name else ""
+
+
+def _is_ip_address(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
+
+
+# ---------------------------------------------------------------------------
 # Individual feature helpers
 # All accept the URL, its ParseResult and the real host (lowercase, without
 # credentials, port or brackets).
@@ -119,11 +160,7 @@ def _domain_length(_url: str, _parsed: ParseResult, host: str) -> int:
 
 def _has_ip_address(_url: str, _parsed: ParseResult, host: str) -> int:
     """1 when the host is an IPv4 or IPv6 address instead of a name."""
-    try:
-        ipaddress.ip_address(host)
-    except ValueError:
-        return 0
-    return 1
+    return int(_is_ip_address(host))
 
 
 def _has_https(_url: str, parsed: ParseResult, _host: str) -> int:
@@ -161,14 +198,12 @@ def _num_digits(url: str, _parsed: ParseResult, _host: str) -> int:
 
 def _num_subdomains(_url: str, _parsed: ParseResult, host: str) -> int:
     """
-    Count subdomain labels beyond the registrable domain (domain + TLD).
+    Count subdomain labels before the registered domain.
     e.g. 'login.secure.paypal.com' → 2 subdomains ('login', 'secure')
-    A bare 'paypal.com' → 0 subdomains.
+    'paypal.com', 'bbc.co.uk' and IP addresses → 0 subdomains.
     """
-    parts = host.split(".")
-    # Everything except the last two labels (domain + TLD) is a subdomain
-    subdomain_count = max(0, len(parts) - 2)
-    return subdomain_count
+    subdomain = _split_host(host)[0]
+    return len(subdomain.split(".")) if subdomain else 0
 
 
 def _has_suspicious_keywords(url: str, _parsed: ParseResult, _host: str) -> int:
@@ -224,9 +259,8 @@ def _has_double_slash(url: str, _parsed: ParseResult, _host: str) -> int:
 
 
 def _domain_has_digits(_url: str, _parsed: ParseResult, host: str) -> int:
-    # Remove TLD and check remaining domain label for digits
-    domain_label = host.split(".")[-2] if "." in host else host
-    return int(bool(_DIGITS_RE.search(domain_label)))
+    # Only the name in front of the public suffix: "9mobile" in 9mobile.com.ng
+    return int(bool(_DIGITS_RE.search(_split_host(host)[1])))
 
 
 def _path_length(_url: str, parsed: ParseResult, _host: str) -> int:
@@ -255,14 +289,8 @@ def _has_free_hosting(_url: str, _parsed: ParseResult, host: str) -> int:
     is attacker-controlled while the registered domain looks trusted.
     e.g. estacaoxxx.wordpress.com → 1  |  google.com → 0
     """
-    parts = host.split(".")
-    # Check if the last two labels (registered domain + TLD) are a free host
-    if len(parts) >= 2:
-        registered = ".".join(parts[-2:])
-        if registered in _FREE_HOSTING_PLATFORMS:
-            return 1
-    # Also check three-label TLDs like github.io → already caught above
-    return 0
+    _, name, suffix = _split_host(host)
+    return int(f"{name}.{suffix}" in _FREE_HOSTING_PLATFORMS)
 
 
 # ---------------------------------------------------------------------------

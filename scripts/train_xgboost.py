@@ -4,32 +4,32 @@ scripts/train_xgboost.py
 Trains the XGBoost URL model on the dataset of scripts/build_url_dataset.py.
 
     python scripts/train_xgboost.py check    # look for shortcuts in the data
-    python scripts/train_xgboost.py train    # train and choose the threshold
+    python scripts/train_xgboost.py train    # train and choose the cut-offs
 
 This script reads the training and validation sets only.  The test set is
-opened once, by scripts/evaluate_url_model.py, after everything here is final.
+not used here.  The final test is scripts/evaluate_url_model_v2_1.py.
 
   * Rows are weighted so that having a path says nothing about the label.  Half
     of the phishing rows are homepages but only a tenth of the legitimate ones,
     because of how the two were collected.  Without the weights an earlier
     version warned about most legitimate homepages in the validation set.
-  * Early stopping, the tree depth and the threshold use the validation set,
-    with the same weights.
-  * The main threshold is the one with the best balanced accuracy.
-  * A second, careful threshold keeps false alarms at 5% on the validation set.
+  * Early stopping and the tree depth use the validation set, with the same weights.
+  * Two risk cut-offs are chosen on the validation set: MEDIUM_RISK is the lowest
+    score with at most 10% false alarms, HIGH_RISK the lowest with at most 2%.
+    These are plain shares of the legitimate rows, without the weights.
 
 Results
 -------
-  data/processed/url_shortcut_check.json   Class differences, single features
-  data/processed/url_model_v2.json         Settings, thresholds, validation results
+  data/processed/url_shortcut_check_v2.1.json   Class differences, single features
+  data/processed/url_model_v2.1.json       Settings, cut-offs, validation results
   models/xgboost_url_classifier.json       The model (not in git)
+  models/xgboost_url_classifier.details.json   Checksum and cut-offs, for the app
   models/feature_importance.png            Which features the model uses
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -44,13 +44,17 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from backend.url_extractor.feature_extractor import FEATURE_NAMES
+from backend.url_extractor.url_risk import (
+    HIGH_ABOVE, MEDIUM_FROM, RiskCutoffs, details_path, model_checksum,
+)
 from config.settings import settings
 from scripts.url_metrics import best_single_threshold, feature_frame, measure
 
 DATASET        = PROJECT_ROOT / "data" / "raw" / "url_v2" / "dataset.parquet"
 PROCESSED_DIR  = PROJECT_ROOT / "data" / "processed"
-SHORTCUTS_JSON = PROCESSED_DIR / "url_shortcut_check.json"
-MODEL_JSON     = PROCESSED_DIR / "url_model_v2.json"
+SHORTCUTS_JSON = PROCESSED_DIR / "url_shortcut_check_v2.1.json"
+MODEL_JSON     = PROCESSED_DIR / "url_model_v2.1.json"
+VERSION        = "2.1"
 MODEL_PATH     = settings.XGBOOST_MODEL_PATH
 IMPORTANCE_PNG = PROJECT_ROOT / "models" / "feature_importance.png"
 
@@ -73,7 +77,8 @@ XGB_PARAMS = {
 DEPTHS             = (4, 6, 8, 10)      # compared on the validation set
 MAX_ROUNDS         = 3_000
 STOPPING_ROUNDS    = 50
-FALSE_ALARM_TARGET = 0.05
+MEDIUM_FALSE_ALARMS = 0.10
+HIGH_FALSE_ALARMS   = 0.02
 
 
 def load(name: str) -> pd.DataFrame:
@@ -177,20 +182,24 @@ def path_weights(features: pd.DataFrame, labels: np.ndarray) -> np.ndarray:
     return (same_path / same_both / 2).to_numpy()
 
 
-def choose_thresholds(labels: np.ndarray, scores: np.ndarray, weights: np.ndarray) -> dict:
-    """Best balanced accuracy, and the lowest threshold with few false alarms."""
+def choose_cutoffs(labels: np.ndarray, scores: np.ndarray) -> RiskCutoffs:
+    """The lowest cut-offs that keep false alarms at or under the two limits."""
+    legitimate = scores[labels == 0]
     candidates = np.arange(1, 1000) / 1000
+    medium = next(limit for limit in candidates
+                  if (legitimate >= limit).mean() <= MEDIUM_FALSE_ALARMS)
+    # HIGH_RISK starts above its cut-off, MEDIUM_RISK at its cut-off
+    high = next(limit for limit in candidates
+                if limit > medium and (legitimate > limit).mean() <= HIGH_FALSE_ALARMS)
+    return RiskCutoffs(float(medium), float(high))
 
-    def share_at_or_above(label: int) -> np.ndarray:
-        chosen = labels == label
-        return np.array([np.average(scores[chosen] >= limit, weights=weights[chosen])
-                         for limit in candidates])
 
-    recall, alarms = share_at_or_above(1), share_at_or_above(0)
-    return {
-        "balanced": float(candidates[(recall - alarms).argmax()]),
-        "careful": float(candidates[alarms <= FALSE_ALARM_TARGET][0]),
-    }
+def risk_levels(labels: np.ndarray, raw: np.ndarray, cutoffs: RiskCutoffs, domains,
+                repeats: int = 1000) -> dict:
+    """Measure the warnings the app gives, from the converted scores."""
+    scores = np.array([cutoffs.convert(float(value)) for value in raw])
+    return {"medium_or_high": measure(labels, scores, MEDIUM_FROM, domains, repeats),
+            "high": measure(labels, scores, float(np.nextafter(HIGH_ABOVE, 1)), domains, repeats)}
 
 
 def train() -> None:
@@ -223,24 +232,23 @@ def train() -> None:
     best.save_model(str(MODEL_PATH))
 
     scores = best.predict(data["validation"])
-    thresholds = choose_thresholds(labels["validation"], scores, weights["validation"])
+    cutoffs = choose_cutoffs(labels["validation"], scores)
+    details = {"version": VERSION, "model_sha256": model_checksum(MODEL_PATH),
+               "features": FEATURE_NAMES, "risk_cutoffs": cutoffs._asdict()}
+    _save(details_path(MODEL_PATH), details)
+
+    domains = sets["validation"]["domain"]
     report = {
-        "features": FEATURE_NAMES,
+        **details,
         "params": {**XGB_PARAMS, "max_depth": best_depth}, "depths_compared": compared,
-        "model_sha256": hashlib.sha256(MODEL_PATH.read_bytes()).hexdigest(),
-        "thresholds": thresholds,
-        "validation": {name: measure(labels["validation"], scores, value,
-                                     sets["validation"]["domain"])
-                       for name, value in thresholds.items()},
+        "validation": risk_levels(labels["validation"], scores, cutoffs, domains),
         "validation_parts": {
-            part: measure(labels["validation"][mask], scores[mask], thresholds["balanced"],
-                          sets["validation"]["domain"][mask], repeats=300)
+            part: risk_levels(labels["validation"][mask], scores[mask], cutoffs, domains[mask], 300)
             for part, mask in url_parts(inputs["validation"]).items()},
     }
     _save(MODEL_JSON, report)
     _save_importance_plot(best)
-    print(json.dumps({key: report[key] for key in ("depths_compared", "thresholds", "validation",
-                                                   "validation_parts")},
+    print(json.dumps({key: report[key] for key in ("depths_compared", "risk_cutoffs", "validation")},
                      indent=2))
 
 

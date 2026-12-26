@@ -1,7 +1,8 @@
 """
 scripts/evaluate_url_model.py
 =============================
-The one final measurement of the URL model.
+The one final measurement of URL model v2.  Kept as a record: it needs the feature
+code of commit 49d427f.  Version 2.1 is measured by evaluate_url_model_v2_1.py.
 
     python scripts/evaluate_url_model.py
 
@@ -42,9 +43,11 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from backend.url_extractor.feature_extractor import FEATURE_NAMES, extract_features
 from scripts.build_url_dataset import RAW_DIR, describe_url
-from scripts.train_xgboost import MODEL_JSON, MODEL_PATH, PROCESSED_DIR, url_parts
+from scripts.train_xgboost import PROCESSED_DIR, url_parts
 from scripts.url_metrics import feature_frame, measure
 
+MODEL_PATH    = PROJECT_ROOT / "models" / "xgboost_url_classifier_v2.json"
+MODEL_JSON    = PROCESSED_DIR / "url_model_v2.json"
 RESULTS_JSON  = PROCESSED_DIR / "url_evaluation_v2.json"
 OLD_FEATURES  = PROCESSED_DIR / "url_features.csv"
 OLD_THRESHOLD = 0.5

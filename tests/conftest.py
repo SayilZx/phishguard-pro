@@ -314,7 +314,11 @@ class FakeEncoder:
 
 
 def attach_models(application, url=None, message=None, encoder=None):
+    from backend.url_extractor.url_risk import RiskCutoffs
+
     application.config["XGB_MODEL"] = url
+    # At the app's own limits, so a fake score of 0.9 stays 0.9
+    application.config["URL_CUTOFFS"] = RiskCutoffs(0.40, 0.70)
     application.config["NLP_CLASSIFIER"] = message
     application.config["SENTENCE_ENCODER"] = encoder
 

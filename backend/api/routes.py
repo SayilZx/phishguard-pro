@@ -20,6 +20,7 @@ Scan pipeline (POST /api/v1/scan)
 ----------------------------------
   1. Validate input with ScanRequest (Pydantic).
   2. If URL provided → feature_extractor + trained XGBoost model, WHOIS, DNS.
+     The model's output is converted to the app's risk scale (url_risk.py).
   3. If message provided → fine-tuned DistilBERT classifier.
   4. If neither check was completed by a trained model → 503, nothing saved.
   5. If the message check completed → compare with community reports
@@ -67,6 +68,7 @@ from backend.community_db.queries import (
     save_scan_record,
 )
 from backend.extensions import client_ip, limiter
+from backend.url_extractor.url_risk import HIGH_ABOVE, MEDIUM_FROM
 from backend.utils.helpers import extract_hostname, loggable_host
 from backend.utils.logger import describe_exception, get_logger
 from config.settings import settings
@@ -157,9 +159,9 @@ def _parse_body(schema: type[BaseModel]) -> tuple[Optional[BaseModel], Optional[
 
 def _map_verdict(combined_score: float) -> str:
     """Map a combined probability score to a three-tier risk label."""
-    if combined_score < 0.40:
+    if combined_score < MEDIUM_FROM:
         return "LOW_RISK"
-    if combined_score <= 0.70:
+    if combined_score <= HIGH_ABOVE:
         return "MEDIUM_RISK"
     return "HIGH_RISK"
 
@@ -203,8 +205,13 @@ def _weighted_average(scores: list[tuple[Optional[float], float]]) -> float:
 
 
 def _probability(value: Any) -> float:
+    """A model output as a probability with four decimals."""
+    return round(_model_output(value), 4)
+
+
+def _model_output(value: Any) -> float:
     """
-    Return a model output as a probability.
+    Return a model output as a number between 0 and 1.
 
     Anything clearly outside [0, 1] means the model is broken or not a
     classifier, so the check fails instead of being clamped to a verdict.
@@ -212,7 +219,7 @@ def _probability(value: Any) -> float:
     number = float(value)
     if not (-_SCORE_TOLERANCE <= number <= 1 + _SCORE_TOLERANCE):   # also rejects NaN
         raise ValueError("Model score is not a probability.")
-    return round(min(max(number, 0.0), 1.0), 4)
+    return min(max(number, 0.0), 1.0)
 
 
 def _lookup(name: str, func, host: str) -> Optional[dict]:
@@ -227,8 +234,9 @@ def _lookup(name: str, func, host: str) -> Optional[dict]:
 def _check_url(url: str, include_features: bool) -> Optional[dict]:
     """Score a URL with the trained XGBoost model, or None if that is impossible."""
     model = current_app.config.get("XGB_MODEL")
-    if model is None:
-        log.warning("URL check unavailable: no trained XGBoost model is loaded.")
+    cutoffs = current_app.config.get("URL_CUTOFFS")
+    if model is None or cutoffs is None:
+        log.warning("URL check unavailable: no trained XGBoost model with its details is loaded.")
         return None
 
     try:
@@ -243,7 +251,8 @@ def _check_url(url: str, include_features: bool) -> Optional[dict]:
         host = extract_hostname(url)
         features = extract_features(url)            # shown to the user
         row = pd.DataFrame([extract_model_features(url)], columns=FEATURE_NAMES)
-        url_score = _probability(model.predict(xgb.DMatrix(row))[0])
+        # From here on only the converted score is used, saved and shown
+        url_score = cutoffs.convert(_model_output(model.predict(xgb.DMatrix(row))[0]))
     except Exception as exc:  # noqa: BLE001
         log.error("URL check failed: %s", describe_exception(exc))
         return None
@@ -595,7 +604,7 @@ def health():
 
     distilbert_ok = bool(classifier and classifier.is_loaded)
     encoder_ok    = bool(encoder    and encoder.is_loaded)
-    xgboost_ok    = xgb_model is not None
+    xgboost_ok    = xgb_model is not None and current_app.config.get("URL_CUTOFFS") is not None
 
     all_ok = all([db_ok, distilbert_ok, encoder_ok, xgboost_ok])
     some_ok = any([db_ok, distilbert_ok, encoder_ok, xgboost_ok])

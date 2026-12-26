@@ -465,3 +465,46 @@ def test_scan_does_not_count_a_missing_scheme_as_http(app, user):
         user.scan(url=typed)
     assert rows[0] == rows[1]
     assert rows[0]["has_https"] == 1
+
+
+@pytest.mark.parametrize("host, subdomains, digits, free", [
+    ("futminna.edu.ng", 0, 0, 0),
+    ("cbn.gov.ng", 0, 0, 0),
+    ("jumia.com.ng", 0, 0, 0),
+    ("portal.futminna.edu.ng", 1, 0, 0),
+    ("9mobile.com.ng", 0, 1, 0),
+    ("4you.shop.com.ng", 1, 0, 0),              # the digit is not in the registered domain
+    ("bbc.co.uk", 0, 0, 0),
+    ("a.b.bbc.co.uk", 2, 0, 0),
+    ("someone.github.io", 1, 0, 1),
+    ("a.b.someone.github.io", 3, 0, 1),
+    ("someone.wordpress.com", 1, 0, 1),
+    ("github.io.example.co.uk", 2, 0, 0),
+    ("com.ng", 0, 0, 0),                        # a suffix without a name
+    ("localhost", 0, 0, 0),
+    ("a.shop7.internal", 1, 1, 0),              # unknown ending: its last part is the suffix
+    ("a.xn--p1b6ci4b4b3a.xn--p1ai", 1, 1, 0),   # international name
+])
+def test_domain_features_use_the_registered_domain(host, subdomains, digits, free):
+    found = features(f"https://{host}/x")
+    assert (found["num_subdomains"], found["domain_has_digits"], found["has_free_hosting"]) == (
+        subdomains, digits, free)
+
+
+@pytest.mark.parametrize("host", ["192.0.2.1", "198.51.100.77", "[2001:db8::7]", "[::ffff:192.0.2.1]"])
+def test_an_ip_address_has_no_subdomains(host):
+    found = features(f"http://{host}/x")
+    assert (found["has_ip_address"], found["num_subdomains"], found["domain_has_digits"],
+            found["has_free_hosting"]) == (1, 0, 1, 0)
+
+
+def test_the_suffix_list_needs_no_network(monkeypatch):
+    import socket
+
+    from backend.url_extractor import feature_extractor
+
+    monkeypatch.setattr(socket.socket, "connect", lambda *a: pytest.fail("network used"))
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: pytest.fail("network used"))
+    fresh = feature_extractor.new_suffix_list()
+    assert fresh.extract_str("portal.futminna.edu.ng").suffix == "edu.ng"
+    assert fresh.suffix_list_urls == ()

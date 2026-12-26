@@ -57,13 +57,12 @@ datasets==2.21.0
 
 tqdm==4.66.5
 
-# pyarrow, fsspec, aiohttp, tldextract: used only by scripts/build_url_dataset.py
-# (parquet files, reading parts of them over HTTP, registered domains).
+# pyarrow, fsspec, aiohttp: used only by scripts/build_url_dataset.py
+# (parquet files and reading parts of them over HTTP).
 # datasets 2.21.0 needs fsspec 2024.6.1 or older.
 pyarrow==25.0.1
 fsspec==2024.6.1
 aiohttp==3.14.5
-tldextract==5.4.0
 
 # matplotlib: feature importance plot written by scripts/train_xgboost.py
 matplotlib==3.10.9
@@ -77,6 +76,9 @@ python-whois==0.9.4
 
 # dnspython: A / MX / NS / TTL record queries
 dnspython==2.6.1
+
+# tldextract: registered domain from its packaged Public Suffix List, no download
+tldextract==5.4.0
 
 # idna: hostname conversion for international names, as browsers do it
 idna==3.22

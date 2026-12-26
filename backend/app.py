@@ -108,6 +108,7 @@ def create_app() -> Flask:
     # Slots for ML model references (populated below, read in route handlers)
     app.config["DB_READY"]         = False
     app.config["XGB_MODEL"]        = None
+    app.config["URL_CUTOFFS"]      = None
     app.config["NLP_CLASSIFIER"]   = None
     app.config["SENTENCE_ENCODER"] = None
 
@@ -242,6 +243,8 @@ def _load_xgboost(app: Flask) -> None:
       - The model file does not exist (not yet trained).
       - The xgboost package is not installed.
       - The file is corrupt or incompatible.
+      - Its details file (name.details.json, with the risk cut-offs) is missing
+        or belongs to another model file.
 
     When None, the API reports the URL check as not completed.
     Train the model by running:  python scripts/train_xgboost.py
@@ -259,8 +262,12 @@ def _load_xgboost(app: Flask) -> None:
 
     try:
         import xgboost as xgb
+        from backend.url_extractor.url_risk import load_cutoffs
+
+        cutoffs = load_cutoffs(model_path)
         model = xgb.Booster()
         model.load_model(str(model_path))
+        app.config["URL_CUTOFFS"] = cutoffs
         app.config["XGB_MODEL"] = model
         log.info("XGBoost model loaded from %s", model_path)
     except ImportError:

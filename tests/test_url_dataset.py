@@ -198,15 +198,20 @@ def test_weights_remove_the_link_between_path_and_label():
         assert phishing * 2 == pytest.approx(group.sum())       # keeps its share
 
 
-def test_thresholds_are_chosen_from_the_scores_given():
-    from scripts.train_xgboost import choose_thresholds
+def test_risk_cutoffs_are_the_lowest_with_few_enough_false_alarms():
+    from scripts.train_xgboost import choose_cutoffs, risk_levels
 
-    labels = np.array([0] * 100 + [1] * 100)
-    scores = np.concatenate([np.linspace(0, 0.6, 100), np.linspace(0.4, 1, 100)])
-    found = choose_thresholds(labels, scores, np.ones(200))
-    assert 0.4 <= found["balanced"] <= 0.6
-    assert (scores[:100] >= found["careful"]).mean() <= 0.05
-    assert (scores[:100] >= found["careful"] - 0.01).mean() > 0.05
+    labels = np.array([0] * 1000 + [1] * 1000)
+    scores = np.concatenate([np.linspace(0, 0.8, 1000), np.linspace(0.3, 1, 1000)])
+    medium, high = choose_cutoffs(labels, scores)
+    legitimate = scores[:1000]
+    assert (legitimate >= medium).mean() <= 0.10 < (legitimate >= medium - 0.001).mean()
+    assert (legitimate > high).mean() <= 0.02 < (legitimate > high - 0.001).mean()
+    # What the app shows after the conversion is exactly what the raw cut-offs say
+    found = risk_levels(labels, scores, choose_cutoffs(labels, scores), np.arange(2000), 50)
+    assert found["medium_or_high"]["confusion_matrix"]["false_positive"] == (legitimate >= medium).sum()
+    assert found["high"]["confusion_matrix"]["false_positive"] == (legitimate > high).sum()
+    assert found["high"]["confusion_matrix"]["true_positive"] == (scores[1000:] > high).sum()
 
 
 def test_published_results_name_sites_and_not_pages():
