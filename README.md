@@ -58,6 +58,7 @@ cp .env.example .env
 # Edit .env with your database details and a secret key
 
 # 5. Only if you have a database from an older version: back it up, then
+#    (the script lists any old tokens that must be replaced)
 python scripts/migrate_database.py
 
 # 6. Create an API token (shown once, so copy it)
@@ -71,7 +72,7 @@ Open http://127.0.0.1:5000 and paste the token into the "API token" box. The pag
 
 The PostgreSQL database named in `.env` must already exist. The tables are created for you.
 
-The trained models are not in the repository. Create them with `scripts/train_xgboost.py` and `scripts/train_distilbert.py`. Without a trained model, the check that needs it is reported as failed. If no check can run, the scan answers `503` instead of guessing.
+The trained models are not in the repository. Create them with `scripts/train_xgboost.py` and `scripts/train_distilbert.py`. Without a trained model, the check that needs it is reported as failed. If only one of two checks can run, the result is marked as partial. If no check can run, the scan answers `503` instead of guessing.
 
 ## API
 
@@ -88,7 +89,7 @@ You can see and report only your own scans. Requests are rate limited per token.
 
 ## Production
 
-Set `FLASK_ENV=production`. The app then refuses to start with a default secret key, in-memory rate limits, debug mode or `CORS_ALLOWED_ORIGINS=*`. Rate limits need a shared store such as Redis. Read [Security and Operation](docs/technical_summary.md#9-security-and-operation) first.
+Set `FLASK_ENV=production`. The app then refuses to start with a known placeholder secret key, in-memory rate limits, debug mode or `CORS_ALLOWED_ORIGINS=*`. It does not detect short or weak keys, so set `FLASK_SECRET_KEY` to a long random value. Rate limits need a shared store such as Redis. Read [Security and Operation](docs/technical_summary.md#9-security-and-operation) first.
 
 ## Test results and what they mean
 
@@ -103,10 +104,10 @@ Do not rely on this project as your only protection against phishing.
 ## Modules
 
 ### URL Extractor
-Extracts 23 features from the text of a URL for the XGBoost classifier. WHOIS and DNS details are looked up and shown, but do not change the score.
+Extracts 23 features from the text of a URL for the XGBoost classifier. WHOIS and DNS details are looked up and shown, but do not change the score. Internal names and addresses are not looked up.
 
 ### NLP Engine
-Fine-tuned DistilBERT model that classifies message text as phishing or legitimate. Sentence Transformers compare a message with known phishing messages.
+Fine-tuned DistilBERT model that classifies message text as phishing or legitimate. Sentence Transformers compare a message with known phishing messages, but only when the DistilBERT check has completed.
 
 ### Community DB
 PostgreSQL store for reported phishing URLs, each user's scan history and token hashes. The text of a reported message is not shared with other users.

@@ -24,7 +24,7 @@
 
 PhishGuard Pro is a three-pipeline phishing detection system. Each incoming scan passes through up to three analysis stages, whose scores are fused into a single phishing probability and mapped to a risk verdict.
 
-A verdict is only given when a trained model analysed the input. If neither requested check could run, the API answers `503` and saves nothing. The similarity score alone never produces a verdict.
+A verdict is only given when a trained model analysed the input. If neither requested check could run, the API answers `503` and saves nothing. The similarity score alone never produces a verdict: a message is compared with known threats only after the message check has completed.
 
 ```
 User Input (URL and/or message text)
@@ -89,15 +89,15 @@ User Input (URL and/or message text)
 | File | Purpose |
 |------|---------|
 | `backend/utils/logger.py` | Logging. Root logger name `phishguard`. Writes to the console and to `logs/app.log` (5 MB, 3 older files kept). Colours only when `FLASK_DEBUG` is on. `describe_exception()` names an error by type and place, without its message, because messages can quote user input. |
-| `backend/utils/helpers.py` | Shared helpers. `extract_hostname()` returns the host a browser would connect to, so `http://google.com:80@evil.com` gives `evil.com`. `loggable_host()` reduces a URL to its host for log lines. Also `sanitise_url()`, `is_valid_url()`, `sanitise_text()`, `is_url()`, `truncate()` and the `@timer` decorator. |
+| `backend/utils/helpers.py` | Shared helpers. `extract_hostname()` returns the host a browser would connect to: `http://google.com:80@evil.com` and `http:///evil.com` both give `evil.com`. International names are returned in ASCII form (IDNA 2008), and other spellings of an IPv4 address (one number, hexadecimal, octal or shortened) in the normal dotted form. `is_internal_host()` recognises private names and addresses. `loggable_host()` reduces a URL to its host for log lines. Also `sanitise_url()`, `is_valid_url()`, `sanitise_text()`, `is_url()`, `truncate()` and the `@timer` decorator. |
 
 ### URL Extractor
 
 | File | Purpose |
 |------|---------|
 | `backend/url_extractor/feature_extractor.py` | Extracts 23 numeric features from a URL string (its own comments still say 22). A feature that fails is recorded as `0`. No network access. Exports `FEATURE_NAMES`, the model's column order. |
-| `backend/url_extractor/whois_lookup.py` | WHOIS lookup of the real hostname. Returns `{domain_age_days, days_until_expiry, registrar, is_recently_registered}`; `-1` means unknown. Runs in a thread and stops waiting after 4 s. Results are cached per domain (`lru_cache`, 512 entries). |
-| `backend/url_extractor/dns_checker.py` | DNS lookups of the real hostname (A, MX and NS records, up to 5 s each). Returns `{has_a_record, has_mx_record, has_ns_record, ns_count, a_record_ttl, ip_address, ip_country_code, is_fast_flux}`. Fast-flux flag: TTL < 300 s. The country comes from a local GeoLite2-Country file named in `GEOLITE2_DB_PATH`; without one it is an empty string. No geolocation service is contacted. Results are cached per domain (`lru_cache`, 512 entries). |
+| `backend/url_extractor/whois_lookup.py` | WHOIS lookup of the real hostname. Returns `{domain_age_days, days_until_expiry, registrar, is_recently_registered}`; `-1`, or an empty registrar, means unknown. Internal names and addresses are not looked up. Runs in a thread and stops waiting after 4 s. Results are cached per domain (`lru_cache`, 512 entries). |
+| `backend/url_extractor/dns_checker.py` | DNS lookups of the real hostname (A, MX and NS records, up to 5 s each). Returns `{has_a_record, has_mx_record, has_ns_record, ns_count, a_record_ttl, ip_address, ip_country_code, is_fast_flux}`. Fast-flux flag: TTL < 300 s. Internal names and addresses are not looked up, and if a public name points to an internal address, `ip_address` and `ip_country_code` are left empty. The country comes from a local GeoLite2-Country file named in `GEOLITE2_DB_PATH`; without one it is an empty string. No geolocation service is contacted. Results are cached per domain (`lru_cache`, 512 entries). |
 
 ### NLP Engine
 
@@ -111,9 +111,9 @@ User Input (URL and/or message text)
 
 | File | Purpose |
 |------|---------|
-| `backend/community_db/db_connector.py` | Database engine and sessions. Connects on demand with a 3 s connect timeout, so the app can start without a database and recovers when it returns. `get_db()` commits on success and rolls back on any error. `init_db()` creates missing tables and reports when an older schema needs migrating. |
+| `backend/community_db/db_connector.py` | Database engine and sessions. Connects on demand with a 3 s connect timeout, so the app can start without a database and recovers when it returns. `get_db()` commits on success and rolls back on any error. `init_db()` creates missing tables, one process at a time, and reports when an older schema needs migrating. |
 | `backend/community_db/models.py` | ORM table definitions: `PhishingReport`, `ScanRecord`, `APIConsumer`. |
-| `backend/community_db/queries.py` | Database queries. Tokens: `hash_api_token()`, `create_api_consumer()`, `validate_api_token()` (looks up the SHA-256 hash). Ownership: `get_recent_scans()` and `get_owned_scan()` return only the caller's scans; `claim_scan_report()` marks a scan as reported in one atomic update. `save_phishing_report()` adds a report, or raises the count if the URL is already stored. |
+| `backend/community_db/queries.py` | Database queries. Tokens: `hash_api_token()`, `create_api_consumer()`, `validate_api_token()` (looks up the SHA-256 hash). Ownership: `get_recent_scans()` and `get_owned_scan()` return only the caller's scans; `claim_scan_report()` records the answer on a scan in one atomic update. `save_phishing_report()` adds a report. If the URL is already stored, it raises the count once per token owner and never replaces a stored embedding. |
 
 ### API Layer
 
@@ -131,7 +131,7 @@ User Input (URL and/or message text)
 |------|---------|
 | `scripts/train_xgboost.py` | Trains the XGBoost model on phishing URLs from PhishTank (up to 10,000) and a built-in list of legitimate URLs, using an 80/20 split. `scale_pos_weight` is kept between 0.1 and 10.0. Saves `models/xgboost_url_classifier.json`. |
 | `scripts/train_distilbert.py` | Fine-tunes DistilBERT. Tries to download two email datasets; if both fail it uses a built-in set of 10 sentences repeated 50 times (500 rows). Saves to `models/distilbert_phishing/`. |
-| `scripts/seed_database.py` | Inserts 20 sample `PhishingReport` rows (URGENCY × 10, FEAR × 9, IMPERSONATION × 8, REWARD_BAITING × 6; a row can have several). Creates one development consumer with a random token, printed once. Safe to run again. |
+| `scripts/seed_database.py` | Inserts 20 sample `PhishingReport` rows (URGENCY × 10, FEAR × 9, IMPERSONATION × 8, REWARD_BAITING × 6; a row can have several). Creates one development consumer with a random token, printed once. Safe to run again; a later run adds embeddings that are missing from the sample rows, if the Sentence Transformer is available. |
 | `scripts/create_token.py` | Issues an API token (`--org`, optional `--email` and `--rpm`) and prints it once. |
 | `scripts/migrate_database.py` | Updates a database made by an older version (see section 9). |
 | `scripts/evaluate_models.py` | Writes the Chapter 4 evaluation report to `data/processed/evaluation_results.txt`, replacing the file. Also prints the score of always guessing the larger class, and how many test emails repeat training emails. |
@@ -146,7 +146,7 @@ User Input (URL and/or message text)
 | `frontend/templates/_token_box.html` | The token box shared by the three pages. |
 | `frontend/static/css/style.css` | Styles, with light and dark themes. |
 | `frontend/static/js/api.js` | API client (`window.PhishAPI`). Keeps the token in `sessionStorage`, so it is gone when the tab closes, and turns 401, 429 and 503 answers into plain messages. |
-| `frontend/static/js/main.js` | Page logic: token box, scan form, results, partial-result notice, history, charts and theme. |
+| `frontend/static/js/main.js` | Page logic: token box, scan form, results, history, charts and theme. Partial scans are marked in the result and in both history lists. Saving a different token reloads the page, so nothing from the previous token stays on it. |
 
 ### Data & Models (`models/`, `data/raw/` and logs are not committed)
 
@@ -294,7 +294,11 @@ Only trained models count: XGBoost for the URL, and the fine-tuned DistilBERT fo
 - One of two checks ran: `200`, with `partial: true` and the missing check in `checks_failed`. The verdict covers only the part that was checked.
 - No requested check ran: `503`. No verdict is given and no scan is saved.
 
-`ip_country_code` is empty unless a GeoLite2 file is configured. `best_match_text` is always `null`, because the matched text could be another user's message.
+A model score outside 0 to 1 also counts as a failed check. `similarity_result` is `null` when the message check did not complete.
+
+WHOIS and DNS only add details, so a failed lookup is not a failed check. Internal names and addresses, such as `localhost`, `*.local`, `*.internal`, names without a dot and private IP ranges, are not looked up at all. The answer then has the same values as when nothing is found. If a public name points to an internal address, `ip_address` is returned empty.
+
+`ip_country_code` is always empty unless a GeoLite2 file is configured. `best_match_text` is always `null`, because the matched text could be another user's message.
 
 **Other error codes:** `413` (body over 1 MB), `422` (empty, invalid or non-JSON body), `500` (internal error).
 
@@ -327,7 +331,9 @@ Records your answer on one of your own scans. `confirmed: true` adds the threat 
 
 Each scan can be answered once, whichever answer was given; a second attempt returns `409`. An unknown scan and another user's scan both return `404`.
 
-A confirmed report shares the URL, the scores, the cue labels and the message embedding. It does not share the message text.
+A confirmed report stores the URL, the scores, the cue labels and the message embedding in the community store. The embedding is included only if the message check completed for that scan. The message text is not included.
+
+If the URL is already stored, the existing report is updated and its `report_id` is returned. `report_count` goes up only the first time a token owner confirms that URL. A stored embedding is never replaced; only a missing one is filled in.
 
 ---
 
@@ -359,11 +365,15 @@ Returns the caller's own recent scans. Scans made before tokens had owners are n
       "verdict": "phishing",
       "cues_detected": [],
       "scan_type": "url",
-      "scanned_at": "2026-06-05T10:00:00+00:00"
+      "scanned_at": "2026-06-05T10:00:00+00:00",
+      "checks_failed": [],
+      "partial": false
     }
   ]
 }
 ```
+
+`checks_failed` lists the checks (`"url"`, `"message"`) that were asked for but not completed, and `partial` is `true` when there is one. `verdict` has only two values here: `"phishing"` when the combined score is 0.70 or more, otherwise `"legitimate"`. For a partial scan it covers only the part that was checked.
 
 ---
 
@@ -431,7 +441,7 @@ Confirmed phishing threats reported by users or inserted by `scripts/seed_databa
 | `nlp_score` | FLOAT | Yes | DistilBERT P(phishing) 0–1. |
 | `combined_score` | FLOAT | Yes | Weighted fusion 0–1. |
 | `confidence` | FLOAT | No | Overall phishing confidence. |
-| `report_count` | INTEGER | No | Times this URL was independently reported (incremented on upsert). |
+| `report_count` | INTEGER | No | Number of different token owners who confirmed this URL, plus 1 for a seeded row. Counts carried over from older versions may be higher, because repeated reports were counted. A report without a URL always gets its own row. |
 | `source` | VARCHAR(32) | No | `"scan"` \| `"community"` \| `"seed"`. |
 | `created_at` | TIMESTAMPTZ | No | Set by PostgreSQL `now()`. |
 | `updated_at` | TIMESTAMPTZ | No | Updated by SQLAlchemy when the row changes. |
@@ -451,7 +461,7 @@ Every completed scan. The owner can read it through `/history`. Rows are not del
 | `message_scanned` | VARCHAR(1000) | Yes | First 1000 chars of submitted message. |
 | `url_score` | FLOAT | Yes | XGBoost probability (null if the URL check did not run). |
 | `nlp_score` | FLOAT | Yes | DistilBERT probability (null if the message check did not run). |
-| `similarity_score` | FLOAT | Yes | Cosine similarity to nearest known threat. |
+| `similarity_score` | FLOAT | Yes | Cosine similarity to nearest known threat (null if there was no result or the message check did not run). |
 | `combined_score` | FLOAT | No | Weighted fusion (always present). |
 | `verdict` | VARCHAR(16) | No | `"phishing"` when `combined_score` is 0.70 or more, otherwise `"legitimate"`. |
 | `cues_detected` | JSON | No | List of active cue labels. |
@@ -460,6 +470,7 @@ Every completed scan. The owner can read it through `/history`. Rows are not del
 | `scanned_at` | TIMESTAMPTZ | No | Set by PostgreSQL `now()`. |
 | `consumer_id` | INTEGER FK | Yes | Token owner (`api_consumers.id`). Null for scans made before owners existed. |
 | `reported_at` | TIMESTAMPTZ | Yes | When the owner answered the report question. Null = not yet. |
+| `report_confirmed` | BOOLEAN | Yes | The owner's answer: true = phishing, false = false alarm. Null = not answered yet. |
 
 **Indexes:** `ix_scan_records_scanned_at`, `ix_scan_records_verdict`, `ix_scan_records_url`, `ix_scan_records_consumer_scanned`
 
@@ -631,7 +642,7 @@ combined = (url_score × 0.5 + nlp_score × 0.4 + similarity_score × 0.1)
                    sum of weights for pipelines that ran
 ```
 
-When only one pipeline runs, its score becomes the combined score. When two run, their weights are scaled up in proportion. Similarity is added only when the message check also ran, and a similarity of exactly 0 is left out because it means "no result".
+When only one pipeline runs, its score becomes the combined score. When two run, their weights are scaled up in proportion. Similarity is added only when the message check completed, so a scan where only the URL check ran uses the URL score alone. A similarity of exactly 0 is left out because it means "no result".
 
 ### Startup Sequence (create_app)
 
@@ -729,10 +740,10 @@ The recorded result should not be compared with published models such as Atawneh
 ### L3 — The URL model can measure the wrong host
 
 **Observed:** `feature_extractor.py` takes the part of the address before the first `:`. For `http://google.com:80@evil.com` the host features describe `google.com`, although the browser goes to `evil.com`. IPv6 addresses are also cut wrongly.  
-**Effect:** Features such as domain length, subdomains, shortener and free hosting can be wrong for these URLs. `has_at_symbol` is still set. WHOIS and DNS are not affected; they use the real hostname.  
+**Effect:** Features such as domain length, subdomains, shortener and free hosting can be wrong for these URLs. `has_at_symbol` is still set. WHOIS and DNS are not affected; they use the hostname a browser would use.  
 **Next step:** Fix the feature code and retrain the model, because the model was trained with the current behaviour.
 
-`feature_extractor.py` also writes full URLs to the log at DEBUG level, and at WARNING level when a feature fails. The log file can therefore contain URL parameters.
+`feature_extractor.py` also writes full URLs to the log at DEBUG level, and at WARNING level when a feature fails. The log file can therefore contain everything in a URL, including a user name and password (`http://user:password@host`) and parameters.
 
 ### L4 — The email model has not been tested on real emails
 
@@ -751,9 +762,11 @@ WHOIS and DNS results are shown to the user but do not change the score.
 
 Any token owner can confirm their own scan as phishing, and nobody reviews it. A false report can raise the similarity score of other users' messages. Similarity has a weight of 0.1 in the combined score.
 
+A report cannot replace the message embedding another user stored for the same URL, and one token owner cannot raise the count of a URL more than once.
+
 ### L7 — Low similarity can lower a score
 
-A similarity above 0 but below the threshold is still part of the weighted average, so it can pull a high model score down slightly.
+A similarity above 0 but below the threshold is still part of the weighted average, so it can pull the combined score below the model scores. This can be enough to move a result down a tier, for example from `MEDIUM_RISK` to `LOW_RISK`.
 
 ### L8 — Statistics cover all users
 
@@ -762,6 +775,10 @@ A similarity above 0 but below the threshold is still part of the weighted avera
 ### L9 — Dashboard health panel
 
 `/health` returns `503` when any part is missing. The dashboard then shows "Could not reach health endpoint" instead of naming the missing part.
+
+### L10 — A user can find out that something was already reported
+
+`/report` returns the existing `report_id` when the URL is already stored, so an unexpectedly low number shows that the URL was reported before. A `similarity_score` of 1.0 suggests that the same text was already reported. Neither shows who reported it.
 
 ---
 
@@ -775,10 +792,12 @@ Tokens are random (32 bytes) and shown once by `scripts/create_token.py`. Only t
 
 `FLASK_ENV` values other than `development` and `testing` count as production. If `FLASK_ENV` is not set, the app runs as `development`, so set it on a server. Production refuses to start when:
 
-- `FLASK_SECRET_KEY` is empty, the default or a known placeholder
+- `FLASK_SECRET_KEY` is empty or one of a few known placeholder values, including the default
 - `RATE_LIMIT_STORAGE_URI` is empty or in-memory (use a shared store such as Redis)
 - `FLASK_DEBUG` is on
 - `CORS_ALLOWED_ORIGINS` contains `*`
+
+The app does not check how strong the secret key is. A short or simple key is accepted, so use a long random one.
 
 `python backend/app.py` starts Flask's development server on `127.0.0.1`. Use a production WSGI server for a real deployment; none is included in `requirements.txt`. The app does not force HTTPS, so put it behind a proxy that does, because tokens are sent with every request.
 
@@ -792,7 +811,7 @@ The app does not change existing tables. With an older database, the protected r
 2. Run `python scripts/migrate_database.py`.
 3. Start the app again.
 
-The script hashes existing tokens, so they keep working. It switches off the fixed test token that was published in older source code; issue a new one if you used it. Older scans stay stored but have no owner, so the API does not show them. The changes are made together or not at all, and the script can be run again safely.
+The script hashes existing tokens, so they keep working, with one exception: tokens that contain whitespace are no longer accepted. The script lists the consumer ids of these tokens; issue new ones with `scripts/create_token.py`. It also adds the new columns to `scan_records` (`consumer_id`, `reported_at` and `report_confirmed`). It switches off the fixed test token that was published in older source code; issue a new one if you used it. Older scans stay stored but have no owner, so the API does not show them. The changes are made together or not at all, and the script can be run again safely.
 
 **Backups and PostgreSQL archives made before the migration still contain the old tokens in plain text.** Older log files can contain the last 8 characters of rejected tokens and the start of submitted messages. Delete or protect these files, and replace the old tokens if others could have read them.
 
