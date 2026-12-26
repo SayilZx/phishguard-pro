@@ -7,7 +7,7 @@
       "downloaded": "2026-12-26",
       "source": "https://huggingface.co/datasets/phreshphish/phreshphish",
       "revision": "eca603e0ecd4f698f8d4d226c088659e72681239",
-      "licence": "CC BY 4.0, for anti-phishing research only",
+      "licence": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), for anti-phishing research only",
       "collected": "2024-07-02 to 2025-12-16"
     },
     "phishing_database": {
@@ -15,7 +15,7 @@
       "rows": 785729,
       "sha256": "61f5f543aca728b504486799fad2492721a7d6f60f35414c15198973ddf5c22e",
       "downloaded": "2026-12-26",
-      "licence": "MIT",
+      "licence": "MIT; some entries may be subject to third-party terms",
       "source": "https://github.com/Phishing-Database/Phishing.Database",
       "collected": "not stated"
     },
@@ -25,7 +25,7 @@
       "sha256": "762d0c7553f4b2fb008f09c8f8dffdb0f0209dc1d0e263a0c46ed86be709a05a",
       "downloaded": "2026-12-26",
       "source": "https://commoncrawl.org, CC-MAIN-2026-51",
-      "licence": "Common Crawl terms of use; URLs are not republished here",
+      "licence": "https://commoncrawl.org/terms-of-use; only counts, scores and site names are published",
       "collected": "2026-12-01 to 2026-12-14"
     }
   },

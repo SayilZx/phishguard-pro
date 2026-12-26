@@ -96,7 +96,7 @@ User Input (URL and/or message text)
 
 | File | Purpose |
 |------|---------|
-| `backend/url_extractor/feature_extractor.py` | Extracts 23 numeric features from a URL string (its own comments still say 22). A feature that fails is recorded as `0`. No network access. Exports `FEATURE_NAMES`, the model's column order. |
+| `backend/url_extractor/feature_extractor.py` | Extracts 23 numeric features from a URL string from the host a browser would open. A feature that fails is recorded as `0`. `extract_model_features` prepares a URL for the model: without the query and a leading `www.`, and with `https` if no scheme was typed. No network access. Exports `FEATURE_NAMES`, the model's column order. |
 | `backend/url_extractor/whois_lookup.py` | WHOIS lookup of the real hostname. Returns `{domain_age_days, days_until_expiry, registrar, is_recently_registered}`; `-1`, or an empty registrar, means unknown. Internal names and addresses are not looked up. Runs in a thread and stops waiting after 4 s. Results are cached per domain (`lru_cache`, 512 entries). |
 | `backend/url_extractor/dns_checker.py` | DNS lookups of the real hostname (A, MX and NS records, up to 5 s each). Returns `{has_a_record, has_mx_record, has_ns_record, ns_count, a_record_ttl, ip_address, ip_country_code, is_fast_flux}`. Fast-flux flag: TTL < 300 s. Internal names and addresses are not looked up, and if a public name points to an internal address, `ip_address` and `ip_country_code` are left empty. The country comes from a local GeoLite2-Country file named in `GEOLITE2_DB_PATH`; without one it is an empty string. No geolocation service is contacted. Results are cached per domain (`lru_cache`, 512 entries). |
 
@@ -130,12 +130,15 @@ User Input (URL and/or message text)
 
 | File | Purpose |
 |------|---------|
-| `scripts/train_xgboost.py` | Trains the XGBoost model on phishing URLs from PhishTank (up to 10,000) and a built-in list of legitimate URLs, using an 80/20 split. `scale_pos_weight` is kept between 0.1 and 10.0. Saves `models/xgboost_url_classifier.json`. |
+| `scripts/build_url_dataset.py` | `download`, `pages` and `build`: fetches the URL sources, removes repeated and conflicting rows and splits by registered domain and time. Never opens a URL from the data. |
+| `scripts/train_xgboost.py` | `check` looks for shortcuts in the data; `train` trains the XGBoost model and chooses the thresholds on the validation set. Cannot read the test set. Saves `models/xgboost_url_classifier.json`. |
+| `scripts/evaluate_url_model.py` | The one final test of the URL model. Refuses to run again once a test result is recorded. |
+| `scripts/url_metrics.py` | Measurements and confidence intervals shared by the two scripts above. |
 | `scripts/train_distilbert.py` | Fine-tunes DistilBERT. Tries to download two email datasets; if both fail it uses a built-in set of 10 sentences repeated 50 times (500 rows). Saves to `models/distilbert_phishing/`. |
 | `scripts/seed_database.py` | Inserts 20 sample `PhishingReport` rows (URGENCY × 10, FEAR × 9, IMPERSONATION × 8, REWARD_BAITING × 6; a row can have several). Creates one development consumer with a random token, printed once. Safe to run again; a later run adds missing embeddings for the sample URLs, even if a user reported the URL first, if the Sentence Transformer is available. |
 | `scripts/create_token.py` | Issues an API token (`--org`, optional `--email` and `--rpm`) and prints it once. |
 | `scripts/migrate_database.py` | Updates a database made by an older version (see section 9). |
-| `scripts/evaluate_models.py` | Writes the Chapter 4 evaluation report to `data/processed/evaluation_results.txt`, replacing the file. Also prints the score of always guessing the larger class, and how many test emails repeat training emails. |
+| `scripts/evaluate_models.py` | Writes the Chapter 4 evaluation report to `data/processed/evaluation_results.txt`, replacing the file. For the URL model it repeats the recorded test results. Also prints how many test emails repeat training emails. |
 
 ### Frontend
 
@@ -156,7 +159,12 @@ User Input (URL and/or message text)
 | `models/xgboost_url_classifier.json` | Trained XGBoost model (binary). |
 | `models/distilbert_base/` | Optional local copy of `distilbert-base-uncased`, the starting point for fine-tuning. |
 | `models/distilbert_phishing/` | Fine-tuned DistilBERT checkpoint. Saved by `train_distilbert.py`. |
-| `data/raw/` | Raw downloaded datasets (PhishTank CSV, etc.). |
+| `data/raw/` | Raw downloaded datasets. `url_v2/` holds the URL dataset and the lists of mistakes. |
+| `data/processed/url_dataset_v2.json` | Sources, dates, checksums and counts of the URL dataset. No URLs. |
+| `data/processed/url_shortcut_check.json` | Differences between the classes and the score of every feature alone. |
+| `data/processed/url_model_v2.json` | Settings, thresholds and validation results of the URL model. |
+| `data/processed/url_evaluation_v2.json` | The one test of the URL model. |
+| `data/processed/url_features.csv` | Data of the earlier URL model, kept for the comparison. |
 | `data/processed/email_dataset.csv` | Email dataset: 500 rows, but only 10 different sentences, each repeated 50 times. |
 | `data/processed/evaluation_results.txt` | Original evaluation record of 2026-06-05, kept unchanged. Read it together with section 7. |
 | `logs/app.log` | Application log. |
@@ -508,16 +516,19 @@ Token owners. The tokens themselves are not stored.
 | Objective | `binary:logistic` |
 | Tree method | `hist` (Apple M1 / arm64 compatible) |
 | Model file | `models/xgboost_url_classifier.json` |
-| Training data | Evaluated version: 10,000 phishing URLs and 500 built-in legitimate URLs before the 80/20 split. The committed `url_features.csv` now has 10,000 and 1,283. |
-| Class imbalance handling | `scale_pos_weight` clamped to `[0.1, 10.0]` |
+| Training data | 52,277 phishing and 127,631 legitimate URLs from PhreshPhish (see section 7) |
+| Class imbalance handling | Row weights: both classes count the same among homepages and among other pages |
+| Depth and trees | 10 and 119, chosen on the validation set |
 
 **23 input features (in column order)**
+
+For the model, the query and a leading `www.` are removed first, so lengths and counts leave them out and `query_length` is always 0.
 
 | # | Feature | Description |
 |---|---------|-------------|
 | 0 | `url_length` | Total character count of the URL |
 | 1 | `domain_length` | Character count of the domain/netloc |
-| 2 | `has_ip_address` | 1 if host is a raw IPv4 address |
+| 2 | `has_ip_address` | 1 if host is an IPv4 or IPv6 address |
 | 3 | `has_https` | 1 if scheme is `https` |
 | 4 | `has_http` | 1 if scheme is `http` |
 | 5 | `num_dots` | Count of `.` characters in URL |
@@ -662,34 +673,125 @@ The app also starts when the database or a model is missing. Requests that need 
 
 ## 7. Evaluation Results
 
-These figures come from the original record, `data/processed/evaluation_results.txt`, created on 2026-06-05 and kept unchanged. They were not measured again after the security hardening. The two test sets below are weak, so **neither result shows how accurate the system is on real traffic**.
+The URL model was rebuilt and measured again on 2026-12-26. The email model, the ten samples and the published comparisons come from the original record, `data/processed/evaluation_results.txt`, created on 2026-06-05 and kept unchanged. **No result here shows how accurate the whole system is on real traffic.**
 
 ### XGBoost URL Classifier
 
-**Test set:** 2,100 URLs: 2,000 phishing and 100 legitimate.
+Measured once, on 2026-12-26, by `scripts/evaluate_url_model.py`. All numbers are in `data/processed/url_evaluation_v2.json`. **The model is a weak signal, not a reliable detector:** at the app's cut-off it misses about 3 in 10 phishing URLs of the test set and warns about 1 in 6 legitimate ones.
 
-**Always guessing "phishing" would score 95.2% accuracy on this test set.** Accuracy therefore says little here. The confusion matrix is more useful: 9 of the 100 legitimate URLs were wrongly flagged.
+**Data**
 
-|  | Pred: Legitimate | Pred: Phishing |
-|--|-----------------|----------------|
-| **Actual: Legitimate** | 91 (TN) | 9 (FP) |
-| **Actual: Phishing** | 34 (FN) | 1,966 (TP) |
+| Source | Used for | Rows |
+|--|--|--|
+| PhreshPhish (Hugging Face, fixed revision, July 2024 to December 2025) | Training, validation, test | 666,315 |
+| Phishing.Database (dates of the links not stated) | Separate check: phishing | 785,729 |
+| Common Crawl, December 2026 | Separate check: legitimate, and the 50 ordinary pages | 900,447 |
 
-| Metric | Recorded score |
-|--------|-------|
-| Accuracy | 97.95% (always guessing phishing: 95.2%) |
-| Precision (phishing) | 99.54% |
-| Recall (phishing) | 98.30% |
-| F1-Score (phishing) | 98.92% |
-| Precision (legitimate) | 0.73 |
-| Recall (legitimate) | 0.91 |
-| AUC-ROC | 99.06% |
+After removing repeated URLs, URLs with both labels, and more than 100 rows per domain, label and set:
 
-- The legitimate URLs come from a list built into the training script, not from real traffic.
-- The record cannot be reproduced from the committed data. It used 100 legitimate test URLs, but `url_features.csv` was later extended to 1,283 legitimate rows.
-- The record mentions 22 features and the code now has 23. The model file is not in the repository, so it is not known which version was measured.
+| Set | Phishing | Legitimate | Domains | Dates |
+|--|--|--|--|--|
+| Train | 52,277 | 127,631 | 82,743 | 2024-07-02 to 2025-09-08 |
+| Validation | 12,671 | 33,218 | 20,867 | 2024-07-03 to 2025-09-08 |
+| Test | 10,396 | 18,199 | 16,294 | 2025-09-08 to 2025-12-16 |
 
-The record also lists a published result (Alsariera et al. 2024). It was measured on different data, so the two numbers cannot be compared directly.
+- No registered domain is in two sets, and the test set comes from the newer part of the source. The two parts share one day, 8 September 2025.
+- Early stopping, the tree depth and the thresholds were chosen on the validation set. The settings, the thresholds and the checksum of the model were committed before the test set was opened. The model file itself is not in git. An earlier version was replaced before the test, when spare sites were added to the list below. After the test, training was run once more to confirm that it gives the identical file.
+- `data/processed/url_dataset_v2.json` records sources, dates, checksums and counts. The URLs are not in git.
+
+**Credits and terms**
+
+- **PhreshPhish:** Dalton et al., [PhreshPhish: A Real-World, High-Quality, Large-Scale Phishing Website Dataset and Benchmark](https://arxiv.org/abs/2507.10854), 2025, from [Hugging Face](https://huggingface.co/datasets/phreshphish/phreshphish), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its authors ask that it is used for anti-phishing research only. The rows were filtered, divided and measured here; the URLs are not republished.
+- **[Phishing.Database](https://github.com/Phishing-Database/Phishing.Database):** MIT licence. The project says some entries may be subject to third-party terms. Only counts and scores are published here.
+- **[Common Crawl](https://commoncrawl.org):** used under its [terms of use](https://commoncrawl.org/terms-of-use). Only counts, scores and site names are published here.
+
+**Test set** (10,396 phishing, 18,199 legitimate; 95% intervals in brackets, in percent). Always guessing "legitimate" would score 63.6% accuracy.
+
+| Metric | App, 0.40 | Balanced, 0.481 | Careful, 0.728 | Old recipe, 0.50 |
+|--|--|--|--|--|
+| Balanced accuracy | 77.0% (75.7–78.3) | 76.8% (75.4–78.1) | 72.3% (70.9–73.5) | 56.0% (54.6–57.3) |
+| Accuracy | 78.9% (77.7–80.0) | 79.8% (78.6–80.9) | 78.7% (77.1–80.2) | 47.9% (46.2–49.5) |
+| Precision | 71.4% (69.2–73.4) | 75.6% (73.6–77.4) | 87.2% (85.9–88.5) | 39.9% (37.7–42.2) |
+| Recall (phishing caught) | 70.2% (67.6–72.6) | 65.8% (63.3–68.4) | 48.6% (45.9–51.3) | 86.0% (83.4–88.2) |
+| False alarm rate | 16.1% (15.2–17.0) | 12.1% (11.5–12.9) | 4.1% (3.7–4.4) | 73.9% (72.6–75.2) |
+| AUC-ROC | 86.6% (85.2–87.8) | 86.6% (85.2–87.8) | 86.6% (85.2–87.8) | 68.1% (65.8–70.2) |
+| Legitimate, not warned (TN) | 15,275 | 15,992 | 17,461 | 4,755 |
+| Legitimate, warned (FP) | 2,924 | 2,207 | 738 | 13,444 |
+| Phishing, missed (FN) | 3,103 | 3,557 | 5,347 | 1,459 |
+| Phishing, warned (TP) | 7,293 | 6,839 | 5,049 | 8,937 |
+
+- *App* is the score from which the app no longer says LOW_RISK when only the URL is checked. *Balanced* and *careful* were chosen on the validation set; the app does not use them.
+- *Old recipe* is the earlier method, trained again on the committed `url_features.csv` and measured on the same rows. Its URLs were not kept, so any overlap with the test set is unknown; overlap would help it.
+- The test result is lower than the validation result (balanced accuracy 84.5% at the balanced threshold). The model caught 81% of the phishing URLs in the validation set and 66% in the test set. The loss is on `https` phishing: 76% against 56%. More phishing homepages start with `www.` in the test period, and the model misses most of those, but that explains only a small part. The rest is not explained; the test set is both newer and from other domains.
+- **Homepages are hard to judge.** For URLs without a path, balanced accuracy at the app's cut-off is 68.2%, and 24.2% of legitimate ones are warned about.
+- If only 1 in 100 scanned URLs were phishing, about 4 in 100 warnings at the app's cut-off would be right.
+
+**Separate check** (20,000 phishing and 20,000 legitimate URLs from the two other sources, no domain from PhreshPhish)
+
+| Metric | App, 0.40 | Balanced, 0.481 | Careful, 0.728 | Old recipe, 0.50 |
+|--|--|--|--|--|
+| Balanced accuracy | 80.6% (80.1–81.0) | 82.2% (81.7–82.6) | 83.5% (83.1–83.8) | 55.9% (55.5–56.3) |
+| Accuracy | 80.6% (80.1–81.0) | 82.2% (81.7–82.6) | 83.5% (83.1–83.8) | 55.9% (55.4–56.5) |
+| Precision | 74.8% (74.2–75.3) | 77.8% (77.2–78.3) | 85.7% (85.1–86.2) | 53.4% (52.8–53.9) |
+| Recall (phishing caught) | 92.3% (91.9–92.7) | 90.1% (89.7–90.5) | 80.3% (79.8–80.9) | 93.4% (93.1–93.8) |
+| False alarm rate | 31.1% (30.5–31.9) | 25.8% (25.1–26.5) | 13.4% (12.9–14.0) | 81.6% (81.0–82.2) |
+| AUC-ROC | 91.0% (90.7–91.3) | 91.0% (90.7–91.3) | 91.0% (90.7–91.3) | 67.2% (66.5–67.7) |
+| Legitimate, not warned (TN) | 13,770 | 14,845 | 17,321 | 3,684 |
+| Legitimate, warned (FP) | 6,230 | 5,155 | 2,679 | 16,316 |
+| Phishing, missed (FN) | 1,543 | 1,979 | 3,933 | 1,320 |
+| Phishing, warned (TP) | 18,457 | 18,021 | 16,067 | 18,680 |
+
+Phishing is easier to catch here for a reason that says little about the model: 75% of the phishing URLs use `http`, against 10% of the legitimate ones. On its `https` URLs alone, balanced accuracy at the app's cut-off is 74.1%. False alarms are about twice as common as in the test set. Common Crawl may also contain some bad pages.
+
+**50 ordinary pages** (one random page from each of 50 known sites, 34 of them Nigerian)
+
+| Model | Wrongly warned | 95% interval |
+|--|--|--|
+| App, 0.40 | 11 of 50 | 13–35% |
+| Balanced | 8 of 50 | 8–29% |
+| Careful | 0 of 50 | 0–7% |
+| App, typed without `https://` | 11 of 50 | 13–35% |
+| Old recipe | 35 of 50 | 56–81% |
+
+All mistakes at the app's cut-off. Only the site is named, because a full page address can hold personal data:
+
+| Group | Site | Scheme | Score |
+|--|--|--|--|
+| Nigerian bank | firstbanknigeria.com | https | 0.707 |
+| Nigerian bank | fcmb.com | https | 0.422 |
+| Nigerian bank | sterling.ng | https | 0.543 |
+| Nigerian bank | providusbank.com | https | 0.515 |
+| Nigerian university | futminna.edu.ng | http | 0.674 |
+| Nigerian university | unn.edu.ng | https | 0.667 |
+| Nigerian university | uniben.edu | https | 0.456 |
+| Nigerian university | unilorin.edu.ng | https | 0.424 |
+| Nigerian news | punchng.com | https | 0.700 |
+| Nigerian news | nannews.ng | https | 0.651 |
+| Other Nigerian | cbn.gov.ng | https | 0.650 |
+
+- All 11 are Nigerian sites (of 34); none of the 16 other sites was warned about. The cause was not established.
+- Common Crawl had no usable page of many large sites, such as BBC, The Guardian and Stack Overflow, so spare sites took their place. The last spare sites were added when the list ran out, before the model scored any of these pages. The list is in `scripts/build_url_dataset.py`.
+- One page, on a university subdomain, looks from its address like injected spam. It was kept and was not warned about.
+
+Every mistake of the test set and the separate check is written to `data/raw/url_v2/mistakes_*.csv` when the script runs. These files hold phishing addresses and are not in git.
+
+**Shortcuts in the data**
+
+The two classes were collected differently, which can teach a model the wrong thing. In the training set:
+
+| Trait | Phishing | Legitimate |
+|--|--|--|
+| `https` | 75.4% | 99.2% |
+| Starts with `www.` | 6.7% | 59.6% |
+| Has a path | 49.2% | 91.2% |
+
+- The best single feature, `www.`, reaches 76.4% balanced accuracy alone. `https`, `www.` and "has a path" together reach an AUC of 0.879 on the validation set; the model reaches 0.924.
+- The model therefore does not see the query or `www.`, a missing scheme counts as `https`, and training rows are weighted so that having a path says nothing about the label (`extract_model_features`, `path_weights`).
+- `http` still counts strongly: at the app's cut-off, 95 of 110 legitimate `http` URLs in the test set were warned about, and 1,955 of 2,095 in the separate check.
+
+**The original record**
+
+`data/processed/evaluation_results.txt` (2026-06-05) is kept unchanged. It reports 97.95% accuracy on 2,000 phishing and 100 legitimate URLs, where always guessing "phishing" scores 95.2%, and 9 of the 100 legitimate URLs were warned about. The legitimate URLs came from a list inside the training script. That number does not describe the present model and cannot be compared with the results above.
 
 ---
 
@@ -709,7 +811,7 @@ The recorded result should not be compared with published models such as Atawneh
 
 ### End-to-End Pipeline
 
-**10 hand-written samples — 7 of 10 correct (70%).** Three of the five legitimate samples were flagged as phishing. This test ran the models directly with a 0.5 cut-off; it did not go through the API, WHOIS, DNS or the similarity check.
+**10 hand-written samples — 7 of 10 correct (70%).** Three of the five legitimate samples were flagged as phishing. This is the original record, made with the earlier URL model. It ran the models directly with a 0.5 cut-off; it did not go through the API, WHOIS, DNS or the similarity check.
 
 | # | Input | Expected | Got | Score |
 |---|-------|----------|-----|-------|
@@ -728,25 +830,23 @@ The recorded result should not be compared with published models such as Atawneh
 
 ## 8. Known Limitations
 
-### L1 — Few legitimate URLs in training and testing
+### L1 — The URL model is only a weak signal
 
-**Observed:** In the 10-sample test, `bbc.co.uk` scored 0.502 and `github.com/login` 0.549, both flagged as phishing at the 0.5 cut-off.  
-**Cause:** The evaluated data had 10,000 phishing URLs but only 500 legitimate ones, and the legitimate ones came from a built-in list.  
-**Next step:** Train and test on a large, varied and balanced set of real legitimate URLs.
+**Observed:** On new domains it misses 29.8% of phishing URLs and warns about 16.1% of legitimate ones at the app's cut-off (section 7).  
+**Cause:** The model sees only the text of the URL. It does not see the page or the reputation of the domain, and phishing addresses change over time.  
+**Next step:** Add domain reputation or page content, and retrain regularly.
 
-### L2 — Long legitimate URLs can look like phishing
+### L2 — Homepages, `http` pages and Nigerian sites get more false alarms
 
-**Observed:** `stackoverflow.com/questions/12345/how-...` scored 0.954.  
-**Cause:** The model sees only the text of the URL, such as its length, slashes and entropy. It does not see the page or the reputation of the domain.  
-**Next step:** Add domain reputation or page content.
+**Observed:** About 1 in 4 legitimate homepages and most legitimate `http` pages are warned about, and 11 of 34 Nigerian pages against 0 of 16 others.  
+**Cause:** Homepages carry little text to judge, and almost no legitimate training URL uses `http`. The cause for the Nigerian pages is not established. One known weakness is that `num_subdomains` and `domain_has_digits` treat only the last two parts of a host as the domain, so names under `.com.ng`, `.edu.ng` or `.co.uk` are measured wrongly.  
+**Next step:** Use the public suffix list in the feature code, add more African sites to the training data, and test on a new set.
 
-### L3 — The URL model can measure the wrong host
+### L3 — The app does not use the thresholds chosen for the model
 
-**Observed:** `feature_extractor.py` takes the part of the address before the first `:`. For `http://google.com:80@evil.com` the host features describe `google.com`, although the browser goes to `evil.com`. IPv6 addresses are also cut wrongly.  
-**Effect:** Features such as domain length, subdomains, shortener and free hosting can be wrong for these URLs. `has_at_symbol` is still set. WHOIS and DNS are not affected; they use the hostname a browser would use.  
-**Next step:** Fix the feature code and retrain the model, because the model was trained with the current behaviour.
-
-`feature_extractor.py` also writes full URLs to the log at DEBUG level, and at WARNING level when a feature fails. The log file can therefore contain everything in a URL, including a user name and password (`http://user:password@host`) and parameters.
+**Observed:** The risk levels use the fixed limits 0.40 and 0.70 for the combined score. The validation set suggested 0.481 (balanced) and 0.728 (few false alarms) for the URL model.  
+**Effect:** With 0.40 the app warns more often than either choice.  
+**Next step:** Decide how many false alarms are acceptable, then set the limits.
 
 ### L4 — The email model has not been tested on real emails
 
@@ -822,7 +922,7 @@ The script hashes existing tokens, so they keep working, with one exception: tok
 
 ### What is stored and logged
 
-Scans are stored with the URL, the first 1,000 characters of the message and the client's IP address. Only the token owner can read them through the API; anyone with database access can read them all. Message text is not written to the log. URLs are normally logged as a hostname only; see L3 for the exception. An unhandled error is logged by type and place only, but `FLASK_DEBUG` is for local use only: with it on, Flask shows or prints full error details, which can include submitted text.
+Scans are stored with the URL, the first 1,000 characters of the message and the client's IP address. Only the token owner can read them through the API; anyone with database access can read them all. Message text is not written to the log. URLs are logged as a hostname only. An unhandled error is logged by type and place only, but `FLASK_DEBUG` is for local use only: with it on, Flask shows or prints full error details, which can include submitted text.
 
 ---
 

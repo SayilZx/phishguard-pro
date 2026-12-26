@@ -7,6 +7,8 @@ xgboost is a stand-in in this test suite, so no model is trained here.
 
 
 
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -205,3 +207,16 @@ def test_thresholds_are_chosen_from_the_scores_given():
     assert 0.4 <= found["balanced"] <= 0.6
     assert (scores[:100] >= found["careful"]).mean() <= 0.05
     assert (scores[:100] >= found["careful"] - 0.01).mean() > 0.05
+
+
+def test_published_results_name_sites_and_not_pages():
+    """A page address can hold a person's name or a token."""
+    text = (build.PROJECT_ROOT / "data" / "processed" / "url_evaluation_v2.json").read_text()
+    assert "://" not in text
+    known = {site for groups in (build.ORDINARY_SITES, build.SPARE_SITES)
+             for names in groups.values() for site in names}
+    for found in json.loads(text)["ordinary_pages"]["false_alarms"].values():
+        assert found["count"] == len(found["list"])
+        for page in found["list"]:
+            assert set(page) == {"group", "site", "score"}
+            assert page["site"] in known

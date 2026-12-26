@@ -178,7 +178,8 @@ def evaluate_xgboost() -> dict:
 
     record = json.loads(URL_RESULTS.read_text(encoding="utf-8"))
     out.write(f"  Measured on {record['measured']} by scripts/evaluate_url_model.py")
-    result = record["test"]["new_balanced"]
+    result = record["test"]["new_app"]
+    out.write(f"  Threshold: {result['threshold']}, from which the app no longer says LOW_RISK")
     out.write(f"  Test set: {result['phishing']:,} phishing and {result['legitimate']:,} legitimate URLs")
     out.write("  Always guessing the larger class would score "
               f"{result['always_guess_bigger_class_accuracy']*100:.1f}%")
@@ -385,8 +386,8 @@ def print_comparison(xgb_results: dict, bert_results: dict) -> None:
     out.write("")
     out.write("  Notes for Chapter 4:")
     out.write(f"  • XGBoost uses {len(FEATURE_NAMES)} lexical URL features — baselines use 87+ features")
-    out.write("    including WHOIS, DNS, and page content. Adding those features")
-    out.write("    would close the gap but was excluded for real-time performance.")
+    out.write("    including WHOIS, DNS, and page content. The effect of")
+    out.write("    adding those features was not tested.")
     out.write("  • DistilBERT is 40% smaller than BERT-base and 2x faster on CPU,")
     out.write("    making it a valid architectural trade-off for a live API.")
     out.write("  • The published models were tested on other data sets, so these")

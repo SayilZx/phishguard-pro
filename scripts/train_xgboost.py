@@ -11,9 +11,8 @@ opened once, by scripts/evaluate_url_model.py, after everything here is final.
 
   * Rows are weighted so that having a path says nothing about the label.  Half
     of the phishing rows are homepages but only a tenth of the legitimate ones,
-    because of how the two were collected.  Without the weights an earlier model
-    warned about 89% of the legitimate homepages in the validation set, at the
-    threshold it would have used.
+    because of how the two were collected.  Without the weights an earlier
+    version warned about most legitimate homepages in the validation set.
   * Early stopping, the tree depth and the threshold use the validation set,
     with the same weights.
   * The main threshold is the one with the best balanced accuracy.

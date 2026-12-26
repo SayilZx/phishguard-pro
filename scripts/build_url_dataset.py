@@ -90,7 +90,7 @@ EXTERNAL_SIZE = 20_000      # rows per label in the separate check
 # Chosen before any model was trained; the last spare sites were added before any
 # model had scored a page of this list.  Their domains are removed from all the
 # other data.  The spare sites, in this order, replace sites that have no pages in
-# Common Crawl, usually because they block its crawler.
+# Common Crawl.
 ORDINARY_SITES = {
     "Nigerian bank": [
         "gtbank.com", "zenithbank.com", "accessbankplc.com", "ubagroup.com",
@@ -199,14 +199,14 @@ def download_phreshphish() -> dict:
     path = RAW_DIR / "phreshphish.parquet"
     frame.to_parquet(path)
     return _record(path, len(frame), source=f"https://huggingface.co/datasets/{PHRESH_REPO}",
-                   revision=PHRESH_REVISION, licence="CC BY 4.0, for anti-phishing research only",
+                   revision=PHRESH_REVISION, licence="CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), for anti-phishing research only",
                    collected=f"{frame['date'].min()} to {frame['date'].max()}")
 
 
 def download_phishing_database() -> dict:
     path = RAW_DIR / "phishing_database.tar.gz"
     path.write_bytes(_get(PHISHDB_URL))
-    return _record(path, len(_read_phishing_database(path)), licence="MIT",
+    return _record(path, len(_read_phishing_database(path)), licence="MIT; some entries may be subject to third-party terms",
                    source="https://github.com/Phishing-Database/Phishing.Database",
                    collected="not stated")
 
@@ -233,7 +233,7 @@ def download_common_crawl() -> dict:
     path = RAW_DIR / "common_crawl.parquet"
     frame.to_parquet(path)
     return _record(path, len(frame), source=f"https://commoncrawl.org, {CRAWL}",
-                   licence="Common Crawl terms of use; URLs are not republished here",
+                   licence="https://commoncrawl.org/terms-of-use; only counts, scores and site names are published",
                    collected="2026-12-01 to 2026-12-14")
 
 

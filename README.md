@@ -74,7 +74,17 @@ Open http://127.0.0.1:5000 and paste the token into the "API token" box. The pag
 
 The PostgreSQL database named in `.env` must already exist. The tables are created for you.
 
-The trained models are not in the repository. Create them with `scripts/train_xgboost.py` and `scripts/train_distilbert.py`. Without a trained model, the check that needs it is reported as failed. If only one of two checks can run, the result is marked as partial. If no check can run, the scan answers `503` instead of guessing.
+The trained models are not in the repository. Create the URL model with the commands below and the email model with `scripts/train_distilbert.py`. Without a trained model, the check that needs it is reported as failed. If only one of two checks can run, the result is marked as partial. If no check can run, the scan answers `503` instead of guessing.
+
+```bash
+python scripts/build_url_dataset.py download   # public sources, about 350 MB on disk
+python scripts/build_url_dataset.py pages
+python scripts/build_url_dataset.py build
+python scripts/train_xgboost.py check
+python scripts/train_xgboost.py train
+```
+
+The scripts treat every URL in the data as text and never open one. The list of phishing links changes over time, so a new download gives a slightly different separate check.
 
 ## API
 
@@ -127,9 +137,9 @@ The user must be allowed to create schemas in that database. One migration test 
 
 The original figures are in [evaluation_results.txt](data/processed/evaluation_results.txt). Please read them with care:
 
-- **URL model:** tested on 2,000 phishing URLs and only 100 legitimate ones. It scored 97.95%, but always guessing "phishing" would score 95.2%. It wrongly flagged 9 of the 100 legitimate URLs.
+- **URL model:** rebuilt on real data and tested once on 28,595 URLs from domains it had never seen. At the app's cut-off it caught 70.2% of the phishing URLs and wrongly warned about 16.1% of the legitimate ones (balanced accuracy 77.0%, where guessing scores 50%). It also warned about 11 of 50 ordinary pages, all of them among the 34 Nigerian ones. The earlier 97.95% came from a test with only 100 legitimate URLs. Details are in section 7 of the [technical summary](docs/technical_summary.md).
 - **Email model:** the recorded perfect score came from 100 built-in synthetic emails. The data has only 10 different sentences, and the same sentences were used for training. It says nothing about accuracy on real emails.
-- **Ten hand-written samples:** 7 of 10 were correct. Three of the five legitimate samples were flagged as phishing.
+- **Ten hand-written samples (earlier models):** 7 of 10 were correct. Three of the five legitimate samples were flagged as phishing.
 
 Do not rely on this project as your only protection against phishing.
 

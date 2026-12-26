@@ -158,7 +158,8 @@ def check_ordinary_pages(new: xgb.Booster, old: xgb.Booster, thresholds: dict) -
         wrong = rows[rows[model] >= limit]
         report["false_alarms"][name] = {
             "count": len(wrong), "ci95": wilson(len(wrong), len(rows)),
-            "list": [{"group": row.group, "url": row.url, "score": round(float(getattr(row, model)), 4)}
+            # Only the site: a page address can hold a name or a token
+            "list": [{"group": row.group, "site": row.site, "score": round(float(getattr(row, model)), 4)}
                      for row in wrong.itertuples()]}
     return report
 
