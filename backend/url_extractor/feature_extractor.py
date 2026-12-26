@@ -364,3 +364,18 @@ def extract_features(url: str) -> dict[str, int | float]:
     )
 
     return features
+
+
+def extract_model_features(url: str) -> dict[str, int | float]:
+    """
+    The features the URL model is trained on and scored with.
+
+    The query (everything after "?") is left out.  Almost no legitimate URL in
+    the training data has one (16 of 276,729), so a model that sees queries
+    would wrongly learn that a "?" means phishing.  Training, evaluation
+    and the API must all use this function, or the scores mean nothing.
+
+    Raises:
+        ValueError: If the URL has no valid host.
+    """
+    return extract_features(sanitise_url(url).split("?", 1)[0])

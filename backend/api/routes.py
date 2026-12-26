@@ -235,12 +235,14 @@ def _check_url(url: str, include_features: bool) -> Optional[dict]:
         import pandas as pd
         import xgboost as xgb
         from backend.url_extractor.dns_checker import check_dns
-        from backend.url_extractor.feature_extractor import FEATURE_NAMES, extract_features
+        from backend.url_extractor.feature_extractor import (
+            FEATURE_NAMES, extract_features, extract_model_features,
+        )
         from backend.url_extractor.whois_lookup import lookup_whois
 
         host = extract_hostname(url)
-        features = extract_features(url)
-        row = pd.DataFrame([{name: features.get(name, 0) for name in FEATURE_NAMES}])
+        features = extract_features(url)            # shown to the user
+        row = pd.DataFrame([extract_model_features(url)], columns=FEATURE_NAMES)
         url_score = _probability(model.predict(xgb.DMatrix(row))[0])
     except Exception as exc:  # noqa: BLE001
         log.error("URL check failed: %s", describe_exception(exc))

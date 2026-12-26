@@ -408,3 +408,29 @@ def test_feature_count_in_the_module_text():
 
     text = feature_extractor.__doc__ + feature_extractor.extract_features.__doc__
     assert "23 numeric features" in text and "22" not in text.replace("22  has_free_hosting", "")
+
+
+def test_model_does_not_see_the_query():
+    """Almost no legitimate training URL has a query, so "?" must not count."""
+    from backend.url_extractor.feature_extractor import FEATURE_NAMES, extract_model_features
+
+    plain = "https://example.com/search"
+    for url in (plain, f"{plain}?q=login&id=12345", f"{plain}/?next=http://a.example/", f"{plain}?"):
+        assert extract_model_features(url) == features(plain)
+    assert list(extract_model_features(plain)) == FEATURE_NAMES
+
+
+def test_scan_scores_the_url_without_its_query(app, user):
+    rows = []
+
+    class Model:
+        def predict(self, data):
+            rows.append(data.iloc[0].to_dict())
+            return [0.5]
+
+    app.config["XGB_MODEL"] = Model()
+    url = "https://example.com/search"
+    shown = user.scan(url=f"{url}?q=verify+account", include_features=True).get_json()
+    user.scan(url=url)
+    assert rows[0] == rows[1] == features(url)
+    assert shown["url_result"]["features"]["query_length"] == 16
