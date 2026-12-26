@@ -1,0 +1,143 @@
+"""
+scripts/migrate_database.py
+============================
+Bring an existing PhishGuard Pro database up to the current schema.
+
+    python scripts/migrate_database.py
+
+Back up the database and stop the application first.
+
+What it does, in one transaction
+--------------------------------
+  1. Creates any missing tables.
+  2. api_consumers: replaces the plain-text api_token column with token_hash.
+     Existing tokens are hashed in place, so they keep working.
+  3. Deactivates the fixed seed token that was published in the source code.
+  4. scan_records: adds consumer_id and reported_at.  Older scans have no known
+     owner, so they stay stored but no API caller can read them.
+
+It is safe to run again: steps that are already done are skipped.  Afterwards
+api_consumers is rewritten (VACUUM FULL) because PostgreSQL otherwise keeps
+the old plain-text values in the table file.  Existing backups and WAL archives
+still contain them.
+"""
+
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from sqlalchemy import inspect, text
+from sqlalchemy.engine import Connection
+from sqlalchemy.exc import SQLAlchemyError
+
+import backend.community_db.models  # noqa: F401  (registers the tables)
+from backend.community_db.db_connector import Base, engine
+from backend.utils.logger import describe_exception
+
+# SHA-256 of the fixed token that scripts/seed_database.py used to insert
+PUBLISHED_SEED_TOKEN_HASH = "ab9ff2c4541141a1b5fbd3989f9856b9156b2a1b622e2f72954c162302b066ee"
+
+# Any fixed number: stops two migrations from running at the same time
+_ADVISORY_LOCK_ID = 7_446_021
+
+
+def _columns(conn: Connection, table: str) -> set[str]:
+    return {column["name"] for column in inspect(conn).get_columns(table)}
+
+
+def _migrate_tokens(conn: Connection) -> None:
+    columns = _columns(conn, "api_consumers")
+
+    if "token_hash" not in columns:
+        conn.execute(text("ALTER TABLE api_consumers ADD COLUMN token_hash VARCHAR(64)"))
+    if "api_token" in columns:
+        conn.execute(text(
+            "UPDATE api_consumers "
+            "SET token_hash = encode(sha256(convert_to(api_token, 'UTF8')), 'hex') "
+            "WHERE token_hash IS NULL"
+        ))
+        # Also drops the old column's index and unique constraints
+        conn.execute(text("ALTER TABLE api_consumers DROP COLUMN api_token"))
+
+    conn.execute(text("ALTER TABLE api_consumers ALTER COLUMN token_hash SET NOT NULL"))
+    unique = {c["name"] for c in inspect(conn).get_unique_constraints("api_consumers")}
+    if "uq_api_consumers_token_hash" not in unique:
+        conn.execute(text(
+            "ALTER TABLE api_consumers "
+            "ADD CONSTRAINT uq_api_consumers_token_hash UNIQUE (token_hash)"
+        ))
+
+
+def _migrate_scans(conn: Connection) -> None:
+    conn.execute(text("ALTER TABLE scan_records ADD COLUMN IF NOT EXISTS consumer_id INTEGER"))
+    conn.execute(text(
+        "ALTER TABLE scan_records ADD COLUMN IF NOT EXISTS reported_at TIMESTAMP WITH TIME ZONE"
+    ))
+    foreign_keys = {fk["name"] for fk in inspect(conn).get_foreign_keys("scan_records")}
+    if "fk_scan_records_consumer_id" not in foreign_keys:
+        conn.execute(text(
+            "ALTER TABLE scan_records ADD CONSTRAINT fk_scan_records_consumer_id "
+            "FOREIGN KEY (consumer_id) REFERENCES api_consumers (id) ON DELETE SET NULL"
+        ))
+    conn.execute(text(
+        "CREATE INDEX IF NOT EXISTS ix_scan_records_consumer_scanned "
+        "ON scan_records (consumer_id, scanned_at)"
+    ))
+
+
+def migrate() -> dict[str, int]:
+    """Update the schema.  Any failure rolls everything back."""
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": _ADVISORY_LOCK_ID})
+        Base.metadata.create_all(bind=conn)
+        plain_text = "api_token" in _columns(conn, "api_consumers")
+        _migrate_tokens(conn)
+        _migrate_scans(conn)
+        deactivated = conn.execute(
+            text("UPDATE api_consumers SET is_active = FALSE "
+                 "WHERE token_hash = :hash AND is_active"),
+            {"hash": PUBLISHED_SEED_TOKEN_HASH},
+        ).rowcount
+        ownerless = conn.execute(
+            text("SELECT count(*) FROM scan_records WHERE consumer_id IS NULL")
+        ).scalar_one()
+
+    return {"tokens_hashed": int(plain_text), "deactivated": deactivated, "ownerless": ownerless}
+
+
+def scrub_old_tokens() -> None:
+    """Rewrite api_consumers so its file no longer holds plain-text tokens."""
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        conn.execute(text("VACUUM FULL api_consumers"))
+
+
+def main() -> int:
+    try:
+        result = migrate()
+    except SQLAlchemyError as exc:
+        print(f"Migration failed: {describe_exception(exc)}", file=sys.stderr)
+        print("Schema changes are applied together or not at all. "
+              "Fix the cause and run the script again.", file=sys.stderr)
+        return 1
+
+    print("Database schema is up to date.")
+    if result["tokens_hashed"]:
+        print("Existing API tokens were hashed and keep working.")
+        try:
+            scrub_old_tokens()
+        except SQLAlchemyError as exc:
+            print(f"Warning: clean-up failed ({describe_exception(exc)}). Run this in psql to "
+                  "remove the old plain-text values: VACUUM FULL api_consumers;", file=sys.stderr)
+    if result["deactivated"]:
+        print("The published seed token was deactivated. "
+              "Issue a new one with scripts/create_token.py.")
+    if result["ownerless"]:
+        print(f"{result['ownerless']} older scans have no owner and are not returned by the API.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

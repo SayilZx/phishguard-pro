@@ -14,7 +14,7 @@ What this script does
      (URGENCY, IMPERSONATION, FEAR, REWARD_BAITING).
   3. Generates a 384-dim Sentence Transformer embedding for each sample
      and stores it in the message_embedding JSON column.
-  4. Creates one sample APIConsumer with a test token.
+  4. Creates one development APIConsumer with a random token, printed once.
   5. Prints a formatted summary of everything inserted.
 
 After running this script, the sentence encoder's similarity store is
@@ -23,13 +23,12 @@ matching even before any real scans have been submitted.
 
 Safe to re-run
 --------------
-Each PhishingReport is inserted only if a matching URL does not already
-exist (checked via save_phishing_report's upsert logic).
-The APIConsumer is inserted only if the test token is not already present.
+Each PhishingReport is inserted only if its URL is not already stored.
+The APIConsumer is inserted only if the development consumer does not exist.
+Its token cannot be shown again; use scripts/create_token.py for another one.
 """
 
 import sys
-import secrets
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -37,10 +36,10 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from backend.community_db.db_connector import init_db, get_db
-from backend.community_db.queries import save_phishing_report
-from backend.community_db.models import APIConsumer
+from backend.community_db.queries import create_api_consumer, save_phishing_report
+from backend.community_db.models import APIConsumer, PhishingReport
 from backend.nlp_engine.sentence_encoder import SentenceEncoder
-from backend.utils.logger import get_logger
+from backend.utils.logger import describe_exception, get_logger
 
 log = get_logger(__name__)
 
@@ -187,9 +186,8 @@ SEED_PHISHING: list[tuple] = [
 ]
 
 # ---------------------------------------------------------------------------
-# Test API consumer
+# Development API consumer
 # ---------------------------------------------------------------------------
-TEST_TOKEN    = "phishguard-test-token-dev-only-do-not-use-in-production"
 TEST_ORG_NAME = "PhishGuard Development Team"
 TEST_EMAIL    = "dev@phishguard.local"
 
@@ -215,7 +213,7 @@ def seed(verbose: bool = True) -> None:
         init_db()
         _print("  ✓ Tables created (or already exist).")
     except Exception as exc:
-        _print(f"  ✗ init_db() failed: {exc}")
+        _print(f"  ✗ init_db() failed: {describe_exception(exc)}")
         _print("  Check your database connection in .env and retry.")
         raise
 
@@ -235,10 +233,15 @@ def seed(verbose: bool = True) -> None:
     # ── Step 3: Insert PhishingReport seed data ───────────────────────────────
     _print(f"\n[3/4] Inserting {len(SEED_PHISHING)} phishing report samples …")
     inserted = 0
-    updated  = 0
+    skipped  = 0
 
     with get_db() as session:
         for idx, (url, message, attack_types, confidence) in enumerate(SEED_PHISHING, 1):
+
+            if session.query(PhishingReport.id).filter(PhishingReport.url == url).first():
+                skipped += 1
+                _print(f"  [{idx:02d}] {'already stored':30s} — {url[:50]}")
+                continue
 
             # Generate embedding
             embedding: list[float] | None = None
@@ -247,9 +250,9 @@ def seed(verbose: bool = True) -> None:
                     vec      = encoder.encode(message)
                     embedding = vec.tolist()
                 except Exception as exc:
-                    log.warning("Embedding failed for seed #%d: %s", idx, exc)
+                    log.warning("Embedding failed for seed #%d: %s", idx, describe_exception(exc))
 
-            report = save_phishing_report(
+            save_phishing_report(
                 session,
                 url               = url,
                 message_text      = message,
@@ -262,50 +265,38 @@ def seed(verbose: bool = True) -> None:
                 source            = "seed",
             )
 
-            if report.report_count == 1:
-                inserted += 1
-                status = "inserted"
-            else:
-                updated += 1
-                status = f"updated (count={report.report_count})"
+            inserted += 1
+            _print(f"  [{idx:02d}] {'inserted':30s} — {url[:50]}")
 
-            _print(f"  [{idx:02d}] {status:30s} — {url[:50]}")
-
-    _print(f"\n  ✓ PhishingReports: {inserted} inserted, {updated} already existed.")
+    _print(f"\n  ✓ PhishingReports: {inserted} inserted, {skipped} already existed.")
 
     # ── Step 4: Create test API consumer ─────────────────────────────────────
-    _print("\n[4/4] Creating test API consumer …")
+    _print("\n[4/4] Creating development API consumer …")
+    token: str | None = None
     with get_db() as session:
         existing = (
             session.query(APIConsumer)
-            .filter(APIConsumer.api_token == TEST_TOKEN)
+            .filter(APIConsumer.org_name == TEST_ORG_NAME, APIConsumer.email == TEST_EMAIL)
             .first()
         )
         if existing:
-            _print(f"  ⚠ Test consumer already exists (id={existing.id}) — skipping.")
             consumer_id = existing.id
+            _print(f"  ⚠ Already exists (id={consumer_id}). Its token cannot be shown again; "
+                   "use scripts/create_token.py for a new one.")
         else:
-            consumer = APIConsumer(
-                api_token      = TEST_TOKEN,
-                org_name       = TEST_ORG_NAME,
-                email          = TEST_EMAIL,
-                is_active      = True,
-                rate_limit_rpm = None,   # use global default
-                total_requests = 0,
+            consumer, token = create_api_consumer(
+                session, org_name=TEST_ORG_NAME, email=TEST_EMAIL,
             )
-            session.add(consumer)
-            session.flush()
             consumer_id = consumer.id
-            _print(f"  ✓ Test API consumer created (id={consumer_id}).")
+            _print(f"  ✓ Development API consumer created (id={consumer_id}).")
 
     # ── Summary ───────────────────────────────────────────────────────────────
     _print("\n" + "━"*62)
     _print("  SEED SUMMARY")
     _print("━"*62)
     _print(f"  PhishingReports inserted : {inserted}")
-    _print(f"  PhishingReports updated  : {updated}")
+    _print(f"  Already stored           : {skipped}")
     _print(f"  APIConsumer ID           : {consumer_id}")
-    _print(f"  Test token               : {TEST_TOKEN[:40]}…")
     _print("")
     _print("  Attack type coverage:")
 
@@ -317,15 +308,19 @@ def seed(verbose: bool = True) -> None:
         _print(f"    {t:<20} {count} samples")
 
     embed_count = sum(
-        1 for _, _, _, _ in SEED_PHISHING
-        if encoder and encoder.is_loaded
+        1 for _ in range(inserted) if encoder and encoder.is_loaded
     )
-    _print(f"\n  Message embeddings stored: {embed_count}/{len(SEED_PHISHING)}")
+    _print(f"\n  Message embeddings stored: {embed_count}/{inserted} new reports")
     _print("")
-    _print("  To test the API with the seeded token:")
+    if token is not None:
+        # Always shown, even with verbose=False: this is the only opportunity
+        print("  Development API token (copy it now; it is not shown again):")
+        print(f"  {token}")
+        _print("")
+    _print("  To test the API:")
     _print('  curl -X POST http://localhost:5000/api/v1/scan \\')
     _print('    -H "Content-Type: application/json" \\')
-    _print(f'    -H "Authorization: Bearer {TEST_TOKEN}" \\')
+    _print('    -H "Authorization: Bearer <your token>" \\')
     _print('    -d \'{"url": "http://paypal-account-suspended.tk/verify"}\'')
     _print("━"*62 + "\n")
 
