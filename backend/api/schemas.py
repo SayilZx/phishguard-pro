@@ -273,7 +273,7 @@ class ScanResponse(BaseModel):
     combined_score: float = Field(
         ...,
         ge=0.0, le=1.0,
-        description="Weighted fusion of url_score, nlp_score, similarity_score.",
+        description="Weighted fusion of url_score and nlp_score; similarity can only raise it.",
     )
     url_result: Optional[URLResult] = Field(
         default=None,

@@ -27,6 +27,7 @@ Scan pipeline (POST /api/v1/scan)
   6. Fuse scores:
        combined = (url_score × 0.5) + (nlp_score × 0.4) + (similarity_score × 0.1)
      Weights are redistributed when a pipeline did not run.
+     Similarity can raise this score but never lower it.
   7. Map combined score → verdict tier:
        < 0.40  → LOW_RISK
        0.40–0.70 → MEDIUM_RISK
@@ -175,21 +176,28 @@ def _fuse_scores(
     When a pipeline did not run its weight is redistributed proportionally
     among the pipelines that did run, so the result always sums to 1.0.
 
+    Similarity may raise the score but never lower it: not resembling a known
+    threat is no evidence of safety.
+
     Returns:
         Combined phishing probability in [0.0, 1.0].
     """
-    weights = {
-        "url":        (url_score,        0.5),
-        "nlp":        (nlp_score,        0.4),
-        "similarity": (similarity_score, 0.1),
-    }
+    models = [(url_score, 0.5), (nlp_score, 0.4)]
 
-    active = {k: (s, w) for k, (s, w) in weights.items() if s is not None}
+    return max(
+        _weighted_average(models),
+        _weighted_average(models + [(similarity_score, 0.1)]),
+    )
+
+
+def _weighted_average(scores: list[tuple[Optional[float], float]]) -> float:
+    """Weighted average of the (score, weight) pairs that have a score."""
+    active = [(score, weight) for score, weight in scores if score is not None]
     if not active:
         return 0.0
 
-    total_weight = sum(w for _, w in active.values())
-    combined = sum((s * w) for s, w in active.values()) / total_weight
+    total_weight = sum(weight for _, weight in active)
+    combined = sum(score * weight for score, weight in active) / total_weight
 
     return round(min(max(combined, 0.0), 1.0), 4)
 
@@ -297,8 +305,8 @@ def _check_similarity(message: str) -> Optional[dict]:
         log.warning("Similarity check failed: %s", describe_exception(exc))
         return None
 
-    # The encoder answers 0.0 when it could not encode the text.  That is not
-    # evidence of safety, so it must not pull the combined score down.
+    # The encoder answers 0.0 when it could not encode the text, so this is
+    # not a result that should be shown or saved.
     if score == 0.0:
         return None
 
@@ -359,8 +367,7 @@ def scan():
                 {"checks_requested": requested, "checks_failed": failed},
             )
 
-        # Supporting signal only: without the message check it would dilute the
-        # URL score and could turn a warning into LOW_RISK.
+        # Supporting signal only: it needs a completed message check.
         similarity_data = _check_similarity(scan_req.message) if nlp_data else None
 
         url_score        = url_data["url_score"] if url_data else None
