@@ -56,6 +56,7 @@ from typing import Any
 import dns.resolver
 import dns.exception
 
+from backend.utils.helpers import normalise_lookup_host
 from backend.utils.logger import get_logger
 
 log = get_logger(__name__)
@@ -75,15 +76,8 @@ _FAST_FLUX_TTL_THRESHOLD: int = 300  # seconds
 # ---------------------------------------------------------------------------
 
 def _normalise_domain(domain: str) -> str:
-    """Strip scheme, path, port, and www. prefix for a stable cache key."""
-    domain = domain.strip().lower()
-    for prefix in ("https://", "http://", "ftp://"):
-        if domain.startswith(prefix):
-            domain = domain[len(prefix):]
-    domain = domain.split("/")[0].split("?")[0].split("#")[0].split(":")[0]
-    if domain.startswith("www."):
-        domain = domain[4:]
-    return domain
+    """Real hostname without userinfo, port or www. — a stable cache key."""
+    return normalise_lookup_host(domain)
 
 
 def _resolve(domain: str, record_type: str) -> dns.resolver.Answer | None:
@@ -152,6 +146,9 @@ def _cached_dns_check(domain: str) -> dict[str, Any]:
         "ip_country_code":    _UNKNOWN_STR,
         "is_fast_flux":       0,
     }
+
+    if not domain:
+        return result
 
     # ── A record (domain → IPv4) ─────────────────────────────────────────────
     a_answer = _resolve(domain, "A")
@@ -234,7 +231,7 @@ def check_dns(domain: str) -> dict[str, int | str]:
         0
     """
     normalised = _normalise_domain(domain)
-    log.debug("DNS check for: %s (normalised from %r)", normalised, domain)
+    log.debug("DNS check for: %s", normalised)
 
     result = _cached_dns_check(normalised)
 

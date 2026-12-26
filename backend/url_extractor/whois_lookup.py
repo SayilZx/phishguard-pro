@@ -46,6 +46,7 @@ from typing import Any
 
 import whois  # python-whois
 
+from backend.utils.helpers import normalise_lookup_host
 from backend.utils.logger import get_logger
 
 log = get_logger(__name__)
@@ -72,25 +73,14 @@ _UNKNOWN_STR: str = ""
 
 def _normalise_domain(domain: str) -> str:
     """
-    Strip scheme, path, port, and www. prefix so the cache key is stable.
+    Strip scheme, userinfo, path, port, and www. so the cache key is stable.
 
     Examples:
         "https://www.evil-login.com/path" → "evil-login.com"
         "WWW.Example.COM"                 → "example.com"
+        "http://google.com:80@evil.com"   → "evil.com"
     """
-    domain = domain.strip().lower()
-    # Remove scheme
-    for prefix in ("https://", "http://", "ftp://"):
-        if domain.startswith(prefix):
-            domain = domain[len(prefix):]
-    # Remove path, query, fragment
-    domain = domain.split("/")[0].split("?")[0].split("#")[0]
-    # Remove port
-    domain = domain.split(":")[0]
-    # Remove leading www.
-    if domain.startswith("www."):
-        domain = domain[4:]
-    return domain
+    return normalise_lookup_host(domain)
 
 
 def _coerce_date(value: Any) -> datetime | None:
@@ -153,6 +143,9 @@ def _cached_whois(domain: str) -> dict[str, Any]:
         "expiration_date":  None,
         "registrar":        None,
     }
+
+    if not domain:
+        return result
 
     # ── Enforce a hard timeout via threading ────────────────────────────────
     outcome: dict[str, Any] = {}
@@ -227,7 +220,7 @@ def lookup_whois(domain: str) -> dict[str, int | str]:
         9748   # (approximately — depends on today's date)
     """
     normalised = _normalise_domain(domain)
-    log.debug("WHOIS lookup for: %s (normalised from %r)", normalised, domain)
+    log.debug("WHOIS lookup for: %s", normalised)
 
     now = datetime.now(tz=timezone.utc)
 
