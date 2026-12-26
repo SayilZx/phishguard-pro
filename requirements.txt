@@ -1,10 +1,13 @@
 # ============================================================
 #  PhishGuard Pro — Python Dependencies
-#  Tested on Python 3.10 / Apple M1 (arm64) macOS.
+#  For Python 3.10.  Tests need requirements-dev.txt as well.
 #
 #  Install:
+#    python3.10 -m venv venv
 #    source venv/bin/activate
 #    pip install -r requirements.txt
+#
+#  On macOS, xgboost also needs the OpenMP runtime (brew install libomp).
 #
 #  PyTorch for Apple Silicon ships as a standard wheel since
 #  torch 2.x — no separate index URL needed on Python 3.10.
@@ -12,7 +15,20 @@
 
 # ── Web Framework ────────────────────────────────────────────
 flask==3.0.3
+Werkzeug==3.1.9
+
+# flask-cors: cross-origin access for the origins in CORS_ALLOWED_ORIGINS
 flask-cors==4.0.1
+
+# flask-limiter / limits: request limits and failed-login limits
+flask-limiter==4.1.1
+limits==5.8.0
+
+# redis: client for the shared rate-limit store that production requires
+redis==8.1.0
+
+# flask-talisman: security headers (CSP, X-Frame-Options, nosniff)
+flask-talisman==1.1.0
 
 # ── Machine Learning / Data Science ──────────────────────────
 # scikit-learn: preprocessing, metrics, train/test split
@@ -41,8 +57,11 @@ datasets==2.21.0
 
 tqdm==4.66.5
 
+# matplotlib: feature importance plot written by scripts/train_xgboost.py
+matplotlib==3.10.9
+
 # ── URL / Domain Analysis ─────────────────────────────────────
-# requests: HTTP probing (TLS check, redirect chain)
+# requests: dataset downloads in the training scripts
 requests==2.32.3
 
 # python-whois: domain registration / age lookup
@@ -50,6 +69,9 @@ python-whois==0.9.4
 
 # dnspython: A / MX / NS / TTL record queries
 dnspython==2.6.1
+
+# geoip2: reads the optional local GeoLite2 file (GEOLITE2_DB_PATH)
+geoip2==5.4.0
 
 # ── Database ──────────────────────────────────────────────────
 # psycopg2-binary: PostgreSQL adapter (binary wheel, no libpq build needed)
