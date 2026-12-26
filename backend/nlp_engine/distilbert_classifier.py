@@ -14,15 +14,14 @@ Model loading strategy (in priority order)
 -------------------------------------------
 1. Fine-tuned checkpoint at settings.DISTILBERT_MODEL_PATH
    (written by scripts/train_distilbert.py after fine-tuning)
-2. Base 'distilbert-base-uncased' from HuggingFace Hub / local cache
-   (used automatically if the fine-tuned checkpoint is not yet available)
+2. Keyword baseline when there is no usable fine-tuned checkpoint.
 
 Fallback mode
 -------------
-If NEITHER a fine-tuned model NOR a network connection is available (cold
-offline start), the classifier enters KEYWORD_ONLY mode.  In this mode,
-predict() uses a hand-crafted keyword scoring heuristic instead of the
-neural network.  The score is less accurate but the API never crashes.
+Without a fine-tuned checkpoint the classifier enters KEYWORD_ONLY mode and
+predict() uses a hand-crafted keyword heuristic.  ``mode`` always says which
+method produced the score: the API only accepts "neural" as a completed check.
+The untrained distilbert-base-uncased model is never used for predictions.
 
 Public API
 ----------
@@ -62,8 +61,7 @@ from typing import Optional
 import torch
 import torch.nn.functional as F
 
-from backend.utils.logger import get_logger
-from backend.utils.helpers import sanitise_text, truncate
+from backend.utils.logger import describe_exception, get_logger
 from backend.nlp_engine.preprocessor import clean_text, truncate_to_token_limit
 from config.settings import settings
 
@@ -182,8 +180,7 @@ class DistilBertClassifier:
     def _load_model(self) -> None:
         """
         Attempt to load the fine-tuned DistilBERT model from disk.
-        Falls back to the base model from HuggingFace Hub.
-        Falls back to keyword_baseline if no model is available at all.
+        Falls back to keyword_baseline if no fine-tuned model is available.
         """
         # Lazy import — transformers is large; only import when needed
         try:
@@ -218,43 +215,26 @@ class DistilBertClassifier:
                 )
                 return
             except Exception as exc:
-                log.warning(
-                    "Fine-tuned model load failed (%s) — trying base model", exc
+                self._model = None
+                self._tokenizer = None
+                log.error(
+                    "Fine-tuned model load failed (%s) — using keyword baseline", exc
                 )
-
-        # ── Priority 2: base model from HuggingFace Hub ──────────────────────
-        base_model_name: str = settings.DISTILBERT_BASE_MODEL
-        try:
+        else:
             log.warning(
                 "Fine-tuned checkpoint not found at %s. "
-                "Loading base model '%s' from HuggingFace Hub. "
-                "Run scripts/train_distilbert.py to create the fine-tuned model.",
-                fine_tuned_path, base_model_name,
-            )
-            self._tokenizer = DistilBertTokenizerFast.from_pretrained(base_model_name)
-            # For the base model (not fine-tuned) we use 2 labels: 0=legit, 1=phishing
-            self._model = DistilBertForSequenceClassification.from_pretrained(
-                base_model_name,
-                num_labels=2,
-                output_attentions=True,
-                ignore_mismatched_sizes=True,
-            )
-            self._model.eval()
-            self._mode = "neural"
-            self._model_path = Path(base_model_name)
-            log.info("Base DistilBERT loaded (NOT fine-tuned — predictions unreliable).")
-            return
-        except Exception as exc:
-            log.error(
-                "Base model load failed: %s — falling back to keyword baseline", exc
+                "Run scripts/train_distilbert.py to create it.",
+                fine_tuned_path,
             )
 
-        # ── Priority 3: keyword-only fallback ────────────────────────────────
+        # The base distilbert-base-uncased checkpoint is not used as a fallback:
+        # its classification head is untrained, so its scores are random.
+
+        # ── Priority 2: keyword-only fallback ────────────────────────────────
         self._mode = "keyword_baseline"
         log.warning(
             "DistilBertClassifier running in KEYWORD_ONLY mode. "
-            "Predictions are less accurate. "
-            "Ensure internet access or a local model checkpoint."
+            "The API does not accept keyword scores as a completed message check."
         )
 
     # ------------------------------------------------------------------
@@ -361,7 +341,7 @@ class DistilBertClassifier:
             {
               "label":       "phishing" | "legitimate",
               "probability": float,     # phishing probability in [0, 1]
-              "mode":        str,       # "neural" | "keyword_baseline"
+              "mode":        str,       # "neural" | "keyword_baseline" | "no_text"
             }
 
         Example:
@@ -375,7 +355,7 @@ class DistilBertClassifier:
 
         if not cleaned:
             log.warning("predict() received empty text after cleaning.")
-            return {"label": "legitimate", "probability": 0.05, "mode": self._mode}
+            return {"label": "legitimate", "probability": 0.05, "mode": "no_text"}
 
         # ── Keyword baseline mode ────────────────────────────────────────────
         if self._mode == "keyword_baseline":
@@ -392,14 +372,14 @@ class DistilBertClassifier:
             prob, _ = self._forward(inputs)
 
             label = "phishing" if prob >= 0.5 else "legitimate"
-            log.debug(
-                "predict [neural]: %s (prob=%.4f) — %s",
-                label, prob, truncate(cleaned, 60),
-            )
+            log.debug("predict [neural]: %s (prob=%.4f)", label, prob)
             return {"label": label, "probability": round(prob, 4), "mode": "neural"}
 
         except Exception as exc:
-            log.error("Neural predict() failed: %s — falling back to keyword score", exc)
+            log.error(
+                "Neural predict() failed: %s — falling back to keyword score",
+                describe_exception(exc),
+            )
             prob = _keyword_score(cleaned)
             label = "phishing" if prob >= 0.5 else "legitimate"
             return {"label": label, "probability": round(prob, 4), "mode": "keyword_baseline"}
@@ -444,7 +424,7 @@ class DistilBertClassifier:
             empty_evidence = {cue: [] for cue in _CUE_KEYWORDS}
             return {
                 "label": "legitimate", "probability": 0.05,
-                "mode": self._mode,
+                "mode": "no_text",   # nothing was analysed
                 "cues": empty_cues,
                 "cue_keywords_found": empty_evidence,
             }
@@ -460,7 +440,10 @@ class DistilBertClassifier:
                 inputs = self._tokenise(truncated)
                 _, attentions = self._forward(inputs)
             except Exception as exc:
-                log.warning("predict_with_cues attention extraction failed: %s", exc)
+                log.warning(
+                    "predict_with_cues attention extraction failed: %s",
+                    describe_exception(exc),
+                )
 
         # ── Cue detection ────────────────────────────────────────────────────
         cue_flags, cue_evidence = self._detect_cues(cleaned, attentions)

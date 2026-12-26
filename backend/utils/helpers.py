@@ -12,6 +12,9 @@ Functions
 ---------
   sanitise_url(url)          Clean and normalise a raw URL string.
   is_valid_url(url)          Quick regex check — is this string a URL?
+  extract_hostname(url)      The host a browser would really connect to.
+  normalise_lookup_host(v)   Host for WHOIS/DNS (no www.), "" if unusable.
+  loggable_host(url)         Hostname only, safe for log messages.
   sanitise_text(text, max_chars)
                              Strip HTML, normalise unicode, truncate.
   is_url(text)               Heuristic: is this a URL or free-form text?
@@ -19,13 +22,14 @@ Functions
   truncate(s, n, suffix)     Safe string truncation used in log messages.
 """
 
+import ipaddress
 import re
 import time
 import unicodedata
 import functools
 import html
-from typing import Callable, TypeVar, Any
-from urllib.parse import urlparse, urlunparse, quote
+from typing import Callable, Optional, TypeVar, Any
+from urllib.parse import urlparse, urlunparse, quote, unquote
 
 from backend.utils.logger import get_logger
 
@@ -43,6 +47,15 @@ F = TypeVar("F", bound=Callable[..., Any])
 
 # Matches http / https / ftp schemes at the start of a string
 _SCHEME_RE = re.compile(r"^(https?|ftp)://", re.IGNORECASE)
+
+# Browsers accept http/https/ftp followed by any number of slashes
+_LENIENT_SCHEME_RE = re.compile(r"^(https?|ftp):[/\\]*", re.IGNORECASE)
+
+# Tab and newline are removed from URLs before parsing
+_URL_IGNORED_CHARS_RE = re.compile(r"[\t\r\n]")
+
+# Characters that can never appear in a hostname
+_INVALID_HOST_CHARS_RE = re.compile(r"[\x00-\x20\x7f\"#%/<>?@\[\\\]^`{|}]")
 
 # Loose URL detector: looks for a scheme OR a bare domain-like pattern
 _URL_PATTERN_RE = re.compile(
@@ -125,8 +138,78 @@ def sanitise_url(url: str) -> str:
 
     # Step 6 — reconstruct
     cleaned = urlunparse((scheme, netloc, path, parsed.params, query, ""))
-    log.debug("sanitise_url: %r → %r", url, cleaned)
     return cleaned
+
+
+def extract_hostname(url: str) -> str:
+    """
+    Return the host a browser would actually connect to for this URL.
+
+    Credentials and port are not part of the host, so
+    ``http://google.com:80@evil.com`` gives ``evil.com``.  Browsers also treat
+    a backslash as a slash, so ``http://evil.com\\@google.com`` is ``evil.com``.
+
+    Args:
+        url: Raw URL, with or without a scheme, or a bare host.
+
+    Returns:
+        Lowercase hostname without port, brackets or trailing dot.
+        International names are returned in their ASCII (IDNA) form.
+
+    Raises:
+        ValueError: If there is no usable host.
+    """
+    # Browsers drop these characters wherever they appear in a URL
+    candidate = _URL_IGNORED_CHARS_RE.sub("", url or "").strip()
+
+    # An unbracketed IPv6 address would otherwise look like host:port
+    try:
+        return str(ipaddress.ip_address(candidate))
+    except ValueError:
+        pass
+
+    # "http:evil.com" and "http:///evil.com" both reach evil.com
+    scheme = _LENIENT_SCHEME_RE.match(candidate)
+    rest = candidate[scheme.end():] if scheme else candidate.lstrip("/\\")
+    authority = re.split(r"[/\\?#]", rest, maxsplit=1)[0]
+
+    try:
+        host = urlparse("//" + authority).hostname or ""
+        host = unquote(host).rstrip(".")
+        if not host.isascii():
+            host = host.encode("idna").decode("ascii")
+    except ValueError as exc:   # includes UnicodeError from the IDNA codec
+        raise ValueError("URL has no valid host.") from exc
+
+    host = host.lower().rstrip(".")
+    if not host or _INVALID_HOST_CHARS_RE.search(host):
+        raise ValueError("URL has no valid host.")
+    return host
+
+
+def normalise_lookup_host(value: str) -> str:
+    """
+    Host to use for WHOIS and DNS queries: the real hostname without ``www.``.
+
+    Returns:
+        Normalised host, or "" when the value contains no usable host.
+    """
+    try:
+        host = extract_hostname(value)
+    except ValueError:
+        return ""
+    without_www = host.removeprefix("www.")
+    return without_www if "." in without_www else host
+
+
+def loggable_host(url: Optional[str]) -> str:
+    """Hostname only, for logs: URLs can carry credentials and personal data."""
+    if not url:
+        return "-"
+    try:
+        return extract_hostname(url)
+    except ValueError:
+        return "<invalid>"
 
 
 def is_valid_url(url: str) -> bool:

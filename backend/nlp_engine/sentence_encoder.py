@@ -48,7 +48,7 @@ from typing import Optional, Any
 
 import numpy as np
 
-from backend.utils.logger import get_logger
+from backend.utils.logger import describe_exception, get_logger
 from backend.nlp_engine.preprocessor import clean_text
 from config.settings import settings
 
@@ -225,7 +225,7 @@ class SentenceEncoder:
             return embedding.astype(np.float32)
 
         except Exception as exc:  # noqa: BLE001
-            log.error("encode() failed: %s — returning zero vector", exc)
+            log.error("encode() failed: %s — returning zero vector", describe_exception(exc))
             return np.zeros(self._embedding_dim, dtype=np.float32)
 
     def encode_batch(self, texts: list[str], clean: bool = True) -> np.ndarray:
@@ -268,7 +268,7 @@ class SentenceEncoder:
             return result
 
         except Exception as exc:  # noqa: BLE001
-            log.error("encode_batch() failed: %s — returning zero matrix", exc)
+            log.error("encode_batch() failed: %s — returning zero matrix", describe_exception(exc))
             return result
 
     def find_similar(
@@ -354,7 +354,7 @@ class SentenceEncoder:
             return top_matches
 
         except Exception as exc:  # noqa: BLE001
-            log.error("find_similar() failed: %s", exc)
+            log.error("find_similar() failed: %s", describe_exception(exc))
             return []
 
     def is_known_threat(

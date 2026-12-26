@@ -43,7 +43,7 @@ import re
 import unicodedata
 from typing import Optional
 
-from backend.utils.logger import get_logger
+from backend.utils.logger import describe_exception, get_logger
 
 log = get_logger(__name__)
 
@@ -187,7 +187,7 @@ def clean_text(raw: str, lowercase: bool = False) -> str:
         return text
 
     except Exception as exc:  # noqa: BLE001
-        log.error("clean_text failed: %s — returning empty string", exc)
+        log.error("clean_text failed: %s — returning empty string", describe_exception(exc))
         return ""
 
 
@@ -239,7 +239,7 @@ def truncate_to_token_limit(
         return decoded.strip()
 
     except Exception as exc:  # noqa: BLE001
-        log.error("truncate_to_token_limit failed: %s — truncating by char", exc)
+        log.error("truncate_to_token_limit failed: %s — truncating by char", describe_exception(exc))
         # Hard character fallback: 512 tokens ≈ 2048 characters on average
         return text[: max_tokens * 4]
 
@@ -349,7 +349,7 @@ def extract_urls_from_text(text: str) -> list[str]:
         return unique_urls
 
     except Exception as exc:  # noqa: BLE001
-        log.error("extract_urls_from_text failed: %s", exc)
+        log.error("extract_urls_from_text failed: %s", describe_exception(exc))
         return []
 
 
