@@ -24,6 +24,7 @@
     </div>
     <button type="submit" class="button button--main scan-form__submit" id="scan-submit">Check link</button>
     <p class="form-error" id="scan-error" role="alert"></p>
+    <p class="scan-form__wait" id="scan-wait" hidden>Still checking. Looking up the site's public records can take a few seconds.</p>
   </form>
   {% include "_token_box.html" %}
   <div class="verdict" id="verdict" aria-live="polite">

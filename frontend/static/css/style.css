@@ -134,6 +134,7 @@ main:focus { outline: none; }
 /* Buttons and fields */
 
 .button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -151,6 +152,20 @@ main:focus { outline: none; }
 .button--main:hover:enabled { background: #2740AB; }
 .button--main:disabled { background: var(--quiet); }
 .button--dark:disabled { background: var(--quiet); }
+/* While waiting the label keeps its place, so the button keeps its size */
+.button__label { visibility: hidden; }
+.button__wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.dots-wait { display: inline-flex; gap: 3px; margin-left: 5px; }
+.dots-wait > span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: wave 1.2s ease-in-out infinite;
+}
+.dots-wait > :nth-child(2) { animation-delay: .15s; }
+.dots-wait > :nth-child(3) { animation-delay: .3s; }
+@keyframes wave { 0%, 50%, 100% { transform: translateY(0); } 25% { transform: translateY(-6px); } }
 .text-button {
   min-height: 44px;
   padding: 0;
@@ -437,7 +452,7 @@ h2 + .trick { border-top: 2px solid var(--navy); }
 .verdict { display: flex; flex-direction: column; gap: 18px; }
 .verdict__text { max-width: 640px; font-size: 19px; overflow-wrap: anywhere; }
 
-.scan-form { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+.scan-form { position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
 .kinds { display: flex; flex-wrap: wrap; max-width: 100%; padding: 4px; border-radius: 12px; background: #FFFFFF; }
 .kinds__option {
   min-height: 46px;
@@ -461,6 +476,9 @@ h2 + .trick { border-top: 2px solid var(--navy); }
 }
 .scan-form__fields { display: grid; flex: 1 1 260px; gap: 12px; min-width: 0; }
 .scan-form__submit { min-height: 54px; }
+.scan-form__wait { flex-basis: 100%; font-size: 16px; line-height: 1.5; }
+/* On wide screens it fits into the space that is there already */
+@media (min-width: 768px) { .scan-form__wait { position: absolute; top: calc(100% + 5px); left: 0; } }
 
 .token-box {
   display: flex;

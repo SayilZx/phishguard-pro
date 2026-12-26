@@ -25,6 +25,39 @@ function make(tag, className, ...children) {
 }
 
 /* ------------------------------------------------------------------
+   Waiting
+   ------------------------------------------------------------------ */
+
+const SLOW_SCAN_MS = 3000;
+
+/** A word and three moving dots.  Screen readers get the word only. */
+function waitingText(word) {
+  const dots = make('span', 'dots-wait', make('span'), make('span'), make('span'));
+  dots.setAttribute('aria-hidden', 'true');
+  return [make('span', '', word), dots];
+}
+
+/** Tell screen readers that something is under way; '' when it is over. */
+function announceWait(text) {
+  byId('wait-status').textContent = text;
+}
+
+/**
+ * Switch a button off and show the dots on it.  Its label stays in place, unseen,
+ * so the button keeps its size.  Returns a function that ends the wait.
+ */
+function startWaiting(button, word, announcement) {
+  button.disabled = true;
+  button.replaceChildren(make('span', 'button__label', button.textContent),
+    make('span', 'button__wait', ...waitingText(word)));
+  announceWait(announcement);
+  return label => {
+    button.textContent = label;
+    announceWait('');
+  };
+}
+
+/* ------------------------------------------------------------------
    Token box
    ------------------------------------------------------------------ */
 
@@ -275,23 +308,22 @@ function reportButton(scan) {
 }
 
 async function handleReport(scanId, button, status) {
-  button.disabled = true;
-  button.textContent = 'Sending…';
+  const stopWaiting = startWaiting(button, 'Sending', 'Sending your report. Please wait.');
   status.textContent = '';
   try {
     await PhishAPI.report(scanId, true);
     reportedScans.add(scanId);
-    button.textContent = 'Confirmed as phishing';
+    stopWaiting('Confirmed as phishing');
     status.textContent = 'Thank you. Your report was saved.';
   } catch (err) {
     if (err.status === 409) {
       reportedScans.add(scanId);
-      button.textContent = 'Already confirmed';
+      stopWaiting('Already confirmed');
       status.textContent = 'You confirmed this scan before.';
       return;
     }
     button.disabled = false;
-    button.textContent = 'Confirm as phishing';
+    stopWaiting('Confirm as phishing');
     handleAuthError(err);
     status.textContent = `Your report wasn't saved. ${problemText(err)}`;
   }
@@ -399,8 +431,8 @@ async function submitScan(payload) {
   const button = byId('scan-submit');
   const typed = [byId('url-input'), byId('message-input')].map(input => [input, input.value]);
   wantedScanId = null;                         // this scan is what the page shows now
-  button.disabled = true;
-  button.textContent = 'Checking…';
+  const stopWaiting = startWaiting(button, 'Checking', 'Checking. Please wait.');
+  const slowTimer = setTimeout(() => { byId('scan-wait').hidden = false; }, SLOW_SCAN_MS);
 
   try {
     const result = await PhishAPI.scan(payload);
@@ -418,8 +450,10 @@ async function submitScan(payload) {
     handleAuthError(err);
     showProblem(err);
   } finally {
+    clearTimeout(slowTimer);
+    byId('scan-wait').hidden = true;
     button.disabled = false;
-    button.textContent = KIND_BUTTONS[currentKind()];
+    stopWaiting(KIND_BUTTONS[currentKind()]);
   }
 }
 
@@ -512,6 +546,7 @@ function initCheckPage() {
   offerMessageChecks();
   byId('scan-form').addEventListener('submit', event => {
     event.preventDefault();
+    if (byId('scan-submit').disabled) return;    // one scan at a time
     const payload = buildPayload(currentKind());
     if (!payload) return;
     submitScan(payload);
@@ -566,6 +601,10 @@ async function loadHistory() {
   const filters = byId('history-filters');
   const text = byId('history-text');
   if (!token) return;
+  const waiting = make('p', 'rows__empty', ...waitingText('Loading'));
+  text.hidden = true;
+  list.replaceChildren(waiting);
+  announceWait('Loading your scans. Please wait.');
   try {
     const { scans: rows } = await PhishAPI.getHistory(100);
     if (PhishAPI.getToken() !== token) return;
@@ -598,6 +637,9 @@ async function loadHistory() {
     text.hidden = false;
     filters.hidden = true;
     list.replaceChildren();
+  } finally {
+    waiting.remove();
+    announceWait('');
   }
 }
 
