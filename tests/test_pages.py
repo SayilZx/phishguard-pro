@@ -1,0 +1,676 @@
+"""
+The pages: routes, headers and wording, and their behaviour in a real browser
+with the fake models and the test database.
+"""
+
+import re
+
+import pytest
+
+from backend.url_extractor.feature_extractor import FEATURE_NAMES
+from tests.conftest import (PROJECT_ROOT, FakeClassifier, FakeEncoder, FakeUrlModel, attach_models,
+                            run_sql)
+
+FRONTEND = PROJECT_ROOT / "frontend"
+PAGES = ["/", "/check", "/history", "/result", "/privacy"]
+WIDTHS = [320, 390, 768, 1024, 1440]
+BAIT = "https://bank.example@verify-account.example/login"
+CODE = "window.hacked=1"
+
+
+def source(name):
+    return (FRONTEND / name).read_text(encoding="utf-8")
+
+
+# --- Routes and headers ------------------------------------------------------
+
+@pytest.mark.parametrize("page", PAGES)
+def test_page_is_served(client, page):
+    response = client.get(page)
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert "Built by Sayilnen Gerlong" in html
+    assert '<html lang="en">' in html
+    assert html.count("<h1") == 1
+    assert re.search(r"<title>[^<]*PhishGuard", html)
+
+
+def test_dashboard_leads_to_the_scans(client):
+    response = client.get("/dashboard")
+    assert response.status_code == 301
+    assert response.headers["Location"] == "/history"
+
+
+@pytest.mark.parametrize("target", ["/dashboard?next=https://evil.example", "/dashboard?//evil.example"])
+def test_redirect_cannot_be_pointed_elsewhere(client, target):
+    response = client.get(target, headers={"Host": "evil.example", "X-Forwarded-Host": "evil.example"})
+    assert response.headers["Location"] == "/history"
+
+
+@pytest.mark.parametrize("path", PAGES + ["/dashboard", "/missing", "/api/v1/health"])
+def test_content_security_policy_allows_only_this_site(client, path):
+    policy = client.get(path).headers["Content-Security-Policy"]
+    rules = dict(part.strip().split(" ", 1) for part in policy.split(";") if part.strip())
+    for rule in ("default-src", "script-src", "style-src", "font-src", "img-src", "connect-src", "form-action"):
+        assert rules[rule] == "'self'", rule
+    for rule in ("object-src", "base-uri", "frame-ancestors"):
+        assert rules[rule] == "'none'", rule
+    assert "unsafe" not in policy and "http" not in policy
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_page_has_no_inline_code_and_no_outside_files(client, page):
+    html = client.get(page).get_data(as_text=True)
+    assert not re.search(r"<script(?![^>]*\bsrc=)", html)
+    assert not re.search(r"\son\w+\s*=|\sstyle\s*=|<style|javascript:", html, re.I)
+    for tag in re.findall(r"<(?:script|link|img|source|iframe|video|audio|form)\b[^>]*>", html):
+        for address in re.findall(r"(?:src|href|action)=\"([^\"]*)\"", tag):
+            assert re.match(r"/static/[\w./-]+$", address), tag
+            assert client.get(address).status_code == 200, address
+
+
+def test_styles_load_only_our_own_files(client):
+    for address in re.findall(r"url\(['\"]?([^'\")]+)", source("static/css/style.css")):
+        assert address.startswith("/static/fonts/")
+        assert client.get(address).status_code == 200
+    assert "@import" not in source("static/css/style.css")
+
+
+def test_borrowed_files_have_their_licence_and_credit():
+    credits = (PROJECT_ROOT / "CREDITS.md").read_text(encoding="utf-8")
+    for word in ("Ninthgrid", "Unsplash", "Schibsted Grotesk", "tldts", "Public Suffix List"):
+        assert word in credits, word
+    assert "SIL OPEN FONT LICENSE" in source("static/fonts/LICENSE-schibsted-grotesk.txt").upper()
+    assert "MIT" in source("static/vendor/tldts-icann-7.0.0/LICENSE.txt")
+
+
+def test_photo_has_no_metadata():
+    for photo in (FRONTEND / "static/img").glob("*.webp"):
+        data = photo.read_bytes()
+        assert len(data) < 100_000
+        for chunk in (b"EXIF", b"XMP ", b"ICCP"):
+            assert chunk not in data, photo.name
+
+
+# --- Wording -----------------------------------------------------------------
+
+def visible_text():
+    """What the templates and scripts can show, without comments."""
+    texts = [source(f"templates/{path.name}") for path in (FRONTEND / "templates").glob("*.html")]
+    for path in (FRONTEND / "static/js").glob("*.js"):
+        code = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.S)
+        texts.append(re.sub(r"(?m)(^|\s)//.*$", "", code))
+    return "\n".join(texts)
+
+
+def test_no_account_links_or_old_names():
+    text = visible_text()
+    for phrase in (r"sign[ -]?up", r"create an account", r"with an account", r"<(a|button)[^>]*>\s*log ?in\b", r"<(a|button)[^>]*>\s*sign in",
+                   r"PhishGuard Pro", r"chart\.js", r"/dashboard", r"\bmatric"):
+        assert not re.search(phrase, text, re.I), phrase
+
+
+def test_scores_are_never_percentages():
+    assert not re.search(r"\d\s*%|\}\s*%|per ?cent|\* ?100\b", re.sub(r"\{%.*?%\}", "", visible_text()))
+
+
+def test_nothing_is_called_safe():
+    """The word is allowed only where the sentence says that something may not be safe."""
+    for line in visible_text().splitlines():
+        if re.search(r"\bsafe", line, re.I):
+            assert re.search(r"doesn't (prove|make).*safe|safe (pages|links)", line), line
+
+
+def test_landing_figures_are_the_recorded_ones(client):
+    """The page may show only the figures of the fresh test in the README."""
+    html = client.get("/").get_data(as_text=True)
+    readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "49,102 links" in html and "49,102" in readme
+    assert "63 in 100" in html and "1 in 8" in html
+    assert html.count('<span class="on">') == 63 + 13
+
+
+def test_every_measurement_has_a_label():
+    labels = re.search(r"const FEATURE_LABELS = \{(.*?)\n\};", source("static/js/main.js"), re.S).group(1)
+    assert set(re.findall(r"^\s*(\w+): \[", labels, re.M)) == set(FEATURE_NAMES)
+
+
+# --- Scans in the browser ----------------------------------------------------
+
+def scan_link(page, link=BAIT):
+    page.fill("#url-input", link)
+    page.click("#scan-submit")
+    page.wait_for_selector("#scan-submit:not([disabled])")
+
+
+def models(app, score=0.9, message=0.8, similarity=0.0):
+    attach_models(app, FakeUrlModel(score), FakeClassifier(message), FakeEncoder(similarity))
+
+
+@pytest.mark.parametrize("score, name, title, advice", [
+    (0.86, "High risk", "This link has strong warning signs", "Don't open it or type in any details."),
+    (0.52, "Medium risk", "Be careful with this one",
+     "Go to the company's own website or app instead of using this link."),
+    (0.09, "Low risk", "No strong warning signs",
+     "That doesn't prove it's safe. Take care before you sign in or pay."),
+])
+def test_each_level_on_all_pages(app, user, open_page, score, name, title, advice):
+    models(app, score)
+    page = open_page("/check", token=user.token)
+    scan_link(page, "https://www.news.example/today")
+    assert page.inner_text("h1") == title
+    assert page.inner_text("#summary .badge") == name
+    assert f"Score {score:.2f} of 1" in page.inner_text("#summary")
+    assert page.inner_text(".advice") == advice
+    assert page.locator("#report-button").count() == (1 if score > 0.7 else 0)
+    assert page.locator("#verdict-link strong").inner_text() == "news.example"
+    assert page.locator(".recent__row").count() == 1
+    assert page.input_value("#url-input") == ""
+
+    page.click("text=See every check")
+    page.wait_for_selector(".checks")
+    assert page.inner_text("h1") == title
+    assert f"{score:.2f} of 1" in page.inner_text(".checks >> nth=0")
+    assert "Example Registrar" in page.inner_text("#result-content")
+
+    page.click("text=Your scans")
+    page.wait_for_selector(".row")
+    assert page.locator(".row").count() == 1
+    assert page.inner_text(".row .badge") == name.split()[0]
+    assert "Just now" in page.inner_text(".row")
+
+
+def test_name_before_an_at_sign_is_called_out(app, user, open_page):
+    models(app, 0.2)
+    page = open_page("/check", token=user.token)
+    scan_link(page)
+    assert page.inner_text("h1") == "This link doesn't go where it says it does"
+    assert page.inner_text("#verdict-text") == (
+        "The name before the @ is bait. The highlighted part is the real site.")
+    assert page.inner_text("#summary .badge") == "Low risk"
+
+
+@pytest.mark.parametrize("score, shown", [(0.7, "0.70 of 1"), (0.7004, "0.7004 of 1"), (0.3996, "0.3996 of 1")])
+def test_score_beside_a_limit_is_not_rounded_across_it(app, user, open_page, score, shown):
+    models(app, score)
+    page = open_page("/check", token=user.token)
+    scan_link(page, "https://news.example/")
+    assert f"Score {shown}" in page.inner_text("#summary")
+
+
+@pytest.mark.parametrize("score, title", [(0.1, "No strong warning signs in the part we checked"),
+                                          (0.9, "We found strong warning signs")])
+def test_partial_result_is_marked_everywhere(app, user, open_page, score, title):
+    models(app, score, message=RuntimeError("no answer"))
+    page = open_page("/check", token=user.token)
+    page.click("[data-kind=both]")
+    page.fill("#message-input", "Hello there")
+    scan_link(page, "https://news.example/")
+    assert page.inner_text("h1") == title
+    assert "Partial result: the message check couldn't be finished" in page.inner_text("#summary")
+    if score < 0.4:
+        assert "don't rely on this result" in page.inner_text(".advice")
+    page.wait_for_selector(".recent__row")
+    assert "Partial" in page.inner_text(".recent__row")
+    page.click("text=See every check")
+    page.wait_for_selector(".checks")
+    assert "Partial result" in page.inner_text("#result-content")
+    assert "Couldn't be finished" in page.inner_text(".checks >> nth=0")
+    page.click("text=Your scans")
+    page.wait_for_selector(".row")
+    assert "Partial" in page.inner_text(".row")
+
+
+def test_message_only(app, user, open_page):
+    models(app, message=0.9)
+    page = open_page("/check", token=user.token)
+    page.click("[data-kind=message]")
+    assert page.locator("#url-input").is_hidden()
+    page.fill("#message-input", "urgent, open https://evil.example/a now")
+    page.click("#scan-submit")
+    page.wait_for_selector("#summary:not([hidden])")
+    assert page.inner_text("h1") == "This message has strong warning signs"
+    assert "The message rushes you: “urgent”." in page.inner_text("#noticed")
+    assert "evil.example/a now" not in page.evaluate("sessionStorage.getItem('phishguard_last_result')")
+    page.click("text=See every check")
+    page.wait_for_selector(".checks")
+    assert "https://evil.example/a" in page.inner_text("#result-content")
+    assert page.locator("a[href*='evil']").count() == 0
+
+
+@pytest.mark.parametrize("loaded", [False, True])
+def test_message_checks_wait_for_the_model(app, client, open_page, loaded):
+    """/health answers 503 in both cases, because the encoder is missing."""
+    attach_models(app, FakeUrlModel(), FakeClassifier() if loaded else None, None)
+    assert client.get("/api/v1/health").status_code == 503
+    page = open_page("/check")
+    page.wait_for_load_state("networkidle")
+    for kind in ("message", "both"):
+        option = page.locator(f"[data-kind={kind}]")
+        assert option.is_enabled() is loaded
+        assert ("Coming soon" in option.inner_text()) is not loaded
+
+
+def test_reports(app, user, open_page):
+    models(app, 0.9)
+    page = open_page("/check", token=user.token)
+    scan_link(page)
+    page.click("#report-button")
+    page.wait_for_selector("text=Your report was saved.")
+    assert page.inner_text("#report-button") == "Confirmed as phishing"
+    assert page.locator("#report-button").is_disabled()
+    page.click("text=See every check")
+    page.click("#report-button")
+    page.wait_for_selector("text=You confirmed this scan before.")
+    assert page.inner_text("#report-button") == "Already confirmed"
+    assert len(run_sql("SELECT id FROM phishing_reports")) == 1
+
+
+def test_past_scan_can_be_opened_again(app, user, open_page):
+    models(app, 0.9)
+    user.scan(url=BAIT)
+    models(app, 0.1)
+    user.scan(url="https://news.example/")
+    page = open_page("/history", token=user.token)
+    page.wait_for_selector(".row")
+    assert page.inner_text("h1") == "1 of your last 2 scans was high risk"
+    page.click(".row >> nth=1")
+    page.wait_for_selector("#summary:not([hidden])")
+    assert page.url.endswith("/check")
+    assert page.inner_text("#summary .badge") == "High risk"
+    page.click(".recent__row >> nth=1")
+    assert page.locator(".recent__row[aria-pressed=true]").count() == 1
+    page.click(".recent__row >> nth=0")
+    assert page.inner_text("#summary .badge") == "Low risk"
+    page.click("text=See every check")
+    page.wait_for_selector("text=This is a saved scan.")
+
+
+def test_history_filters_and_empty_states(app, new_user, open_page):
+    user = new_user()
+    page = open_page("/history", token=user.token)
+    page.wait_for_selector("text=Your scans will appear here.")
+    assert page.inner_text("h1") == "You haven't checked anything yet"
+    assert page.locator("#history-filters").is_hidden()
+    page = open_page("/check", token=user.token)
+    page.wait_for_selector("text=No scans yet.")
+    page = open_page("/result", token=user.token)
+    assert page.inner_text("h1") == "No result to show yet"
+
+    for score in (0.9, 0.9, 0.1):
+        models(app, score)
+        user.scan(url="https://news.example/")
+    page = open_page("/history", token=user.token)
+    page.wait_for_selector(".row")
+    assert page.inner_text("h1") == "2 of your last 3 scans were high risk"
+    for level, count in (("high", 2), ("low", 1), ("medium", 0), ("all", 3)):
+        page.click(f"[data-level={level}].pill")
+        assert page.locator(".row").count() == count
+        assert page.locator(".pill[aria-pressed=true]").count() == 1
+    page.click("[data-level=medium].pill")
+    assert page.inner_text("#history-list") == "None of these scans were medium risk."
+
+
+# --- Refused and failed requests ---------------------------------------------
+
+def test_token_box_appears_only_when_needed(app, user, open_page):
+    models(app, 0.1)
+    page = open_page("/check")
+    assert page.locator("#token-form").is_visible()
+    page.fill("#url-input", BAIT)
+    page.click("text=Use this token")
+    assert page.inner_text("#token-error") == "Paste your token first."
+    page.fill("#token-input", f"Bearer {user.token}")
+    page.click("text=Use this token")
+    page.wait_for_selector("text=Your token is saved for this tab")
+    assert page.locator("#token-form").is_hidden()
+    assert page.input_value("#url-input") == BAIT        # what was typed stays
+    assert page.input_value("#token-input") == ""
+    assert user.token not in page.content()
+    assert page.evaluate("[localStorage.length, document.cookie]") == [0, ""]
+    page.reload()
+    assert page.locator("#token-form").is_hidden()
+
+    page.click("#token-clear")
+    page.wait_for_selector("#token-form:not([hidden])")
+    assert page.evaluate("sessionStorage.getItem('phishguard_api_token')") is None
+
+
+@pytest.mark.parametrize("path", ["/check", "/history"])
+def test_wrong_token(open_page, path):
+    page = open_page(path, token="wrong")
+    page.wait_for_selector("#token-form:not([hidden])")
+    assert "Your token was not accepted" in page.inner_text("#token-status")
+
+
+def test_scan_with_a_wrong_token_shows_no_old_result(app, user, open_page):
+    models(app, 0.1)
+    page = open_page("/check", token=user.token)
+    scan_link(page)
+    page.evaluate("PhishAPI.setToken('wrong')")
+    scan_link(page)
+    assert page.inner_text("h1") == "A token is needed"
+    assert page.locator("#summary").is_hidden() and page.locator("#noticed").is_hidden()
+    assert page.locator("#token-form").is_visible()
+    assert page.input_value("#url-input") == BAIT
+    page.fill("#token-input", user.token)
+    page.click("text=Use this token")                    # a different token reloads the page
+    page.wait_for_selector("#token-form", state="hidden")
+    assert page.evaluate("sessionStorage.getItem('phishguard_last_result')") is None
+
+
+def test_too_many_requests(app, new_user, open_page):
+    models(app, 0.1)
+    page = open_page("/check", token=new_user(rpm=2).token)
+    page.wait_for_selector("text=No scans yet.")
+    scan_link(page)
+    page.wait_for_selector("text=Your scans couldn't be loaded. Too many requests.")
+    scan_link(page)
+    assert page.inner_text("h1") == "Too many requests for now"
+    assert re.search(r"Try again in \d+ (seconds|minutes)", page.inner_text("#verdict-text"))
+    assert page.locator("#summary").is_hidden()
+
+
+def test_missing_model(app, user, open_page):
+    attach_models(app)
+    page = open_page("/check", token=user.token)
+    scan_link(page)
+    assert page.inner_text("h1") == "This couldn't be finished"
+    assert page.inner_text("#verdict-text")
+    assert page.locator("#summary").is_hidden()
+    assert page.input_value("#url-input") == BAIT
+
+
+def test_missing_database(app, user, open_page, broken_database):
+    page = open_page("/history", token=user.token)
+    page.wait_for_load_state("networkidle")
+    broken_database()
+    page.reload()
+    page.wait_for_selector("text=Your scans couldn't be loaded")
+    assert page.inner_text("#history-text")
+
+
+def test_server_out_of_reach(user, open_page):
+    page = open_page("/check", token=user.token, allow_problems=True)
+    page.wait_for_load_state("networkidle")
+    page.context.set_offline(True)
+    scan_link(page)
+    assert "can't be reached" in page.inner_text("#verdict-text")
+
+
+@pytest.mark.parametrize("text, message", [("", "Paste a link first."), ("hello", "doesn't look like a link"),
+                                           ("https://a.example/" + "a" * 2100, "too long")])
+def test_unusable_input_is_explained(user, open_page, text, message):
+    page = open_page("/check", token=user.token)
+    scan_link(page, text)
+    assert message in page.inner_text("#scan-error")
+    assert page.get_attribute("#url-input", "aria-invalid") == "true"
+    assert page.evaluate("document.activeElement.id") == "url-input"
+
+
+# --- Escaping ----------------------------------------------------------------
+
+EVIL = f"https://evil.example/<img src=x onerror={CODE}>"
+EVIL_TEXT = f"urgent <img src=x onerror={CODE}><svg onload={CODE}>"
+
+
+def assert_clean(page):
+    assert page.evaluate("window.hacked") is None
+    assert page.locator("main img, main svg, main script:not([src])").count() == 0
+    assert page.locator("a[href*='evil'], a[href^='javascript']").count() == 0
+
+
+def test_scanned_text_is_never_run(app, user, open_page, lookups):
+    class Registrar:
+        creation_date = expiration_date = None
+        registrar = EVIL_TEXT
+
+    lookups.whois = lambda *args, **kwargs: Registrar
+    models(app, 0.9, message=0.9)
+    page = open_page("/check", token=user.token)
+    page.click("[data-kind=both]")
+    page.fill("#message-input", EVIL_TEXT)
+    scan_link(page, EVIL)
+    assert page.locator("#summary").is_visible(), page.inner_text("main")
+    assert_clean(page)
+    page.click("text=See every check")
+    page.wait_for_selector(".checks")
+    assert_clean(page)
+    page.click("text=Your scans")
+    page.wait_for_selector(".row")
+    assert_clean(page)
+    page.goto(page.url.replace("/history", "/check"))
+    page.wait_for_selector(".recent__row")
+    assert_clean(page)
+
+
+def test_every_field_of_an_answer_is_treated_as_text(user, open_page):
+    """Even a server answer full of HTML changes nothing on the page."""
+    page = open_page("/check", token=user.token)
+    evil = f"<img src=x onerror={CODE}>"
+    saved = {
+        "scan_id": evil, "verdict": evil, "combined_score": 0.9, "url_scanned": evil, "partial": True,
+        "checks_failed": [evil], "cues_detected": [evil],
+        "url_result": {"url_score": 0.9, "features": {"url_length": evil, evil: evil},
+                       "whois": {"registrar": evil, "domain_age_days": 3, "is_recently_registered": 1,
+                                 "days_until_expiry": 5},
+                       "dns": {"ip_address": evil, "ip_country_code": evil}},
+        "nlp_result": {"nlp_score": 0.9, "cue_keywords_found": {evil: [evil]}, "embedded_urls": [evil]},
+    }
+    page.evaluate("saved => sessionStorage.setItem('phishguard_last_result', JSON.stringify(saved))", saved)
+    page.goto(page.url.replace("/check", "/result"))
+    page.wait_for_selector(".checks")
+    assert "<img" in page.inner_text("#result-content")
+    assert_clean(page)
+
+
+@pytest.mark.parametrize("saved", ["nonsense", "[]", "{}", "null", "5", '{"url_result": 5}'])
+def test_unusable_saved_result(open_page, saved):
+    page = open_page("/check")
+    page.evaluate("saved => sessionStorage.setItem('phishguard_last_result', saved)", saved)
+    page.goto(page.url.replace("/check", "/result"))
+    assert page.inner_text("h1") == "No result to show yet"
+
+
+# --- Layout, keyboard and contrast -------------------------------------------
+
+LAYOUT = """() => {
+  const problems = [];
+  if (document.documentElement.scrollWidth > innerWidth) problems.push('scrolls sideways');
+  for (const node of document.querySelectorAll('body *')) {
+    if (!node.checkVisibility({visibilityProperty: true}) || node.closest('.visually-hidden, .skip-link, #deck')) continue;
+    const box = node.getBoundingClientRect();
+    if (box.right > innerWidth + 1 || box.left < -1) problems.push(`outside: ${node.className || node.tagName}`);
+    const style = getComputedStyle(node);
+    if (!node.matches('input, textarea, .recent__name') && style.overflowX !== 'visible'
+        && node.scrollWidth > node.clientWidth + 1) problems.push(`cut off: ${node.className}`);
+    if (node.matches('a, button, input, textarea') && (box.height < 43.9 || box.width < 43.9)) {
+      problems.push(`small target: ${node.textContent.trim() || node.id} ${box.width}x${box.height}`);
+    }
+  }
+  return problems;
+}"""
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_layout(app, user, open_page, width):
+    models(app, 0.52, message=RuntimeError("no answer"))
+    user.scan(url="https://" + "bank.example." * 8 + "a-very-long-name-without-any-end.example/" + "x" * 200,
+              message="W" * 300)
+    models(app, 0.9, message=RuntimeError("no answer"))
+    user.scan(message="W" * 300, url="https://" + "a" * 63 + "." + "b" * 63 + ".example/")
+
+    for path in PAGES + ["/check", "/history"]:
+        page = open_page(path, width=width)
+        page.wait_for_load_state("networkidle")
+        assert page.evaluate(LAYOUT) == [], f"{path} without a token"
+    for row in (0, 1):
+        page = open_page("/check", token=user.token, width=width)
+        page.click(f".recent__row >> nth={row}")
+        assert page.evaluate(LAYOUT) == [], "result"
+        page.click("text=See every check")
+        page.wait_for_selector(".checks")
+        assert page.evaluate(LAYOUT) == [], "every check"
+    page.click("text=Your scans")
+    page.wait_for_selector(".row")
+    assert page.evaluate(LAYOUT) == [], "scans"
+
+
+@pytest.mark.parametrize("width", [320, 390])
+def test_cards_show_their_whole_text(open_page, width):
+    page = open_page("/", width=width)
+    for card in page.locator(".card").all():
+        assert card.evaluate("card => card.scrollHeight <= card.clientHeight && card.scrollWidth <= card.clientWidth")
+
+
+@pytest.mark.parametrize("path", PAGES)
+def test_keyboard_reaches_every_control_with_a_visible_outline(app, user, open_page, path):
+    models(app)
+    user.scan(url=BAIT)
+    page = open_page(path, token=user.token)
+    page.wait_for_load_state("networkidle")
+    controls = page.evaluate("""() => [...document.querySelectorAll('a, button, input, textarea')]
+        .filter(node => node.checkVisibility() && !node.disabled).length""")
+    seen = set()
+    for _ in range(controls):
+        page.keyboard.press("Tab")
+        number, outline = page.evaluate("""() => {
+            const node = document.activeElement, style = getComputedStyle(node);
+            return [[...document.querySelectorAll('*')].indexOf(node), `${style.outlineStyle} ${style.outlineWidth}`]}""")
+        assert outline == "solid 3px"
+        seen.add(number)
+    assert len(seen) == controls
+
+
+def test_scan_by_keyboard_only(app, user, open_page):
+    models(app, 0.9)
+    page = open_page("/check", token=user.token)
+    page.focus("#url-input")
+    page.keyboard.type(BAIT)
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#report-button")
+    page.focus("#report-button")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("text=Your report was saved.")
+
+
+CONTRAST = """() => {
+  const light = text => {
+    const [r, g, b] = text.match(/[\\d.]+/g).map(value => value / 255)
+      .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const behind = node => {
+    for (; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.backgroundImage !== 'none') return 'rgb(255, 179, 26)';
+      if (style.backgroundColor !== 'rgba(0, 0, 0, 0)') return style.backgroundColor;
+    }
+    return 'rgb(255, 255, 255)';
+  };
+  const poor = [];
+  for (const node of document.querySelectorAll('body *')) {
+    const hasText = [...node.childNodes].some(child => child.nodeType === 3 && child.data.trim());
+    if (!hasText || !node.checkVisibility()) continue;
+    const pair = [light(getComputedStyle(node).color), light(behind(node))].sort((a, b) => b - a);
+    const ratio = (pair[0] + 0.05) / (pair[1] + 0.05);
+    if (ratio < 4.5) poor.push(`${node.textContent.trim().slice(0, 40)}: ${ratio.toFixed(2)}`);
+  }
+  return poor;
+}"""
+
+
+def test_contrast(app, user, open_page):
+    """Text against its background, at least 4.5 to 1 as in WCAG AA."""
+    for score in (0.1, 0.5, 0.9):
+        models(app, score)
+        user.scan(url=BAIT)
+    attach_models(app)
+    for path in PAGES + ["/check"]:
+        page = open_page(path, reduced_motion="reduce")
+        page.wait_for_load_state("networkidle")
+        assert page.evaluate(CONTRAST) == [], path
+    page = open_page("/history", token=user.token)
+    page.wait_for_selector(".row")
+    assert page.evaluate(CONTRAST) == []
+    page.click(".row")
+    page.wait_for_selector("#summary:not([hidden])")
+    assert page.evaluate(CONTRAST) == []
+
+
+@pytest.mark.parametrize("path", PAGES)
+def test_every_field_has_a_label(open_page, path):
+    page = open_page(path)
+    assert page.evaluate("""() => [...document.querySelectorAll('input, textarea')]
+        .filter(node => !node.labels.length).length""") == 0
+    assert page.evaluate("""() => [...document.querySelectorAll('a, button')]
+        .filter(node => !node.textContent.trim()).length""") == 0
+
+
+# --- Animation ---------------------------------------------------------------
+
+def deck_state(page):
+    return page.evaluate("[...document.querySelectorAll('#deck .card')].map(card => card.className + card.dataset.place).join()")
+
+
+def test_examples_move_and_can_be_paused(open_page):
+    page = open_page("/")
+    page.clock.install()
+    page.reload()
+    first = deck_state(page)
+    page.clock.run_for(4000)
+    assert deck_state(page) != first
+    page.click("#deck-pause")
+    assert page.inner_text("#deck-pause") == "Play the examples"
+    paused = deck_state(page)
+    page.clock.run_for(20000)
+    assert deck_state(page) == paused
+    page.click("#deck-pause")
+    page.clock.run_for(4000)
+    assert deck_state(page) != paused
+
+
+def test_examples_stop_in_a_hidden_tab(open_page):
+    page = open_page("/")
+    page.clock.install()
+    page.reload()
+    hide = """hidden => {
+        Object.defineProperty(document, 'hidden', {value: hidden, configurable: true});
+        document.dispatchEvent(new Event('visibilitychange'));
+    }"""
+    page.evaluate(hide, True)
+    hidden = deck_state(page)
+    page.clock.run_for(20000)
+    assert deck_state(page) == hidden
+    page.evaluate(hide, False)
+    page.clock.run_for(4000)
+    assert deck_state(page) != hidden
+
+
+def test_reduced_motion_shows_a_still_page(open_page):
+    page = open_page("/", reduced_motion="reduce")
+    assert page.locator("#deck-pause").is_hidden()
+    still = deck_state(page)
+    assert "is-read is-done0" in still
+    page.locator("#limits").scroll_into_view_if_needed()
+    page.wait_for_timeout(1500)
+    assert deck_state(page) == still
+    assert page.evaluate("document.getAnimations().length") == 0
+
+
+def test_photo_keeps_its_place_while_loading(open_page):
+    page = open_page("/")
+    image = page.locator(".friend__photo")
+    assert image.get_attribute("alt") == "A woman looks over a man's shoulder at the phone in his hand."
+    assert image.get_attribute("width") and image.get_attribute("height")
+    before = image.bounding_box()["height"]
+    image.scroll_into_view_if_needed()
+    image.evaluate("image => image.decode()")
+    assert before > 100 and image.bounding_box()["height"] == before
+
+
+def test_landing_page_reads_without_scripts(open_page):
+    page = open_page("/", java_script_enabled=False)
+    assert "This link really goes to verify-account.example." in page.inner_text("#reading")
+    assert "Reading your own link needs JavaScript" in page.inner_text("main")
+    assert page.locator("#deck-pause").is_hidden()

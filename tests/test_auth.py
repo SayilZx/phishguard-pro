@@ -94,7 +94,7 @@ def test_r1_health_needs_no_token(client):
 
 
 def test_r1_pages_need_no_token(client):
-    for page in ("/", "/result", "/dashboard"):
+    for page in ("/", "/check", "/history", "/result", "/privacy"):
         assert client.get(page).status_code == 200
 
 

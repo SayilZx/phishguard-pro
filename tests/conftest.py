@@ -20,6 +20,7 @@ import os
 import re
 import socket
 import sys
+import threading
 import types
 import uuid
 from datetime import datetime
@@ -519,6 +520,81 @@ def new_user(app, client):
 @pytest.fixture
 def user(new_user):
     return new_user()
+
+
+# ---------------------------------------------------------------------------
+# 11. A real browser (Google Chrome), for what only a browser can show
+# ---------------------------------------------------------------------------
+@pytest.fixture(scope="session")
+def _chrome():
+    from playwright.sync_api import Error, sync_playwright
+
+    with sync_playwright() as playwright:
+        try:
+            chrome = playwright.chromium.launch(channel="chrome")
+        except Error as exc:
+            pytest.fail(f"The page tests need Google Chrome: {exc.message.splitlines()[0]}")
+        yield chrome
+        chrome.close()
+
+
+@pytest.fixture
+def site(app):
+    """The application on a free local port, with this test's fake models."""
+    from werkzeug.serving import make_server
+
+    server = make_server("127.0.0.1", 0, app, threaded=True)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+    thread.join()
+    server.server_close()
+
+
+@pytest.fixture
+def open_page(_chrome, site):
+    """
+    open_page("/check", token=..., width=390) opens a page in a fresh browser.
+
+    Every request is recorded in page.requested.  Requests that leave this
+    machine are stopped, and they fail the test, as do script errors and
+    anything that the Content-Security-Policy had to block.
+    """
+    contexts, outside, problems = [], [], []
+
+    def open_it(path, token=None, width=1280, height=900, allow_problems=False, **options):
+        context = _chrome.new_context(viewport={"width": width, "height": height}, **options)
+        contexts.append(context)
+
+        def check_request(route):
+            if route.request.url.startswith((site, "data:", "blob:")):
+                route.continue_()
+            else:
+                outside.append(route.request.url)
+                route.abort()
+
+        context.route("**/*", check_request)
+        if token:
+            context.add_init_script(
+                f"sessionStorage.getItem('test-token-set') || (sessionStorage.setItem('test-token-set', '1'),"
+                f" sessionStorage.setItem('phishguard_api_token', {json.dumps(token)}))")
+        page = context.new_page()
+        page.set_default_timeout(5000)
+        page.requested = []
+        page.on("request", lambda request: page.requested.append(request.url))
+        if not allow_problems:
+            page.on("pageerror", lambda error: problems.append(str(error)))
+            page.on("console", lambda message: problems.append(message.text)
+                    if message.type == "error" and "Failed to load resource" not in message.text else None)
+        page.goto(site + path)
+        return page
+
+    yield open_it
+    for context in contexts:
+        context.close()
+    assert not outside, f"The page tried to load something from outside: {outside}"
+    assert not problems, problems
 
 
 def insert_ownerless_scan(url="http://example.com/", message=None):

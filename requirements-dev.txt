@@ -1,3 +1,5 @@
 # Extra packages for running the tests
 -r requirements.txt
 pytest==9.2.0
+# Runs the page tests in the installed Google Chrome
+playwright==1.66.1

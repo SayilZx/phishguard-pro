@@ -421,7 +421,8 @@ def test_too_large_body_is_refused(client, user):
 
 # --- Headers and unexpected errors -------------------------------------------
 
-@pytest.mark.parametrize("path", ["/", "/result", "/dashboard", "/api/v1/health", "/api/v1/stats"])
+@pytest.mark.parametrize("path", ["/", "/check", "/history", "/result", "/privacy", "/dashboard",
+                                  "/api/v1/health", "/api/v1/stats"])
 def test_pages_cannot_be_framed(client, path):
     headers = client.get(path).headers
     assert headers["X-Frame-Options"] == "DENY"

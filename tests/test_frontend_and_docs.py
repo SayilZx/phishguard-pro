@@ -2,7 +2,8 @@
 R10 (pages), R11 (dependencies and .env.example) and R12 (documentation).
 
 The R10 tests are static: they read the HTML and JavaScript as text and do not
-run it in a browser.  They show that the right code is there, not that it works.
+run it in a browser.  They show that the right code is there, not that it works;
+tests/test_pages.py runs the pages in a real browser.
 """
 
 import ast
@@ -27,8 +28,8 @@ def script_code():
 
 # --- R10: pages (static checks) ----------------------------------------------
 
-@pytest.mark.parametrize("page", ["/", "/result", "/dashboard"])
-def test_r10_every_page_has_one_token_box(client, page):
+@pytest.mark.parametrize("page", ["/check", "/history", "/result"])
+def test_r10_every_page_that_uses_the_api_has_one_token_box(client, page):
     """Static check of the HTML that the server sends."""
     html = client.get(page).get_data(as_text=True)
     assert html.count('id="token-form"') == 1
@@ -70,16 +71,13 @@ def function_body(name):
     return match.group(0)
 
 
-def test_escape_function_covers_all_special_characters():
-    """
-    Static check: the script is not run.  The replacements written in _esc are
-    read from its source and repeated here in Python, in the same order.
-    """
-    steps = re.findall(r"\.replace\(/(.)/g,\s*'([^']+)'\)", function_body("_esc"))
-    text = "&<>\"'"
-    for character, replacement in steps:
-        text = text.replace(character, replacement)
-    assert text in ("&amp;&lt;&gt;&quot;&#39;", "&amp;&lt;&gt;&quot;&#x27;")
+def test_scripts_never_build_html_from_text():
+    """Static check.  Text is added as text nodes, so nothing needs escaping."""
+    code = script_code()
+    for unsafe in (r"innerHTML", r"outerHTML", r"insertAdjacentHTML", r"document\.write", r"\beval\(",
+                   r"new Function", r"DOMParser", r"createContextualFragment", r"srcdoc", r"javascript:",
+                   r"setAttribute\(\s*['\"](?:on|href|src|style)", r"set(?:Timeout|Interval)\(\s*['\"`]"):
+        assert not re.search(unsafe, code), unsafe
 
 
 def test_r10_new_token_clears_the_old_result_and_reloads():
@@ -118,10 +116,10 @@ def test_r10_failure_for_the_previous_token_is_dropped():
     failure = re.search(r"\n  \} catch \(err\) \{(.*?)\n  \}", body, re.S).group(1)
     first_statement = failure.strip().splitlines()[0]
     assert re.match(rf"if \(PhishAPI\.getToken\(\) !== {name}\) return\b", first_statement)
-    assert "handleAuthError" in failure and "showToast" in failure
+    assert "handleAuthError" in failure and "showProblem" in failure
 
 
-@pytest.mark.parametrize("function", ["renderHistoryItem", "loadDashHistory", "renderResultCard"])
+@pytest.mark.parametrize("function", ["badgesOf", "renderResultCard", "renderResultPage"])
 def test_r7_pages_mark_partial_results(function):
     """Static check: the function looks at the "partial" field."""
     assert re.search(r"\.partial\s*\?", function_body(function))
