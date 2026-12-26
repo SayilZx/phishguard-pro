@@ -296,8 +296,7 @@ def test_whois_result_when_the_lookup_fails(lookups):
 
 
 # ---------------------------------------------------------------------------
-# Lexical features.  URLs with a user name are left out on purpose: the
-# host-based features do not handle those yet, and must not be fixed in place.
+# Lexical features
 # ---------------------------------------------------------------------------
 
 def features(url):
@@ -353,3 +352,59 @@ def test_url_entropy_is_shannon_entropy():
 def test_features_of_something_that_is_not_a_url(url):
     with pytest.raises(ValueError):
         features(url)
+
+
+@pytest.mark.parametrize("url, plain", [
+    ("http://google.com:80@evil.com/x", "http://evil.com/x"),
+    ("http://www.paypal.com@bit.ly/x", "http://bit.ly/x"),
+    ("http://user:secret@shop.blogspot.com/x", "http://shop.blogspot.com/x"),
+    ("http://user@198.51.100.7:8080/x", "http://198.51.100.7:8080/x"),
+    ("http://user@a.b.evil7.com/x", "http://a.b.evil7.com/x"),
+])
+def test_host_features_describe_the_real_host(url, plain):
+    host_features = ("domain_length", "has_ip_address", "num_subdomains", "has_url_shortener",
+                     "domain_has_digits", "has_port", "has_free_hosting")
+    found, expected = features(url), features(plain)
+    assert {name: found[name] for name in host_features} == {
+        name: expected[name] for name in host_features}
+    assert found["has_at_symbol"] == 1
+
+
+@pytest.mark.parametrize("url, port", [
+    ("http://[2001:db8::7]/x", 0), ("http://[2001:db8::7]:8080/x", 1),
+    ("http://user@[2001:db8::7]:8080/x", 1),
+])
+def test_ipv6_host_is_one_ip_address(url, port):
+    found = features(url)
+    assert found["domain_length"] == len("2001:db8::7")
+    assert (found["has_ip_address"], found["num_subdomains"], found["has_port"]) == (1, 0, port)
+
+
+def test_url_without_a_valid_host_has_no_features():
+    with pytest.raises(ValueError):
+        features("http://user@/x")
+
+
+def test_feature_extraction_logs_no_url_details(logs, monkeypatch):
+    from backend.url_extractor import feature_extractor
+
+    def fail(*args):
+        raise RuntimeError(f"cannot read {args}")
+
+    url = "http://name:Pa55word@shop.example/reset/SecretPath?token=SecretToken"
+    monkeypatch.setattr(feature_extractor, "_FEATURE_EXTRACTORS", [("broken", fail)])
+    assert features(url) == {"broken": 0}
+    monkeypatch.undo()
+    features(url)
+    with pytest.raises(ValueError):
+        features("http://name:Pa55word@[SecretHost/SecretPath")
+    assert "shop.example" in logs.text and "broken" in logs.text
+    for private in ("Pa55word", "name:", "SecretPath", "SecretToken", "SecretHost"):
+        assert private not in logs.text
+
+
+def test_feature_count_in_the_module_text():
+    from backend.url_extractor import feature_extractor
+
+    text = feature_extractor.__doc__ + feature_extractor.extract_features.__doc__
+    assert "23 numeric features" in text and "22" not in text.replace("22  has_free_hosting", "")

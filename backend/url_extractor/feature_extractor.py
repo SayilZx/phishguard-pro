@@ -3,7 +3,7 @@ backend/url_extractor/feature_extractor.py
 ==========================================
 Core URL feature extraction pipeline for the XGBoost phishing classifier.
 
-Takes a raw URL string and returns a flat dictionary of 22 numeric features.
+Takes a raw URL string and returns a flat dictionary of 23 numeric features.
 Every feature is an integer or float so it can be fed directly into XGBoost
 without further encoding.
 
@@ -19,7 +19,10 @@ Design principles
   isolated.  If one helper raises, extract_features() catches it, logs a
   warning, and records 0 for that feature — the rest still run.
 - All regex patterns are compiled once at module level for speed.
+- Host features describe the host a browser would connect to, so credentials
+  such as "http://google.com:80@evil.com" cannot hide it.
 - No network I/O happens here.  WHOIS / DNS checks live in their own modules.
+- Log messages name only the host: a URL can contain passwords.
 
 Feature index (order matters — matches the column order used during training)
 ---------------------------------------------------------------------------
@@ -48,24 +51,20 @@ Feature index (order matters — matches the column order used during training)
 22  has_free_hosting
 """
 
+import ipaddress
 import math
 import re
 from collections import Counter
 from urllib.parse import urlparse, ParseResult
 
-from backend.utils.logger import get_logger
-from backend.utils.helpers import sanitise_url
+from backend.utils.helpers import extract_hostname, sanitise_url
+from backend.utils.logger import describe_exception, get_logger
 
 log = get_logger(__name__)
 
 # ---------------------------------------------------------------------------
 # Compiled regex patterns
 # ---------------------------------------------------------------------------
-
-# IPv4 address as the host (e.g. http://192.168.1.1/path)
-_IPV4_RE = re.compile(
-    r"^(\d{1,3}\.){3}\d{1,3}$"
-)
 
 # Characters counted as "special" in the URL
 _SPECIAL_CHARS_RE = re.compile(r"[@%=?&]")
@@ -105,86 +104,89 @@ _DOUBLE_SLASH_RE = re.compile(r"(?<!:)//")
 
 # ---------------------------------------------------------------------------
 # Individual feature helpers
-# All accept a url string AND/OR a ParseResult for the parts already parsed.
+# All accept the URL, its ParseResult and the real host (lowercase, without
+# credentials, port or brackets).
 # Return an int or float.  Never raise — callers catch and default to 0.
 # ---------------------------------------------------------------------------
 
-def _url_length(url: str, _parsed: ParseResult) -> int:
+def _url_length(url: str, _parsed: ParseResult, _host: str) -> int:
     return len(url)
 
 
-def _domain_length(_url: str, parsed: ParseResult) -> int:
-    return len(parsed.netloc.split(":")[0])  # strip port if present
+def _domain_length(_url: str, _parsed: ParseResult, host: str) -> int:
+    return len(host)
 
 
-def _has_ip_address(_url: str, parsed: ParseResult) -> int:
-    host = parsed.netloc.split(":")[0]
-    return int(bool(_IPV4_RE.match(host)))
+def _has_ip_address(_url: str, _parsed: ParseResult, host: str) -> int:
+    """1 when the host is an IPv4 or IPv6 address instead of a name."""
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return 0
+    return 1
 
 
-def _has_https(_url: str, parsed: ParseResult) -> int:
+def _has_https(_url: str, parsed: ParseResult, _host: str) -> int:
     return int(parsed.scheme.lower() == "https")
 
 
-def _has_http(_url: str, parsed: ParseResult) -> int:
+def _has_http(_url: str, parsed: ParseResult, _host: str) -> int:
     return int(parsed.scheme.lower() == "http")
 
 
-def _num_dots(url: str, _parsed: ParseResult) -> int:
+def _num_dots(url: str, _parsed: ParseResult, _host: str) -> int:
     return url.count(".")
 
 
-def _num_hyphens(url: str, _parsed: ParseResult) -> int:
+def _num_hyphens(url: str, _parsed: ParseResult, _host: str) -> int:
     return url.count("-")
 
 
-def _num_underscores(url: str, _parsed: ParseResult) -> int:
+def _num_underscores(url: str, _parsed: ParseResult, _host: str) -> int:
     return url.count("_")
 
 
-def _num_slashes(url: str, _parsed: ParseResult) -> int:
+def _num_slashes(url: str, _parsed: ParseResult, _host: str) -> int:
     # Count slashes in path only (exclude the two after the scheme)
     return url.count("/")
 
 
-def _num_special_chars(url: str, _parsed: ParseResult) -> int:
+def _num_special_chars(url: str, _parsed: ParseResult, _host: str) -> int:
     return len(_SPECIAL_CHARS_RE.findall(url))
 
 
-def _num_digits(url: str, _parsed: ParseResult) -> int:
+def _num_digits(url: str, _parsed: ParseResult, _host: str) -> int:
     return len(_DIGITS_RE.findall(url))
 
 
-def _num_subdomains(_url: str, parsed: ParseResult) -> int:
+def _num_subdomains(_url: str, _parsed: ParseResult, host: str) -> int:
     """
     Count subdomain labels beyond the registrable domain (domain + TLD).
     e.g. 'login.secure.paypal.com' → 2 subdomains ('login', 'secure')
     A bare 'paypal.com' → 0 subdomains.
     """
-    host = parsed.netloc.split(":")[0]  # strip port
     parts = host.split(".")
     # Everything except the last two labels (domain + TLD) is a subdomain
     subdomain_count = max(0, len(parts) - 2)
     return subdomain_count
 
 
-def _has_suspicious_keywords(url: str, _parsed: ParseResult) -> int:
+def _has_suspicious_keywords(url: str, _parsed: ParseResult, _host: str) -> int:
     url_lower = url.lower()
     return int(any(kw in url_lower for kw in _SUSPICIOUS_KEYWORDS))
 
 
-def _suspicious_keyword_count(url: str, _parsed: ParseResult) -> int:
+def _suspicious_keyword_count(url: str, _parsed: ParseResult, _host: str) -> int:
     url_lower = url.lower()
     return sum(1 for kw in _SUSPICIOUS_KEYWORDS if kw in url_lower)
 
 
-def _has_url_shortener(_url: str, parsed: ParseResult) -> int:
+def _has_url_shortener(_url: str, _parsed: ParseResult, host: str) -> int:
     # Strip www. prefix before checking against the shortener list
-    host = parsed.netloc.split(":")[0].lower().removeprefix("www.")
-    return int(host in _URL_SHORTENERS)
+    return int(host.removeprefix("www.") in _URL_SHORTENERS)
 
 
-def _url_entropy(url: str, _parsed: ParseResult) -> float:
+def _url_entropy(url: str, _parsed: ParseResult, _host: str) -> float:
     """
     Shannon entropy of the URL string.
     Higher entropy → more random-looking characters → more suspicious.
@@ -202,7 +204,7 @@ def _url_entropy(url: str, _parsed: ParseResult) -> float:
     )
 
 
-def _has_at_symbol(url: str, _parsed: ParseResult) -> int:
+def _has_at_symbol(url: str, _parsed: ParseResult, _host: str) -> int:
     """
     '@' in a URL causes browsers to treat everything before it as credentials.
     e.g. http://user@evil.com  — 'user' looks like a username but 'evil.com' is the host.
@@ -211,7 +213,7 @@ def _has_at_symbol(url: str, _parsed: ParseResult) -> int:
     return int("@" in url)
 
 
-def _has_double_slash(url: str, _parsed: ParseResult) -> int:
+def _has_double_slash(url: str, _parsed: ParseResult, _host: str) -> int:
     """
     Double slashes in the path (not the scheme's '://') are used to confuse
     parsers or hide redirection.  e.g. http://legit.com//evil.com/login
@@ -221,22 +223,21 @@ def _has_double_slash(url: str, _parsed: ParseResult) -> int:
     return int("//" in path_part)
 
 
-def _domain_has_digits(_url: str, parsed: ParseResult) -> int:
-    host = parsed.netloc.split(":")[0].lower()
+def _domain_has_digits(_url: str, _parsed: ParseResult, host: str) -> int:
     # Remove TLD and check remaining domain label for digits
     domain_label = host.split(".")[-2] if "." in host else host
     return int(bool(_DIGITS_RE.search(domain_label)))
 
 
-def _path_length(_url: str, parsed: ParseResult) -> int:
+def _path_length(_url: str, parsed: ParseResult, _host: str) -> int:
     return len(parsed.path)
 
 
-def _query_length(_url: str, parsed: ParseResult) -> int:
+def _query_length(_url: str, parsed: ParseResult, _host: str) -> int:
     return len(parsed.query)
 
 
-def _has_port(_url: str, parsed: ParseResult) -> int:
+def _has_port(_url: str, parsed: ParseResult, _host: str) -> int:
     """
     Non-standard ports (anything other than 80/443) are unusual for
     legitimate websites and are a known phishing indicator.
@@ -246,7 +247,7 @@ def _has_port(_url: str, parsed: ParseResult) -> int:
     return int(parsed.port not in (80, 443))
 
 
-def _has_free_hosting(_url: str, parsed: ParseResult) -> int:
+def _has_free_hosting(_url: str, _parsed: ParseResult, host: str) -> int:
     """
     Returns 1 if the URL is hosted on a free hosting platform where any user
     can create a subdomain (e.g. wordpress.com, blogspot.com, github.io).
@@ -254,7 +255,6 @@ def _has_free_hosting(_url: str, parsed: ParseResult) -> int:
     is attacker-controlled while the registered domain looks trusted.
     e.g. estacaoxxx.wordpress.com → 1  |  google.com → 0
     """
-    host = parsed.netloc.split(":")[0].lower()
     parts = host.split(".")
     # Check if the last two labels (registered domain + TLD) are a free host
     if len(parts) >= 2:
@@ -308,7 +308,7 @@ FEATURE_NAMES: list[str] = [name for name, _ in _FEATURE_EXTRACTORS]
 
 def extract_features(url: str) -> dict[str, int | float]:
     """
-    Extract all 22 numeric features from a raw URL string.
+    Extract all 23 numeric features from a raw URL string.
 
     The URL is sanitised before feature extraction.  Each individual feature
     helper is called inside its own try/except block so that a failure in one
@@ -323,7 +323,7 @@ def extract_features(url: str) -> dict[str, int | float]:
 
     Raises:
         ValueError: If the URL cannot be sanitised or parsed at all
-                    (completely unparseable input — not a valid URL in any form).
+                    or has no valid host.
 
     Example:
         >>> feats = extract_features("http://paypa1-secure.login.com/verify")
@@ -335,28 +335,29 @@ def extract_features(url: str) -> dict[str, int | float]:
     # Sanitise first — raises ValueError if the URL is fundamentally broken
     try:
         clean_url = sanitise_url(url)
+        host = extract_hostname(clean_url)
     except ValueError as exc:
-        log.error("extract_features: could not sanitise URL %r — %s", url, exc)
+        log.error("extract_features: unusable URL — %s", describe_exception(exc))
         raise
 
-    # Parse once — all helpers receive the same ParseResult
+    # Parse once — all helpers receive the same ParseResult and host
     parsed: ParseResult = urlparse(clean_url)
 
     features: dict[str, int | float] = {}
 
     for name, extractor in _FEATURE_EXTRACTORS:
         try:
-            features[name] = extractor(clean_url, parsed)
+            features[name] = extractor(clean_url, parsed, host)
         except Exception as exc:  # noqa: BLE001
             log.warning(
-                "Feature '%s' extraction failed for %r: %s — defaulting to 0",
-                name, clean_url, exc,
+                "Feature '%s' extraction failed for host %s: %s — defaulting to 0",
+                name, host, describe_exception(exc),
             )
             features[name] = 0
 
     log.debug(
-        "extract_features: %r → %d features extracted (entropy=%.3f, subdomains=%d)",
-        clean_url,
+        "extract_features: host %s → %d features extracted (entropy=%.3f, subdomains=%d)",
+        host,
         len(features),
         features.get("url_entropy", 0.0),
         features.get("num_subdomains", 0),
