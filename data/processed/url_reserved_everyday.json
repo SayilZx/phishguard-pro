@@ -1,0 +1,52 @@
+{
+  "reserved": "2026-12-27T17:15:27+00:00",
+  "plan": "data/processed/url_test_plan_everyday.json",
+  "crawl": "CC-MAIN-2026-51",
+  "blocks_read": 1684,
+  "crawl_file_sha256": "e17e0a921fbb8e101f376e5f3bc9b4eb96f29b4edc249af97424f2faea442f18",
+  "file": "SEALED_genuine.parquet",
+  "sha256": "a7a64143c15942b0aace16175a14733a1f8b687063254eec7ae646443d26143d",
+  "groups": {
+    "favoured endings": {
+      "links": 2500,
+      "units": 2500,
+      "homepages": 1250,
+      "places": {
+        "ordinary": 2500
+      }
+    },
+    "random": {
+      "links": 6000,
+      "units": 6000,
+      "homepages": 2970,
+      "places": {
+        "ordinary": 5909,
+        "shared hosting": 91
+      }
+    },
+    "random, known sites": {
+      "links": 1232,
+      "units": 1232,
+      "homepages": 702,
+      "places": {
+        "ordinary": 1232
+      }
+    },
+    "shared hosting": {
+      "links": 1500,
+      "units": 1500,
+      "homepages": 1500,
+      "places": {
+        "shared hosting": 1500
+      }
+    },
+    "short links": {
+      "links": 1500,
+      "units": 1500,
+      "homepages": 0,
+      "places": {
+        "short link": 1500
+      }
+    }
+  }
+}

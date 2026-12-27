@@ -119,6 +119,23 @@ python scripts/approve_link_model.py --help
 
 The scripts treat every URL in the data as text and never open one. The list of phishing links changes over time, so a new download gives a slightly different separate check.
 
+### Rules for everyday links
+
+Rules on top of the link model are ready for four kinds of links. **They change no score yet**: they first have to pass a test on new links, whose conditions are fixed in `data/processed/url_test_plan_everyday.json`. Until then the link model decides alone.
+
+| Kind of link | What the rules will do |
+|--|--|
+| Short links such as `bit.ly/x` | Always `MEDIUM_RISK`, because nobody can see where they go |
+| Clear imitations of a company we know, such as `micros0ft.com` | At least `MEDIUM_RISK` |
+| A proven site of a company we know | Never `HIGH_RISK` for how the link is written, unless it has anything unusual in it, such as another address, a code or words before an @, or others may have written the page |
+| Places where anyone can make a page, such as `github.io` or Google Drive | Never vouched for. The rules can use limits of their own here, but validation gave no reason for any, so the usual ones apply |
+
+What is live already: the app says when a link hides where it goes, who runs a shared place, and whose proven site an address is on. The API gives every reason that the pages show.
+
+- The rules are used only if `data/processed/link_rules_approval.json` approves them, and only with the link model they were tested with. After any edit of the rules or their lists they stay off until `python scripts/approve_link_rules.py --approve --replace` writes a new record. Do that only for rules that passed the test.
+- `LINK_RULES=off` keeps them off. `LINK_RULES=preview` turns them on without an approval, to try them out; the app does not start with it in production.
+- `GET /api/v1/health` shows the version in use (`link_rules_version`) and whether approved rules had to be left out (`link_rules_failed`).
+
 ## API
 
 All routes except `/api/v1/health` need a token:
@@ -129,6 +146,8 @@ curl -X POST http://127.0.0.1:5000/api/v1/scan \
   -H "Content-Type: application/json" \
   -d '{"url": "http://example.com"}'
 ```
+
+**Changed:** `reasons` in the answer used to be empty for `LOW_RISK`. It now holds everything that the pages show, also for a low score, so use `verdict` to tell the level. `link_signs` has only what we noticed in the address, and `checks` has only why each check gave its level.
 
 You can see and report only your own scans. Requests are rate limited per token. See [the technical summary](docs/technical_summary.md) for all routes, limits and error codes.
 
@@ -208,7 +227,7 @@ Scores the text of a URL with a trained link model and converts its output to th
 
 WHOIS and DNS details are looked up and shown, but do not change the score. The age of a website and its certificate history are not in the score either; section 7 of the technical summary says why. Both lookups together get 4 seconds. One that is too slow, is refused or finds no registration record is shown as "Couldn't be checked", never as a good sign. A missing mail or name server is shown as "Not found". Internal names and addresses are not looked up.
 
-The result also lists what can be seen in the address in plain words, for example that a name looks like a known company's or that anyone can make a page there. These are facts and not proof: the model does not tell which of them mattered for the score. For short links, shared hosting and shared files the app adds that genuine ones often get a warning too.
+The result also lists what can be seen in the address in plain words, for example that a name looks like a known company's or that anyone can make a page there. These are facts and not proof: the model does not tell which of them mattered for the score. For short links, shared hosting and shared files the app adds that genuine ones often get a warning too. The lists of companies and shared places are not complete, and a name that is only one letter off a short company name is often missed.
 
 ### NLP Engine
 DistilBERT classifies message text as phishing or legitimate, and Sentence Transformers compare a message with confirmed reports and with invented attack stories. Both load only with a committed approval record, and both are off at the moment. Nothing is downloaded when the app starts.

@@ -1,0 +1,367 @@
+{
+  "built": "2026-12-27",
+  "why": "Version 3.1 saw few genuine homepages on the endings that phishing favours, and no genuine customer sites on shared hosting from the crawl.",
+  "changed": "Rows were added. Every row of version 3.1 is there, unchanged and in the same set.",
+  "first_builds": [
+    "data/processed/url_dataset_v3.json",
+    "data/processed/url_dataset_v3.1.json"
+  ],
+  "crawls": {
+    "train": {
+      "name": "CC-MAIN-2026-34",
+      "new_blocks": 1008,
+      "sha256": "f2f0e6258090aa1eaf02f1204aaeb2a00d63b52c77447b2b911177d437cd2095"
+    },
+    "validation": {
+      "name": "CC-MAIN-2026-43",
+      "new_blocks": 662,
+      "sha256": "1d3870d6cd4d4048a68b58eca36af7a6fa59230b858321b53fc6478ae67aef35"
+    }
+  },
+  "settings": {
+    "blocks": {
+      "test": {
+        "random": 1000,
+        "endings": 10,
+        "hosting": 10,
+        "short": 8
+      },
+      "train": {
+        "random": 0,
+        "endings": 24,
+        "hosting": 12,
+        "short": 0
+      },
+      "validation": {
+        "random": 0,
+        "endings": 10,
+        "hosting": 10,
+        "short": 3
+      }
+    },
+    "hosting": [
+      "vercel.app",
+      "netlify.app",
+      "github.io",
+      "pages.dev",
+      "workers.dev",
+      "web.app",
+      "firebaseapp.com",
+      "blogspot.com",
+      "wordpress.com",
+      "weebly.com",
+      "wixsite.com",
+      "webflow.io",
+      "notion.site",
+      "gitbook.io",
+      "myshopify.com",
+      "neocities.org",
+      "herokuapp.com",
+      "onrender.com",
+      "godaddysites.com",
+      "square.site",
+      "framer.website",
+      "lovable.app",
+      "gitlab.io",
+      "altervista.org",
+      "webnode.page",
+      "tilda.ws",
+      "carrd.co",
+      "azurewebsites.net",
+      "pantheonsite.io",
+      "streamlit.app",
+      "myportfolio.com",
+      "hostingersite.com",
+      "site123.me",
+      "duckdns.org",
+      "fly.dev",
+      "surge.sh",
+      "bigcartel.com",
+      "strikingly.com"
+    ],
+    "endings": [
+      "live",
+      "shop",
+      "site",
+      "cyou",
+      "sbs",
+      "click",
+      "digital",
+      "top",
+      "mom",
+      "pro",
+      "info",
+      "online",
+      "autos",
+      "xyz",
+      "lat",
+      "cfd",
+      "rest",
+      "lol",
+      "store",
+      "icu",
+      "skin",
+      "app",
+      "hair",
+      "club",
+      "help",
+      "qpon",
+      "casa",
+      "vip",
+      "world",
+      "cc",
+      "space",
+      "wiki"
+    ],
+    "rows_of_one_service": {
+      "train": 1200,
+      "validation": 300
+    },
+    "phishing_on_shared_hosting": {
+      "train": 12000,
+      "validation": 2500
+    }
+  },
+  "reserved_first": "data/processed/url_reserved_everyday.json",
+  "dataset": {
+    "file": "dataset_v3.2.parquet",
+    "sha256": "c5af4f8cf3216f5ab786f85b2893544c2eb7dfd9305c24cde7b3e9fdc0687c9a",
+    "rows": 628476,
+    "rows_added": 133161
+  },
+  "added": {
+    "train, favoured endings, genuine, homepage": 22588,
+    "train, favoured endings, genuine, path": 22602,
+    "train, shared hosting, genuine, homepage": 17139,
+    "train, shared hosting, genuine, path": 17218,
+    "train, shared hosting, phishing, homepage": 6455,
+    "train, shared hosting, phishing, path": 5512,
+    "validation, favoured endings, genuine, homepage": 15581,
+    "validation, favoured endings, genuine, path": 11346,
+    "validation, random, genuine, homepage": 43,
+    "validation, random, genuine, path": 76,
+    "validation, shared hosting, genuine, homepage": 6150,
+    "validation, shared hosting, genuine, path": 7089,
+    "validation, shared hosting, phishing, homepage": 1348,
+    "validation, shared hosting, phishing, path": 14
+  },
+  "short_links_for_validation": {
+    "file": "dev_short_links.parquet",
+    "links": 1500,
+    "sha256": "f940a76ebafc19220b7523cc62168d277d048c5eef8ed123ec25b22f2fe12880"
+  },
+  "counts": {
+    "train": {
+      "phishing": {
+        "links": 204856,
+        "domains": 158684,
+        "homepages": 71278,
+        "with_path": 133578,
+        "dates": "2021-08-09 to 2026-08-31"
+      },
+      "genuine": {
+        "links": 316628,
+        "domains": 210410,
+        "homepages": 106746,
+        "with_path": 209882,
+        "dates": "2024-07-31 to 2026-08-20"
+      },
+      "by_source": {
+        "cert_polska": {
+          "phishing": {
+            "links": 15164,
+            "domains": 14854,
+            "homepages": 15164,
+            "with_path": 0,
+            "dates": "2026-01-01 to 2026-08-31"
+          },
+          "genuine": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          }
+        },
+        "common_crawl": {
+          "phishing": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          },
+          "genuine": {
+            "links": 124462,
+            "domains": 91205,
+            "homepages": 55879,
+            "with_path": 68583,
+            "dates": "2026-08-07 to 2026-08-20"
+          }
+        },
+        "phishing_database": {
+          "phishing": {
+            "links": 62804,
+            "domains": 55098,
+            "homepages": 14566,
+            "with_path": 48238,
+            "dates": "not dated"
+          },
+          "genuine": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          }
+        },
+        "phreshphish": {
+          "phishing": {
+            "links": 49650,
+            "domains": 24694,
+            "homepages": 25495,
+            "with_path": 24155,
+            "dates": "2024-07-03 to 2025-09-08"
+          },
+          "genuine": {
+            "links": 127025,
+            "domains": 57227,
+            "homepages": 11208,
+            "with_path": 115817,
+            "dates": "2024-07-31 to 2025-09-08"
+          }
+        },
+        "tweetfeed": {
+          "phishing": {
+            "links": 77238,
+            "domains": 65500,
+            "homepages": 16053,
+            "with_path": 61185,
+            "dates": "2021-08-09 to 2026-08-31"
+          },
+          "genuine": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          }
+        },
+        "wikidata": {
+          "phishing": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          },
+          "genuine": {
+            "links": 39659,
+            "domains": 39659,
+            "homepages": 39659,
+            "with_path": 0,
+            "dates": "not dated"
+          }
+        },
+        "wikipedia": {
+          "phishing": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          },
+          "genuine": {
+            "links": 25482,
+            "domains": 25255,
+            "homepages": 0,
+            "with_path": 25482,
+            "dates": "not dated"
+          }
+        }
+      }
+    },
+    "validation": {
+      "phishing": {
+        "links": 19662,
+        "domains": 12991,
+        "homepages": 13404,
+        "with_path": 6258,
+        "dates": "2024-07-03 to 2026-10-31"
+      },
+      "genuine": {
+        "links": 87330,
+        "domains": 61364,
+        "homepages": 32893,
+        "with_path": 54437,
+        "dates": "2024-07-31 to 2026-10-18"
+      },
+      "by_source": {
+        "cert_polska": {
+          "phishing": {
+            "links": 4753,
+            "domains": 4567,
+            "homepages": 4753,
+            "with_path": 0,
+            "dates": "2026-09-01 to 2026-10-31"
+          },
+          "genuine": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          }
+        },
+        "common_crawl": {
+          "phishing": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          },
+          "genuine": {
+            "links": 54285,
+            "domains": 47013,
+            "homepages": 30147,
+            "with_path": 24138,
+            "dates": "2026-10-05 to 2026-10-18"
+          }
+        },
+        "phreshphish": {
+          "phishing": {
+            "links": 12670,
+            "domains": 6555,
+            "homepages": 6749,
+            "with_path": 5921,
+            "dates": "2024-07-03 to 2025-09-08"
+          },
+          "genuine": {
+            "links": 33045,
+            "domains": 14351,
+            "homepages": 2746,
+            "with_path": 30299,
+            "dates": "2024-07-31 to 2025-09-08"
+          }
+        },
+        "tweetfeed": {
+          "phishing": {
+            "links": 2239,
+            "domains": 1877,
+            "homepages": 1902,
+            "with_path": 337,
+            "dates": "2026-09-01 to 2026-10-31"
+          },
+          "genuine": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          }
+        }
+      }
+    }
+  }
+}

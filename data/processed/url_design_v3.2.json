@@ -1,0 +1,1308 @@
+{
+  "candidates": {
+    "3.1 weights": 0.0,
+    "half balance": 0.5,
+    "full balance": 1.0
+  },
+  "cutoffs": {
+    "3.1 weights": {
+      "medium": 0.7661,
+      "high": 0.9235
+    },
+    "half balance": {
+      "medium": 0.769,
+      "high": 0.9216
+    },
+    "full balance": {
+      "medium": 0.7748,
+      "high": 0.9241
+    }
+  },
+  "data_sha256": "c5af4f8cf3216f5ab786f85b2893544c2eb7dfd9305c24cde7b3e9fdc0687c9a",
+  "natural_shared": 0.066,
+  "rules_on_validation": {
+    "3.1 weights": {
+      "a": false,
+      "b": true,
+      "d": true
+    },
+    "half balance": {
+      "a": false,
+      "b": true,
+      "d": true
+    },
+    "full balance": {
+      "a": false,
+      "b": true,
+      "d": true
+    }
+  },
+  "validation": {
+    "a. phishing": {
+      "links": 6013,
+      "medium": {
+        "v3.1": {
+          "rate": 0.6745,
+          "exact_rate": 0.6744766309639727,
+          "ci95": [
+            0.6465,
+            0.6973
+          ],
+          "homepages": {
+            "links": 5688,
+            "domains": 5486,
+            "warned": 3735,
+            "share": 0.6566,
+            "ci95": [
+              0.6436,
+              0.6705
+            ]
+          },
+          "with_path": {
+            "links": 325,
+            "domains": 305,
+            "warned": 225,
+            "share": 0.6923,
+            "ci95": [
+              0.6402,
+              0.7438
+            ]
+          }
+        },
+        "3.1 weights": {
+          "rate": 0.633,
+          "exact_rate": 0.6330295899599697,
+          "ci95": [
+            0.6045,
+            0.6582
+          ],
+          "homepages": {
+            "links": 5688,
+            "domains": 5486,
+            "warned": 3281,
+            "share": 0.5768,
+            "ci95": [
+              0.5635,
+              0.5894
+            ]
+          },
+          "with_path": {
+            "links": 325,
+            "domains": 305,
+            "warned": 224,
+            "share": 0.6892,
+            "ci95": [
+              0.6401,
+              0.7401
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0414,
+            "ci95": [
+              -0.0554,
+              -0.028
+            ]
+          }
+        },
+        "half balance": {
+          "rate": 0.6277,
+          "exact_rate": 0.627711240939089,
+          "ci95": [
+            0.6,
+            0.6523
+          ],
+          "homepages": {
+            "links": 5688,
+            "domains": 5486,
+            "warned": 3238,
+            "share": 0.5693,
+            "ci95": [
+              0.5556,
+              0.5818
+            ]
+          },
+          "with_path": {
+            "links": 325,
+            "domains": 305,
+            "warned": 223,
+            "share": 0.6862,
+            "ci95": [
+              0.6355,
+              0.7359
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0468,
+            "ci95": [
+              -0.0616,
+              -0.032
+            ]
+          }
+        },
+        "full balance": {
+          "rate": 0.6209,
+          "exact_rate": 0.6208985177972519,
+          "ci95": [
+            0.5932,
+            0.6467
+          ],
+          "homepages": {
+            "links": 5688,
+            "domains": 5486,
+            "warned": 3178,
+            "share": 0.5587,
+            "ci95": [
+              0.5445,
+              0.5717
+            ]
+          },
+          "with_path": {
+            "links": 325,
+            "domains": 305,
+            "warned": 222,
+            "share": 0.6831,
+            "ci95": [
+              0.6328,
+              0.7351
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0536,
+            "ci95": [
+              -0.0672,
+              -0.0384
+            ]
+          }
+        }
+      },
+      "high": {
+        "v3.1": {
+          "rate": 0.446,
+          "exact_rate": 0.4460021097046414,
+          "ci95": [
+            0.4155,
+            0.4715
+          ],
+          "homepages": {
+            "links": 5688,
+            "domains": 5486,
+            "warned": 2571,
+            "share": 0.452,
+            "ci95": [
+              0.4385,
+              0.4658
+            ]
+          },
+          "with_path": {
+            "links": 325,
+            "domains": 305,
+            "warned": 143,
+            "share": 0.44,
+            "ci95": [
+              0.3845,
+              0.4938
+            ]
+          }
+        },
+        "3.1 weights": {
+          "rate": 0.4139,
+          "exact_rate": 0.4138734718165098,
+          "ci95": [
+            0.3862,
+            0.44
+          ],
+          "homepages": {
+            "links": 5688,
+            "domains": 5486,
+            "warned": 2153,
+            "share": 0.3785,
+            "ci95": [
+              0.3647,
+              0.3908
+            ]
+          },
+          "with_path": {
+            "links": 325,
+            "domains": 305,
+            "warned": 146,
+            "share": 0.4492,
+            "ci95": [
+              0.3935,
+              0.507
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0321,
+            "ci95": [
+              -0.0459,
+              -0.0151
+            ]
+          }
+        },
+        "half balance": {
+          "rate": 0.4112,
+          "exact_rate": 0.411236070539868,
+          "ci95": [
+            0.384,
+            0.4372
+          ],
+          "homepages": {
+            "links": 5688,
+            "domains": 5486,
+            "warned": 2158,
+            "share": 0.3794,
+            "ci95": [
+              0.3656,
+              0.3917
+            ]
+          },
+          "with_path": {
+            "links": 325,
+            "domains": 305,
+            "warned": 144,
+            "share": 0.4431,
+            "ci95": [
+              0.3852,
+              0.5023
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0348,
+            "ci95": [
+              -0.0492,
+              -0.017
+            ]
+          }
+        },
+        "full balance": {
+          "rate": 0.3999,
+          "exact_rate": 0.3998958671427026,
+          "ci95": [
+            0.3723,
+            0.4256
+          ],
+          "homepages": {
+            "links": 5688,
+            "domains": 5486,
+            "warned": 2099,
+            "share": 0.369,
+            "ci95": [
+              0.3551,
+              0.3814
+            ]
+          },
+          "with_path": {
+            "links": 325,
+            "domains": 305,
+            "warned": 140,
+            "share": 0.4308,
+            "ci95": [
+              0.373,
+              0.4901
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0461,
+            "ci95": [
+              -0.0602,
+              -0.0281
+            ]
+          }
+        }
+      }
+    },
+    "b. genuine, random": {
+      "links": 9427,
+      "medium": {
+        "v3.1": {
+          "rate": 0.0406,
+          "exact_rate": 0.04061136022777348,
+          "ci95": [
+            0.0367,
+            0.0448
+          ],
+          "homepages": {
+            "links": 5124,
+            "domains": 5124,
+            "warned": 259,
+            "share": 0.0505,
+            "ci95": [
+              0.0453,
+              0.0569
+            ]
+          },
+          "with_path": {
+            "links": 4303,
+            "domains": 4303,
+            "warned": 132,
+            "share": 0.0307,
+            "ci95": [
+              0.0263,
+              0.0361
+            ]
+          }
+        },
+        "3.1 weights": {
+          "rate": 0.0396,
+          "exact_rate": 0.039602814186787245,
+          "ci95": [
+            0.0359,
+            0.0441
+          ],
+          "homepages": {
+            "links": 5124,
+            "domains": 5124,
+            "warned": 257,
+            "share": 0.0502,
+            "ci95": [
+              0.0443,
+              0.0562
+            ]
+          },
+          "with_path": {
+            "links": 4303,
+            "domains": 4303,
+            "warned": 125,
+            "share": 0.029,
+            "ci95": [
+              0.024,
+              0.0341
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.001,
+            "ci95": [
+              -0.0037,
+              0.0018
+            ]
+          }
+        },
+        "half balance": {
+          "rate": 0.0398,
+          "exact_rate": 0.039816592203794424,
+          "ci95": [
+            0.036,
+            0.0442
+          ],
+          "homepages": {
+            "links": 5124,
+            "domains": 5124,
+            "warned": 258,
+            "share": 0.0504,
+            "ci95": [
+              0.0447,
+              0.0566
+            ]
+          },
+          "with_path": {
+            "links": 4303,
+            "domains": 4303,
+            "warned": 126,
+            "share": 0.0293,
+            "ci95": [
+              0.0244,
+              0.0352
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0008,
+            "ci95": [
+              -0.0037,
+              0.0018
+            ]
+          }
+        },
+        "full balance": {
+          "rate": 0.0398,
+          "exact_rate": 0.039839700276280934,
+          "ci95": [
+            0.0362,
+            0.0442
+          ],
+          "homepages": {
+            "links": 5124,
+            "domains": 5124,
+            "warned": 263,
+            "share": 0.0513,
+            "ci95": [
+              0.0455,
+              0.0577
+            ]
+          },
+          "with_path": {
+            "links": 4303,
+            "domains": 4303,
+            "warned": 122,
+            "share": 0.0284,
+            "ci95": [
+              0.0237,
+              0.0336
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0008,
+            "ci95": [
+              -0.0038,
+              0.0021
+            ]
+          }
+        }
+      },
+      "high": {
+        "v3.1": {
+          "rate": 0.0079,
+          "exact_rate": 0.007886020917817264,
+          "ci95": [
+            0.0063,
+            0.0097
+          ],
+          "homepages": {
+            "links": 5124,
+            "domains": 5124,
+            "warned": 57,
+            "share": 0.0111,
+            "ci95": [
+              0.0082,
+              0.0142
+            ]
+          },
+          "with_path": {
+            "links": 4303,
+            "domains": 4303,
+            "warned": 20,
+            "share": 0.0046,
+            "ci95": [
+              0.0028,
+              0.0066
+            ]
+          }
+        },
+        "3.1 weights": {
+          "rate": 0.0073,
+          "exact_rate": 0.007314668723217087,
+          "ci95": [
+            0.0058,
+            0.0089
+          ],
+          "homepages": {
+            "links": 5124,
+            "domains": 5124,
+            "warned": 44,
+            "share": 0.0086,
+            "ci95": [
+              0.0061,
+              0.0111
+            ]
+          },
+          "with_path": {
+            "links": 4303,
+            "domains": 4303,
+            "warned": 26,
+            "share": 0.006,
+            "ci95": [
+              0.004,
+              0.0079
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0006,
+            "ci95": [
+              -0.0024,
+              0.0009
+            ]
+          }
+        },
+        "half balance": {
+          "rate": 0.0074,
+          "exact_rate": 0.007356394781485169,
+          "ci95": [
+            0.0059,
+            0.009
+          ],
+          "homepages": {
+            "links": 5124,
+            "domains": 5124,
+            "warned": 48,
+            "share": 0.0094,
+            "ci95": [
+              0.0067,
+              0.0119
+            ]
+          },
+          "with_path": {
+            "links": 4303,
+            "domains": 4303,
+            "warned": 23,
+            "share": 0.0053,
+            "ci95": [
+              0.0034,
+              0.0072
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0005,
+            "ci95": [
+              -0.0023,
+              0.0009
+            ]
+          }
+        },
+        "full balance": {
+          "rate": 0.0073,
+          "exact_rate": 0.007337776795703595,
+          "ci95": [
+            0.0059,
+            0.0089
+          ],
+          "homepages": {
+            "links": 5124,
+            "domains": 5124,
+            "warned": 49,
+            "share": 0.0096,
+            "ci95": [
+              0.0068,
+              0.0122
+            ]
+          },
+          "with_path": {
+            "links": 4303,
+            "domains": 4303,
+            "warned": 22,
+            "share": 0.0051,
+            "ci95": [
+              0.0033,
+              0.0071
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0005,
+            "ci95": [
+              -0.0022,
+              0.0009
+            ]
+          }
+        }
+      }
+    },
+    "d. genuine, shared hosting, homepages": {
+      "links": 6150,
+      "medium": {
+        "v3.1": {
+          "links": 6150,
+          "domains": 6150,
+          "warned": 5027,
+          "share": 0.8174,
+          "ci95": [
+            0.8088,
+            0.8255
+          ]
+        },
+        "3.1 weights": {
+          "links": 6150,
+          "domains": 6150,
+          "warned": 153,
+          "share": 0.0249,
+          "ci95": [
+            0.0211,
+            0.0285
+          ]
+        },
+        "half balance": {
+          "links": 6150,
+          "domains": 6150,
+          "warned": 157,
+          "share": 0.0255,
+          "ci95": [
+            0.0217,
+            0.0293
+          ]
+        },
+        "full balance": {
+          "links": 6150,
+          "domains": 6150,
+          "warned": 157,
+          "share": 0.0255,
+          "ci95": [
+            0.0217,
+            0.0291
+          ]
+        }
+      },
+      "high": {
+        "v3.1": {
+          "links": 6150,
+          "domains": 6150,
+          "warned": 2702,
+          "share": 0.4393,
+          "ci95": [
+            0.4276,
+            0.4511
+          ]
+        },
+        "3.1 weights": {
+          "links": 6150,
+          "domains": 6150,
+          "warned": 32,
+          "share": 0.0052,
+          "ci95": [
+            0.0037,
+            0.0072
+          ]
+        },
+        "half balance": {
+          "links": 6150,
+          "domains": 6150,
+          "warned": 37,
+          "share": 0.006,
+          "ci95": [
+            0.0042,
+            0.008
+          ]
+        },
+        "full balance": {
+          "links": 6150,
+          "domains": 6150,
+          "warned": 39,
+          "share": 0.0063,
+          "ci95": [
+            0.0046,
+            0.0085
+          ]
+        }
+      }
+    },
+    "d. genuine, favoured endings": {
+      "links": 26927,
+      "medium": {
+        "v3.1": {
+          "rate": 0.183,
+          "exact_rate": 0.1829578279637999,
+          "ci95": [
+            0.1789,
+            0.1872
+          ],
+          "homepages": {
+            "links": 15581,
+            "domains": 15581,
+            "warned": 3695,
+            "share": 0.2371,
+            "ci95": [
+              0.2308,
+              0.2435
+            ]
+          },
+          "with_path": {
+            "links": 11346,
+            "domains": 11346,
+            "warned": 1461,
+            "share": 0.1288,
+            "ci95": [
+              0.1228,
+              0.1354
+            ]
+          }
+        },
+        "3.1 weights": {
+          "rate": 0.0544,
+          "exact_rate": 0.05436323034333819,
+          "ci95": [
+            0.0521,
+            0.0567
+          ],
+          "homepages": {
+            "links": 15581,
+            "domains": 15581,
+            "warned": 958,
+            "share": 0.0615,
+            "ci95": [
+              0.0581,
+              0.0644
+            ]
+          },
+          "with_path": {
+            "links": 11346,
+            "domains": 11346,
+            "warned": 536,
+            "share": 0.0472,
+            "ci95": [
+              0.0438,
+              0.0508
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.1286,
+            "ci95": [
+              -0.1323,
+              -0.1251
+            ]
+          }
+        },
+        "half balance": {
+          "rate": 0.0482,
+          "exact_rate": 0.048208404965332845,
+          "ci95": [
+            0.0461,
+            0.0508
+          ],
+          "homepages": {
+            "links": 15581,
+            "domains": 15581,
+            "warned": 828,
+            "share": 0.0531,
+            "ci95": [
+              0.0503,
+              0.0561
+            ]
+          },
+          "with_path": {
+            "links": 11346,
+            "domains": 11346,
+            "warned": 491,
+            "share": 0.0433,
+            "ci95": [
+              0.0399,
+              0.047
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.1347,
+            "ci95": [
+              -0.1385,
+              -0.131
+            ]
+          }
+        },
+        "full balance": {
+          "rate": 0.0412,
+          "exact_rate": 0.04118079289350378,
+          "ci95": [
+            0.0392,
+            0.0437
+          ],
+          "homepages": {
+            "links": 15581,
+            "domains": 15581,
+            "warned": 712,
+            "share": 0.0457,
+            "ci95": [
+              0.043,
+              0.0485
+            ]
+          },
+          "with_path": {
+            "links": 11346,
+            "domains": 11346,
+            "warned": 416,
+            "share": 0.0367,
+            "ci95": [
+              0.0335,
+              0.0402
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.1418,
+            "ci95": [
+              -0.1457,
+              -0.138
+            ]
+          }
+        }
+      },
+      "high": {
+        "v3.1": {
+          "rate": 0.0421,
+          "exact_rate": 0.042097826167010896,
+          "ci95": [
+            0.0398,
+            0.0444
+          ],
+          "homepages": {
+            "links": 15581,
+            "domains": 15581,
+            "warned": 801,
+            "share": 0.0514,
+            "ci95": [
+              0.0484,
+              0.0545
+            ]
+          },
+          "with_path": {
+            "links": 11346,
+            "domains": 11346,
+            "warned": 372,
+            "share": 0.0328,
+            "ci95": [
+              0.0293,
+              0.0362
+            ]
+          }
+        },
+        "3.1 weights": {
+          "rate": 0.0102,
+          "exact_rate": 0.010222436301301357,
+          "ci95": [
+            0.009,
+            0.0114
+          ],
+          "homepages": {
+            "links": 15581,
+            "domains": 15581,
+            "warned": 162,
+            "share": 0.0104,
+            "ci95": [
+              0.009,
+              0.0118
+            ]
+          },
+          "with_path": {
+            "links": 11346,
+            "domains": 11346,
+            "warned": 114,
+            "share": 0.01,
+            "ci95": [
+              0.0084,
+              0.0118
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0319,
+            "ci95": [
+              -0.0338,
+              -0.0299
+            ]
+          }
+        },
+        "half balance": {
+          "rate": 0.009,
+          "exact_rate": 0.008963671453793612,
+          "ci95": [
+            0.0079,
+            0.01
+          ],
+          "homepages": {
+            "links": 15581,
+            "domains": 15581,
+            "warned": 142,
+            "share": 0.0091,
+            "ci95": [
+              0.0078,
+              0.0104
+            ]
+          },
+          "with_path": {
+            "links": 11346,
+            "domains": 11346,
+            "warned": 100,
+            "share": 0.0088,
+            "ci95": [
+              0.0073,
+              0.0104
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0331,
+            "ci95": [
+              -0.035,
+              -0.0311
+            ]
+          }
+        },
+        "full balance": {
+          "rate": 0.0073,
+          "exact_rate": 0.007299709869825794,
+          "ci95": [
+            0.0064,
+            0.0083
+          ],
+          "homepages": {
+            "links": 15581,
+            "domains": 15581,
+            "warned": 108,
+            "share": 0.0069,
+            "ci95": [
+              0.0057,
+              0.0081
+            ]
+          },
+          "with_path": {
+            "links": 11346,
+            "domains": 11346,
+            "warned": 87,
+            "share": 0.0077,
+            "ci95": [
+              0.006,
+              0.0092
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0348,
+            "ci95": [
+              -0.0368,
+              -0.0327
+            ]
+          }
+        }
+      }
+    },
+    "phishing, shared hosting": {
+      "links": 1376,
+      "medium": {
+        "v3.1": {
+          "links": 1376,
+          "domains": 1336,
+          "warned": 1211,
+          "share": 0.8801,
+          "ci95": [
+            0.862,
+            0.8978
+          ]
+        },
+        "3.1 weights": {
+          "links": 1376,
+          "domains": 1336,
+          "warned": 841,
+          "share": 0.6112,
+          "ci95": [
+            0.5859,
+            0.6368
+          ]
+        },
+        "half balance": {
+          "links": 1376,
+          "domains": 1336,
+          "warned": 841,
+          "share": 0.6112,
+          "ci95": [
+            0.5865,
+            0.6367
+          ]
+        },
+        "full balance": {
+          "links": 1376,
+          "domains": 1336,
+          "warned": 843,
+          "share": 0.6126,
+          "ci95": [
+            0.5873,
+            0.6385
+          ]
+        }
+      },
+      "high": {
+        "v3.1": {
+          "links": 1376,
+          "domains": 1336,
+          "warned": 913,
+          "share": 0.6635,
+          "ci95": [
+            0.6366,
+            0.6893
+          ]
+        },
+        "3.1 weights": {
+          "links": 1376,
+          "domains": 1336,
+          "warned": 643,
+          "share": 0.4673,
+          "ci95": [
+            0.4419,
+            0.4971
+          ]
+        },
+        "half balance": {
+          "links": 1376,
+          "domains": 1336,
+          "warned": 663,
+          "share": 0.4818,
+          "ci95": [
+            0.4549,
+            0.5136
+          ]
+        },
+        "full balance": {
+          "links": 1376,
+          "domains": 1336,
+          "warned": 663,
+          "share": 0.4818,
+          "ci95": [
+            0.4561,
+            0.5113
+          ]
+        }
+      }
+    },
+    "phishing, favoured endings": {
+      "links": 2447,
+      "medium": {
+        "v3.1": {
+          "rate": 0.7584,
+          "exact_rate": 0.7583535296240912,
+          "ci95": [
+            0.7092,
+            0.8054
+          ],
+          "homepages": {
+            "links": 2365,
+            "domains": 2252,
+            "warned": 1770,
+            "share": 0.7484,
+            "ci95": [
+              0.731,
+              0.7661
+            ]
+          },
+          "with_path": {
+            "links": 82,
+            "domains": 81,
+            "warned": 63,
+            "share": 0.7683,
+            "ci95": [
+              0.6707,
+              0.8642
+            ]
+          }
+        },
+        "3.1 weights": {
+          "rate": 0.6267,
+          "exact_rate": 0.6266642603001082,
+          "ci95": [
+            0.5802,
+            0.6794
+          ],
+          "homepages": {
+            "links": 2365,
+            "domains": 2252,
+            "warned": 1349,
+            "share": 0.5704,
+            "ci95": [
+              0.5495,
+              0.5926
+            ]
+          },
+          "with_path": {
+            "links": 82,
+            "domains": 81,
+            "warned": 56,
+            "share": 0.6829,
+            "ci95": [
+              0.5802,
+              0.7901
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.1317,
+            "ci95": [
+              -0.1658,
+              -0.0983
+            ]
+          }
+        },
+        "half balance": {
+          "rate": 0.6159,
+          "exact_rate": 0.6158820192853092,
+          "ci95": [
+            0.5694,
+            0.6678
+          ],
+          "homepages": {
+            "links": 2365,
+            "domains": 2252,
+            "warned": 1298,
+            "share": 0.5488,
+            "ci95": [
+              0.5288,
+              0.5709
+            ]
+          },
+          "with_path": {
+            "links": 82,
+            "domains": 81,
+            "warned": 56,
+            "share": 0.6829,
+            "ci95": [
+              0.5802,
+              0.7901
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.1425,
+            "ci95": [
+              -0.1766,
+              -0.1087
+            ]
+          }
+        },
+        "full balance": {
+          "rate": 0.5771,
+          "exact_rate": 0.5771154540298046,
+          "ci95": [
+            0.5327,
+            0.6331
+          ],
+          "homepages": {
+            "links": 2365,
+            "domains": 2252,
+            "warned": 1230,
+            "share": 0.5201,
+            "ci95": [
+              0.5006,
+              0.5421
+            ]
+          },
+          "with_path": {
+            "links": 82,
+            "domains": 81,
+            "warned": 52,
+            "share": 0.6341,
+            "ci95": [
+              0.5366,
+              0.7487
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.1812,
+            "ci95": [
+              -0.218,
+              -0.1432
+            ]
+          }
+        }
+      },
+      "high": {
+        "v3.1": {
+          "rate": 0.5405,
+          "exact_rate": 0.5405300881761461,
+          "ci95": [
+            0.4847,
+            0.5987
+          ],
+          "homepages": {
+            "links": 2365,
+            "domains": 2252,
+            "warned": 1230,
+            "share": 0.5201,
+            "ci95": [
+              0.5002,
+              0.5402
+            ]
+          },
+          "with_path": {
+            "links": 82,
+            "domains": 81,
+            "warned": 46,
+            "share": 0.561,
+            "ci95": [
+              0.4634,
+              0.6808
+            ]
+          }
+        },
+        "3.1 weights": {
+          "rate": 0.3945,
+          "exact_rate": 0.39453153199608104,
+          "ci95": [
+            0.3388,
+            0.4534
+          ],
+          "homepages": {
+            "links": 2365,
+            "domains": 2252,
+            "warned": 799,
+            "share": 0.3378,
+            "ci95": [
+              0.3181,
+              0.3592
+            ]
+          },
+          "with_path": {
+            "links": 82,
+            "domains": 81,
+            "warned": 37,
+            "share": 0.4512,
+            "ci95": [
+              0.3435,
+              0.5552
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.146,
+            "ci95": [
+              -0.1778,
+              -0.1127
+            ]
+          }
+        },
+        "half balance": {
+          "rate": 0.3768,
+          "exact_rate": 0.37683958129221884,
+          "ci95": [
+            0.3189,
+            0.4314
+          ],
+          "homepages": {
+            "links": 2365,
+            "domains": 2252,
+            "warned": 773,
+            "share": 0.3268,
+            "ci95": [
+              0.3078,
+              0.3481
+            ]
+          },
+          "with_path": {
+            "links": 82,
+            "domains": 81,
+            "warned": 35,
+            "share": 0.4268,
+            "ci95": [
+              0.323,
+              0.5366
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.1637,
+            "ci95": [
+              -0.2015,
+              -0.13
+            ]
+          }
+        },
+        "full balance": {
+          "rate": 0.3469,
+          "exact_rate": 0.3469189913886454,
+          "ci95": [
+            0.2821,
+            0.3993
+          ],
+          "homepages": {
+            "links": 2365,
+            "domains": 2252,
+            "warned": 718,
+            "share": 0.3036,
+            "ci95": [
+              0.2838,
+              0.3239
+            ]
+          },
+          "with_path": {
+            "links": 82,
+            "domains": 81,
+            "warned": 32,
+            "share": 0.3902,
+            "ci95": [
+              0.2927,
+              0.5
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.1936,
+            "ci95": [
+              -0.2377,
+              -0.1558
+            ]
+          }
+        }
+      }
+    }
+  }
+}

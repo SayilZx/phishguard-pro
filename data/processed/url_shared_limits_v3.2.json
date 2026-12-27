@@ -1,0 +1,66 @@
+{
+  "v3.1": {
+    "phishing, medium": 0.667,
+    "random, medium": 0.0415,
+    "shared hosting, medium": 0.8174,
+    "phishing, high": 0.4422,
+    "random, high": 0.0081,
+    "shared hosting, high": 0.4393
+  },
+  "(0.2, 0.5)": {
+    "phishing, medium": 0.6776,
+    "random, medium": 0.0453,
+    "shared hosting, medium": 0.467,
+    "phishing, high": 0.4475,
+    "random, high": 0.0083,
+    "shared hosting, high": 0.0872
+  },
+  "(0.3, 0.6)": {
+    "phishing, medium": 0.6774,
+    "random, medium": 0.043,
+    "shared hosting, medium": 0.2863,
+    "phishing, high": 0.4474,
+    "random, high": 0.0083,
+    "shared hosting, high": 0.0571
+  },
+  "(0.35, 0.65)": {
+    "phishing, medium": 0.6772,
+    "random, medium": 0.0416,
+    "shared hosting, medium": 0.201,
+    "phishing, high": 0.4473,
+    "random, high": 0.0082,
+    "shared hosting, high": 0.0424
+  },
+  "(0.4, 0.7)": {
+    "phishing, medium": 0.677,
+    "random, medium": 0.041,
+    "shared hosting, medium": 0.1241,
+    "phishing, high": 0.4473,
+    "random, high": 0.0079,
+    "shared hosting, high": 0.0312
+  },
+  "(0.45, 0.75)": {
+    "phishing, medium": 0.677,
+    "random, medium": 0.0406,
+    "shared hosting, medium": 0.1034,
+    "phishing, high": 0.4473,
+    "random, high": 0.0079,
+    "shared hosting, high": 0.0263
+  },
+  "(0.5, 0.8)": {
+    "phishing, medium": 0.677,
+    "random, medium": 0.0405,
+    "shared hosting, medium": 0.0873,
+    "phishing, high": 0.4471,
+    "random, high": 0.0078,
+    "shared hosting, high": 0.0203
+  },
+  "(0.6, 0.85)": {
+    "phishing, medium": 0.6768,
+    "random, medium": 0.0405,
+    "shared hosting, medium": 0.0572,
+    "phishing, high": 0.4471,
+    "random, high": 0.0078,
+    "shared hosting, high": 0.0156
+  }
+}

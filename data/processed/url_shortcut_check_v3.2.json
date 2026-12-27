@@ -1,0 +1,103 @@
+{
+  "limit": 0.9,
+  "traits_alone_auc": {
+    "ending of the site name": {
+      "validation": 0.6987,
+      "new sources only": 0.7067,
+      "model sees it": true
+    },
+    "source link: ends with a slash": {
+      "validation": 0.6838,
+      "new sources only": 0.7247,
+      "model sees it": false
+    },
+    "length of the site name": {
+      "validation": 0.6393,
+      "new sources only": 0.5409,
+      "model sees it": true
+    },
+    "https + www + path together, as the source gave them": {
+      "validation": 0.6317,
+      "new sources only": 0.5849,
+      "model sees it": false
+    },
+    "source link: www": {
+      "validation": 0.6214,
+      "new sources only": 0.5651,
+      "model sees it": false
+    },
+    "hyphens in the site name": {
+      "validation": 0.6,
+      "new sources only": 0.5518,
+      "model sees it": true
+    },
+    "dots in the site name": {
+      "validation": 0.5895,
+      "new sources only": 0.5098,
+      "model sees it": true
+    },
+    "capital letters in the path": {
+      "validation": 0.5536,
+      "new sources only": 0.557,
+      "model sees it": true
+    },
+    "source link: https": {
+      "validation": 0.5463,
+      "new sources only": 0.5128,
+      "model sees it": false
+    },
+    "length of the path": {
+      "validation": 0.5376,
+      "new sources only": 0.5384,
+      "model sees it": true
+    },
+    "digits in the site name": {
+      "validation": 0.5237,
+      "new sources only": 0.5251,
+      "model sees it": true
+    },
+    "shared hosting": {
+      "validation": 0.5233,
+      "new sources only": 0.5626,
+      "model sees it": true
+    },
+    "source link: has a query": {
+      "validation": 0.5164,
+      "new sources only": 0.5079,
+      "model sees it": false
+    },
+    "length": {
+      "validation": 0.5143,
+      "new sources only": 0.5149,
+      "model sees it": true
+    },
+    "codes such as %20": {
+      "validation": 0.506,
+      "new sources only": 0.5045,
+      "model sees it": true
+    },
+    "source link: has a fragment": {
+      "validation": 0.5049,
+      "new sources only": 0.5267,
+      "model sees it": false
+    },
+    "is a homepage": {
+      "validation": 0.5,
+      "new sources only": 0.5,
+      "model sees it": true
+    }
+  },
+  "leakage": {
+    "domains in training and validation": 0,
+    "customer sites in training and validation": 0,
+    "links in both sets": 0,
+    "new rows on a domain of any test or name set": 0,
+    "new rows on a customer site of any test": 0,
+    "links of any test in training or validation": 0,
+    "links with both labels": 0,
+    "repeated links": 0,
+    "phishing families in training and validation": 0
+  },
+  "problems": [],
+  "traits_over_the_limit": []
+}

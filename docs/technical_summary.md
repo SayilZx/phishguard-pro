@@ -86,6 +86,10 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `backend/url_extractor/time_limit.py` | Runs lookups at the same time under one time limit (4 s), and at most 40 of them at once. |
 | `backend/url_extractor/url_risk.py` | Converts the raw model output to the app's risk scale and checks that the details file belongs to the model file. |
 | `backend/url_extractor/link_notes.py` | One sentence on how to read the level of a short link, a site on shared hosting, a shared file or a low score with a name like a company's. Changes no score. |
+| `backend/link_rules/rules.py` | `judge(links, model_scores)`: facts about each link and, if they are approved, the rules for short links, lookalike names, company sites and shared places (section 5.1). Needs no Flask and no network. |
+| `backend/link_rules/names.py`, `places.py` | What the rules look for: imitated names; short links, shared places, proven company sites and tricks in links to them. |
+| `backend/link_rules/shared_places.json` | Services where anyone can make a page: who runs each, and the evidence. |
+| `backend/link_rules/approval.py` | Turns the rules on only if a committed record approves them. |
 | `backend/url_extractor/whois_lookup.py` | WHOIS lookup of the real hostname. Returns `{status, domain_age_days, days_until_expiry, registrar, is_recently_registered}`; `-1`, or an empty registrar, means unknown. Internal names and addresses are not looked up. Answers are cached per domain (`lru_cache`, 512 entries), failed lookups are not. |
 | `backend/url_extractor/dns_checker.py` | DNS lookups of the real hostname (A, MX and NS records, 3.5 s together). Returns `{status, has_a_record, has_mx_record, has_ns_record, ns_count, a_record_ttl, ip_address, ip_country_code, is_fast_flux}`. Fast-flux flag: TTL < 300 s. Internal names and addresses are not looked up, and if a public name points to an internal address, `ip_address` and `ip_country_code` are left empty. The country comes from a local GeoLite2-Country file named in `GEOLITE2_DB_PATH`; without one it is an empty string. No geolocation service is contacted. Complete answers are cached per domain (`lru_cache`, 512 entries). |
 
@@ -123,6 +127,7 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 |------|---------|
 | `backend/api/schemas.py` | Pydantic v2 request and response models. Unknown fields are rejected, and so are URLs without a usable host. |
 | `backend/api/routes.py` | The five API routes and their rate limits. `_check_url()` and `_check_message()` return a result only when a trained model ran. A link inside a message is scored from its text only. |
+| `backend/api/reasons.py` | Words everything that is told about a scan, for `reasons` in `/scan` and `/history`. The pages show that list as it is. |
 | `backend/api/combine.py` | The combined score and the floors of the warning rules, with their reasons. |
 | `backend/api/auth.py` | Token check that runs before the rate limiter and before the body is read. Every API route is protected unless listed as public; only `/health` is. |
 | `backend/extensions.py` | The shared rate limiter. Counts per token owner on protected routes and per IP address on public ones. |
@@ -148,6 +153,7 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `scripts/seed_database.py` | Inserts 20 sample `PhishingReport` rows (URGENCY × 10, FEAR × 9, IMPERSONATION × 8, REWARD_BAITING × 6; a row can have several). Creates one development consumer with a random token, printed once. Safe to run again; a later run adds missing embeddings for the sample URLs, even if a user reported the URL first, if the Sentence Transformer is available. |
 | `scripts/measure_checks.py` | Prints the time per check and the memory used. |
 | `scripts/approve_link_model.py` | Writes the approval record of link model 3 (section 5.1). |
+| `scripts/approve_link_rules.py` | Writes the approval record of the link rules (section 5.1). |
 | `scripts/create_token.py` | Issues an API token (`--org`, optional `--email` and `--rpm`) and prints it once. |
 | `scripts/migrate_database.py` | Updates a database made by an older version (see section 9). |
 | `scripts/evaluate_models.py` | Writes the Chapter 4 evaluation report to `data/processed/evaluation_results.txt`, replacing the file. For the URL model it repeats the recorded test results. Also prints how many test emails repeat training emails. |
@@ -328,13 +334,19 @@ Checks a URL, a message, or both.
     "message_links": {"status": "not_run", "score": null, "verdict": null,
                       "reasons": ["No links were found in the message."]}
   },
-  "reasons": ["The link model found strong warning signs in the address."],
+  "reasons": ["The link model found strong warning signs in the address.", "The site name has the name PayPal together with a word such as ..."],
   "warnings": [],
   "message_links": {"found": 0, "checked": 0, "not_checked": 0, "limit": 300, "links": []},
   "notices": ["Links behind words or buttons are lost when a message is copied as plain text. ..."],
-  "model_versions": {"url": "3.1", "message": "1.0", "attack_stories": null},
+  "model_versions": {"url": "3.1", "message": "1.0", "attack_stories": null, "link_rules": null},
   "link_signs": ["The site name has the name PayPal together with a word such as “login” or “support”. This address is not one of the PayPal sites that we know, but our list is not complete."],
-  "link_note": null
+  "link_note": null,
+  "destination_hidden": false,
+  "link_service": null,
+  "link_company": null,
+  "link_site_of": null,
+  "link_model_score": 0.9993,
+  "link_rules": []
 }
 ```
 
@@ -345,13 +357,19 @@ The example shows how an answer looks with an approved message model, and leaves
 | Field | Meaning |
 |-------|---------|
 | `checks` | Result of each check: `url`, `message`, `message_links`, `link_text`, `claimed_company`, `run_request`, `community_reports`, `attack_stories`. Each has `status` (`completed`, `failed` or `not_run`), `score`, `verdict` and `reasons`. Without a result, `verdict` is `null` and `reasons` says why. Rules have no score, and never say `LOW_RISK`. |
-| `reasons` | Reasons of the checks that say `MEDIUM_RISK` or `HIGH_RISK`, and a sentence if the result is `MEDIUM_RISK` with links that were not checked. |
+| `reasons` | Every reason that the pages show, in the same words. First the reasons of the checks that say `MEDIUM_RISK` or `HIGH_RISK`, and a sentence if the result is `MEDIUM_RISK` with links that were not checked. Then what we noticed in the address, the message and the registration of the site, which is no proof. To tell the two apart, read `checks.<name>.reasons` for why, and `link_signs` for what we noticed in the address. **Changed:** the list used to be empty for `LOW_RISK`. Now it holds what we noticed, so use `verdict` to tell the level. Each row of `/history` has the reasons that can be read again from what is saved. |
 | `warnings` | Rules that found something: `LINK_TEXT_MISMATCH`, `COMPANY_MISMATCH` or `RUN_REQUEST`, with a text. |
 | `message_links` | Links found in the message, how many were checked and not checked, the limit (300), and the result of each chosen link. `null` without a message. |
 | `notices` | What was not checked, and what the result does not mean. |
-| `model_versions` | Version of each model, `null` when it is off. `url` is the link model that scored every link of this scan. |
+| `model_versions` | Version of each model, `null` when it is off. `url` is the link model that scored every link of this scan. `link_rules` has "preview" in it if they are only tried out. |
 | `link_signs` | What can be seen in the submitted address, in plain words. These are facts, not proof and not the reasons for the score: the model does not tell which of them mattered. An empty list means that nothing was noticed, `null` that there was no link or that the list could not be made. |
 | `link_note` | How to read the level of the submitted link, or `null`. It is set for a warning on a short link, a start page on shared hosting or a shared file, because genuine ones often get a warning too, and for a low score when the name is like that of a listed company. It changes no score. Each row of `/history` has it as well. |
+| `destination_hidden` | `true` if the submitted link is a short link, so that nobody can tell where it goes. `null` without a link. Also in each row of `/history` and for each link of `message_links`. |
+| `link_service` | `{name, run_by, what}` if anyone can make a page in this place, else `null`. `run_by` is `null` if we do not know who runs it. Also in `/history`; for a link in a message the field is called `service`. |
+| `link_company` | `{name, site}` if the link is on a proven site of a listed company and has no trick in it, else `null`. Also in `/history`. |
+| `link_site_of` | `{name, site}` instead of `link_company` if the site is a proven one of a listed company, but the link has something in it that may lead elsewhere, or a user may have made the page. Then `link_note` says so for a warning. Also in `/history`. |
+| `link_model_score` | Score of the link model alone. `url_result.url_score` is the score after the link rules. |
+| `link_rules` | Link rules that changed the score: `short_link`, `shared_place`, `company_site`, `lookalike`. Empty while the rules are off. |
 
 `checks_requested`, `checks_completed` and `checks_failed` still describe only the two main checks. `partial` is also `true` when a link in the message was not checked, because it was above the limit or could not be scored. The result is then at least `MEDIUM_RISK`, and `message_links.not_checked` gives the number. The history does not keep this number: there, `partial` covers only the two main checks.
 
@@ -462,6 +480,8 @@ Returns the caller's own recent scans. Scans made before tokens had owners are n
 }
 ```
 
+The example leaves out `link_note`, `reasons`, `destination_hidden`, `link_service`, `link_company` and `link_site_of`. They mean the same as in `/scan`, are not saved, and are worked out again from the saved scan.
+
 `checks_failed` lists the checks (`"url"`, `"message"`) that were asked for but not completed, and `partial` is `true` when there is one. `verdict` has only two values here: `"phishing"` when the combined score is above 0.70, otherwise `"legitimate"`. For a partial scan it covers only the part that was checked.
 
 ---
@@ -501,11 +521,13 @@ Public status check. Returns `200` if all subsystems are healthy; `503` if any a
   "xgboost_loaded": true,
   "link_model_version": "3.1",
   "link_model_fallback": false,
+  "link_rules_version": null,
+  "link_rules_failed": false,
   "version": "1.0.0"
 }
 ```
 
-`xgboost_loaded` is `true` when a link model is loaded, and `link_model_version` names the one in use. `link_model_fallback` is `true` when link model 3 is approved but could not be loaded, so the older one is used. It does not change `status`.
+`xgboost_loaded` is `true` when a link model is loaded, and `link_model_version` names the one in use. `link_model_fallback` is `true` when link model 3 is approved but could not be loaded, so the older one is used. `link_rules_version` is `null` while the link rules change no score, and `link_rules_failed` is `true` when they should be in use but a file was changed or is damaged. None of them changes `status`.
 
 `status` values: `"ok"` (all healthy) · `"degraded"` (some up) · `"error"` (all down).
 
@@ -611,6 +633,49 @@ Token owners. The tokens themselves are not stored.
 - **One scan, one model.** The two models have their own cut-offs, so their scores are not mixed. If version 3 fails for the submitted link, version 2.1 scores that link and the links in the message, and `model_versions.url` says so. If version 3 cannot score a link inside a message, that link counts as not checked.
 - A version 3 whose text model needs PyTorch is refused, because PyTorch and XGBoost can crash each other on a Mac.
 - The model version of a scan is not saved. Saved scores of different versions stand side by side in the history without a mark.
+
+#### Rules for everyday links
+
+**Not in use yet.** They change scores only after `data/processed/link_rules_approval.json` approves them, and only together with the link model it names. The test they have to pass is fixed in `data/processed/url_test_plan_everyday.json`. The facts they find are shown already.
+
+They work on the app's scale, in this order:
+
+1. **Short link:** 0.55 (`MEDIUM_RISK`). A higher score of the model stays only if there are words before an @ or a company is imitated in a name in front, as in `paypal-login.page.link`. The service's own start page does not count.
+2. **Shared place:** the score is converted with the limits in `backend/link_rules/settings.json`. They are the usual ones at present, because validation gave no reason for others, so this step changes nothing. They never lower a link with words before an @ or an imitated name.
+3. **Proven company site:** at most 0.70. Only for ordinary pages: a path and values of short words and numbers. Anything else, such as words before an @, a dot or a code in a value, a name such as `redirect`, an unusual port or a page that users write, leaves the score as it is. The same goes for paths that count clicks (`/slink`), and for names in front and paths where others may write (`api.whatsapp.com`, `/pay/...`). Only common names in front, such as `support` or `login`, are vouched for. So 38% of the genuine links on proven sites in the training and validation data, shared places left out, do not get this limit.
+4. **Lookalike:** at least 0.40, also on a shared place. An address in the long company list counts as a name only if it agrees with the spoken name of the company, so `customs` and `postoffice` do not.
+
+**Genuine names that are raised.** The rule warns at MEDIUM_RISK about most names made of a well-known brand and a word such as `support` or `service`. Genuine repair shops, dealers and couriers use such names too: of 68 invented names of this kind, 46 were raised.
+
+**Lookalikes that are still missed.** Names that are also ordinary words or short codes (Chase, Visa, Wise, Target) are kept strict, because many genuine firms use such words. They count beside words that ask for a sign-in, such as `login`, but not beside `support` or, mostly, `payment`: of 368 such names, `NAME-support.com` is raised for 77, `NAME-payment.com` for 139, `NAME-login.com` for 366 and `NAME.secure-login.xyz` for 323. An address in front written with hyphens (`chase-com.example.xyz`) is missed for most of them, an accent (`visà`) for many, and `NAMEsupport.com` in one word for all. A whole address with its dots in front of another site is raised for practically every listed company. Some short names with a letter left out (`reddt`, `fibit`) and names one letter away that could be a firm of their own (`coincase`) are missed too. Also missed are names of ordinary-word brands with one more ordinary word, such as `zoom-meeting-login.com` or `dhl-parcel-fee.com`.
+
+**What rule e does not show.** The sealed set of clear lookalikes was made from distinctive names only. If the rules pass rule e, that says nothing about how well they do on names that are also words.
+
+**Short links that are not known.** The list of short-link services is not complete. A link of a service that is not on it is scored like any other link and is not marked as hidden. A service is added only from a source that the project has approved. Known gaps: `j.mp`, `goo.su`, `dub.co`, `bit.do`, `lihi.cc`, `tinu.be`, `urlzs.com`, `ln.run` and `qr.link`. The approved sources do not say what these are.
+
+A record that does not match the code, the lists or the link model turns all four off, with an error in the log. If version 2.1 has to step in for a link, its score stays as it is. `scripts/approve_link_rules.py` writes the record.
+
+#### Version 3.2 (trained, not in use)
+
+**Version 3.2 is not in use, and it is no clear overall gain.** It has the inputs and the recipe of version 3.1. It learned from 133,161 more links, mostly genuine sites on endings that phishing prefers and on shared hosting, with other weights for the sources.
+
+Compared on validation links of September and October 2026, together with the rules for everyday links (`url_validation_everyday.json`):
+
+| Validation, version 3.1 → version 3.2 with the rules | MEDIUM or HIGH | HIGH |
+|--|--|--|
+| Phishing caught, mean of homepages and links with a path | 66.7% → 67.7% | 44.2% → 44.7% |
+| Phishing caught, homepages (4,811) | 64.6% → **62.8%** | 44.6% → **41.8%** |
+| Phishing caught, links with a path (317) | 68.8% → 72.6% | 43.8% → 47.6% |
+| Phishing caught, plain count of all links | 64.9% → **63.4%** | 44.5% → **42.2%** |
+| False alarms, random genuine pages | 4.15% → 4.10% | 0.81% → 0.79% |
+| False alarms, genuine shared hosting | 81.7% → 12.4% | 43.9% → 3.1% |
+| False alarms, genuine sites on favoured endings | 18.4% → 8.8% | 4.4% → 2.0% (plain count) |
+
+- The gain is in false alarms on shared hosting and favoured endings. The differences in the first row and on random pages are within chance.
+- **It catches fewer phishing homepages**, and nearly all newly listed phishing links are homepages.
+- These figures flatter it: 20 weightings were tried on the same rows, and the lookalike rule was tuned on its practice names.
+- The chance that it passes the fair test (`url_test_plan_everyday.json`) was estimated at about 9%, by drawing from the validation rows. A second calculation gave 6% to 9%, and 1% to 6% after allowing for the choice among 20 weightings. That test has not been run. It needs new links, about 3 to 5 weeks of them.
+- Validation has no genuine links on the companies' own sites, no phishing on shared files and no phishing short links.
 
 #### Version 3.1 (trees and characters)
 
@@ -1232,7 +1297,7 @@ The recorded result should not be compared with published models such as Atawneh
 
 **Observed:** At MEDIUM_RISK version 3.1 flags 96.1% of genuine short links, 83.9% of genuine customer sites on shared hosting, 42.6% of shared files and 43.1% of homepages on endings that phishing prefers.  
 **Cause:** Not measured. The address shows little that separates genuine links of these kinds from phishing.  
-**What the app does:** It says beside a warning that genuine short links, sites on shared hosting and shared files often get one too. It does not say so for unusual endings.  
+**What the app does:** It says beside a warning that genuine short links, sites on shared hosting and shared files often get one too. It does not say so for unusual endings. Rules for short links and shared places are written, but are off until they pass their test (section 5.1).  
 **Next step:** Add more genuine links of these kinds, and test on a new set.
 
 ### L3 — The false alarm rates hold only for links like those of the test

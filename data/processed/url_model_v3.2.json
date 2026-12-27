@@ -1,0 +1,774 @@
+{
+  "version": "3.2",
+  "candidate": "endings 0.5, hosting 0.1, crawl 5, recent 4",
+  "weighting": [
+    0.0,
+    0.5,
+    0.1,
+    5,
+    4
+  ],
+  "model": {
+    "version": "3.2",
+    "features": [
+      "url_length",
+      "domain_length",
+      "has_ip_address",
+      "num_dots",
+      "num_hyphens",
+      "num_underscores",
+      "num_slashes",
+      "num_special_chars",
+      "num_digits",
+      "num_subdomains",
+      "has_suspicious_keywords",
+      "suspicious_keyword_count",
+      "has_url_shortener",
+      "url_entropy",
+      "has_at_symbol",
+      "has_double_slash",
+      "domain_has_digits",
+      "path_length",
+      "has_port",
+      "has_free_hosting",
+      "lookalike_foreign",
+      "lookalike_swap",
+      "lookalike_typo",
+      "lookalike_front",
+      "lookalike_pressed",
+      "lookalike_added",
+      "lookalike_exact",
+      "lookalike_subdomain",
+      "lookalike_path",
+      "platform_builder",
+      "platform_cloud",
+      "platform_ipfs",
+      "platform_tunnel",
+      "platform_file",
+      "platform_form",
+      "platform_short",
+      "platform_tracker",
+      "platform_proxy",
+      "platform_social",
+      "platform_resold",
+      "odd_ip_address",
+      "words_before_at",
+      "ip_address",
+      "address_in_path",
+      "email_in_path",
+      "coded_letters",
+      "ending_in_the_middle",
+      "web_word_in_name",
+      "hyphens_in_name",
+      "names_in_front",
+      "longest_name",
+      "digits_in_name",
+      "pressing_words_in_name",
+      "foreign_letters",
+      "mixed_alphabets",
+      "odd_port"
+    ],
+    "mix": {
+      "trees": 0.3333333333333333,
+      "text": 0.6666666666666666,
+      "bias": 0.0
+    },
+    "risk_cutoffs": {
+      "medium": 0.7687,
+      "high": 0.9281
+    },
+    "files": {
+      "trees": {
+        "name": "url_model_v3.2_trees.json",
+        "sha256": "7776c12ac1afd612976a57ac2a6c5c88db7fb6a5660cb69c07af436d665deda3"
+      },
+      "text": {
+        "name": "url_model_v3.2_text.safetensors",
+        "sha256": "bc9a60770cb7dd008593966e7985d3e1f97c9bd792fcd20d4485e71fa97b6cd0"
+      }
+    }
+  },
+  "details_sha256": "44539667ea9de6141060d154cf110dc38eef6f979871543b7f8780c5fe40c75c",
+  "v3.1_sha256": "41aa9e1af9c05514da02b73924402093eca83f00ee590522a07c4063f83ab9f1",
+  "data": {
+    "file": "dataset_v3.2.parquet",
+    "sha256": "c5af4f8cf3216f5ab786f85b2893544c2eb7dfd9305c24cde7b3e9fdc0687c9a"
+  },
+  "code_sha256": {
+    "backend/message_checks/companies.json": "6a9a45d30f4765ea94862a9bfdc7c5145b0d041549d268e8591513f33d21c726",
+    "backend/message_checks/user_pages.json": "f1a273fa68cf6283ba53efe55bd074fb1f7608b8e179da61cbc04c2619ef2367",
+    "backend/message_checks/user_pages.py": "8a494eaf34530145addd6ed5bbe7ba76d0dd331ca30cd19d082be2c0bda14678",
+    "backend/url_extractor/feature_extractor.py": "6d5e1842cc8ef6f96d165d98199e5c0946c10129a81dd0d41e5229564c173f2f",
+    "backend/url_extractor/link_model.py": "455c132a8c88f38f213b5b22c55718c52e632c0956e337698a27c0880704e225",
+    "backend/url_extractor/link_signals.py": "6c71d118f02f1a502b8ab184efa2f445eb95379ee5f247d4d6cd1a403704e17d",
+    "backend/url_extractor/link_text_model.py": "0b15366b321279d39046bef4d927bf5c3c14680566f1d2976f538cab826d431a",
+    "backend/url_extractor/url_risk.py": "bf8d37cee51ece1736b070499db14a210d965a25ae68b1488fa96980a5962bd3",
+    "backend/utils/helpers.py": "f4ff7fe5b54e54240d923ef307c80bf75f862eaf120dcd1557bb5ea8b2ca3e99"
+  },
+  "package_versions": {
+    "python": "3.10.22",
+    "idna": "3.22",
+    "numpy": "1.26.4",
+    "scikit-learn": "1.5.1",
+    "tldextract": "5.4.0",
+    "xgboost": "2.1.1"
+  },
+  "settings": {
+    "tree_params": {
+      "objective": "binary:logistic",
+      "eval_metric": "auc",
+      "tree_method": "hist",
+      "learning_rate": 0.08,
+      "subsample": 0.8,
+      "colsample_bytree": 0.8,
+      "min_child_weight": 3,
+      "gamma": 0.1,
+      "reg_alpha": 0.05,
+      "reg_lambda": 1.0,
+      "seed": 42,
+      "max_depth": 8,
+      "nthread": 4
+    },
+    "tree_rounds": 300,
+    "hash_bits": 20,
+    "penalty": 16.0,
+    "text_weight": 2.0,
+    "source_power": 0.5,
+    "seed": 42,
+    "training_rows": 521484,
+    "limits": "the false alarms of version 3.1 on the random validation pool"
+  },
+  "rules_on_validation": {
+    "a": true,
+    "b": true,
+    "d": true
+  },
+  "validation": {
+    "a. phishing": {
+      "links": 6013,
+      "medium": {
+        "v3.1": {
+          "rate": 0.6745,
+          "exact_rate": 0.6744766309639727,
+          "ci95": [
+            0.6449,
+            0.7017
+          ],
+          "homepages": {
+            "links": 5688,
+            "domains": 5486,
+            "warned": 3735,
+            "share": 0.6566,
+            "ci95": [
+              0.6441,
+              0.6691
+            ]
+          },
+          "with_path": {
+            "links": 325,
+            "domains": 305,
+            "warned": 225,
+            "share": 0.6923,
+            "ci95": [
+              0.6366,
+              0.7469
+            ]
+          }
+        },
+        "v3.2": {
+          "rate": 0.676,
+          "exact_rate": 0.6760164448772044,
+          "ci95": [
+            0.6475,
+            0.7013
+          ],
+          "homepages": {
+            "links": 5688,
+            "domains": 5486,
+            "warned": 3560,
+            "share": 0.6259,
+            "ci95": [
+              0.6127,
+              0.6378
+            ]
+          },
+          "with_path": {
+            "links": 325,
+            "domains": 305,
+            "warned": 236,
+            "share": 0.7262,
+            "ci95": [
+              0.6707,
+              0.7757
+            ]
+          },
+          "minus_v3.1": {
+            "value": 0.0015,
+            "ci95": [
+              -0.0136,
+              0.0176
+            ]
+          }
+        }
+      },
+      "high": {
+        "v3.1": {
+          "rate": 0.446,
+          "exact_rate": 0.4460021097046414,
+          "ci95": [
+            0.4161,
+            0.4778
+          ],
+          "homepages": {
+            "links": 5688,
+            "domains": 5486,
+            "warned": 2571,
+            "share": 0.452,
+            "ci95": [
+              0.438,
+              0.4667
+            ]
+          },
+          "with_path": {
+            "links": 325,
+            "domains": 305,
+            "warned": 143,
+            "share": 0.44,
+            "ci95": [
+              0.3815,
+              0.4953
+            ]
+          }
+        },
+        "v3.2": {
+          "rate": 0.4473,
+          "exact_rate": 0.4473222979552094,
+          "ci95": [
+            0.4185,
+            0.4756
+          ],
+          "homepages": {
+            "links": 5688,
+            "domains": 5486,
+            "warned": 2376,
+            "share": 0.4177,
+            "ci95": [
+              0.4046,
+              0.4314
+            ]
+          },
+          "with_path": {
+            "links": 325,
+            "domains": 305,
+            "warned": 155,
+            "share": 0.4769,
+            "ci95": [
+              0.4187,
+              0.5317
+            ]
+          },
+          "minus_v3.1": {
+            "value": 0.0013,
+            "ci95": [
+              -0.0134,
+              0.017
+            ]
+          }
+        }
+      }
+    },
+    "b. genuine, random": {
+      "links": 9427,
+      "medium": {
+        "v3.1": {
+          "rate": 0.0406,
+          "exact_rate": 0.04061136022777348,
+          "ci95": [
+            0.0369,
+            0.0446
+          ],
+          "homepages": {
+            "links": 5124,
+            "domains": 5124,
+            "warned": 259,
+            "share": 0.0505,
+            "ci95": [
+              0.0453,
+              0.057
+            ]
+          },
+          "with_path": {
+            "links": 4303,
+            "domains": 4303,
+            "warned": 132,
+            "share": 0.0307,
+            "ci95": [
+              0.0256,
+              0.036
+            ]
+          }
+        },
+        "v3.2": {
+          "rate": 0.0405,
+          "exact_rate": 0.0404720541538926,
+          "ci95": [
+            0.0368,
+            0.0445
+          ],
+          "homepages": {
+            "links": 5124,
+            "domains": 5124,
+            "warned": 254,
+            "share": 0.0496,
+            "ci95": [
+              0.0439,
+              0.0554
+            ]
+          },
+          "with_path": {
+            "links": 4303,
+            "domains": 4303,
+            "warned": 135,
+            "share": 0.0314,
+            "ci95": [
+              0.0263,
+              0.037
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0001,
+            "ci95": [
+              -0.0028,
+              0.0026
+            ]
+          }
+        }
+      },
+      "high": {
+        "v3.1": {
+          "rate": 0.0079,
+          "exact_rate": 0.007886020917817264,
+          "ci95": [
+            0.0062,
+            0.0096
+          ],
+          "homepages": {
+            "links": 5124,
+            "domains": 5124,
+            "warned": 57,
+            "share": 0.0111,
+            "ci95": [
+              0.0084,
+              0.0142
+            ]
+          },
+          "with_path": {
+            "links": 4303,
+            "domains": 4303,
+            "warned": 20,
+            "share": 0.0046,
+            "ci95": [
+              0.0028,
+              0.0067
+            ]
+          }
+        },
+        "v3.2": {
+          "rate": 0.0077,
+          "exact_rate": 0.007746714843936379,
+          "ci95": [
+            0.0061,
+            0.0095
+          ],
+          "homepages": {
+            "links": 5124,
+            "domains": 5124,
+            "warned": 52,
+            "share": 0.0101,
+            "ci95": [
+              0.0076,
+              0.0131
+            ]
+          },
+          "with_path": {
+            "links": 4303,
+            "domains": 4303,
+            "warned": 23,
+            "share": 0.0053,
+            "ci95": [
+              0.0035,
+              0.0077
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0001,
+            "ci95": [
+              -0.0015,
+              0.0012
+            ]
+          }
+        }
+      }
+    },
+    "d. genuine, shared hosting, homepages": {
+      "links": 6150,
+      "medium": {
+        "v3.1": {
+          "links": 6150,
+          "domains": 6150,
+          "warned": 5027,
+          "share": 0.8174,
+          "ci95": [
+            0.808,
+            0.8265
+          ]
+        },
+        "v3.2": {
+          "links": 6150,
+          "domains": 6150,
+          "warned": 763,
+          "share": 0.1241,
+          "ci95": [
+            0.1156,
+            0.1324
+          ]
+        }
+      },
+      "high": {
+        "v3.1": {
+          "links": 6150,
+          "domains": 6150,
+          "warned": 2702,
+          "share": 0.4393,
+          "ci95": [
+            0.4278,
+            0.4519
+          ]
+        },
+        "v3.2": {
+          "links": 6150,
+          "domains": 6150,
+          "warned": 192,
+          "share": 0.0312,
+          "ci95": [
+            0.027,
+            0.0358
+          ]
+        }
+      }
+    },
+    "d. genuine, favoured endings": {
+      "links": 26927,
+      "medium": {
+        "v3.1": {
+          "rate": 0.183,
+          "exact_rate": 0.1829578279637999,
+          "ci95": [
+            0.1784,
+            0.1875
+          ],
+          "homepages": {
+            "links": 15581,
+            "domains": 15581,
+            "warned": 3695,
+            "share": 0.2371,
+            "ci95": [
+              0.2305,
+              0.2437
+            ]
+          },
+          "with_path": {
+            "links": 11346,
+            "domains": 11346,
+            "warned": 1461,
+            "share": 0.1288,
+            "ci95": [
+              0.1228,
+              0.1351
+            ]
+          }
+        },
+        "v3.2": {
+          "rate": 0.0881,
+          "exact_rate": 0.08805784927478996,
+          "ci95": [
+            0.0847,
+            0.0914
+          ],
+          "homepages": {
+            "links": 15581,
+            "domains": 15581,
+            "warned": 1607,
+            "share": 0.1031,
+            "ci95": [
+              0.0987,
+              0.1076
+            ]
+          },
+          "with_path": {
+            "links": 11346,
+            "domains": 11346,
+            "warned": 828,
+            "share": 0.073,
+            "ci95": [
+              0.0683,
+              0.0777
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0949,
+            "ci95": [
+              -0.0984,
+              -0.0913
+            ]
+          }
+        }
+      },
+      "high": {
+        "v3.1": {
+          "rate": 0.0421,
+          "exact_rate": 0.042097826167010896,
+          "ci95": [
+            0.0396,
+            0.0445
+          ],
+          "homepages": {
+            "links": 15581,
+            "domains": 15581,
+            "warned": 801,
+            "share": 0.0514,
+            "ci95": [
+              0.0484,
+              0.0546
+            ]
+          },
+          "with_path": {
+            "links": 11346,
+            "domains": 11346,
+            "warned": 372,
+            "share": 0.0328,
+            "ci95": [
+              0.0294,
+              0.0361
+            ]
+          }
+        },
+        "v3.2": {
+          "rate": 0.0194,
+          "exact_rate": 0.019430852659195114,
+          "ci95": [
+            0.0178,
+            0.0212
+          ],
+          "homepages": {
+            "links": 15581,
+            "domains": 15581,
+            "warned": 313,
+            "share": 0.0201,
+            "ci95": [
+              0.0182,
+              0.0223
+            ]
+          },
+          "with_path": {
+            "links": 11346,
+            "domains": 11346,
+            "warned": 213,
+            "share": 0.0188,
+            "ci95": [
+              0.0162,
+              0.0213
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0227,
+            "ci95": [
+              -0.0245,
+              -0.0208
+            ]
+          }
+        }
+      }
+    },
+    "phishing, shared hosting": {
+      "links": 1376,
+      "medium": {
+        "v3.1": {
+          "links": 1376,
+          "domains": 1336,
+          "warned": 1211,
+          "share": 0.8801,
+          "ci95": [
+            0.863,
+            0.8972
+          ]
+        },
+        "v3.2": {
+          "links": 1376,
+          "domains": 1336,
+          "warned": 968,
+          "share": 0.7035,
+          "ci95": [
+            0.6781,
+            0.7293
+          ]
+        }
+      },
+      "high": {
+        "v3.1": {
+          "links": 1376,
+          "domains": 1336,
+          "warned": 913,
+          "share": 0.6635,
+          "ci95": [
+            0.64,
+            0.6892
+          ]
+        },
+        "v3.2": {
+          "links": 1376,
+          "domains": 1336,
+          "warned": 768,
+          "share": 0.5581,
+          "ci95": [
+            0.533,
+            0.5832
+          ]
+        }
+      }
+    },
+    "phishing, favoured endings": {
+      "links": 2447,
+      "medium": {
+        "v3.1": {
+          "rate": 0.7584,
+          "exact_rate": 0.7583535296240912,
+          "ci95": [
+            0.7089,
+            0.8066
+          ],
+          "homepages": {
+            "links": 2365,
+            "domains": 2252,
+            "warned": 1770,
+            "share": 0.7484,
+            "ci95": [
+              0.731,
+              0.7661
+            ]
+          },
+          "with_path": {
+            "links": 82,
+            "domains": 81,
+            "warned": 63,
+            "share": 0.7683,
+            "ci95": [
+              0.6707,
+              0.8571
+            ]
+          }
+        },
+        "v3.2": {
+          "rate": 0.7222,
+          "exact_rate": 0.722201309750941,
+          "ci95": [
+            0.6761,
+            0.7693
+          ],
+          "homepages": {
+            "links": 2365,
+            "domains": 2252,
+            "warned": 1599,
+            "share": 0.6761,
+            "ci95": [
+              0.656,
+              0.6963
+            ]
+          },
+          "with_path": {
+            "links": 82,
+            "domains": 81,
+            "warned": 63,
+            "share": 0.7683,
+            "ci95": [
+              0.6746,
+              0.8554
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.0362,
+            "ci95": [
+              -0.0797,
+              0.0057
+            ]
+          }
+        }
+      },
+      "high": {
+        "v3.1": {
+          "rate": 0.5405,
+          "exact_rate": 0.5405300881761461,
+          "ci95": [
+            0.4852,
+            0.5959
+          ],
+          "homepages": {
+            "links": 2365,
+            "domains": 2252,
+            "warned": 1230,
+            "share": 0.5201,
+            "ci95": [
+              0.5002,
+              0.5414
+            ]
+          },
+          "with_path": {
+            "links": 82,
+            "domains": 81,
+            "warned": 46,
+            "share": 0.561,
+            "ci95": [
+              0.4512,
+              0.6707
+            ]
+          }
+        },
+        "v3.2": {
+          "rate": 0.4765,
+          "exact_rate": 0.47653792605579337,
+          "ci95": [
+            0.4213,
+            0.5339
+          ],
+          "homepages": {
+            "links": 2365,
+            "domains": 2252,
+            "warned": 985,
+            "share": 0.4165,
+            "ci95": [
+              0.3963,
+              0.4386
+            ]
+          },
+          "with_path": {
+            "links": 82,
+            "domains": 81,
+            "warned": 44,
+            "share": 0.5366,
+            "ci95": [
+              0.4268,
+              0.6506
+            ]
+          },
+          "minus_v3.1": {
+            "value": -0.064,
+            "ci95": [
+              -0.0903,
+              -0.0407
+            ]
+          }
+        }
+      }
+    }
+  }
+}
