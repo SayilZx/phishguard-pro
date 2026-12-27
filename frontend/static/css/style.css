@@ -497,6 +497,8 @@ h2 + .trick { border-top: 2px solid var(--navy); }
 .token-box__row .button { min-height: 54px; }
 .token-box .quiet { font-size: 16px; }
 
+/* What we noticed can name a site, and a site name can be long */
+.columns p { overflow-wrap: anywhere; }
 .columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));

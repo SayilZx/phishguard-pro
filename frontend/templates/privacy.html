@@ -25,6 +25,7 @@
         <li><strong>Your IP address</strong>, which is the internet address your request came from.</li>
         <li><strong>The result:</strong> the scores, the warning signs found in a message, and the date and time.</li>
       </ul>
+      <p>We don't save what we noticed in the link, the public records about its site or which version of our link model gave the score.</p>
       <p>Checking the wording of a message is turned off, because we have no model for it that passed our tests. If a message is sent to us together with a link, we check the links inside it, up to 300, and look for a few warning signs. We read these links on our server only. We don't open them, look up their sites or keep a list of them. Our warning rules are made for English.</p>
       <p>We don't scan code, files or attachments.</p>
       <p>If no check could be finished, we don't save the link or message.</p>
@@ -47,6 +48,8 @@
         <li><strong>The internet's address book (DNS)</strong>, to see if the site has an address and can get email.</li>
       </ul>
       <p>They get the site's name, not the rest of the link, your message or your IP address. We skip names and addresses that belong to private networks.</p>
+      <p>We wait a few seconds at most. If a service is slow, refuses or has no record, we say that it couldn't be checked. These records never change the score. The score comes from the text of the link, and we work it out on our own server.</p>
+      <p>We remember recent answers while the server runs, so that we don't ask about the same site again and again.</p>
     </div>
   </section>
   <section>

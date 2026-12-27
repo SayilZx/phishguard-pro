@@ -19,8 +19,10 @@ it, and the rate limits below are applied, before a handler reads the body.
 Scan pipeline (POST /api/v1/scan)
 ----------------------------------
   1. Validate input with ScanRequest (Pydantic).
-  2. If URL provided → feature_extractor + trained XGBoost model, WHOIS, DNS.
-     The model's output is converted to the app's risk scale (url_risk.py).
+  2. If URL provided → link model 3 if a committed record approves it, otherwise
+     2.1, and WHOIS and DNS under one time limit.  The model's output is converted
+     to the app's risk scale (url_risk.py).  WHOIS and DNS are shown, not scored.
+     If version 3 fails for the link, 2.1 scores the whole scan.
   3. If message provided → approved DistilBERT classifier, on the same scale.
   4. If neither check was completed by a trained model → 503, nothing saved.
   5. If message provided → its links get the link model from their text alone (no
@@ -49,7 +51,8 @@ describe exceptions by type and location because messages can quote user input.
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Optional, Sequence
+from functools import partial
+from typing import Any, Callable, NamedTuple, Optional, Sequence
 
 from flask import Blueprint, request, jsonify, current_app, g
 from pydantic import BaseModel, ValidationError
@@ -73,7 +76,7 @@ from backend.community_db.queries import (
 )
 from backend.extensions import client_ip, limiter
 from backend.message_checks.run import (
-    check_contents, check_result, describe_link, rule_result,
+    LINK_MODEL_SAYS, check_contents, check_result, rule_result,
 )
 from backend.url_extractor.url_risk import HIGH_ABOVE, MEDIUM_FROM, verdict_of
 from backend.utils.helpers import extract_hostname, loggable_host
@@ -182,22 +185,28 @@ def _model_output(value: Any) -> float:
     return min(max(number, 0.0), 1.0)
 
 
-def _lookup(name: str, func, host: str) -> Optional[dict]:
-    """Run a WHOIS/DNS lookup.  These add context, so failure is tolerated."""
-    try:
-        return func(host)
-    except Exception as exc:  # noqa: BLE001
-        log.warning("%s lookup failed: %s", name, describe_exception(exc))
-        return None
+class LinkScorer(NamedTuple):
+    """
+    One link model.  Scores of two models are never mixed in one scan, because the
+    same score does not mean the same thing in both.
+    """
+
+    version: Optional[str]
+    score: Callable[[Sequence[str]], list[float]]      # the app's risk scores, from text alone
 
 
-def _url_model_is_loaded() -> bool:
-    return (current_app.config.get("XGB_MODEL") is not None
-            and current_app.config.get("URL_CUTOFFS") is not None)
+def _link_scorers() -> list[LinkScorer]:
+    """The loaded link models: version 3 first if it is in use, then version 2.1."""
+    config, scorers = current_app.config, []
+    if (model := config.get("LINK_MODEL_V3")) is not None:
+        scorers.append(LinkScorer(model.version, model.scores))
+    if config.get("XGB_MODEL") is not None and config.get("URL_CUTOFFS") is not None:
+        scorers.append(LinkScorer(config["MODEL_VERSIONS"]["url"], _score_with_v2))
+    return scorers
 
 
 def _score_rows(rows: list) -> list[float]:
-    """The app's risk scores for rows from extract_model_features()."""
+    """Version 2.1: the app's risk scores for rows from extract_model_features()."""
     import pandas as pd
     import xgboost as xgb
     from backend.url_extractor.feature_extractor import FEATURE_NAMES
@@ -211,61 +220,113 @@ def _score_rows(rows: list) -> list[float]:
     return [convert(_model_output(output)) for output in outputs]
 
 
-def _score_url(url: str) -> float:
-    """The app's risk score of an address, from its text alone."""
+def _score_with_v2(urls: Sequence[str]) -> list[float]:
     from backend.url_extractor.feature_extractor import extract_model_features
 
-    return _score_rows([extract_model_features(url)])[0]
+    return _score_rows([extract_model_features(url) for url in urls])
 
 
-def _score_message_links(urls: Sequence[str]) -> list[Optional[float]]:
+def _run_scorer(scorer: LinkScorer, urls: Sequence[str]) -> list[float]:
+    """
+    Raises:
+        Exception: If the model has no usable score for every link.
+    """
+    scores = scorer.score(urls)
+    if len(scores) != len(urls):
+        raise ValueError("The link model did not answer for every address.")
+    return [_model_output(score) for score in scores]
+
+
+def _score_message_links(urls: Sequence[str], scorer: Optional[LinkScorer] = None
+                         ) -> list[Optional[float]]:
     """
     Scores of the links inside a message, None for a link that could not be scored.
 
-    This must cause no network request at all.
+    This must cause no network request at all.  All scores come from ``scorer``: a
+    link that it cannot score counts as not checked, and no other model steps in.
     """
-    from backend.url_extractor.feature_extractor import extract_model_features
-
-    rows = {}
-    for position, url in enumerate(urls):
-        try:
-            rows[position] = extract_model_features(url)
-        except Exception as exc:  # noqa: BLE001
-            log.warning("A link in a message could not be read: %s", describe_exception(exc))
-    scores: list[Optional[float]] = [None] * len(urls)
+    scorer = scorer or _link_scorers()[0]
     try:
-        if rows:
-            for position, score in zip(rows, _score_rows(list(rows.values()))):
-                scores[position] = score
+        return list(_run_scorer(scorer, urls))
     except Exception as exc:  # noqa: BLE001
-        log.warning("The links in a message could not be scored: %s", describe_exception(exc))
+        log.warning("The links in a message are scored one by one: %s", describe_exception(exc))
+    scores: list[Optional[float]] = []
+    for url in urls:
+        try:
+            scores += _run_scorer(scorer, [url])
+        except Exception as exc:  # noqa: BLE001
+            log.warning("A link in a message could not be scored: %s", describe_exception(exc))
+            scores.append(None)
     return scores
 
 
-def _check_url(url: str, include_features: bool) -> Optional[dict]:
-    """Score a URL with the trained XGBoost model, or None if that is impossible."""
-    if not _url_model_is_loaded():
-        log.warning("URL check unavailable: no trained XGBoost model with its details is loaded.")
+def _look_up(host: str) -> dict[str, dict]:
+    """
+    Public records about a site.  They are shown and never scored.
+
+    Both lookups run at the same time under one time limit.  One without an answer
+    has the status "failed", so that it cannot pass for a finding.
+    """
+    from backend.url_extractor import dns_checker, whois_lookup
+    from backend.url_extractor.time_limit import LOOKUP_SECONDS, run_in_time
+
+    answers = run_in_time(LOOKUP_SECONDS, lambda: whois_lookup.read_whois(host),
+                          lambda: dns_checker.read_dns(host))
+    records = {}
+    for name, answer, unknown in zip(("whois", "dns"), answers,
+                                     (whois_lookup.no_whois, dns_checker.no_dns)):
+        if isinstance(answer, BaseException):
+            log.warning("%s lookup failed: %s", name.upper(), describe_exception(answer))
+            answer = unknown("failed")
+        records[name] = answer
+    return records
+
+
+def _link_signs(url: str) -> Optional[list[str]]:
+    """What can be seen in the address, in plain words.  None if that failed."""
+    try:
+        from backend.url_extractor.link_signals import reasons
+
+        return reasons(url)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("The signs in a link could not be listed: %s", describe_exception(exc))
         return None
 
+
+def _check_url(url: str, include_features: bool, scorers: Sequence[LinkScorer]
+               ) -> tuple[Optional[dict], Optional[LinkScorer]]:
+    """
+    Score a URL with the first link model that can.
+
+    Returns:
+        The result and the model it came from, or (None, None).  If version 3 fails
+        for this link, version 2.1 scores the whole scan, and the answer names it.
+    """
+    if not scorers:
+        log.warning("URL check unavailable: no trained link model with its details is loaded.")
+        return None, None
+
     try:
-        from backend.url_extractor.dns_checker import check_dns
         from backend.url_extractor.feature_extractor import extract_features
-        from backend.url_extractor.whois_lookup import lookup_whois
 
         host = extract_hostname(url)
         features = extract_features(url)            # shown to the user
-        url_score = _score_url(url)
     except Exception as exc:  # noqa: BLE001
         log.error("URL check failed: %s", describe_exception(exc))
-        return None
+        return None, None
 
-    return {
-        "url_score": url_score,
-        "features":  features if include_features else None,
-        "whois":     _lookup("WHOIS", lookup_whois, host),
-        "dns":       _lookup("DNS", check_dns, host),
-    }
+    for scorer in scorers:
+        try:
+            [url_score] = _run_scorer(scorer, [url])
+        except Exception as exc:  # noqa: BLE001
+            log.error("Link model %s failed for a link: %s", scorer.version, describe_exception(exc))
+            continue
+        return {
+            "url_score": url_score,
+            "features":  features if include_features else None,
+            **_look_up(host),
+        }, scorer
+    return None, None
 
 
 def _message_model_is_loaded() -> bool:
@@ -390,14 +451,19 @@ def _overall_reasons(checks: dict[str, dict]) -> list[str]:
         if check["verdict"] in ("MEDIUM_RISK", "HIGH_RISK") for reason in check["reasons"]))
 
 
-def _describe_url(url: str, url_data: Optional[dict]) -> dict:
-    """CheckResult of the submitted URL."""
+def _describe_url(url_data: Optional[dict], has_model: bool) -> dict:
+    """
+    CheckResult of the submitted URL.
+
+    It says only what the model said.  What can be seen in the address is in
+    ``link_signs``: the model does not tell which of it mattered for the score.
+    """
     if url_data is None:
-        if not _url_model_is_loaded():
+        if not has_model:
             return check_result("not_run", ["The link model is not available."])
         return check_result("failed", ["The link could not be checked."])
     score = url_data["url_score"]
-    return check_result("completed", describe_link(url, extract_hostname(url), score), score)
+    return check_result("completed", [LINK_MODEL_SAYS[verdict_of(score)]], score)
 
 
 # ---------------------------------------------------------------------------
@@ -432,7 +498,11 @@ def scan():
                 (CHECK_URL, scan_req.url), (CHECK_MESSAGE, scan_req.message),
             ) if value
         ]
-        url_data = _check_url(scan_req.url, scan_req.include_features) if scan_req.url else None
+        scorers = _link_scorers()
+        url_data, scorer = (_check_url(scan_req.url, scan_req.include_features, scorers)
+                            if scan_req.url else (None, None))
+        # One link model for the whole scan, also for the links inside the message
+        scorer = scorer or (scorers[0] if scorers else None)
         nlp_data = _check_message(scan_req.message) if scan_req.message else None
 
         completed = [
@@ -458,11 +528,11 @@ def scan():
         raised_by: list[str] = []
         findings = similarity_data = None
         if scan_req.url:
-            checks["url"] = _describe_url(scan_req.url, url_data)
+            checks["url"] = _describe_url(url_data, bool(scorers))
         if scan_req.message:
             checks["message"] = _describe_message(nlp_data)
             findings = check_contents(
-                scan_req.message, _score_message_links if _url_model_is_loaded() else None)
+                scan_req.message, partial(_score_message_links, scorer=scorer) if scorer else None)
             checks.update(findings.checks)
             raised_by += findings.raised_by
             if nlp_data:
@@ -486,6 +556,8 @@ def scan():
 
         if CHECK_URL in failed:
             notices.append("The link you entered was not checked.")
+        if url_data and scorer is not scorers[0]:
+            notices.append("The newer link model could not score this link, so the older one did.")
         if CHECK_MESSAGE in failed:
             notices.append(
                 "The wording of the message was not checked. Only its links and a few warning "
@@ -538,7 +610,9 @@ def scan():
                 warnings          = findings.warnings if findings else [],
                 message_links     = findings.links if findings else None,
                 notices           = notices,
-                model_versions    = current_app.config["MODEL_VERSIONS"],
+                model_versions    = {**current_app.config["MODEL_VERSIONS"],
+                                     "url": scorer.version if scorer else None},
+                link_signs        = _link_signs(scan_req.url) if url_data else None,
             )
         return jsonify(response_data.model_dump(mode="json")), 200
 
@@ -737,11 +811,11 @@ def health():
 
     classifier   = current_app.config.get("NLP_CLASSIFIER")
     encoder      = current_app.config.get("SENTENCE_ENCODER")
-    xgb_model    = current_app.config.get("XGB_MODEL")
+    scorers      = _link_scorers()
 
     distilbert_ok = bool(classifier and classifier.is_loaded)
     encoder_ok    = bool(encoder    and encoder.is_loaded)
-    xgboost_ok    = xgb_model is not None and current_app.config.get("URL_CUTOFFS") is not None
+    xgboost_ok    = bool(scorers)
 
     all_ok = all([db_ok, distilbert_ok, encoder_ok, xgboost_ok])
     some_ok = any([db_ok, distilbert_ok, encoder_ok, xgboost_ok])
@@ -753,6 +827,8 @@ def health():
         distilbert_loaded       = distilbert_ok,
         sentence_encoder_loaded = encoder_ok,
         xgboost_loaded          = xgboost_ok,
+        link_model_version      = scorers[0].version if scorers else None,
+        link_model_fallback     = bool(current_app.config.get("LINK_MODEL_V3_FAILED")),
     )
     http_code = 200 if status == "ok" else 503
     return jsonify(response.model_dump(mode="json")), http_code

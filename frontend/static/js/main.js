@@ -8,7 +8,7 @@
  * Fields used
  *   scan answer:  verdict, combined_score, url_result, nlp_result,
  *                 similarity_result, cues_detected, scan_id, partial, checks_failed,
- *                 checks, warnings, message_links, notices
+ *                 checks, warnings, message_links, notices, link_signs, model_versions
  *   history row:  id, url_scanned, message_scanned, url_score, nlp_score,
  *                 similarity_score, combined_score, cues_detected, scanned_at,
  *                 partial, checks_failed
@@ -187,6 +187,9 @@ function normaliseScan(data) {
     features: data.url_result?.features || null,
     whois: data.url_result?.whois || null,
     dns: data.url_result?.dns || null,
+    // null for a saved scan, or if the server could not list them
+    signs: Array.isArray(data.link_signs) ? data.link_signs.map(String) : null,
+    linkModel: data.model_versions?.url || '',
     isNew: Boolean(data.url_result || data.nlp_result),
     partial: Boolean(data.partial),
     failed: data.checks_failed || [],
@@ -271,7 +274,7 @@ function shorten(text, limit) {
 }
 
 function noticesOf(scan) {
-  const notes = scan.url ? PhishLink.noticeInLink(scan.url) : [];
+  const notes = scan.url ? PhishLink.noticeInLink(scan.url, scan.signs) : [];
   scan.cues.forEach(cue => {
     const words = (scan.keywords[cue] || []).map(word => `“${word}”`).join(', ');
     notes.push(`${CUE_TEXT[cue] || cue}${words ? `: ${words}` : ''}.`);
@@ -286,7 +289,7 @@ function noticesOf(scan) {
   });
   if (scan.whois?.is_recently_registered === 1) {
     notes.push(`The site was registered only ${countOf(scan.whois.domain_age_days, 'day')} ago.`);
-  } else if (scan.whois && !(scan.whois.domain_age_days >= 0) && !PhishLink.readLink(scan.url)?.isIp) {
+  } else if (scan.whois && scan.whois.status !== 'not_run' && !(scan.whois.domain_age_days >= 0) && !PhishLink.readLink(scan.url)?.isIp) {
     notes.push("We couldn't find out when the site was registered.");
   }
   if (!notes.length) {
@@ -296,6 +299,9 @@ function noticesOf(scan) {
   }
   return notes;
 }
+
+/** Signs are facts, not the reasons for the score: the model does not tell those. */
+const SIGNS_NOTE = 'What we noticed is no proof. Genuine links can have the same signs, and a dangerous link can have none.';
 
 /** What was not checked.  A scan of only a link has its advice for that. */
 function limitsOf(scan) {
@@ -734,6 +740,7 @@ function scoreRows(scan) {
       ? ['Riskiest link in the message', scoreText(scan.checks.message_links.score)] : null,
     scan.similarity ? ['Likeness to confirmed phishing', scoreText(scan.similarity)] : null,
     ['Overall', scoreText(scan.score)],
+    scan.linkModel && (scan.urlScore !== null || scan.links?.checked) ? ['Link model used', `Version ${scan.linkModel}`] : null,
   ].filter(Boolean);
 }
 
@@ -787,21 +794,30 @@ function linksPanel(scan) {
   return section;
 }
 
+const NOT_CHECKED = "Couldn't be checked";
+/* A lookup without an answer.  It must not look like a finding, good or bad. */
+const NO_RECORD = { failed: NOT_CHECKED, not_run: 'Not looked up, because the name is private' };
+
 function recordRows(scan) {
   const { whois, dns } = scan;
   const known = (value, text) => (value >= 0 ? text : 'Not known');
+  const found = value => (value === null ? NOT_CHECKED : value ? 'Found' : 'Not found');
   const rows = [];
-  if (whois) {
+  if (whois && NO_RECORD[whois.status]) {
+    rows.push(['Registration', NO_RECORD[whois.status]]);
+  } else if (whois) {
     rows.push(['Registered', known(whois.domain_age_days, `${countOf(whois.domain_age_days, 'day')} ago`)]);
     rows.push(['Registration ends', known(whois.days_until_expiry,
       whois.days_until_expiry ? `In ${countOf(whois.days_until_expiry, 'day')}` : 'Today or already ended')]);
     rows.push(['Registered through', whois.registrar || 'Not known']);
   }
-  if (dns) {
-    rows.push(['Internet address', dns.ip_address || (dns.has_a_record ? 'Found' : 'Not found')]);
+  if (dns && NO_RECORD[dns.status]) {
+    rows.push(['Internet address and mail', NO_RECORD[dns.status]]);
+  } else if (dns) {
+    rows.push(['Internet address', dns.ip_address || found(dns.has_a_record)]);
     rows.push(['Country of that address', dns.ip_country_code || 'Not known']);
-    rows.push(['Mail servers', dns.has_mx_record ? 'Found' : 'Not found']);
-    rows.push(['Name servers', dns.has_ns_record ? 'Found' : 'Not found']);
+    rows.push(['Mail servers', found(dns.has_mx_record)]);
+    rows.push(['Name servers', found(dns.has_ns_record)]);
   }
   return rows;
 }
@@ -820,7 +836,8 @@ function renderResultPage(scan) {
 
   const panels = [summary, panel('Scores', checkList(scoreRows(scan)),
     make('p', 'quiet', 'Below 0.40 is low risk, 0.40 to 0.70 is medium risk and above 0.70 is high risk.'))];
-  panels.push(panel('What we noticed', ...noticesOf(scan).map(text => make('p', '', text))));
+  panels.push(panel('What we noticed', ...noticesOf(scan).map(text => make('p', '', text)),
+    scan.url ? make('p', 'quiet', SIGNS_NOTE) : null));
 
   if (limitsOf(scan).length) panels.push(make('section', '', ...limitsOf(scan)));
   if (Object.keys(scan.checks).length) panels.push(checkPanel(scan));
@@ -835,13 +852,13 @@ function renderResultPage(scan) {
   const records = recordRows(scan);
   if (records.length) {
     panels.push(panel('Public records about the site', checkList(records),
-      make('p', 'quiet', "These don't change the score.")));
+      make('p', 'quiet', "These don't change the score. If something couldn't be checked, that says nothing about the site.")));
   }
   if (scan.features) {
     const rows = Object.entries(FEATURE_LABELS).filter(([name]) => name in scan.features)
       .map(([name, [label, format = String]]) => [label, format(scan.features[name])]);
     const details = panel('What we measured in the address', checkList(rows),
-      make('p', 'quiet', 'A link without http:// or https:// is measured here as http://. For the score we use https:// in that case, and leave out a leading www. and everything after a question mark.'));
+      make('p', 'quiet', 'A link without http:// or https:// is measured here as http://. The link model works with its own version of these numbers, so they can differ from the ones behind the score.'));
     details.className = 'wide';
     panels.push(details);
   }
@@ -849,7 +866,7 @@ function renderResultPage(scan) {
     if (scan.hasMessage && scan.score > Math.max(scan.urlScore ?? 0, scan.messageScore ?? 0)) {
       panels.push(make('p', 'quiet wide', 'The overall score also counts links or warnings we found in the message. We keep the score, but not which ones they were.'));
     }
-    panels.push(make('p', 'quiet wide', 'This is a saved scan. We keep its scores, but not the public records or the measurements.'));
+    panels.push(make('p', 'quiet wide', 'This is a saved scan. We keep its scores, but not the public records, the measurements, everything we noticed or which link model gave the score.'));
   }
   byId('result-content').replaceChildren(...panels);
 }

@@ -1,62 +1,56 @@
 """
 backend/url_extractor/dns_checker.py
 =====================================
-DNS record analysis for the PhishGuard URL analysis pipeline.
-
-Uses the dnspython library (dns.resolver) to perform authoritative DNS
-lookups and derive features that complement the lexical URL features.
+DNS records of a site, shown to the user.  No model and no score uses them.
 
 Public API
 ----------
     from backend.url_extractor.dns_checker import check_dns
 
-    info = check_dns("paypa1-secure.com")
+    info = check_dns("example.com")
     # {
+    #   "status":          "completed",
     #   "has_a_record":    1,
     #   "has_mx_record":   0,
     #   "has_ns_record":   1,
     #   "ns_count":        2,
     #   "a_record_ttl":    300,
-    #   "ip_address":      "185.220.101.47",
+    #   "ip_address":      "203.0.113.7",
     #   "ip_country_code": "NL",
+    #   "is_fast_flux":    0,
     # }
 
-Why these features?
--------------------
-  has_mx_record   Legitimate businesses nearly always configure email.
-                  Phishing domains often skip MX records entirely.
+"No such record" and "no answer" are different things
+------------------------------------------------------
+  * 1 or 0 in a has_ field is an answer of the DNS: there is a record, or none.
+  * None means that this record could not be checked: too slow, refused or broken.
+    That says nothing good or bad about the site.
 
-  a_record_ttl    Fast-flux phishing infrastructure rotates A records every
-                  60–300 seconds.  TTL < 300 is a strong indicator.
+  status  completed   every question was answered
+          partial     some were
+          failed      none was
+          not_run     a private name or address, which is never looked up
 
-  ip_country_code Shown for information only; no model uses it.  Read from a
-                  local GeoLite2 file, blank unless GEOLITE2_DB_PATH is set.
+read_dns() does the work; a scan runs it under its own time limit (see
+time_limit.py).  check_dns() is the same with a limit.
 
-  has_ns_record / ns_count
-                  Newly registered phishing domains sometimes use only a
-                  single nameserver or a low-reputation DNS provider.
-
-Error handling
---------------
-Every DNS failure (NXDOMAIN, NoAnswer, Timeout, NoNameservers) is caught
-per record type.  Missing records return 0 for binary flags and -1 for
-numeric/string fields so downstream code always receives a complete dict.
+ip_country_code is read from a local GeoLite2 file, and blank unless
+GEOLITE2_DB_PATH is set.
 
 Caching
 -------
-Results are cached per normalised domain using functools.lru_cache
-(same lifetime as the process, suitable for request-scoped lookups).
+Complete answers are kept in memory while the app runs, up to 512 names.
 """
 
-import socket
+import time
 from functools import lru_cache
 from typing import Any
 
 import dns.resolver
-import dns.exception
 
+from backend.url_extractor.time_limit import LOOKUP_SECONDS, LookupFailed, run_in_time
 from backend.utils.helpers import is_internal_host, normalise_lookup_host
-from backend.utils.logger import get_logger
+from backend.utils.logger import describe_exception, get_logger
 from config.settings import settings
 
 log = get_logger(__name__)
@@ -64,7 +58,8 @@ log = get_logger(__name__)
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-_DNS_TIMEOUT: float = 5.0       # seconds per record-type query
+# Less than the whole limit, so that the answers so far are not lost
+_DNS_SECONDS: float = LOOKUP_SECONDS - 0.5
 _UNKNOWN_INT: int   = -1
 _UNKNOWN_STR: str   = ""
 
@@ -80,26 +75,25 @@ def _normalise_domain(domain: str) -> str:
     return normalise_lookup_host(domain)
 
 
-def _resolve(domain: str, record_type: str) -> dns.resolver.Answer | None:
+def _resolve(domain: str, record_type: str, end: float) -> dns.resolver.Answer | None:
     """
-    Attempt a DNS query and return the Answer object, or None on any failure.
-    All dnspython exceptions are caught here so callers never have to handle them.
+    The records of one type, or None if the DNS says that there are none.
+
+    Args:
+        end: time.monotonic() at which the answer must be there.
+
+    Raises:
+        Exception: If there was no usable answer.
     """
+    left = end - time.monotonic()
+    if left <= 0:
+        raise LookupFailed("The time limit was reached.")
     resolver = dns.resolver.Resolver()
-    resolver.lifetime = _DNS_TIMEOUT
+    resolver.lifetime = left
     try:
         return resolver.resolve(domain, record_type)
-    except dns.resolver.NXDOMAIN:
-        log.debug("DNS %s query: NXDOMAIN for %s", record_type, domain)
-    except dns.resolver.NoAnswer:
-        log.debug("DNS %s query: NoAnswer for %s", record_type, domain)
-    except dns.resolver.NoNameservers:
-        log.warning("DNS %s query: NoNameservers for %s", record_type, domain)
-    except dns.exception.Timeout:
-        log.warning("DNS %s query timed out for %s", record_type, domain)
-    except Exception as exc:  # noqa: BLE001
-        log.warning("DNS %s query unexpected error for %s: %s", record_type, domain, exc)
-    return None
+    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
+        return None
 
 
 @lru_cache(maxsize=1)
@@ -137,58 +131,63 @@ def _get_ip_country(ip_address: str) -> str:
         return _UNKNOWN_STR
 
 
-# ---------------------------------------------------------------------------
-# Core DNS check — LRU-cached on normalised domain
+# Core DNS check
 # ---------------------------------------------------------------------------
 
-@lru_cache(maxsize=512)
-def _cached_dns_check(domain: str) -> dict[str, Any]:
-    """
-    Perform all DNS lookups for a normalised domain and return raw results.
-    Cached for the process lifetime to avoid redundant network calls.
-    """
-    result: dict[str, Any] = {
-        "has_a_record":       0,
-        "has_mx_record":      0,
-        "has_ns_record":      0,
+class _Incomplete(Exception):
+    """Carries an answer that must not be cached."""
+
+    def __init__(self, result: dict[str, Any]) -> None:
+        super().__init__("Not every DNS record could be checked.")
+        self.result = result
+
+
+def no_dns(status: str) -> dict[str, Any]:
+    """The answer when nothing is known; ``status`` is "failed" or "not_run"."""
+    return {
+        "status":             status,
+        "has_a_record":       None,
+        "has_mx_record":      None,
+        "has_ns_record":      None,
         "ns_count":           _UNKNOWN_INT,
         "a_record_ttl":       _UNKNOWN_INT,
         "ip_address":         _UNKNOWN_STR,
         "ip_country_code":    _UNKNOWN_STR,
-        "is_fast_flux":       0,
+        "is_fast_flux":       None,
     }
 
-    if not domain or is_internal_host(domain):
-        return result
 
-    # ── A record (domain → IPv4) ─────────────────────────────────────────────
-    a_answer = _resolve(domain, "A")
-    if a_answer is not None and len(a_answer) > 0:
-        result["has_a_record"] = 1
-        # Use the TTL of the first A record
-        result["a_record_ttl"] = int(a_answer.ttl)
-        result["is_fast_flux"] = int(a_answer.ttl < _FAST_FLUX_TTL_THRESHOLD)
-        # Pick the first IP address returned
+@lru_cache(maxsize=512)
+def _cached_dns_check(domain: str) -> dict[str, Any]:
+    """
+    Ask for the A, MX and NS records of a normalised domain.
+
+    Raises:
+        _Incomplete: If a question had no answer.  lru_cache keeps no exceptions.
+    """
+    end = time.monotonic() + _DNS_SECONDS
+    result, answers = no_dns("completed"), {}
+    for record_type in ("A", "MX", "NS"):
         try:
-            first_ip = str(a_answer[0])
-            # A public name pointing inside a private network must not reveal it
-            if not is_internal_host(first_ip):
-                result["ip_address"] = first_ip
-                result["ip_country_code"] = _get_ip_country(first_ip)
-        except Exception as exc:
-            log.debug("Could not extract IP from A record for %s: %s", domain, exc)
+            answers[record_type] = _resolve(domain, record_type, end)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("DNS %s query failed for %s: %s", record_type, domain, describe_exception(exc))
+        else:
+            result[f"has_{record_type.lower()}_record"] = int(bool(answers[record_type]))
 
-    # ── MX record (mail exchanger) ────────────────────────────────────────────
-    mx_answer = _resolve(domain, "MX")
-    if mx_answer is not None and len(mx_answer) > 0:
-        result["has_mx_record"] = 1
+    if answers.get("NS"):
+        result["ns_count"] = len(answers["NS"])
+    if "A" in answers:
+        result["is_fast_flux"] = 0
+    if answers.get("A"):
+        ttl, first_ip = int(answers["A"].ttl), str(answers["A"][0])
+        result["a_record_ttl"], result["is_fast_flux"] = ttl, int(ttl < _FAST_FLUX_TTL_THRESHOLD)
+        # A public name pointing inside a private network must not reveal it
+        if not is_internal_host(first_ip):
+            result["ip_address"], result["ip_country_code"] = first_ip, _get_ip_country(first_ip)
 
-    # ── NS record (nameservers) ───────────────────────────────────────────────
-    ns_answer = _resolve(domain, "NS")
-    if ns_answer is not None and len(ns_answer) > 0:
-        result["has_ns_record"] = 1
-        result["ns_count"] = len(ns_answer)
-
+    if len(answers) < 3:
+        raise _Incomplete({**result, "status": "partial" if answers else "failed"})
     return result
 
 
@@ -196,71 +195,45 @@ def _cached_dns_check(domain: str) -> dict[str, Any]:
 # Public API
 # ---------------------------------------------------------------------------
 
-def check_dns(domain: str) -> dict[str, int | str]:
+def read_dns(domain: str) -> dict[str, Any]:
     """
-    Return DNS-derived features for a domain name.
+    DNS details of a domain name.  A slow resolver can take longer than the limit.
 
     Args:
         domain: Raw domain string.  Schemes, paths, and www. prefixes are
                 stripped automatically before queries are made.
 
     Returns:
-        Dictionary with the following keys:
+        status (str)
+            "completed", "partial", "failed" or "not_run".
 
-        has_a_record (int)
-            1 if the domain has at least one A record, 0 otherwise.
-            Domains with no A record cannot serve web pages.
+        has_a_record, has_mx_record, has_ns_record (int | None)
+            1 if there is at least one such record, 0 if there is none, None if
+            that could not be checked.
 
-        has_mx_record (int)
-            1 if at least one MX record exists, 0 otherwise.
-            Legitimate businesses nearly always configure MX records.
+        ns_count, a_record_ttl (int)
+            Number of name servers and seconds the A record may be kept.  -1 if
+            there is none or it could not be checked.
 
-        has_ns_record (int)
-            1 if nameserver records exist, 0 otherwise.
+        ip_address, ip_country_code (str)
+            First address and its two-letter country code.  "" if unknown or internal.
 
-        ns_count (int)
-            Number of NS records returned. -1 if none found.
-
-        a_record_ttl (int)
-            TTL (seconds) of the first A record.  -1 if no A record.
-            Values below 300 suggest fast-flux hosting.
-
-        ip_address (str)
-            First IP address returned by A record lookup. "" if unavailable
-            or internal.
-
-        ip_country_code (str)
-            Two-letter ISO country code of the resolved IP. "" if unknown or
-            no GeoLite2 file is configured.
-
-        is_fast_flux (int)
-            1 if the A record TTL is below the fast-flux threshold (300s).
-            0 otherwise.
-
-    Example:
-        >>> info = check_dns("google.com")
-        >>> info["has_mx_record"]
-        1
-        >>> info["is_fast_flux"]
-        0
+        is_fast_flux (int | None)
+            1 if the A record may be kept for less than 300 seconds.
     """
     normalised = _normalise_domain(domain)
-    log.debug("DNS check for: %s", normalised)
+    if not normalised or is_internal_host(normalised):
+        return no_dns("not_run")
+    try:
+        return dict(_cached_dns_check(normalised))
+    except _Incomplete as exc:
+        return exc.result
 
-    result = _cached_dns_check(normalised)
 
-    log.debug(
-        "DNS result for %s: A=%d MX=%d NS=%d TTL=%d country=%s fast_flux=%d",
-        normalised,
-        result["has_a_record"],
-        result["has_mx_record"],
-        result["has_ns_record"],
-        result["a_record_ttl"],
-        result["ip_country_code"],
-        result["is_fast_flux"],
-    )
-
-    return result
+def check_dns(domain: str) -> dict[str, Any]:
+    """read_dns() that gives up after LOOKUP_SECONDS.  Never raises."""
+    [answer] = run_in_time(LOOKUP_SECONDS, lambda: read_dns(domain))
+    return no_dns("failed") if isinstance(answer, BaseException) else answer
 
 
 def clear_dns_cache() -> None:

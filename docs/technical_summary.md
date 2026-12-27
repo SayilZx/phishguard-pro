@@ -34,11 +34,11 @@ User Input (URL and/or message text)
           ▼
 POST /api/v1/scan   (token check → rate limit → Pydantic validation)
           │
-          ├─ URL ──────► 23 features → XGBoost → url_score
+          ├─ URL ──────► link model (version 3 if approved, otherwise 2.1) → url_score
           │              (WHOIS and DNS details are shown, not scored)
           │
           └─ Message ──► DistilBERT, if approved → nlp_score
-                    ├──► its links, up to 300 → XGBoost → a score for each link
+                    ├──► its links, up to 300 → the same link model → a score for each link
                     │    (from the text alone: not opened, no WHOIS, no DNS)
                     ├──► rules: misleading link, claimed company, job message
                     └──► Sentence Transformer, if approved:
@@ -81,9 +81,12 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | File | Purpose |
 |------|---------|
 | `backend/url_extractor/feature_extractor.py` | Extracts 23 numeric features from a URL string from the host a browser would open. A feature that fails is recorded as `0`. `extract_model_features` prepares a URL for the model: without the query and a leading `www.`, and with `https` if no scheme was typed. No network access. Exports `FEATURE_NAMES`, the model's column order. |
+| `backend/url_extractor/link_model.py`, `link_text_model.py`, `link_signals.py` | Link model 3: trees on numbers about the link, and a model that reads its characters. `link_signals.reasons()` also words what can be seen in an address, for either model. No network access. |
+| `backend/url_extractor/approved_link_model.py` | Loads link model 3 if a committed record approves it (section 5.1). |
+| `backend/url_extractor/time_limit.py` | Runs lookups at the same time under one time limit (4 s), and at most 40 of them at once. |
 | `backend/url_extractor/url_risk.py` | Converts the raw model output to the app's risk scale and checks that the details file belongs to the model file. |
-| `backend/url_extractor/whois_lookup.py` | WHOIS lookup of the real hostname. Returns `{domain_age_days, days_until_expiry, registrar, is_recently_registered}`; `-1`, or an empty registrar, means unknown. Internal names and addresses are not looked up. Runs in a thread and stops waiting after 4 s. Results are cached per domain (`lru_cache`, 512 entries). |
-| `backend/url_extractor/dns_checker.py` | DNS lookups of the real hostname (A, MX and NS records, up to 5 s each). Returns `{has_a_record, has_mx_record, has_ns_record, ns_count, a_record_ttl, ip_address, ip_country_code, is_fast_flux}`. Fast-flux flag: TTL < 300 s. Internal names and addresses are not looked up, and if a public name points to an internal address, `ip_address` and `ip_country_code` are left empty. The country comes from a local GeoLite2-Country file named in `GEOLITE2_DB_PATH`; without one it is an empty string. No geolocation service is contacted. Results are cached per domain (`lru_cache`, 512 entries). |
+| `backend/url_extractor/whois_lookup.py` | WHOIS lookup of the real hostname. Returns `{status, domain_age_days, days_until_expiry, registrar, is_recently_registered}`; `-1`, or an empty registrar, means unknown. Internal names and addresses are not looked up. Answers are cached per domain (`lru_cache`, 512 entries), failed lookups are not. |
+| `backend/url_extractor/dns_checker.py` | DNS lookups of the real hostname (A, MX and NS records, 3.5 s together). Returns `{status, has_a_record, has_mx_record, has_ns_record, ns_count, a_record_ttl, ip_address, ip_country_code, is_fast_flux}`. Fast-flux flag: TTL < 300 s. Internal names and addresses are not looked up, and if a public name points to an internal address, `ip_address` and `ip_country_code` are left empty. The country comes from a local GeoLite2-Country file named in `GEOLITE2_DB_PATH`; without one it is an empty string. No geolocation service is contacted. Complete answers are cached per domain (`lru_cache`, 512 entries). |
 
 ### NLP Engine
 
@@ -138,6 +141,7 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `scripts/train_distilbert.py` | The first training script, kept as a record and replaced by `train_message_model.py`. Its data falls back to 10 sentences repeated 50 times. Saves to `models/distilbert_phishing/` and stops if that folder already holds anything. Its output is never approved for the app. |
 | `scripts/seed_database.py` | Inserts 20 sample `PhishingReport` rows (URGENCY × 10, FEAR × 9, IMPERSONATION × 8, REWARD_BAITING × 6; a row can have several). Creates one development consumer with a random token, printed once. Safe to run again; a later run adds missing embeddings for the sample URLs, even if a user reported the URL first, if the Sentence Transformer is available. |
 | `scripts/measure_checks.py` | Prints the time per check and the memory used. |
+| `scripts/approve_link_model.py` | Writes the approval record of link model 3 (section 5.1). |
 | `scripts/create_token.py` | Issues an API token (`--org`, optional `--email` and `--rpm`) and prints it once. |
 | `scripts/migrate_database.py` | Updates a database made by an older version (see section 9). |
 | `scripts/evaluate_models.py` | Writes the Chapter 4 evaluation report to `data/processed/evaluation_results.txt`, replacing the file. For the URL model it repeats the recorded test results. Also prints how many test emails repeat training emails. |
@@ -263,12 +267,14 @@ Checks a URL, a message, or both.
     "url_score": 0.9993,
     "features": null,
     "whois": {
+      "status": "completed",
       "domain_age_days": 12,
       "days_until_expiry": 340,
       "registrar": "NameCheap",
       "is_recently_registered": 1
     },
     "dns": {
+      "status": "completed",
       "has_a_record": 1,
       "has_mx_record": 0,
       "has_ns_record": 1,
@@ -312,7 +318,8 @@ Checks a URL, a message, or both.
   "warnings": [],
   "message_links": {"found": 0, "checked": 0, "not_checked": 0, "limit": 300, "links": []},
   "notices": ["Links behind words or buttons are lost when a message is copied as plain text. ..."],
-  "model_versions": {"url": "2.1", "message": "1.0", "attack_stories": null}
+  "model_versions": {"url": "2.1", "message": "1.0", "attack_stories": null},
+  "link_signs": ["The site name has the name PayPal together with a word such as “login” or “support”. This address is not one of the PayPal sites that we know, but our list is not complete."]
 }
 ```
 
@@ -327,7 +334,8 @@ The example shows how an answer looks with an approved message model, and leaves
 | `warnings` | Rules that found something: `LINK_TEXT_MISMATCH`, `COMPANY_MISMATCH` or `RUN_REQUEST`, with a text. |
 | `message_links` | Links found in the message, how many were checked and not checked, the limit (300), and the result of each chosen link. `null` without a message. |
 | `notices` | What was not checked, and what the result does not mean. |
-| `model_versions` | Version of each model, `null` when it is off. |
+| `model_versions` | Version of each model, `null` when it is off. `url` is the link model that scored every link of this scan. |
+| `link_signs` | What can be seen in the submitted address, in plain words. These are facts, not proof and not the reasons for the score: the model does not tell which of them mattered. An empty list means that nothing was noticed, `null` that there was no link or that the list could not be made. |
 
 `checks_requested`, `checks_completed` and `checks_failed` still describe only the two main checks. `partial` is also `true` when a link in the message was not checked, because it was above the limit or could not be scored. The result is then at least `MEDIUM_RISK`, and `message_links.not_checked` gives the number. The history does not keep this number: there, `partial` covers only the two main checks.
 
@@ -341,14 +349,23 @@ The example shows how an answer looks with an approved message model, and leaves
 
 **When a check cannot run**
 
-Only trained models count: XGBoost for the URL, and an approved DistilBERT for the message. Keyword scores, rules, similarity and the links inside a message do not count, so a message sent alone gets `503` while the message model is off.
+Only trained models count: a link model for the URL, and an approved DistilBERT for the message. Keyword scores, rules, similarity and the links inside a message do not count, so a message sent alone gets `503` while the message model is off.
 
 - One of two checks ran: `200`, with `partial: true` and the missing check in `checks_failed`. The verdict covers only the part that was checked. If the message model is off, the links and rules of the message are still checked and can raise the result.
 - No requested check ran: `503`. No verdict is given and no scan is saved.
 
 A model score outside 0 to 1 also counts as a failed check. `similarity_result` is `null` when the message check did not complete.
 
-WHOIS and DNS only add details, so a failed lookup is not a failed check. Internal names and addresses, such as `localhost`, `*.local`, `*.internal`, names without a dot and private IP ranges, are not looked up at all. The answer then has the same values as when nothing is found. If a public name points to an internal address, `ip_address` is returned empty.
+WHOIS and DNS only add details, so a failed lookup is not a failed check, and no lookup changes a score. Each has a `status`:
+
+| `status` | Meaning |
+|---|---|
+| `completed` | There is an answer. |
+| `partial` | DNS only: some of the questions were answered. |
+| `failed` | Could not be checked: too slow, refused, broken, or no WHOIS record. This says nothing about the site. |
+| `not_run` | Internal names and addresses, such as `localhost`, `*.local`, `*.internal`, names without a dot and private IP ranges, are not looked up at all. |
+
+What could not be checked is `null` in `has_a_record`, `has_mx_record`, `has_ns_record` and `is_fast_flux`, and `-1` or empty in the other fields. There, `0` means that the DNS answered and there is no such record. If a public name points to an internal address, `ip_address` is returned empty.
 
 `ip_country_code` is always empty unless a GeoLite2 file is configured. `best_match_text` is always `null`, because the matched text could be another user's message.
 
@@ -466,9 +483,13 @@ Public status check. Returns `200` if all subsystems are healthy; `503` if any a
   "distilbert_loaded": true,
   "sentence_encoder_loaded": true,
   "xgboost_loaded": true,
+  "link_model_version": "2.1",
+  "link_model_fallback": false,
   "version": "1.0.0"
 }
 ```
+
+`xgboost_loaded` is `true` when a link model is loaded, and `link_model_version` names the one in use. `link_model_fallback` is `true` when link model 3 is approved but could not be loaded, so the older one is used. It does not change `status`.
 
 `status` values: `"ok"` (all healthy) · `"degraded"` (some up) · `"error"` (all down).
 
@@ -555,7 +576,27 @@ Token owners. The tokens themselves are not stored.
 
 ## 5. ML Models
 
-### 5.1 XGBoost URL Classifier
+### 5.1 Link models
+
+**Which one is used.** Version 2.1, described below, is always loaded if its files are there. Version 3 takes its place only if `data/processed/url_model_v3_approval.json` is committed with `"approved": true`. The record lists the SHA-256 of the details file, the trees and the text model; the details file names the other two again. It also lists the SHA-256 of every code and list file that decides a score. `backend/url_extractor/approved_link_model.py` describes the format.
+
+| What happens | Link model |
+|--|--|
+| No record, or `"approved": false` | 2.1 |
+| Approved, and all three files are the approved ones | 3, with 2.1 as the fallback |
+| Approved, but a model, code or list file is missing, damaged or changed, or the model cannot score a trial link | 2.1, with an error in the log and `link_model_fallback: true` in `/health` |
+| `LINK_MODEL=2.1` is set | 2.1; version 3 is not opened |
+| Neither can be loaded | None: the link check is unavailable |
+
+- Each model file is read once, and the model is built from the bytes that were checked.
+- **Any edit of a listed code or list file needs a new approval**, because the model learned from the numbers these files gave. That includes comments, a new company in `companies.json` and the wording of the reasons, which is also in `link_signals.py`. Only line endings do not count. The list is `CODE_FILES` in `approved_link_model.py`.
+- The record also holds the versions of Python, XGBoost, scikit-learn, NumPy, tldextract (with its Public Suffix List) and idna. If one differs, the log gets a warning and version 3 stays in use.
+- `scripts/approve_link_model.py` writes the record from the files on disk. It says `"approved": false` unless `--approve` is given, and replaces an existing record only with `--replace`.
+- **One scan, one model.** The two models have their own cut-offs, so their scores are not mixed. If version 3 fails for the submitted link, version 2.1 scores that link and the links in the message, and `model_versions.url` says so. If version 3 cannot score a link inside a message, that link counts as not checked.
+- A version 3 whose text model needs PyTorch is refused, because PyTorch and XGBoost can crash each other on a Mac.
+- The model version of a scan is not saved. Saved scores of different versions stand side by side in the history without a mark.
+
+#### Version 2.1 (XGBoost)
 
 | Property | Value |
 |----------|-------|
@@ -580,7 +621,7 @@ The raw output of the model has no fixed meaning, so `backend/url_extractor/url_
 
 - The conversion is a straight line between 0, the two cut-offs and 1, so it keeps the order of the scores. The result has four decimals and is a risk score, not a probability.
 - Only the converted score is combined, shown and saved. Scans saved by an earlier version keep their old raw score.
-- If the details file is missing, damaged or belongs to another model file, the URL check is unavailable.
+- If the details file is missing, damaged or belongs to another model file, this model is not used.
 
 **23 input features (in column order)**
 
@@ -811,7 +852,7 @@ A similarity below the threshold has no effect. A similarity of exactly 0 means 
 2. Check the settings; stop if they are unsafe (see section 9)
 3. Set up CORS, the proxy setting, the token check, rate limiting and security headers
 4. Create missing database tables, and check whether the schema needs migrating
-5. Load the XGBoost model, and the DistilBERT, Sentence Transformer and attack stories that a committed record approves
+5. Load link model 2.1, and the link model 3, DistilBERT, Sentence Transformer and attack stories that a committed record approves
 6. Register the API routes at `/api/v1`, the pages and the error handlers
 
 The app also starts when the database or a model is missing. Requests that need the missing part then get `503`, or a partial result, instead of a guessed verdict.
@@ -1091,8 +1132,9 @@ The recorded result should not be compared with published models such as Atawneh
 
 ### L5 — WHOIS and DNS slow down a URL scan
 
-**Cause:** Both run during the request: WHOIS waits up to 4 s, and each of the three DNS queries up to 5 s. The limits are constants in the code; `REQUEST_TIMEOUT` is not used.  
-**Next step:** Run the lookups in parallel or after the answer. Repeated domains are already cached while the app runs.
+**Cause:** Both run during the request, at the same time, and the scan waits for them up to 4 s in total. The limit is a constant in `time_limit.py`; `REQUEST_TIMEOUT` is not used.  
+**Also:** A WHOIS server that sends its answer very slowly keeps a thread busy after the scan has stopped waiting. At most 40 lookups run at once; above that, new ones are reported as failed at once.  
+**Next step:** Run the lookups after the answer. Repeated domains are already cached while the app runs.
 
 WHOIS and DNS results are shown to the user but do not change the score.
 

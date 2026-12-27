@@ -96,7 +96,18 @@ python scripts/train_xgboost.py train
 
 The app looks for the message model in `models/message_model_v1`. If your `.env` already has a line `DISTILBERT_MODEL_PATH`, that line overrides the default: remove or change it.
 
-Training also writes `models/xgboost_url_classifier.details.json`. Keep it beside the model: without it the URL check is unavailable.
+Training also writes `models/xgboost_url_classifier.details.json`. Keep it beside the model: without it this model is not used.
+
+### Which link model is used
+
+There are two link models. Version 2.1 is the one made by the commands above. Version 3 is used instead only if the committed record `data/processed/url_model_v3_approval.json` says `"approved": true` and lists the checksum of its details file and of both its model files. Without that record the app uses version 2.1.
+
+- If version 3 is approved but a file is missing, damaged or not the approved one, the app writes an error to the log and uses version 2.1.
+- The record also covers the code and the lists that decide a score, such as `link_signals.py` and `companies.json`. After any edit of them, even of a text shown to the user, version 3 needs a new approval. `python scripts/approve_link_model.py` writes the record; it approves only with `--approve`.
+- To go back to version 2.1 yourself, set `LINK_MODEL=2.1` in `.env` and restart the app.
+- One scan uses one model. If version 3 cannot score the link you entered, version 2.1 scores the whole scan.
+- `GET /api/v1/health` shows the version in use (`link_model_version`) and whether an approved version 3 had to be left out (`link_model_fallback`). Each scan answer names its version in `model_versions.url`. The version is not saved, so the history cannot show it.
+- If neither model can be used, the link check is unavailable.
 
 The scripts treat every URL in the data as text and never open one. The list of phishing links changes over time, so a new download gives a slightly different separate check.
 
@@ -167,7 +178,11 @@ Do not rely on this project as your only protection against phishing.
 ## Modules
 
 ### URL Extractor
-Extracts 23 features from the text of a URL for the XGBoost classifier and converts its output to the app's risk levels. WHOIS and DNS details are looked up and shown, but do not change the score. Internal names and addresses are not looked up.
+Scores the text of a URL with a trained link model and converts its output to the app's risk levels. Version 2.1 uses 23 features and XGBoost.
+
+WHOIS and DNS details are looked up and shown, but do not change the score. Both lookups together get 4 seconds. One that is too slow, is refused or finds no record is shown as "Couldn't be checked", never as a good sign. Internal names and addresses are not looked up.
+
+The result also lists what can be seen in the address in plain words, for example that a name looks like a known company's or that anyone can make a page there. These are facts and not proof: the model does not tell which of them mattered for the score.
 
 ### NLP Engine
 DistilBERT classifies message text as phishing or legitimate, and Sentence Transformers compare a message with confirmed reports and with invented attack stories. Both load only with a committed approval record, and both are off at the moment. Nothing is downloaded when the app starts.

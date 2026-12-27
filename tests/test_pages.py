@@ -410,6 +410,92 @@ def test_history_filters_and_empty_states(app, new_user, open_page):
     assert page.inner_text("#history-list") == "None of these scans were medium risk."
 
 
+# --- Signs in the address and public records ---------------------------------
+
+SIGNS_LINK = "https://paypal.com@micros0ft-login.example.com:8443/verify"
+
+
+@pytest.mark.parametrize("width, height", [(375, 812), (1280, 800)])
+@pytest.mark.parametrize("score", [0.1, 0.9])
+def test_signs_are_shown_as_facts(app, user, open_page, width, height, score):
+    models(app, score)
+    app.config["MODEL_VERSIONS"] = {"url": "2.1", "message": None, "attack_stories": None}
+    page = open_page("/check", token=user.token, width=width, height=height)
+    scan_link(page, SIGNS_LINK)
+    noticed = page.inner_text("#noticed")
+    for part in ("looks like Microsoft", "Everything before the @ is ignored", "no proof either way"):
+        assert part in noticed, part
+    assert page.evaluate(LAYOUT) == []
+    page.click("text=See every check")
+    page.wait_for_selector(".outcomes")
+    text = page.inner_text("#result-content")
+    for part in ("looks like Microsoft", "What we noticed is no proof.", "Version 2.1"):
+        assert part in text, part
+    assert text.count("Everything before the @") == 1        # said once, not by two parts of the page
+    # The part about the model does not give a fact as its reason
+    row = page.locator(".outcomes li", has_text="The link you entered").inner_text()
+    assert "Microsoft" not in row
+    if score < 0.4:
+        assert "That doesn't prove it's safe." in text
+    assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
+
+
+@pytest.mark.parametrize("width", [320, 375, 1280])
+def test_a_long_site_name_in_a_sign_does_not_widen_the_page(app, user, open_page, width):
+    models(app, 0.9)
+    site = "a" * 63 + ".example"
+    page = open_page("/check", token=user.token, width=width)
+    scan_link(page, f"https://www.paypal.com.{site}/")
+    assert site in page.inner_text("#noticed") and "PayPal" in page.inner_text("#noticed")
+    assert page.evaluate(LAYOUT) == []
+    page.click("text=See every check")
+    page.wait_for_selector(".outcomes")
+    assert page.evaluate(LAYOUT) == []
+
+
+@pytest.mark.parametrize("width, height", [(375, 812), (1280, 800)])
+def test_failed_lookups_are_not_shown_as_findings(app, user, open_page, lookups, width, height):
+    models(app, 0.1)
+    lookups.whois_error = lookups.dns_error = OSError("refused")
+    page = open_page("/check", token=user.token, width=width, height=height)
+    scan_link(page, "https://news.example.com/")
+    page.click("text=See every check")
+    records = page.locator("section", has_text="Public records about the site")
+    records.wait_for()
+    assert records.inner_text().count("Couldn't be checked") == 2
+    assert "that says nothing about the site" in records.inner_text()
+    assert "ound" not in records.locator(".checks").inner_text()     # neither Found nor Not found
+    assert page.evaluate(LAYOUT) == []
+
+
+def test_records_answered_in_part_and_not_looked_up(app, user, open_page, monkeypatch, lookups):
+    import dns.resolver
+
+    models(app, 0.1)
+    answer = lookups.resolve
+    lookups.records["A"] = ["203.0.113.7"]
+
+    def resolve(name, record_type="A", *args, **kwargs):
+        if record_type == "MX":
+            raise dns.resolver.LifetimeTimeout()
+        return answer(name, record_type)
+
+    monkeypatch.setattr(lookups, "resolve", resolve)
+    page = open_page("/check", token=user.token)
+    for link, parts in (
+        ("https://news.example.com/", ["203.0.113.7", "Mail servers\nCouldn't be checked", "Name servers\nNot found"]),
+        ("http://192.168.0.1/", ["Not looked up, because the name is private"]),
+    ):
+        scan_link(page, link)
+        page.click("text=See every check")
+        records = page.locator("section", has_text="Public records about the site")
+        records.wait_for()
+        text = re.sub(r"\s*\n\s*", "\n", records.inner_text())
+        for part in parts:
+            assert part in text, (part, text)
+        page.goto(page.url.replace("/result", "/check"))
+
+
 # --- Refused and failed requests ---------------------------------------------
 
 def test_token_box_appears_only_when_needed(app, user, open_page):
@@ -560,7 +646,8 @@ def test_every_field_of_an_answer_is_treated_as_text(user, open_page):
         "nlp_result": {"nlp_score": 0.9, "cue_keywords_found": {evil: [evil]}, "embedded_urls": [evil]},
         "checks": {name: {"status": evil, "score": evil, "verdict": evil, "reasons": [evil]}
                    for name in ("message", "message_links", evil)},
-        "warnings": [{"code": evil, "text": evil}], "notices": [evil],
+        "warnings": [{"code": evil, "text": evil}], "notices": [evil], "link_signs": [evil],
+        "model_versions": {"url": evil},
         "message_links": {"found": 1, "checked": 1, "not_checked": 0, "limit": 20, "links": [
             {"url": evil, "site": evil, "text": evil, "status": evil, "verdict": evil, "reasons": [evil]}]},
     }
@@ -689,6 +776,8 @@ def test_at_sign_is_noticed(app, user, open_page):
     models(app, 0.1)
     page = open_page("/check", token=user.token)
     scan_link(page, "https://news.example@other.example/")
+    assert "Everything before the @ is ignored." in page.inner_text("#noticed")
+    page.click(".recent__row")                       # a saved scan has no list from the server
     assert "It has an @." in page.inner_text("#noticed")
     assert "stood out" not in page.inner_text("#noticed")
 

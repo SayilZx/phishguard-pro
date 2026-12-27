@@ -194,6 +194,11 @@ def save_text_model(model, path: Path) -> str:
     from safetensors.numpy import save
     data = save(model.tensors(), {"kind": model.kind,
                                   "settings": json.dumps(getattr(model, "settings", {}))})
+    # safetensors writes the header in a random order.  Sorted, the same model has the same checksum
+    start = 8 + int.from_bytes(data[:8], "little")
+    header = json.dumps(json.loads(data[8:start]), sort_keys=True).encode()
+    header += b" " * (-len(header) % 8)
+    data = len(header).to_bytes(8, "little") + header + data[start:]
     with open(path, "xb") as file:
         file.write(data)
     return hashlib.sha256(data).hexdigest()

@@ -126,29 +126,38 @@ function _listWords(words) {
   return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
 }
 
-/** Things in the address that people should know about. */
-function noticeInLink(raw) {
+/**
+ * Things in the address that people should know about.
+ * `signs` is the server's list for a new scan.  It covers more than the facts found
+ * here, so it takes their place.  A saved scan has none.
+ */
+function noticeInLink(raw, signs = null) {
   const link = readLink(raw);
-  if (!link) return [];
-  const notes = [];
+  if (!link) return signs || [];
+  const notes = [...(signs || _factsInLink(link))];
   // Whole words only, so not the "bank" in Burbank
   const found = String(raw).toLowerCase().match(/[a-z]+/g) || [];
   const words = [...new Set(found)].filter(word => LINK_KEYWORDS.includes(word));
 
-  if (link.isIp) notes.push('The address is a number instead of a name.');
   if (words.length) {
     notes.push(`It uses the word${words.length > 1 ? 's' : ''} ${_listWords(words)}. Fake sign-in pages often do.`);
   }
-  if (LINK_SHORTENERS.includes(link.host.replace(/^www\./, ''))) {
-    notes.push('It is a shortened link, so the address where you end up is hidden.');
-  }
-  if (LINK_FREE_HOSTS.includes(link.site)) notes.push(`Anyone can put up a page on ${link.site}.`);
-  if (link.port) notes.push(`It uses port ${link.port.slice(1)}, which ordinary websites rarely do.`);
-  if (link.isInternational) notes.push('The name has letters from outside the basic alphabet. Some look like ordinary letters.');
   if (link.scheme === 'http://') notes.push("It uses http, so what you type there isn't protected on the way.");
   if (link.bait && !notes.length) notes.push('It has an @. Browsers ignore everything in front of that.');
   if (link.isHttps && notes.length) notes.push("HTTPS is on, but that doesn't make a site safe.");
   return notes;
+}
+
+function _factsInLink(link) {
+  const facts = [];
+  if (link.isIp) facts.push('The address is a number instead of a name.');
+  if (LINK_SHORTENERS.includes(link.host.replace(/^www\./, ''))) {
+    facts.push('It is a shortened link, so the address where you end up is hidden.');
+  }
+  if (LINK_FREE_HOSTS.includes(link.site)) facts.push(`Anyone can put up a page on ${link.site}.`);
+  if (link.port) facts.push(`It uses port ${link.port.slice(1)}, which ordinary websites rarely do.`);
+  if (link.isInternational) facts.push('The name has letters from outside the basic alphabet. Some look like ordinary letters.');
+  return facts;
 }
 
 function _part(tag, className, text) {

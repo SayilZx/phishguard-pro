@@ -62,6 +62,7 @@ TEST_ENV = {
     "DB_USER": os.environ.get("TEST_DB_USER") or getpass.getuser(),
     "DB_PASSWORD": os.environ.get("TEST_DB_PASSWORD", ""),
     "XGBOOST_MODEL_PATH": "tests/no-such-model.json",
+    "LINK_MODEL": "2.1",
     "DISTILBERT_MODEL_PATH": "tests/no-such-model",
     "DISTILBERT_BASE_MODEL": "no-such-model",
     "SIMILARITY_THRESHOLD": "0.8",
@@ -317,6 +318,8 @@ def attach_models(application, url=None, message=None, encoder=None):
     from backend.url_extractor.url_risk import RiskCutoffs
 
     application.config["XGB_MODEL"] = url
+    application.config["LINK_MODEL_V3"] = None
+    application.config["LINK_MODEL_V3_FAILED"] = False
     # At the app's own limits, so a fake score of 0.9 stays 0.9
     application.config["URL_CUTOFFS"] = RiskCutoffs(0.40, 0.70)
     application.config["NLP_CLASSIFIER"] = message
@@ -625,8 +628,8 @@ def broken_database(monkeypatch):
 
 
 def tracked_files(*suffixes):
-    """Project files with these suffixes, without tests and generated folders."""
-    skipped = {"venv", "tests", "logs", "models", "__pycache__"}
+    """Project files with these suffixes, without tests, downloads and generated folders."""
+    skipped = {"venv", "tests", "logs", "models", "raw", "__pycache__"}
     for path in sorted(PROJECT_ROOT.rglob("*")):
         folders = path.relative_to(PROJECT_ROOT).parts[:-1]
         if any(name in skipped or name.startswith(".") for name in folders):

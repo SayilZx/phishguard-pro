@@ -280,7 +280,7 @@ OLD_PARTS = {
                    "cue_keywords_found": dict, "embedded_urls": list},
     "similarity_result": {"similarity_score": float, "is_known_threat": bool, "best_match_text": type(None)},
 }
-NEW_FIELDS = {"checks", "reasons", "warnings", "message_links", "notices", "model_versions"}
+NEW_FIELDS = {"checks", "reasons", "warnings", "message_links", "notices", "model_versions", "link_signs"}
 
 
 def test_older_clients_find_every_field_they_know(app, user):

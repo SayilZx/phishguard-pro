@@ -13,7 +13,8 @@ Start-up sequence inside create_app()
   1. Create Flask instance, configure from settings.py
   2. Enable CORS for configured origins, then authentication, then rate limiting
   3. Initialise database — create tables if they don't exist
-  4. Load XGBoost model from models/ folder (graceful fallback if missing)
+  4. Load link model 2.1 from models/ (graceful fallback if missing), and link
+     model 3 if a committed record approves it
   5. Load the DistilBERT classifier, if a committed record approves it
   6. Load the sentence encoder and the attack stories, on the same condition
   7. Register API blueprint  (/api/v1/*)
@@ -30,6 +31,7 @@ Running the server
   FLASK_APP=backend/app.py flask run --port 5000
 """
 
+import hashlib
 import json
 import math
 import re
@@ -108,12 +110,15 @@ def create_app() -> Flask:
 
     # Slots for ML model references (populated below, read in route handlers)
     app.config["DB_READY"]         = False
-    app.config["XGB_MODEL"]        = None
+    app.config["XGB_MODEL"]        = None     # link model 2.1, also kept as the fallback
     app.config["URL_CUTOFFS"]      = None
+    app.config["LINK_MODEL_V3"]    = None     # used instead of 2.1 when it is loaded
+    app.config["LINK_MODEL_V3_FAILED"] = False     # approved, but could not be loaded
     app.config["NLP_CLASSIFIER"]   = None
     app.config["MESSAGE_CUTOFFS"]  = None
     app.config["SENTENCE_ENCODER"] = None
     app.config["ATTACK_STORIES"]   = None
+    # "url" is the version of XGB_MODEL; LINK_MODEL_V3 knows its own
     app.config["MODEL_VERSIONS"]   = {"url": None, "message": None, "attack_stories": None}
 
     # ── CORS ────────────────────────────────────────────────────────────────
@@ -172,6 +177,7 @@ def create_app() -> Flask:
 
     # ── ML model loading ─────────────────────────────────────────────────────
     _load_xgboost(app)
+    _load_link_model_v3(app)
     _load_distilbert(app)
     _load_sentence_encoder(app)
     _load_attack_stories(app)
@@ -242,7 +248,7 @@ def _init_database(app: Flask) -> None:
 
 def _load_xgboost(app: Flask) -> None:
     """
-    Load the trained XGBoost model from disk.
+    Load the trained XGBoost model, link model 2.1, from disk.
 
     Model file: settings.XGBOOST_MODEL_PATH  (default: models/xgboost_url_classifier.json)
 
@@ -272,17 +278,52 @@ def _load_xgboost(app: Flask) -> None:
         from backend.url_extractor.url_risk import details_path, load_cutoffs
 
         cutoffs = load_cutoffs(model_path)
+        details = json.loads(details_path(model_path).read_text(encoding="utf-8"))
+        # The model is built from the bytes that are checked here
+        data = model_path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != details["model_sha256"]:
+            raise ValueError("The model file changed while it was read.")
         model = xgb.Booster()
-        model.load_model(str(model_path))
+        model.load_model(bytearray(data))
         app.config["URL_CUTOFFS"] = cutoffs
         app.config["XGB_MODEL"] = model
-        details = json.loads(details_path(model_path).read_text(encoding="utf-8"))
         app.config["MODEL_VERSIONS"]["url"] = details.get("version")
         log.info("XGBoost model loaded from %s", model_path)
     except ImportError:
         log.error("xgboost package not installed — URL model unavailable.")
     except Exception as exc:
         log.error("XGBoost model load failed: %s", exc)
+
+
+def _load_link_model_v3(app: Flask) -> None:
+    """
+    Load link model 3 if a committed record approves it and LINK_MODEL allows it.
+
+    Whatever goes wrong, version 2.1 stays in use.  /health shows the version in use
+    and whether an approved version 3 had to be left out.
+    """
+    app.config["LINK_MODEL_V3"], app.config["LINK_MODEL_V3_FAILED"] = None, False
+    if settings.LINK_MODEL == "2.1":
+        log.info("Link model 3 is not used: LINK_MODEL is set to 2.1.")
+        return
+
+    from backend.url_extractor import approved_link_model as approved
+
+    try:
+        model = approved.load_approved_link_model(approved.APPROVAL_RECORD, approved.MODEL_FOLDER)
+    except approved.LinkModelNotApproved as exc:
+        log.info("Link model 3 is not used. %s", exc)
+    except Exception as exc:  # noqa: BLE001
+        app.config["LINK_MODEL_V3_FAILED"] = True
+        log.error(
+            "Link model 3 is approved but could not be loaded: %s %s. Falling back to version %s.",
+            describe_exception(exc), exc if isinstance(exc, ValueError) else "",
+            app.config["MODEL_VERSIONS"]["url"] or "2.1, which is not available either",
+        )
+    else:
+        app.config["LINK_MODEL_V3"] = model
+        log.info("Link model %s loaded. Version %s is the fallback.", model.version,
+                 app.config["MODEL_VERSIONS"]["url"] or "2.1 is missing, so nothing")
 
 
 def _load_distilbert(app: Flask) -> None:

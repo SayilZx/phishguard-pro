@@ -228,7 +228,8 @@ def test_internal_hosts_are_never_looked_up(user, lookups, monkeypatch, url):
     result = response.get_json()["url_result"]
     assert (result["whois"]["domain_age_days"], result["whois"]["registrar"]) == (-1, "")
     assert (result["dns"]["has_a_record"], result["dns"]["has_mx_record"],
-            result["dns"]["ip_address"], result["dns"]["ip_country_code"]) == (0, 0, "", "")
+            result["dns"]["ip_address"], result["dns"]["ip_country_code"]) == (None, None, "", "")
+    assert result["whois"]["status"] == result["dns"]["status"] == "not_run"
 
 
 @pytest.mark.parametrize("host", [

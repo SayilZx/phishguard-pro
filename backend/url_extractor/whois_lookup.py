@@ -1,53 +1,46 @@
 """
 backend/url_extractor/whois_lookup.py
 ======================================
-WHOIS domain registration lookup for the PhishGuard URL analysis pipeline.
-
-Takes a bare domain name (no scheme, no path) and returns a structured
-dictionary of registration metadata used as additional XGBoost features.
+WHOIS registration records, shown to the user.  No model and no score uses them.
 
 Public API
 ----------
     from backend.url_extractor.whois_lookup import lookup_whois
 
-    info = lookup_whois("paypa1-secure.com")
+    info = lookup_whois("example.com")
     # {
+    #   "status":                "completed",
     #   "domain_age_days":       12,
     #   "days_until_expiry":     353,
-    #   "registrar":             "GoDaddy LLC",
+    #   "registrar":             "Example Registrar",
     #   "is_recently_registered": 1,
     # }
 
+Status
+------
+  completed   There is a record.  A field it lacks is -1, or "" for the registrar.
+  failed      It could not be checked: no answer, a refusal, too slow, or no record.
+              Every field is unknown.  This says nothing good or bad about the site.
+  not_run     A private name or address, which is never looked up.
+
+read_whois() does the work and may block; a scan runs it under its own time limit
+(see time_limit.py).  lookup_whois() is the same with a limit.
+
 Caching
 -------
-Results are cached for 24 hours using functools.lru_cache on a normalised
-domain key.  This prevents hammering WHOIS servers when the same domain
-appears repeatedly during a batch scan or in the training pipeline.
-
-Error handling
---------------
-WHOIS lookups fail frequently (rate limiting, privacy proxies, timeouts).
-Every failure mode returns -1 for numeric fields and "" for string fields
-so downstream code never has to handle None.
-
-Sentinel values
----------------
-  -1   field could not be determined (lookup failed or data missing)
-  ""   string field unavailable
-   1   boolean "yes"
-   0   boolean "no"
+Records are kept in memory while the app runs, up to 512 names.  A failed lookup is
+not kept, so the next scan tries again.
 """
 
-import socket
-import threading
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any
 
 import whois  # python-whois
 
+from backend.url_extractor.time_limit import LOOKUP_SECONDS, LookupFailed, run_in_time
 from backend.utils.helpers import is_internal_host, normalise_lookup_host
-from backend.utils.logger import get_logger
+from backend.utils.logger import describe_exception, get_logger
 
 log = get_logger(__name__)
 
@@ -56,11 +49,6 @@ log = get_logger(__name__)
 # ---------------------------------------------------------------------------
 # Domains registered fewer than this many days ago are considered suspicious
 _RECENTLY_REGISTERED_DAYS: int = 180
-
-# Hard timeout (seconds) for the WHOIS socket call.
-# python-whois does not expose a timeout parameter directly, so we enforce
-# it via a threading.Timer that raises TimeoutError from another thread.
-_WHOIS_TIMEOUT_SECONDS: int = 4
 
 # Sentinel returned for any field that cannot be determined
 _UNKNOWN_INT: int = -1
@@ -126,149 +114,87 @@ def _safe_string(value: Any) -> str:
 @lru_cache(maxsize=512)
 def _cached_whois(domain: str) -> dict[str, Any]:
     """
-    Perform a WHOIS lookup and return raw parsed data.
-    Cached per normalised domain for the lifetime of the process (24-hour
-    cache invalidation is handled at the call site if needed in a long-running
-    worker; for a web request this in-process cache is sufficient).
+    The dates and the registrar of a normalised domain.  Blocks while it waits.
 
-    Args:
-        domain: Normalised bare domain name (output of _normalise_domain).
+    lru_cache does not keep exceptions, so only real answers are cached.
 
-    Returns:
-        Dict with keys: creation_date, expiration_date, registrar.
-        The dates may be None and the registrar "" — callers must handle that.
+    Raises:
+        Exception: Whatever python-whois raises, or LookupFailed.
     """
-    result: dict[str, Any] = {
-        "creation_date":    None,
-        "expiration_date":  None,
-        "registrar":        _UNKNOWN_STR,
+    answer = whois.whois(domain)
+    record = {
+        "creation_date":   _coerce_date(getattr(answer, "creation_date", None)),
+        "expiration_date": _coerce_date(getattr(answer, "expiration_date", None)),
+        "registrar":       _safe_string(getattr(answer, "registrar", None)),
     }
-
-    if not domain or is_internal_host(domain):
-        return result
-
-    # ── Enforce a hard timeout via threading ────────────────────────────────
-    outcome: dict[str, Any] = {}
-    error_container: list[Exception] = []
-
-    def _do_lookup() -> None:
-        try:
-            w = whois.whois(domain)
-            outcome["data"] = w
-        except Exception as exc:  # noqa: BLE001
-            error_container.append(exc)
-
-    thread = threading.Thread(target=_do_lookup, daemon=True)
-    thread.start()
-    thread.join(timeout=_WHOIS_TIMEOUT_SECONDS)
-
-    if thread.is_alive():
-        log.warning("WHOIS lookup timed out after %ds for domain: %s", _WHOIS_TIMEOUT_SECONDS, domain)
-        return result  # timeout — return all-None sentinel
-
-    if error_container:
-        log.warning("WHOIS lookup failed for %s: %s", domain, error_container[0])
-        return result
-
-    w = outcome.get("data")
-    if w is None:
-        return result
-
-    result["creation_date"]   = _coerce_date(getattr(w, "creation_date", None))
-    result["expiration_date"] = _coerce_date(getattr(w, "expiration_date", None))
-    result["registrar"]       = _safe_string(getattr(w, "registrar", None))
-
-    return result
+    # python-whois hides connection errors and then returns an empty record
+    if not any(record.values()):
+        raise LookupFailed("The record is empty.")
+    return record
 
 
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
 
-def lookup_whois(domain: str) -> dict[str, int | str]:
+def no_whois(status: str) -> dict[str, int | str]:
+    """The answer without a record; ``status`` is "failed" or "not_run"."""
+    return {
+        "status":                 status,
+        "domain_age_days":        _UNKNOWN_INT,
+        "days_until_expiry":      _UNKNOWN_INT,
+        "registrar":              _UNKNOWN_STR,
+        "is_recently_registered": _UNKNOWN_INT,
+    }
+
+
+def read_whois(domain: str) -> dict[str, int | str]:
     """
-    Return WHOIS-derived features for a domain name.
+    Registration details of a domain name, without a time limit.
 
     Args:
         domain: Raw domain string.  Schemes, paths, and www. prefixes are
                 stripped automatically before the lookup.
 
     Returns:
-        Dictionary with the following keys:
+        status (str)
+            "completed", "failed" or "not_run", see the top of this file.
 
         domain_age_days (int)
-            Number of days since the domain was first registered.
-            -1 if the creation date is not available.
+            Days since the domain was first registered, -1 if unknown.
 
         days_until_expiry (int)
-            Number of days until the domain registration expires.
-            -1 if the expiry date is not available.
-            0  if the domain is already expired.
+            Days until the registration expires, 0 if it has, -1 if unknown.
 
         registrar (str)
-            Name of the registrar (e.g. 'GoDaddy LLC').
-            "" if not available.
+            Name of the registrar, "" if unknown.
 
         is_recently_registered (int)
-            1 if the domain was registered fewer than 180 days ago.
-            0 if older than 180 days.
-            -1 if the age could not be determined.
-
-    Example:
-        >>> info = lookup_whois("google.com")
-        >>> info["domain_age_days"]
-        9748   # (approximately — depends on today's date)
+            1 if registered fewer than 180 days ago, 0 if earlier, -1 if unknown.
     """
     normalised = _normalise_domain(domain)
-    log.debug("WHOIS lookup for: %s", normalised)
+    if not normalised or is_internal_host(normalised):
+        return no_whois("not_run")
+    try:
+        record = _cached_whois(normalised)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("WHOIS lookup failed for %s: %s", normalised, describe_exception(exc))
+        return no_whois("failed")
 
     now = datetime.now(tz=timezone.utc)
-
-    # ── Retrieve (possibly cached) WHOIS data ────────────────────────────────
-    raw = _cached_whois(normalised)
-
-    # ── domain_age_days ──────────────────────────────────────────────────────
-    creation_date = raw["creation_date"]
-    if creation_date is not None:
-        try:
-            domain_age_days = (now - creation_date).days
-        except Exception:
-            domain_age_days = _UNKNOWN_INT
-    else:
-        domain_age_days = _UNKNOWN_INT
-
-    # ── days_until_expiry ────────────────────────────────────────────────────
-    expiry_date = raw["expiration_date"]
-    if expiry_date is not None:
-        try:
-            days_until_expiry = max(0, (expiry_date - now).days)
-        except Exception:
-            days_until_expiry = _UNKNOWN_INT
-    else:
-        days_until_expiry = _UNKNOWN_INT
-
-    # ── is_recently_registered ───────────────────────────────────────────────
-    if domain_age_days == _UNKNOWN_INT:
-        is_recently_registered = _UNKNOWN_INT
-    else:
-        is_recently_registered = int(domain_age_days < _RECENTLY_REGISTERED_DAYS)
-
-    result = {
-        "domain_age_days":        domain_age_days,
-        "days_until_expiry":      days_until_expiry,
-        "registrar":              raw["registrar"],
-        "is_recently_registered": is_recently_registered,
-    }
-
-    log.debug(
-        "WHOIS result for %s: age=%d days, expiry=%d days, recently_registered=%s",
-        normalised,
-        domain_age_days,
-        days_until_expiry,
-        is_recently_registered,
-    )
-
+    result = {**no_whois("completed"), "registrar": record["registrar"]}
+    if record["creation_date"] is not None:
+        result["domain_age_days"] = max(0, (now - record["creation_date"]).days)
+        result["is_recently_registered"] = int(result["domain_age_days"] < _RECENTLY_REGISTERED_DAYS)
+    if record["expiration_date"] is not None:
+        result["days_until_expiry"] = max(0, (record["expiration_date"] - now).days)
     return result
+
+
+def lookup_whois(domain: str) -> dict[str, int | str]:
+    """read_whois() that gives up after LOOKUP_SECONDS.  Never raises."""
+    [answer] = run_in_time(LOOKUP_SECONDS, lambda: read_whois(domain))
+    return no_whois("failed") if isinstance(answer, BaseException) else answer
 
 
 def clear_whois_cache() -> None:

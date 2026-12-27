@@ -44,6 +44,8 @@ INSECURE_SECRET_KEYS: frozenset[str] = frozenset({
 # Shortest secret key that production accepts, in characters.
 MIN_SECRET_KEY_LENGTH: int = 32
 
+LINK_MODEL_CHOICES: frozenset[str] = frozenset({"auto", "2.1"})
+
 _TRUE_VALUES: frozenset[str] = frozenset({"1", "true", "yes", "on"})
 
 
@@ -113,6 +115,11 @@ class Settings:
     XGBOOST_MODEL_PATH: Path = field(
         default_factory=lambda: PROJECT_ROOT
         / os.getenv("XGBOOST_MODEL_PATH", "models/xgboost_url_classifier.json")
+    )
+    # "auto": link model 3 if a committed record approves it, otherwise 2.1.
+    # "2.1": always 2.1, for example to go back to it without changing any file.
+    LINK_MODEL: str = field(
+        default_factory=lambda: os.getenv("LINK_MODEL", "").strip().lower().removeprefix("v") or "auto"
     )
     DISTILBERT_MODEL_PATH: Path = field(
         default_factory=lambda: PROJECT_ROOT
@@ -228,6 +235,9 @@ class Settings:
             problems.append("TRUSTED_PROXY_COUNT must be 0 or more.")
         if self.RATE_LIMIT_PER_MINUTE < 1 or self.RATE_LIMIT_PER_DAY < 1:
             problems.append("RATE_LIMIT_PER_MINUTE and RATE_LIMIT_PER_DAY must be 1 or more.")
+
+        if self.LINK_MODEL not in LINK_MODEL_CHOICES:
+            problems.append("LINK_MODEL must be 'auto' or '2.1'.")
 
         for origin in self.CORS_ALLOWED_ORIGINS:
             if origin != "*" and not _ORIGIN_RE.fullmatch(origin):

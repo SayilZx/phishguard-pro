@@ -182,7 +182,8 @@ class URLResult(BaseModel):
     url_score: float = Field(
         ...,
         ge=0.0, le=1.0,
-        description="Risk score of the URL (0–1), converted from the XGBoost output. Not a probability.",
+        description="Risk score of the URL (0–1), converted from the output of the link model. "
+                    "Not a probability.",
     )
     features: Optional[dict[str, Any]] = Field(
         default=None,
@@ -190,11 +191,13 @@ class URLResult(BaseModel):
     )
     whois: Optional[dict[str, Any]] = Field(
         default=None,
-        description="WHOIS domain registration metadata.",
+        description='WHOIS domain registration metadata. "status" is "completed", "failed" (could '
+                    'not be checked) or "not_run" (private name). Not used for the score.',
     )
     dns: Optional[dict[str, Any]] = Field(
         default=None,
-        description="DNS record analysis results.",
+        description='DNS records. "status" is "completed", "partial", "failed" or "not_run"; a '
+                    "record that could not be checked is null, not 0. Not used for the score.",
     )
 
 
@@ -393,7 +396,13 @@ class ScanResponse(BaseModel):
     )
     model_versions: dict[str, Optional[str]] = Field(
         default_factory=dict,
-        description='Version of each model: "url", "message", "attack_stories". Null when off.',
+        description='Version of each model: "url", "message", "attack_stories". Null when off. '
+                    '"url" is the model that scored every link of this scan.',
+    )
+    link_signs: Optional[list[str]] = Field(
+        default=None,
+        description="Facts that can be seen in the submitted address, in plain words. They are not "
+                    "proof, and not the reasons for the score. Null if they could not be listed.",
     )
 
 
@@ -442,5 +451,10 @@ class HealthResponse(BaseModel):
     database: bool = Field(..., description="True if PostgreSQL is reachable.")
     distilbert_loaded: bool = Field(..., description="True if DistilBERT model is loaded.")
     sentence_encoder_loaded: bool = Field(..., description="True if SentenceEncoder is loaded.")
-    xgboost_loaded: bool = Field(..., description="True if XGBoost model is loaded.")
+    xgboost_loaded: bool = Field(..., description="True if a link model is loaded.")
+    link_model_version: Optional[str] = Field(
+        default=None, description="Version of the link model in use. Null if none is loaded.")
+    link_model_fallback: bool = Field(
+        default=False,
+        description="True if link model 3 is approved but could not be loaded, so the older one is used.")
     version: str = Field(default="1.0.0")

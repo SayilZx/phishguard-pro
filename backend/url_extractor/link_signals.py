@@ -45,17 +45,19 @@ import binascii
 import json
 import re
 import unicodedata
-from functools import lru_cache
+from pathlib import Path
 from typing import NamedTuple, Optional
 from urllib.parse import unquote
 
 import idna
 
-from backend.message_checks.companies import COMPANIES_PATH, _MAIL_TRACKERS, _SHORT_LINKS
-from backend.message_checks.links import is_under, site_of
 from backend.message_checks.user_pages import is_user_page
-from backend.url_extractor.feature_extractor import _SUFFIXES, _is_ip_address
+from backend.url_extractor.feature_extractor import _SUFFIXES, _URL_SHORTENERS, _is_ip_address
 from backend.utils.helpers import extract_hostname
+
+# The company list of the message checks.  Their code is not used, apart from
+# user_pages.py: a change to it must not change the score of a link.
+COMPANIES_PATH = Path(__file__).resolve().parent.parent / "message_checks" / "companies.json"
 
 # ---------------------------------------------------------------------------
 # Reading a link
@@ -65,6 +67,23 @@ _IGNORED_RE = re.compile(r"[\t\r\n]")
 _SCHEME_RE = re.compile(r"^(?:https?|ftp):[/\\]*", re.I)
 # "%2520" is "%20" that was encoded again, which some programs do to every link
 _ENCODED_AGAIN_RE = re.compile(r"%(?:25)+(?=[0-9a-f]{2})", re.I)
+
+
+def is_under(host: str, domain: str) -> bool:
+    """True for the domain itself and for every name in front of it."""
+    return host == domain or host.endswith("." + domain)
+
+
+def site_of(host: str) -> str:
+    """
+    The part of a host that one owner controls: ``a.bank.com`` -> ``bank.com``.
+
+    Private suffixes count here, so two names on github.io are two sites.
+    """
+    if not host or _is_ip_address(host):
+        return host
+    found = _SUFFIXES.extract_str(host, include_psl_private_domains=True)
+    return f"{found.domain}.{found.suffix}" if found.domain and found.suffix else host
 
 
 class Parts(NamedTuple):
@@ -384,17 +403,19 @@ def _look_at_label(label: str, others: list[str]) -> Optional[tuple[str, str]]:
     return None
 
 
+# {part} is "The site name" or, for a name in front of the real site, words that say so
+_NOT_LISTED = "This address is not one of the {company} sites that we know, but our list is not complete."
 _WORDS_FOR_KIND = {
-    "foreign": "The site name uses foreign letters that look like {0}.",
-    "swap": "The site name looks like {0}, but some characters are swapped.",
-    "typo": "The site name is one letter away from {0}.",
-    "front": "The address of {0} stands in front, but the link goes to another site.",
-    "pressed": "The site name puts the name {0} beside words such as “login” or “support”, "
-               "and it is not on our list of the company's sites.",
-    "added": "The site name contains the name {0}, and it is not on our list of the company's sites.",
-    "exact": "The site is called {0}, but this ending is not on our list of the company's sites.",
-    "subdomain": "The name {0} stands in front of the real site name.",
-    "path": "The name {0} appears only after the site name.",
+    "foreign": "{part} has letters from another alphabet and reads like {company}.",
+    "swap": "{part} looks like {company}, but some characters are different.",
+    "typo": "{part} is almost spelled like {company}: one letter is different, missing, extra or swapped.",
+    "front": "The link shows a web address of {company} at the start, but it goes to {site}.",
+    "pressed": "{part} has the name {company} together with a word such as “login” or “support”. " + _NOT_LISTED,
+    "added": "{part} contains the name {company}. " + _NOT_LISTED,
+    "exact": "{part} is {company}, with an ending that we do not know from this company. "
+             "It may be a genuine site: our list is not complete.",
+    "subdomain": "The name {company} is in front of the real site, {site}.",
+    "path": "The name {company} is only in the part after the site name.",
 }
 LOOKALIKE_KINDS = tuple(_WORDS_FOR_KIND)
 
@@ -420,9 +441,17 @@ def lookalike(parts: Parts) -> Optional[Lookalike]:
         company = _company(found)
         if company in owned_by:             # onedrive.live.com is Microsoft's
             return None
-        return Lookalike(kind, company, _WORDS_FOR_KIND[kind].format(company))
+        return Lookalike(kind, company, _WORDS_FOR_KIND[kind].format(
+            company=company, site=real_site, part=(
+                f"The part in front of the real site ({real_site})" if seen_in_front else "The site name")))
 
+    # What a reader is told is the real site: the registered name, also on a platform
+    registered = _SUFFIXES.extract_str(host)
+    real_site = f"{registered.domain}.{registered.suffix}" if registered.suffix else ".".join(host.split(".")[-2:])
+    name_is_in_front = name != real_site.split(".")[0]
+    seen_in_front = name_is_in_front
     for label in (name, *in_front):
+        seen_in_front = name_is_in_front or label is not name
         if label.startswith("xn--"):
             letters = _in_letters(label)
             seen = _latin_shape(letters)
@@ -435,6 +464,7 @@ def lookalike(parts: Parts) -> Optional[Lookalike]:
             if found and found[0] in ("pressed", "added", "exact"):
                 return result("foreign", found[1])
 
+    seen_in_front = name_is_in_front
     if front := _address_in_front(name, in_front):
         return result("front", front)
 
@@ -442,6 +472,7 @@ def lookalike(parts: Parts) -> Optional[Lookalike]:
     found = _look_at_label(name, others)
     if found and found[0] != "exact_word":
         return result(*found)
+    seen_in_front = True
     for label in reversed(in_front):
         found = _look_at_label(label, [])
         if found and found[0] in ("swap", "typo"):
@@ -546,7 +577,8 @@ _PLATFORMS: dict[str, tuple[str, ...]] = {
              "wufoo.com", "cognitoforms.com", "123formbuilder.com", "formsite.com", "paperform.co", "tally.so",
              "zohopublic.eu", "airtable.com", "smartsheet.com", "formspree.io", "getform.io", "fillout.com",
              "hsforms.com", "aidaform.com", "formaloo.me", "surveysparrow.com", "qualtrics.com"),
-    "short": tuple(_SHORT_LINKS) + (
+    "short": tuple(sorted(_URL_SHORTENERS)) + (
+        "lnkd.in", "fb.me", "db.tt", "tiny.cc", "rb.gy", "t.ly", "v.gd", "s.id", "dlvr.it", "trib.al",
         "bl.ink", "soo.gd", "tr.im", "urlz.fr", "qr.ae", "l.ead.me", "ead.me", "qrco.de", "qr.codes", "q-r.to",
         "qrfy.io", "me-qr.com", "did.li", "shorten.is", "surl.li", "zpr.io", "lnk.to", "page.link", "app.link",
         "onelink.me", "smarturl.it", "snip.ly", "short.gy", "dub.sh", "urlr.me", "u.to", "clck.ru", "shrtco.de",
@@ -555,7 +587,13 @@ _PLATFORMS: dict[str, tuple[str, ...]] = {
         "flowcode.com", "hubs.ly", "hubs.li", "amzn.to", "amzn.eu", "youtu.be", "wa.link", "vk.cc",
         "linkr.it", "qr-codes.io", "scnv.io", "flowpage.com", "tiny.one", "rebrandly.com", "bitly.com", "reurl.cc",
     ),
-    "tracker": tuple(_MAIL_TRACKERS) + ("activehosted.com", "sendgrid.com", "doubleclick.net", "hubspotlinks.com",
+    "tracker": (
+        "list-manage.com", "mailchi.mp", "mandrillapp.com", "sendgrid.net", "mailgun.org",
+        "sparkpostmail.com", "hubspotlinks.com", "hubspotemail.net", "exacttarget.com", "exct.net",
+        "pardot.com", "mktoweb.com", "rs6.net", "cmail19.com", "cmail20.com", "createsend.com",
+        "createsend1.com", "klclick.com", "klclick1.com", "klaviyomail.com", "awstrack.me",
+        "mjt.lu", "customeriomail.com", "sendibt2.com", "sendibt3.com",
+        "activehosted.com", "sendgrid.com", "doubleclick.net",
                                         "ct.sendgrid.net", "braze.com", "app.adjust.com", "bluecore.com"),
 }
 _PLATFORM_KIND = {host: kind for kind, hosts in _PLATFORMS.items() for host in hosts}
@@ -573,17 +611,17 @@ _RESOLD_ENDINGS = frozenset("""
     uk.net us.org in.net it.com com.de co.com com.se gr.com eu.org mex.com kr.com qc.com ae.org africa.com
 """.split())
 _WORDS_FOR_PLATFORM = {
-    "builder": "Anyone can make a page on this service, so its name says nothing about who made this page.",
+    "builder": "Anyone can make a page on this service. Its name does not tell you who made this page.",
     "cloud": "The page is on a hosting service where anyone can put up a site.",
-    "ipfs": "The page is on a public file network where anyone can put up a page.",
-    "tunnel": "The address is of a kind given out freely for home computers.",
-    "file": "This is a shared file or page that any user of the service can make.",
-    "form": "This is a form that anyone can make. Do not type a password into it.",
-    "short": "This is a short link: it hides where it really goes.",
-    "tracker": "This is a link that counts clicks and hides where it really goes.",
-    "proxy": "The page is shown through a translation service, which hides the real site.",
-    "social": "This is a page on a well-known service that any of its users can write.",
-    "resold": "The name was sold under a private ending, not by an official registry.",
+    "ipfs": "The page is on a public network for sharing files, where anyone can put up a page.",
+    "tunnel": "The site uses a free address service, often used for a computer at home.",
+    "file": "This is on a service for sharing files or pages. Any user can put something there.",
+    "form": "This is on a service where anyone can make a form. Do not type a password into it.",
+    "short": "This is a short link. You cannot see from it where it goes.",
+    "tracker": "This link goes through a service that counts clicks. You may not see from it where it goes.",
+    "proxy": "The page is shown through a translation service, so the address is not that of the original site.",
+    "social": "This is on a well-known service, but its users write the pages, not the service.",
+    "resold": "The last part of this address belongs to a company that sells names under it. Anyone can buy one.",
 }
 PLATFORM_KINDS = tuple(_WORDS_FOR_PLATFORM)
 
@@ -680,14 +718,14 @@ def hidden(parts: Parts) -> dict[str, int]:
 
 
 _WORDS_FOR_HIDDEN = {
-    "odd_ip_address": "The address is a number written in an unusual way, which hides the real server.",
+    "odd_ip_address": "The address is a number written in an unusual way, so it is hard to see where it goes.",
     "words_before_at": "Everything before the @ is ignored. The link goes to the site after it.",
-    "ip_address": "The link goes to a bare number instead of a site name.",
-    "address_in_query": "The link carries the address of another site and may send you there.",
-    "address_in_path": "The link carries the address of another site and may send you there.",
-    "email_in_query": "The link carries an email address, so the page may already know who you are.",
-    "email_in_path": "The link carries an email address, so the page may already know who you are.",
-    "coded_letters": "Ordinary letters are written as codes, which hides what the address says.",
+    "ip_address": "The link goes to a number (an IP address) instead of a site name.",
+    "address_in_query": "The link has the address of another site inside it and may send you there.",
+    "address_in_path": "The link has the address of another site inside it and may send you there.",
+    "email_in_query": "The link has an email address inside it. If it is yours, the page can tell who opened it.",
+    "email_in_path": "The link has an email address inside it. If it is yours, the page can tell who opened it.",
+    "coded_letters": "Ordinary letters are written as codes, so the address is hard to read.",
 }
 HIDDEN_NAMES = tuple(_WORDS_FOR_HIDDEN)
 QUERY_SIGNALS = ("address_in_query", "email_in_query")
@@ -734,18 +772,21 @@ MISLEADING_NAMES = ("ending_in_the_middle", "web_word_in_name", "hyphens_in_name
                     "mixed_alphabets", "odd_port")
 
 
-def _misleading_reasons(found: dict[str, int]) -> list[str]:
+def _misleading_reasons(found: dict[str, int], port: Optional[int], foreign_named: bool) -> list[str]:
     texts = []
     if found["mixed_alphabets"]:
-        texts.append("The site name mixes letters of different alphabets that look alike.")
+        texts.append("The address mixes letters from different alphabets, and some of them look alike.")
+    elif found["foreign_letters"] and not foreign_named:
+        texts.append("The site name has letters from outside the basic alphabet. "
+                     "Some look like ordinary letters.")
     if found["ending_in_the_middle"]:
-        texts.append("An ending such as .com stands in the middle of the address. The real site is at its end.")
+        texts.append("There is a part such as “com” in the middle of the site address. Look at its last part to see the real site.")
     if found["web_word_in_name"]:
-        texts.append("The site name itself contains “www” or “https”, which proves nothing.")
+        texts.append("The site address has “www” or “https” inside a name. That does not make it safe.")
     if found["hyphens_in_name"] >= 3:
-        texts.append("The site name has many hyphens.")
+        texts.append("The site address has many hyphens (-).")
     if found["odd_port"]:
-        texts.append("The address has an unusual port number.")
+        texts.append(f"There is a number after the site name (:{port}). Most websites do not need one.")
     return texts
 
 
@@ -798,5 +839,5 @@ def reasons(url: str) -> list[str]:
     texts += [text for name, text in _WORDS_FOR_HIDDEN.items() if found[name]]
     if place:
         texts.append(_WORDS_FOR_PLATFORM[place])
-    texts += _misleading_reasons(shape)
+    texts += _misleading_reasons(shape, parts.port, bool(copy and copy.kind == "foreign"))
     return list(dict.fromkeys(texts))
