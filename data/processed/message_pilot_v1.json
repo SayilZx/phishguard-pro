@@ -1,0 +1,431 @@
+{
+  "sources": {
+    "imc25": {
+      "source": "https://github.com/reportsmishing/Smishing-Dataset-IMC25",
+      "licence": "CC BY 4.0",
+      "revision": "a6175560b57387199871e51fbef6bc523d2516b4",
+      "sha256": "1bbd1e9e82c3ea023112207b80da268a5c4a07d2353c2b0898360ab037fa9a64"
+    },
+    "uci": {
+      "source": "https://archive.ics.uci.edu/dataset/228/sms+spam+collection",
+      "licence": "CC BY 4.0",
+      "revision": null,
+      "sha256": "1587ea43e58e82b14ff1f5425c88e17f8496bfcdb67a583dbff9eefaf9963ce3"
+    },
+    "stop_arnaque": {
+      "source": "https://github.com/kadian-arch/stop-arnaque-237",
+      "licence": "CC BY 4.0",
+      "revision": "76bcf425360114654de6fe81e90f27b55b93ffb6",
+      "sha256": "c01ba70329fb6ef4d5c4d207446f47acfdd16c5fa3c9da60c1497bb29e159288"
+    },
+    "ncsu": {
+      "source": "https://github.com/wspr-ncsu/sms-phishing",
+      "licence": "MIT",
+      "revision": "a4f18cedc9909cbf8234eea3c2028080a1e95cd4",
+      "sha256": "d125c394af792faeb2b71b3f7100cad3b4cece02aff78cb4ec1fb9e7db90f230"
+    },
+    "financial_scams": {
+      "source": "https://data.mendeley.com/datasets/znsk27yk3h/2",
+      "licence": "CC BY 4.0",
+      "revision": "version 2",
+      "sha256": null
+    }
+  },
+  "counts": {
+    "english_rows_read": {
+      "imc25 / main / 1": 15800,
+      "imc25 / probe / 1": 6278,
+      "ncsu / held_out / 1": 22139,
+      "stop_arnaque / held_out / 0": 222,
+      "stop_arnaque / held_out / 1": 21,
+      "uci / main / 0": 4827,
+      "uci / probe / 0": 747
+    },
+    "with_enough_words": {
+      "imc25 / main / 1": 15755,
+      "imc25 / probe / 1": 6104,
+      "ncsu / held_out / 1": 21962,
+      "stop_arnaque / held_out / 0": 222,
+      "stop_arnaque / held_out / 1": 21,
+      "uci / main / 0": 4739,
+      "uci / probe / 0": 742
+    },
+    "exact_duplicates_removed": {
+      "imc25 / main / 1": 9552,
+      "imc25 / probe / 1": 4807,
+      "ncsu / held_out / 1": 14530,
+      "stop_arnaque / held_out / 0": 192,
+      "stop_arnaque / held_out / 1": 21,
+      "uci / main / 0": 4456,
+      "uci / probe / 0": 582
+    },
+    "main_groups_with_both_labels": 0,
+    "main_groups_also_in_held_out": 47,
+    "one_per_group": {
+      "imc25 / main / 1": 5907,
+      "imc25 / probe / 1": 3905,
+      "ncsu / held_out / 1": 4293,
+      "stop_arnaque / held_out / 0": 169,
+      "stop_arnaque / held_out / 1": 20,
+      "uci / main / 0": 4410,
+      "uci / probe / 0": 445
+    },
+    "brand_limit_rows": 295,
+    "after_brand_limit": {
+      "imc25 / main / 1": 5863,
+      "imc25 / probe / 1": 3905,
+      "ncsu / held_out / 1": 4293,
+      "stop_arnaque / held_out / 0": 169,
+      "stop_arnaque / held_out / 1": 20,
+      "uci / main / 0": 4410,
+      "uci / probe / 0": 445
+    },
+    "sets": {
+      "cutoff": {
+        "scam": 571,
+        "ordinary": 450
+      },
+      "test": {
+        "scam": 1287,
+        "ordinary": 858
+      },
+      "train": {
+        "scam": 3424,
+        "ordinary": 2633
+      },
+      "tune": {
+        "scam": 581,
+        "ordinary": 469
+      }
+    },
+    "test_scams_dated_2023_or_later": 140,
+    "held_out_groups": {
+      "ncsu / held_out / 1": 4293,
+      "stop_arnaque / held_out / 0": 169,
+      "stop_arnaque / held_out / 1": 20
+    }
+  },
+  "settings": {
+    "seed": 42,
+    "similar": 0.8,
+    "brand_cap": 0.05,
+    "min_words": 3,
+    "scams_dated_from_here_are_test_only": "2023-01-01",
+    "imc25_types_left_out": [
+      "spam",
+      "wrong number",
+      "others"
+    ]
+  },
+  "baselines": {
+    "shortcuts_on_tune": {
+      "length": {
+        "auc": 0.8852,
+        "low": 0.866,
+        "high": 0.9036
+      },
+      "style": {
+        "auc": 0.9536,
+        "low": 0.9413,
+        "high": 0.9649
+      },
+      "masked_items": {
+        "auc": 0.8678,
+        "low": 0.847,
+        "high": 0.888
+      },
+      "topic_words": {
+        "auc": 0.8922,
+        "low": 0.8748,
+        "high": 0.9097
+      }
+    },
+    "shortcut_gate": {
+      "limit": 0.9,
+      "stopped_by": [
+        "style"
+      ]
+    },
+    "tfidf_trials_on_tune": {
+      "removed, C=0.3": 0.9959,
+      "removed, C=1": 0.9967,
+      "removed, C=3": 0.9971,
+      "removed, C=10": 0.9971,
+      "neutral, C=0.3": 0.9975,
+      "neutral, C=1": 0.9982,
+      "neutral, C=3": 0.9985,
+      "neutral, C=10": 0.9986
+    },
+    "tfidf_chosen": {
+      "masks": "neutral",
+      "C": 10
+    },
+    "baselines_on_cutoff": {
+      "always_larger_class": {
+        "auc": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "medium": {
+          "cut_off": 0.5652963513290409,
+          "scams_caught": {
+            "flagged": 0,
+            "of": 571,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.0067
+          },
+          "false_alarms": {
+            "flagged": 0,
+            "of": 450,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.0085
+          }
+        },
+        "high": {
+          "cut_off": 0.5652963513290409,
+          "scams_caught": {
+            "flagged": 0,
+            "of": 571,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.0067
+          },
+          "false_alarms": {
+            "flagged": 0,
+            "of": 450,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.0085
+          }
+        }
+      },
+      "keyword_score": {
+        "auc": {
+          "auc": 0.7464,
+          "low": 0.7233,
+          "high": 0.767
+        },
+        "medium": {
+          "cut_off": 0.15,
+          "scams_caught": {
+            "flagged": 296,
+            "of": 571,
+            "share": 0.5184,
+            "low": 0.4774,
+            "high": 0.5591
+          },
+          "false_alarms": {
+            "flagged": 14,
+            "of": 450,
+            "share": 0.0311,
+            "low": 0.0186,
+            "high": 0.0515
+          }
+        },
+        "high": {
+          "cut_off": 0.65,
+          "scams_caught": {
+            "flagged": 28,
+            "of": 571,
+            "share": 0.049,
+            "low": 0.0341,
+            "high": 0.07
+          },
+          "false_alarms": {
+            "flagged": 1,
+            "of": 450,
+            "share": 0.0022,
+            "low": 0.0004,
+            "high": 0.0125
+          }
+        }
+      },
+      "tfidf_logistic": {
+        "auc": {
+          "auc": 0.9981,
+          "low": 0.9966,
+          "high": 0.9993
+        },
+        "medium": {
+          "cut_off": 0.2786622314097287,
+          "scams_caught": {
+            "flagged": 567,
+            "of": 571,
+            "share": 0.993,
+            "low": 0.9821,
+            "high": 0.9973
+          },
+          "false_alarms": {
+            "flagged": 22,
+            "of": 450,
+            "share": 0.0489,
+            "low": 0.0325,
+            "high": 0.0729
+          }
+        },
+        "high": {
+          "cut_off": 0.6917238563744927,
+          "scams_caught": {
+            "flagged": 553,
+            "of": 571,
+            "share": 0.9685,
+            "low": 0.9507,
+            "high": 0.98
+          },
+          "false_alarms": {
+            "flagged": 4,
+            "of": 450,
+            "share": 0.0089,
+            "low": 0.0035,
+            "high": 0.0226
+          }
+        }
+      }
+    },
+    "keyword_score_at_app_bands": {
+      "medium": {
+        "scams_caught": {
+          "flagged": 52,
+          "of": 571,
+          "share": 0.0911,
+          "low": 0.0701,
+          "high": 0.1175
+        },
+        "false_alarms": {
+          "flagged": 1,
+          "of": 450,
+          "share": 0.0022,
+          "low": 0.0004,
+          "high": 0.0125
+        }
+      },
+      "high": {
+        "scams_caught": {
+          "flagged": 11,
+          "of": 571,
+          "share": 0.0193,
+          "low": 0.0108,
+          "high": 0.0342
+        },
+        "false_alarms": {
+          "flagged": 0,
+          "of": 450,
+          "share": 0.0,
+          "low": 0.0,
+          "high": 0.0085
+        }
+      }
+    },
+    "source_probe_at_tfidf_medium": {
+      "imc25 / others": {
+        "flagged": 2312,
+        "of": 2564,
+        "share": 0.9017,
+        "low": 0.8896,
+        "high": 0.9126
+      },
+      "imc25 / spam": {
+        "flagged": 829,
+        "of": 940,
+        "share": 0.8819,
+        "low": 0.8597,
+        "high": 0.901
+      },
+      "imc25 / unknown": {
+        "flagged": 1,
+        "of": 1,
+        "share": 1.0,
+        "low": 0.2065,
+        "high": 1.0
+      },
+      "imc25 / wrong number": {
+        "flagged": 67,
+        "of": 195,
+        "share": 0.3436,
+        "low": 0.2805,
+        "high": 0.4127
+      },
+      "uci / spam": {
+        "flagged": 375,
+        "of": 445,
+        "share": 0.8427,
+        "low": 0.806,
+        "high": 0.8736
+      }
+    },
+    "uci_spam_vs_uci_ordinary_auc": {
+      "auc": 0.9647,
+      "low": 0.9535,
+      "high": 0.9752
+    },
+    "tfidf_strongest_words": {
+      "scam": [
+        "your",
+        "maskeditem",
+        "please",
+        "to",
+        "card",
+        "package",
+        "delivery",
+        "account",
+        "click",
+        "you have",
+        "payment",
+        "for",
+        "visit",
+        "customer",
+        "bank",
+        "new",
+        "due",
+        "order",
+        "alert",
+        "loan",
+        "link",
+        "data",
+        "maskeditem to",
+        "has",
+        "service",
+        "due to",
+        "our",
+        "update",
+        "apply",
+        "contact"
+      ],
+      "ordinary": [
+        "what",
+        "got",
+        "are you",
+        "so",
+        "me",
+        "but",
+        "am",
+        "dont",
+        "how",
+        "ok",
+        "come",
+        "oh",
+        "going",
+        "da",
+        "ur",
+        "have you",
+        "my",
+        "that",
+        "she",
+        "night",
+        "want",
+        "day",
+        "still",
+        "like",
+        "right",
+        "ll",
+        "good",
+        "wat",
+        "where",
+        "love"
+      ]
+    }
+  }
+}
