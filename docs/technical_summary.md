@@ -145,6 +145,9 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `scripts/train_url_model_v3.py` | `compare` tries text models and mixes, `train` trains version 3 and chooses its cut-offs on validation data. Cannot read the new test. |
 | `scripts/url_plan_v3.py` | The measurements of the test plan, for validation and for the test. |
 | `scripts/evaluate_url_model_v3.py` | The one test of versions 2.1 and 3.1 together. Refuses to run again, or if anything in the lock file has changed. |
+| `scripts/evaluate_link_rules.py` | Test 1 of the plan for everyday links: the link rules with version 3.1. `lock` divides the sealed links and records every checksum, `test` runs once. |
+| `scripts/evaluate_everyday_links.py` | Test 2 of the same plan: a new link model against version 3.1. Needs the result of test 1 and a lock of its own. `dry-run` uses validation links only. |
+| `scripts/everyday_split.py` | Which sealed link belongs to which of the two tests, and the checks that make each usable once. |
 | `scripts/collect_site_records.py` | Study of website age: asks the registries when a site name was registered. Not part of the score. |
 | `scripts/fresh_test_sites.py` | The ordinary sites of the fresh test, fixed before the test. |
 | `scripts/url_metrics.py` | Measurements and confidence intervals shared by the URL training and evaluation scripts. |
@@ -636,7 +639,7 @@ Token owners. The tokens themselves are not stored.
 
 #### Rules for everyday links
 
-**Not in use yet.** They change scores only after `data/processed/link_rules_approval.json` approves them, and only together with the link model it names. The test they have to pass is fixed in `data/processed/url_test_plan_everyday.json`. The facts they find are shown already.
+**Not in use yet.** They change scores only after `data/processed/link_rules_approval.json` approves them, and only together with the link model it names. They have to pass test 1 of `data/processed/url_test_plan_everyday_2.json` first (see "The two tests" below). The facts they find are shown already.
 
 They work on the app's scale, in this order:
 
@@ -647,9 +650,21 @@ They work on the app's scale, in this order:
 
 **Genuine names that are raised.** The rule warns at MEDIUM_RISK about most names made of a well-known brand and a word such as `support` or `service`. Genuine repair shops, dealers and couriers use such names too: of 68 invented names of this kind, 46 were raised.
 
-**Lookalikes that are still missed.** Names that are also ordinary words or short codes (Chase, Visa, Wise, Target) are kept strict, because many genuine firms use such words. They count beside words that ask for a sign-in, such as `login`, but not beside `support` or, mostly, `payment`: of 368 such names, `NAME-support.com` is raised for 77, `NAME-payment.com` for 139, `NAME-login.com` for 366 and `NAME.secure-login.xyz` for 323. An address in front written with hyphens (`chase-com.example.xyz`) is missed for most of them, an accent (`visà`) for many, and `NAMEsupport.com` in one word for all. A whole address with its dots in front of another site is raised for practically every listed company. Some short names with a letter left out (`reddt`, `fibit`) and names one letter away that could be a firm of their own (`coincase`) are missed too. Also missed are names of ordinary-word brands with one more ordinary word, such as `zoom-meeting-login.com` or `dhl-parcel-fee.com`.
+**Lookalikes that are still missed.** Names that are also ordinary words or short codes (Chase, Visa, Wise, Target) are kept strict, because many genuine firms use such words. They count beside words that ask for a sign-in, such as `login`, but not beside `support` or, mostly, `payment`: of 368 such names, `NAME-support.com` is raised for 77, `NAME-payment.com` for 139, `NAME-login.com` for 366 and `NAME.secure-login.xyz` for 323. An address in front written with hyphens (`chase-com.example.xyz`) is missed for most of them, an accent (`visà`) for many, and `NAMEsupport.com` in one word for all. A whole address with its dots in front of another site is raised for practically every listed company. Some short names with a letter left out (`reddt`, `fibit`) and names one letter away that could be a firm of their own (`coincase`) are missed too. Also missed are names of ordinary-word brands with one more ordinary word, such as `zoom-meeting-login.com` or `dhl-parcel-fee.com`. `limited` at the end of a name counts as part of a company's full name, so `login.paypal-limited.com` does not trigger the rule either; the link model still scores it.
 
-**What rule e does not show.** The sealed set of clear lookalikes was made from distinctive names only. If the rules pass rule e, that says nothing about how well they do on names that are also words.
+**The two tests.** `data/processed/url_test_plan_everyday_2.json` replaced the first plan (`url_test_plan_everyday.json`, kept unchanged) before any test was run. The first plan judged the rules and version 3.2 as one. The new one was written with the validation results in view. Neither test has been run.
+
+| | Test 1: the link rules | Test 2: link model 3.2 |
+|--|--|--|
+| Compares | Version 3.1 alone with version 3.1 and the rules | Version 3.1 with version 3.2, both with the rules if test 1 approves them, otherwise both without |
+| Script | `scripts/evaluate_link_rules.py` | `scripts/evaluate_everyday_links.py` |
+| Sealed links | Short links, both sets of names, one third of the random pages | Two thirds of the random pages, shared hosting, favoured endings, and new phishing links |
+| Decides by | Points 1 to 5 | Rules a, b and d |
+| When | After its lock and a review | After test 1, a lock of its own and 3 to 5 weeks of collecting |
+
+`scripts/everyday_split.py` divides the sealed links with a fixed seed when test 1 is locked. Each test runs once, and counts as used from the moment it starts.
+
+**What test 1 does not show.** The clear lookalikes were made from distinctive names only, so passing says nothing about names that are also words. The sealed short links were found with the project's own list of short-link services, so the test cannot show how many services are missing from that list. It has too few pages on companies' own sites to judge that rule, and no new phishing links.
 
 **Short links that are not known.** The list of short-link services is not complete. A link of a service that is not on it is scored like any other link and is not marked as hidden. A service is added only from a source that the project has approved. Known gaps: `j.mp`, `goo.su`, `dub.co`, `bit.do`, `lihi.cc`, `tinu.be`, `urlzs.com`, `ln.run` and `qr.link`. The approved sources do not say what these are.
 
@@ -674,7 +689,7 @@ Compared on validation links of September and October 2026, together with the ru
 - The gain is in false alarms on shared hosting and favoured endings. The differences in the first row and on random pages are within chance.
 - **It catches fewer phishing homepages**, and nearly all newly listed phishing links are homepages.
 - These figures flatter it: 20 weightings were tried on the same rows, and the lookalike rule was tuned on its practice names.
-- The chance that it passes the fair test (`url_test_plan_everyday.json`) was estimated at about 9%, by drawing from the validation rows. A second calculation gave 6% to 9%, and 1% to 6% after allowing for the choice among 20 weightings. That test has not been run. It needs new links, about 3 to 5 weeks of them.
+- The chance that it passes rules a, b and d (test 2 of `url_test_plan_everyday_2.json`) was estimated at about 9%, by drawing from the validation rows. A second calculation gave 6% to 9%, and 1% to 6% after allowing for the choice among 20 weightings. That test has not been run. It needs new links, about 3 to 5 weeks of them.
 - Validation has no genuine links on the companies' own sites, no phishing on shared files and no phishing short links.
 
 #### Version 3.1 (trees and characters)

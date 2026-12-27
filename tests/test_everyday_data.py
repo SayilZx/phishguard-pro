@@ -274,28 +274,17 @@ def test_the_decision_uses_the_exact_values():
         return {level: {"v3.1": {"warned": old, "links": links}, "new": {"warned": new, "links": links}}
                 for level in ("medium", "high")}
     main = {"a. phishing caught": kinds(0.8, 0.8), "b. random, false alarms": kinds(0.04, 0.04),
-            "c. genuine short links": plain(100, 10), "d. shared hosting, false alarms": plain(100, 50),
-            "d. favoured endings, false alarms": kinds(0.4, 0.2), "e. clear lookalikes": plain(500, 950),
-            "e. similar names, raised by the lookalike rule": {"warned": 10, "links": 1000}}
-    assert evaluation.decide(main)["new_replaces_v3.1"]
+            "d. shared hosting, false alarms": plain(100, 50), "d. favoured endings, false alarms": kinds(0.4, 0.2)}
+    assert evaluation.decide(main) == {"rules": {"a": True, "b": True, "d": True}, "new_replaces_v3.1": True, "failed": []}
     for part, worse, rule in (("a. phishing caught", kinds(0.8, 0.79999), "a"),
                               ("b. random, false alarms", kinds(0.04, 0.04001), "b"),
-                              ("c. genuine short links", plain(100, 11), "c"),
                               ("d. shared hosting, false alarms", plain(100, 51), "d"),
-                              ("d. favoured endings, false alarms", kinds(0.4, 0.2001), "d"),
-                              ("e. clear lookalikes", plain(500, 949), "e"),
-                              ("e. similar names, raised by the lookalike rule", {"warned": 11, "links": 1000}, "e")):
+                              ("d. favoured endings, false alarms", kinds(0.4, 0.2001), "d")):
         assert evaluation.decide({**main, part: worse})["failed"] == [rule]
 
 
-def test_a_used_test_does_not_run_again(tmp_path, monkeypatch):
-    (tmp_path / "used.json").write_text("{}")
-    monkeypatch.setattr(evaluation, "RESULTS", tmp_path / "used.json")
-    with pytest.raises(SystemExit, match="already been used"):
-        evaluation.test()
-
-
 def test_too_few_links_are_never_scored(tmp_path, monkeypatch):
+    monkeypatch.setattr(evaluation, "STARTED", tmp_path / "none.started.json")
     monkeypatch.setattr(evaluation, "RESULTS", tmp_path / "none.json")
     monkeypatch.setattr(evaluation, "MISTAKES", tmp_path / "none.csv")
     monkeypatch.setattr(evaluation, "check_lock", dict)

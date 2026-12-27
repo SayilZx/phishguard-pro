@@ -8,8 +8,8 @@ Write the approval record of the link rules from the files on disk.
     python scripts/approve_link_rules.py --approve --replace    replaces the record
 
 The record lists the checksums of the rules, their lists and the link model they are used
-with; see backend/link_rules/approval.py.  Approve only what passed the fair test
-(data/processed/url_test_plan_everyday.json), and commit the record.
+with; see backend/link_rules/approval.py.  Approve only what passed test 1 of
+data/processed/url_test_plan_everyday_2.json, and commit the record.
 """
 
 import argparse
