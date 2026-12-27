@@ -34,6 +34,9 @@ flask-talisman==1.1.0
 # scikit-learn: preprocessing, metrics, train/test split
 scikit-learn==1.5.1
 
+# joblib: saves the comparison baseline in scripts/evaluate_message_model.py
+joblib==1.6.0
+
 # xgboost: URL feature classifier (supports arm64 natively)
 xgboost==2.1.1
 
@@ -45,6 +48,10 @@ numpy==1.26.4
 # ── NLP / Transformers ────────────────────────────────────────
 # transformers: DistilBERT tokeniser + model weights
 transformers==4.44.2
+
+# safetensors, tokenizers: load the approved message model from checked bytes
+safetensors==0.8.0
+tokenizers==0.19.1
 
 # sentence-transformers: semantic similarity engine
 sentence-transformers==3.1.1

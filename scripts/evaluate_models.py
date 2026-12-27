@@ -66,7 +66,7 @@ URL_RESULTS    = PROCESSED_DIR / "url_evaluation_v2.1.json"
 EMAIL_CSV      = PROCESSED_DIR / "email_dataset.csv"
 RESULTS_FILE   = PROCESSED_DIR / "evaluation_results.txt"
 MODEL_XGB      = settings.XGBOOST_MODEL_PATH
-MODEL_BERT     = settings.DISTILBERT_MODEL_PATH
+MODEL_BERT     = PROJECT_ROOT / "models" / "distilbert_phishing"
 
 RANDOM_STATE   = 42
 TEST_SIZE      = 0.20

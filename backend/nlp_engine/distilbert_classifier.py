@@ -3,25 +3,17 @@ backend/nlp_engine/distilbert_classifier.py
 ============================================
 DistilBERT-based phishing text classifier for PhishGuard Pro.
 
-Architecture
-------------
-The classifier is a singleton: the model and tokenizer are loaded once
-when this module is first imported and held in memory for the lifetime of
-the Flask process.  Every subsequent call to predict() or predict_with_cues()
-hits the already-loaded weights — no disk I/O per request.
+The classifier is a singleton: the model is loaded once, when this module is first
+imported, and kept in memory.
 
-Model loading strategy (in priority order)
--------------------------------------------
-1. Fine-tuned checkpoint at settings.DISTILBERT_MODEL_PATH
-   (written by scripts/train_distilbert.py after fine-tuning)
-2. Keyword baseline when there is no usable fine-tuned checkpoint.
+It loads only if the committed record data/processed/message_model_v1.json approves
+every file of the folder settings.DISTILBERT_MODEL_PATH (see approval.py).  It is
+built from the checked bytes of those files.  Otherwise the classifier enters KEYWORD_ONLY mode and
+predict() uses a hand-crafted keyword heuristic.  ``mode`` always says which method
+produced the score: the API only accepts "neural" as a completed check.
 
-Fallback mode
--------------
-Without a fine-tuned checkpoint the classifier enters KEYWORD_ONLY mode and
-predict() uses a hand-crafted keyword heuristic.  ``mode`` always says which
-method produced the score: the API only accepts "neural" as a completed check.
-The untrained distilbert-base-uncased model is never used for predictions.
+"probability" is the raw output of the model.  The API converts it to the app's
+risk scale with ``cutoffs``.
 
 Public API
 ----------
@@ -34,6 +26,7 @@ Public API
     #   "label":       "phishing",
     #   "probability": 0.94,
     #   "mode":        "neural",         # or "keyword_baseline"
+    #   "shortened":   False,            # True: the end of the text was not read
     # }
 
     result = clf.predict_with_cues("Your account will be suspended today!")
@@ -54,15 +47,18 @@ Public API
     # }
 """
 
+import json
 import re
 from pathlib import Path
 from typing import Optional
 
-import torch
-import torch.nn.functional as F
-
+from backend.nlp_engine.approval import (
+    MESSAGE_RECORD, MessageApproval, NotApproved, approve_message_model,
+)
+from backend.nlp_engine.message_masking import READ_CHARS
+from backend.nlp_engine.preprocessor import clean_text
+from backend.url_extractor.url_risk import RiskCutoffs
 from backend.utils.logger import describe_exception, get_logger
-from backend.nlp_engine.preprocessor import clean_text, truncate_to_token_limit
 from config.settings import settings
 
 log = get_logger(__name__)
@@ -158,7 +154,7 @@ class DistilBertClassifier:
     # Class-level flag to enforce a single model load across multiple instances
     _instance_count: int = 0
 
-    def __init__(self) -> None:
+    def __init__(self, record_path: Path = MESSAGE_RECORD) -> None:
         DistilBertClassifier._instance_count += 1
         if DistilBertClassifier._instance_count > 1:
             log.warning(
@@ -168,159 +164,80 @@ class DistilBertClassifier:
 
         self._model = None
         self._tokenizer = None
-        self._mode: str = "unloaded"          # "neural" | "keyword_baseline"
-        self._model_path: Optional[Path] = None
+        self._mode: str = "keyword_baseline"          # "neural" | "keyword_baseline"
+        self._approval: Optional[MessageApproval] = None
+        self._phishing_index: int = 1
 
-        self._load_model()
+        try:
+            self._load_model(settings.DISTILBERT_MODEL_PATH, record_path)
+        except NotApproved as exc:
+            log.warning("The message model stays off. %s", exc)
+        except Exception as exc:  # noqa: BLE001
+            log.error("The message model could not be loaded: %s", describe_exception(exc))
 
     # ------------------------------------------------------------------
     # Model loading
     # ------------------------------------------------------------------
 
-    def _load_model(self) -> None:
-        """
-        Attempt to load the fine-tuned DistilBERT model from disk.
-        Falls back to keyword_baseline if no fine-tuned model is available.
-        """
-        # Lazy import — transformers is large; only import when needed
-        try:
-            from transformers import (
-                DistilBertForSequenceClassification,
-                DistilBertTokenizerFast,
-            )
-        except ImportError as exc:
-            log.error("transformers not installed: %s — using keyword baseline", exc)
-            self._mode = "keyword_baseline"
-            return
+    def _load_model(self, folder: Path, record_path: Path) -> None:
+        """Build the approved model from its checked files, or raise."""
+        approval = approve_message_model(folder, record_path)
 
-        # ── Priority 1: fine-tuned local checkpoint ──────────────────────────
-        fine_tuned_path: Path = settings.DISTILBERT_MODEL_PATH
-        if fine_tuned_path.exists() and fine_tuned_path.is_dir():
-            try:
-                log.info("Loading fine-tuned DistilBERT from: %s", fine_tuned_path)
-                self._tokenizer = DistilBertTokenizerFast.from_pretrained(
-                    str(fine_tuned_path)
-                )
-                self._model = DistilBertForSequenceClassification.from_pretrained(
-                    str(fine_tuned_path),
-                    output_attentions=True,   # needed for cue detection
-                )
-                self._model.eval()
-                self._mode = "neural"
-                self._model_path = fine_tuned_path
-                log.info(
-                    "Fine-tuned DistilBERT loaded successfully "
-                    "(labels: %s)",
-                    self._model.config.id2label,
-                )
-                return
-            except Exception as exc:
-                self._model = None
-                self._tokenizer = None
-                log.error(
-                    "Fine-tuned model load failed (%s) — using keyword baseline", exc
-                )
-        else:
-            log.warning(
-                "Fine-tuned checkpoint not found at %s. "
-                "Run scripts/train_distilbert.py to create it.",
-                fine_tuned_path,
-            )
+        # Imported here: it is large, and not needed while the model is off
+        from safetensors.torch import load as read_weights
+        from tokenizers import Tokenizer
+        from transformers import DistilBertConfig, DistilBertForSequenceClassification
 
-        # The base distilbert-base-uncased checkpoint is not used as a fallback:
-        # its classification head is untrained, so its scores are random.
+        files = approval.contents
+        if missing := {"config.json", "model.safetensors", "tokenizer.json"} - set(files):
+            raise NotApproved(f"The model folder lacks {sorted(missing)[0]}.")
+        config = DistilBertConfig.from_dict(json.loads(files["config.json"]))
+        tokenizer = Tokenizer.from_str(files["tokenizer.json"].decode("utf-8"))
+        tokenizer.no_padding()
+        tokenizer.enable_truncation(approval.max_tokens)
+        model = DistilBertForSequenceClassification(config)
+        model.load_state_dict(read_weights(files["model.safetensors"]), strict=True)
+        labels = {int(index): str(name).lower() for index, name in model.config.id2label.items()}
+        phishing = [index for index, name in labels.items() if "phish" in name]
+        if len(labels) != 2 or len(phishing) != 1:
+            raise NotApproved("The model does not have one phishing label and one other.")
+        model.eval()
 
-        # ── Priority 2: keyword-only fallback ────────────────────────────────
-        self._mode = "keyword_baseline"
-        log.warning(
-            "DistilBertClassifier running in KEYWORD_ONLY mode. "
-            "The API does not accept keyword scores as a completed message check."
-        )
+        self._tokenizer, self._model = tokenizer, model
+        self._approval = approval._replace(contents={})     # the weights are in the model now
+        self._phishing_index = phishing[0]
+        self._mode = "neural"
+        log.info("Message model %s loaded.", approval.version)
 
     # ------------------------------------------------------------------
     # Internal inference helpers
     # ------------------------------------------------------------------
 
-    def _tokenise(self, text: str) -> dict:
-        """
-        Tokenise a cleaned text string and return PyTorch tensors.
-        Truncation to 512 tokens is enforced by the tokenizer itself.
-        """
-        return self._tokenizer(
-            text,
-            return_tensors="pt",
-            truncation=True,
-            max_length=512,
-            padding=False,
-        )
+    def _score(self, prepared: str) -> tuple[float, bool]:
+        """(phishing probability, whether the text was too long to read in full)"""
+        import torch
 
-    def _forward(self, inputs: dict) -> tuple[float, list]:
-        """
-        Run a forward pass through the model.
-
-        Returns:
-            (phishing_probability, attention_weights_list)
-
-        The phishing_probability is the softmax score for label index 1
-        (phishing).  For the base (un-fine-tuned) model this value is
-        essentially random and the keyword baseline should be preferred.
-        """
+        ids = self._tokenizer.encode(prepared).ids
         with torch.no_grad():
-            outputs = self._model(**inputs)
+            logits = self._model(input_ids=torch.tensor([ids]),
+                                 attention_mask=torch.ones(1, len(ids), dtype=torch.long)).logits
+        probability = torch.softmax(logits, dim=-1)[0, self._phishing_index].item()
+        # A text of exactly the limit counts as shortened too: that errs on the honest side
+        return probability, len(ids) >= self._approval.max_tokens
 
-        logits = outputs.logits           # shape: [1, num_labels]
-        probs = F.softmax(logits, dim=-1) # shape: [1, num_labels]
-
-        # Determine which label index corresponds to "phishing"
-        id2label: dict = getattr(self._model.config, "id2label", {0: "legitimate", 1: "phishing"})
-        phishing_idx = next(
-            (idx for idx, lbl in id2label.items() if "phish" in lbl.lower()),
-            1,  # default to index 1 if label map not found
-        )
-
-        phishing_prob: float = probs[0, phishing_idx].item()
-
-        # Attention weights: list of tensors, one per layer
-        # Shape per layer: [batch, heads, seq_len, seq_len]
-        attentions = outputs.attentions if outputs.attentions is not None else []
-
-        return phishing_prob, attentions
-
-    def _detect_cues(self, text: str, attentions: list) -> tuple[dict, dict]:
+    @staticmethod
+    def _detect_cues(text: str) -> tuple[dict, dict]:
         """
-        Detect phishing persuasion cues in text using keyword matching.
-
-        Attention weights are extracted and averaged to identify which tokens
-        the model attended to most — this provides a rough highlight of the
-        model's evidence (interpretability feature for the UI).
-
-        In the current implementation, cue detection is keyword-driven.
-        The attention weights are computed and stored for future use in a
-        token-level attention visualisation endpoint.
-
-        Args:
-            text:       Cleaned message text.
-            attentions: List of attention tensors from the forward pass.
+        Find persuasion cues by keyword.
 
         Returns:
-            Tuple of:
-              cue_flags:    { "URGENCY": bool, "IMPERSONATION": bool, ... }
-              cue_evidence: { "URGENCY": ["suspended", "today"], ... }
+            ({"URGENCY": bool, ...}, {"URGENCY": ["suspended", "today"], ...})
         """
-        cue_flags: dict[str, bool] = {}
-        cue_evidence: dict[str, list[str]] = {}
-
-        for cue, pattern in _CUE_PATTERNS.items():
-            matches = pattern.findall(text)
-            found_keywords = [m.lower() if isinstance(m, str) else m[0].lower()
-                              for m in matches]
-            # De-duplicate preserving order
-            seen: set[str] = set()
-            unique = [kw for kw in found_keywords if not (kw in seen or seen.add(kw))]
-            cue_flags[cue] = len(unique) > 0
-            cue_evidence[cue] = unique
-
-        return cue_flags, cue_evidence
+        evidence = {
+            cue: list(dict.fromkeys(word.lower() for word in pattern.findall(text)))
+            for cue, pattern in _CUE_PATTERNS.items()
+        }
+        return {cue: bool(words) for cue, words in evidence.items()}, evidence
 
     # ------------------------------------------------------------------
     # Public methods
@@ -328,138 +245,76 @@ class DistilBertClassifier:
 
     def predict(self, text: str) -> dict:
         """
-        Classify a text string as phishing or legitimate.
-
-        The input text is cleaned before inference.  Both neural and
-        keyword-baseline modes return the same dict structure so callers
-        never need to branch on the mode.
-
-        Args:
-            text: Raw or pre-cleaned message text (email body, web page).
+        Classify a text as phishing or legitimate.
 
         Returns:
             {
               "label":       "phishing" | "legitimate",
-              "probability": float,     # phishing probability in [0, 1]
+              "probability": float,     # raw phishing score in [0, 1]
               "mode":        str,       # "neural" | "keyword_baseline" | "no_text"
+              "shortened":   bool,      # the end of the text was not read
             }
-
-        Example:
-            >>> result = clf.predict("Verify your PayPal account immediately")
-            >>> result["label"]
-            'phishing'
-            >>> result["probability"]
-            0.94
         """
         cleaned = clean_text(text)
-
         if not cleaned:
             log.warning("predict() received empty text after cleaning.")
-            return {"label": "legitimate", "probability": 0.05, "mode": "no_text"}
+            return {"label": "legitimate", "probability": 0.05, "mode": "no_text",
+                    "shortened": False}
 
-        # ── Keyword baseline mode ────────────────────────────────────────────
-        if self._mode == "keyword_baseline":
-            prob = _keyword_score(cleaned)
-            label = "phishing" if prob >= 0.5 else "legitimate"
-            log.debug("predict [keyword]: %s (prob=%.3f)", label, prob)
-            return {"label": label, "probability": round(prob, 4), "mode": "keyword_baseline"}
-
-        # ── Neural mode ──────────────────────────────────────────────────────
-        try:
-            # Truncate to token limit before passing to model
-            truncated = truncate_to_token_limit(cleaned, self._tokenizer, max_tokens=512)
-            inputs = self._tokenise(truncated)
-            prob, _ = self._forward(inputs)
-
-            label = "phishing" if prob >= 0.5 else "legitimate"
-            log.debug("predict [neural]: %s (prob=%.4f)", label, prob)
-            return {"label": label, "probability": round(prob, 4), "mode": "neural"}
-
-        except Exception as exc:
-            log.error(
-                "Neural predict() failed: %s — falling back to keyword score",
-                describe_exception(exc),
-            )
-            prob = _keyword_score(cleaned)
-            label = "phishing" if prob >= 0.5 else "legitimate"
-            return {"label": label, "probability": round(prob, 4), "mode": "keyword_baseline"}
+        mode, shortened = "keyword_baseline", False
+        probability = _keyword_score(cleaned)
+        if self._mode == "neural":
+            try:
+                prepared = self._approval.prepare(text)
+                if not prepared:            # only links, numbers or names: nothing to judge
+                    return {"label": "legitimate", "probability": 0.05, "mode": "no_text",
+                            "shortened": False}
+                probability, shortened = self._score(prepared)
+                shortened = shortened or len(text) > READ_CHARS
+                mode = "neural"
+            except Exception as exc:  # noqa: BLE001
+                log.error(
+                    "Neural predict() failed: %s — falling back to keyword score",
+                    describe_exception(exc),
+                )
+        return {
+            "label": "phishing" if probability >= 0.5 else "legitimate",
+            "probability": probability,
+            "mode": mode,
+            "shortened": shortened,
+        }
 
     def predict_with_cues(self, text: str) -> dict:
         """
-        Classify text AND detect which phishing persuasion cues are present.
+        predict(), and which persuasion cues are present.
 
-        Returns the same fields as predict() plus:
+        Returns the fields of predict() plus:
 
-          "cues": dict[str, bool]
-              Whether each cue type was detected.
-              Keys: "URGENCY", "IMPERSONATION", "FEAR", "REWARD_BAITING"
-
-          "cue_keywords_found": dict[str, list[str]]
-              The specific keywords that triggered each cue.
-              Keys with empty lists indicate no evidence for that cue.
-
-        Args:
-            text: Raw or pre-cleaned message text.
-
-        Returns:
-            {
-              "label":              "phishing" | "legitimate",
-              "probability":        float,
-              "mode":               str,
-              "cues":               { "URGENCY": bool, ... },
-              "cue_keywords_found": { "URGENCY": ["word", ...], ... },
-            }
+          "cues"                {"URGENCY": bool, "IMPERSONATION": bool,
+                                 "FEAR": bool, "REWARD_BAITING": bool}
+          "cue_keywords_found"  the words behind each cue, lowercase
 
         Example:
             >>> r = clf.predict_with_cues("Your account will be suspended today!")
-            >>> r["cues"]["URGENCY"]
-            True
             >>> r["cue_keywords_found"]["URGENCY"]
             ['suspended', 'today']
         """
-        cleaned = clean_text(text)
-
-        if not cleaned:
-            empty_cues = {cue: False for cue in _CUE_KEYWORDS}
-            empty_evidence = {cue: [] for cue in _CUE_KEYWORDS}
-            return {
-                "label": "legitimate", "probability": 0.05,
-                "mode": "no_text",   # nothing was analysed
-                "cues": empty_cues,
-                "cue_keywords_found": empty_evidence,
-            }
-
-        # ── Base prediction ──────────────────────────────────────────────────
-        base = self.predict(text)
-        attentions: list = []
-
-        # If neural, re-run with attention capture for cue alignment
-        if self._mode == "neural" and self._model is not None:
-            try:
-                truncated = truncate_to_token_limit(cleaned, self._tokenizer)
-                inputs = self._tokenise(truncated)
-                _, attentions = self._forward(inputs)
-            except Exception as exc:
-                log.warning(
-                    "predict_with_cues attention extraction failed: %s",
-                    describe_exception(exc),
-                )
-
-        # ── Cue detection ────────────────────────────────────────────────────
-        cue_flags, cue_evidence = self._detect_cues(cleaned, attentions)
-
-        return {
-            "label":              base["label"],
-            "probability":        base["probability"],
-            "mode":               base["mode"],
-            "cues":               cue_flags,
-            "cue_keywords_found": cue_evidence,
-        }
+        cues, words = self._detect_cues(clean_text(text))
+        return {**self.predict(text), "cues": cues, "cue_keywords_found": words}
 
     @property
     def is_loaded(self) -> bool:
         """True if the neural model is available, False in keyword-baseline mode."""
         return self._mode == "neural" and self._model is not None
+
+    @property
+    def version(self) -> Optional[str]:
+        return self._approval.version if self._approval else None
+
+    @property
+    def cutoffs(self) -> Optional[RiskCutoffs]:
+        """Raw scores at which MEDIUM_RISK starts and HIGH_RISK begins above."""
+        return self._approval.cutoffs if self._approval else None
 
     @property
     def mode(self) -> str:
@@ -468,8 +323,7 @@ class DistilBertClassifier:
 
     def __repr__(self) -> str:
         return (
-            f"DistilBertClassifier(mode={self._mode!r}, "
-            f"model_path={self._model_path!r})"
+            f"DistilBertClassifier(mode={self._mode!r}, version={self.version!r})"
         )
 
 

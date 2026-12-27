@@ -20,6 +20,10 @@ Uses 'all-MiniLM-L6-v2' from Sentence Transformers.
   - Extremely fast on CPU (< 50ms per sentence on M1)
   - Strong semantic quality for English text
   - Only ~90 MB on disk
+  - Loaded from models/base/all-MiniLM-L6-v2/ if the committed record
+    data/processed/attack_stories_v1.json turns it on and lists its files
+    (see approval.py).
+    It is never downloaded.
 
 Public API
 ----------
@@ -48,6 +52,7 @@ from typing import Optional, Any
 
 import numpy as np
 
+from backend.nlp_engine.approval import ENCODER_FOLDER, STORIES_RECORD, NotApproved, approve_encoder
 from backend.utils.logger import describe_exception, get_logger
 from backend.nlp_engine.preprocessor import clean_text
 from config.settings import settings
@@ -104,7 +109,8 @@ def _cosine_similarity_matrix(query: np.ndarray, matrix: np.ndarray) -> np.ndarr
     # Normalise each row of the matrix
     norms = np.linalg.norm(matrix, axis=1, keepdims=True) + 1e-10
     normed_matrix = matrix / norms
-    return normed_matrix @ query_norm   # shape (N,)
+    # Not "@": NumPy would start threads of its own, which slow the encoder about ten times
+    return np.einsum("ij,j->i", normed_matrix, query_norm)   # shape (N,)
 
 
 # ---------------------------------------------------------------------------
@@ -121,58 +127,34 @@ class SentenceEncoder:
     encode() is thread-safe for read-only inference on CPU.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, folder: Path = ENCODER_FOLDER, record_path: Path = STORIES_RECORD) -> None:
         self._model = None
-        self._model_name: str = settings.SENTENCE_MODEL_NAME
+        self._model_name: str = "all-MiniLM-L6-v2"
         self._embedding_dim: int = 384   # all-MiniLM-L6-v2 output dimension
         self._similarity_threshold: float = settings.SIMILARITY_THRESHOLD
-        self._load_model()
+        try:
+            self._load_model(folder, record_path)
+        except NotApproved as exc:
+            log.warning("The sentence encoder stays off. %s", exc)
+        except Exception as exc:  # noqa: BLE001
+            log.error("The sentence encoder could not be loaded: %s", describe_exception(exc))
 
     # ------------------------------------------------------------------
     # Model loading
     # ------------------------------------------------------------------
 
-    def _load_model(self) -> None:
-        """
-        Load the Sentence Transformer model.
+    def _load_model(self, folder: Path, record_path: Path) -> None:
+        """Load the approved encoder from local files, or raise.  Never downloads."""
+        approve_encoder(folder, record_path)
 
-        Loading order:
-          1. Local directory  models/sentence_transformer/  (offline, preferred)
-          2. HuggingFace Hub name from settings  (requires internet)
+        # Imported here: it is large, and not needed while the encoder is off
+        from sentence_transformers import SentenceTransformer
 
-        Falls back gracefully if the library is not installed or the model
-        cannot be loaded from either source.
-        """
-        try:
-            from sentence_transformers import SentenceTransformer
-            from config.settings import PROJECT_ROOT
-
-            # ── Prefer local cached copy ─────────────────────────────────────
-            local_path = PROJECT_ROOT / "models" / "sentence_transformer"
-            if local_path.exists() and any(local_path.iterdir()):
-                log.info("Loading Sentence Transformer from local path: %s", local_path)
-                self._model = SentenceTransformer(str(local_path))
-            else:
-                log.info("Loading Sentence Transformer from Hub: %s", self._model_name)
-                self._model = SentenceTransformer(self._model_name)
-
-            log.info(
-                "Sentence Transformer loaded. "
-                "Embedding dim: %d, Similarity threshold: %.2f",
-                self._embedding_dim,
-                self._similarity_threshold,
-            )
-        except ImportError as exc:
-            log.error(
-                "sentence-transformers not installed: %s — "
-                "encode() will return zero vectors", exc,
-            )
-        except Exception as exc:
-            log.error(
-                "Failed to load Sentence Transformer '%s': %s — "
-                "encode() will return zero vectors",
-                self._model_name, exc,
-            )
+        self._model = SentenceTransformer(
+            str(folder), device="cpu", local_files_only=True, trust_remote_code=False,
+            model_kwargs={"use_safetensors": True},
+        )
+        log.info("Sentence encoder loaded. Similarity threshold: %.2f", self._similarity_threshold)
 
     # ------------------------------------------------------------------
     # Public API

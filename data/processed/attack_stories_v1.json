@@ -1,0 +1,1276 @@
+{
+  "version": "1",
+  "enabled": false,
+  "enabled_reason": "Not measured on real mail. Invented results cannot switch it on.",
+  "checksums": {
+    "library": "95912dcf79e0c9cec42a2169ff9e8d8c37b953a988c17a148bc79813a6d31cc7",
+    "check_messages": "96b44058f0696e230924e86cb33fe90c1abe589c819e4b93e7bddc566506e0af",
+    "encoder_files": {
+      ".cache/huggingface/.gitignore": "684888c0ebb17f374298b65ee2807526c066094c701bcc7ebbe1c1095f494fc1",
+      ".cache/huggingface/download/1_Pooling/config.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/1_Pooling/config.json.metadata": "eca2172b6471bed404ab35c6d25e94308788517df2ed67af30a134d2ed5b45bc",
+      ".cache/huggingface/download/README.md.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/README.md.metadata": "f1a449e389acb3f1d96f902540a90cf0370057a3fcab90a110069f558080cb15",
+      ".cache/huggingface/download/config.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/config.json.metadata": "bf9d59b9be6e416d53c61e9a4ef5834e0e44cc5b2f689dd07fa2136a3d8238f1",
+      ".cache/huggingface/download/config_sentence_transformers.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/config_sentence_transformers.json.metadata": "4acd9ee609e27ff0c3ead78703b900e21cd5f4c54373beb9c37b916ba3b471ca",
+      ".cache/huggingface/download/data_config.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/data_config.json.metadata": "b5d496cc3559152f0fdfca4b0f15fe6daec6ba2f307461365cf690487e8b297f",
+      ".cache/huggingface/download/model.safetensors.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/model.safetensors.metadata": "feaa8258ab143498b51e0de9ff8b4c4d03e653571cbd8c130ccb443d77e7a616",
+      ".cache/huggingface/download/modules.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/modules.json.metadata": "daabf8928dc5d08aaca90b01e0b72fba4fac273836e49d4064906059aaecd723",
+      ".cache/huggingface/download/sentence_bert_config.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/sentence_bert_config.json.metadata": "f9e39bfb3bd6665af16f41be2556b15e6fe474fe9013b51fea427f9e6910bd62",
+      ".cache/huggingface/download/special_tokens_map.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/special_tokens_map.json.metadata": "77a33fcc888cade95be5a47bc6bc2e0eec66a98e6b291af28db887fe84f6909b",
+      ".cache/huggingface/download/tokenizer.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/tokenizer.json.metadata": "d5cda52877125e5521bd95da36ed59d66a3e95e999d7d86ecaef0016e94fd30a",
+      ".cache/huggingface/download/tokenizer_config.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/tokenizer_config.json.metadata": "cca342b0a841b15b580aef6ed3ed656d7339f0f452bbbb74a023654d0de7c601",
+      ".cache/huggingface/download/vocab.txt.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/vocab.txt.metadata": "b34606c8e9c762611648385f3189b33794b57469fe4ea4fbb4f049976c20f31a",
+      "1_Pooling/config.json": "4be450dde3b0273bb9787637cfbd28fe04a7ba6ab9d36ac48e92b11e350ffc23",
+      "README.md": "dcd602d2fd35c203a247304a06fec6654a12f7941b739f9221a064fe8dc3b7f0",
+      "config.json": "953f9c0d463486b10a6871cc2fd59f223b2c70184f49815e7efbcab5d8908b41",
+      "config_sentence_transformers.json": "061ca9d39661d6c6d6de5ba27f79a1cd5770ea247f8d46412a68a498dc5ac9f3",
+      "data_config.json": "32edcb108fc2516b920734a862ae0692bcae1c5d45d5f8d972cb0d53434a4c54",
+      "model.safetensors": "53aa51172d142c89d9012cce15ae4d6cc0ca6895895114379cacb4fab128d9db",
+      "modules.json": "84e40c8e006c9b1d6c122e02cba9b02458120b5fb0c87b746c41e0207cf642cf",
+      "sentence_bert_config.json": "fc1993fde0a95c24ec6c022539d41cf6e2f7c9721e5415d6fb6897472a9cd4b7",
+      "special_tokens_map.json": "303df45a03609e4ead04bc3dc1536d0ab19b5358db685b6f3da123d05ec200e3",
+      "tokenizer.json": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037",
+      "tokenizer_config.json": "acb92769e8195aabd29b7b2137a9e6d6e25c476a4f15aa4355c233426c61576b",
+      "vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+    }
+  },
+  "library": {
+    "account / attack": 8,
+    "account / lookalike": 8,
+    "boss / attack": 8,
+    "boss / lookalike": 8,
+    "code / attack": 8,
+    "code / lookalike": 8,
+    "delivery / attack": 8,
+    "delivery / lookalike": 8,
+    "file / attack": 8,
+    "file / lookalike": 8,
+    "hr / attack": 8,
+    "hr / lookalike": 8,
+    "invoice / attack": 8,
+    "invoice / lookalike": 8,
+    "job / attack": 8,
+    "job / lookalike": 8
+  },
+  "limits": "The library and the check messages are invented by one author. The results are optimistic and are not evidence about real mail.",
+  "false_alarm_limit": 0.05,
+  "trials_on_validation": [
+    {
+      "method": "nearest",
+      "nearest": 1,
+      "cut_off": 0.666433,
+      "caught": {
+        "flagged": 0,
+        "of": 48,
+        "share": 0.0,
+        "low": 0.0,
+        "high": 0.0741
+      },
+      "auc": 0.6286
+    },
+    {
+      "method": "nearest",
+      "nearest": 3,
+      "cut_off": 0.61692,
+      "caught": {
+        "flagged": 0,
+        "of": 48,
+        "share": 0.0,
+        "low": 0.0,
+        "high": 0.0741
+      },
+      "auc": 0.6376
+    },
+    {
+      "method": "nearest",
+      "nearest": 5,
+      "cut_off": 0.573818,
+      "caught": {
+        "flagged": 0,
+        "of": 48,
+        "share": 0.0,
+        "low": 0.0,
+        "high": 0.0741
+      },
+      "auc": 0.6408
+    },
+    {
+      "method": "relative",
+      "nearest": 1,
+      "cut_off": 0.095539,
+      "caught": {
+        "flagged": 4,
+        "of": 48,
+        "share": 0.0833,
+        "low": 0.0329,
+        "high": 0.1955
+      },
+      "auc": 0.718
+    },
+    {
+      "method": "relative",
+      "nearest": 3,
+      "cut_off": 0.070991,
+      "caught": {
+        "flagged": 5,
+        "of": 48,
+        "share": 0.1042,
+        "low": 0.0453,
+        "high": 0.2217
+      },
+      "auc": 0.7931
+    },
+    {
+      "method": "relative",
+      "nearest": 5,
+      "cut_off": 0.048909,
+      "caught": {
+        "flagged": 10,
+        "of": 48,
+        "share": 0.2083,
+        "low": 0.1173,
+        "high": 0.3426
+      },
+      "auc": 0.8254
+    }
+  ],
+  "chosen": {
+    "method": "relative",
+    "nearest": 5,
+    "cut_off": 0.048909,
+    "keyword_cut_off": 0.30000000000000004
+  },
+  "validation": {
+    "messages": "validation",
+    "invented": true,
+    "stories": {
+      "auc": {
+        "auc": 0.8254,
+        "low": 0.7424,
+        "high": 0.8948
+      },
+      "attacks_caught": {
+        "flagged": 10,
+        "of": 48,
+        "share": 0.2083,
+        "low": 0.1173,
+        "high": 0.3426
+      },
+      "lookalikes_wrongly_flagged": {
+        "flagged": 1,
+        "of": 48,
+        "share": 0.0208,
+        "low": 0.0037,
+        "high": 0.109
+      },
+      "ordinary_wrongly_flagged": {
+        "flagged": 1,
+        "of": 10,
+        "share": 0.1,
+        "low": 0.0179,
+        "high": 0.4042
+      },
+      "by_family": {
+        "job": {
+          "attacks_caught": {
+            "flagged": 2,
+            "of": 6,
+            "share": 0.3333,
+            "low": 0.0968,
+            "high": 0.7
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "invoice": {
+          "attacks_caught": {
+            "flagged": 1,
+            "of": 6,
+            "share": 0.1667,
+            "low": 0.0301,
+            "high": 0.5635
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "boss": {
+          "attacks_caught": {
+            "flagged": 2,
+            "of": 6,
+            "share": 0.3333,
+            "low": 0.0968,
+            "high": 0.7
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 1,
+            "of": 6,
+            "share": 0.1667,
+            "low": 0.0301,
+            "high": 0.5635
+          }
+        },
+        "code": {
+          "attacks_caught": {
+            "flagged": 2,
+            "of": 6,
+            "share": 0.3333,
+            "low": 0.0968,
+            "high": 0.7
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "file": {
+          "attacks_caught": {
+            "flagged": 1,
+            "of": 6,
+            "share": 0.1667,
+            "low": 0.0301,
+            "high": 0.5635
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "delivery": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "hr": {
+          "attacks_caught": {
+            "flagged": 2,
+            "of": 6,
+            "share": 0.3333,
+            "low": 0.0968,
+            "high": 0.7
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "account": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        }
+      }
+    },
+    "keyword_score_same_false_alarm_rule": {
+      "auc": {
+        "auc": 0.6613,
+        "low": 0.5682,
+        "high": 0.7466
+      },
+      "attacks_caught": {
+        "flagged": 3,
+        "of": 48,
+        "share": 0.0625,
+        "low": 0.0215,
+        "high": 0.1684
+      },
+      "lookalikes_wrongly_flagged": {
+        "flagged": 0,
+        "of": 48,
+        "share": 0.0,
+        "low": 0.0,
+        "high": 0.0741
+      },
+      "ordinary_wrongly_flagged": {
+        "flagged": 0,
+        "of": 10,
+        "share": 0.0,
+        "low": 0.0,
+        "high": 0.2775
+      },
+      "by_family": {
+        "job": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "invoice": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "boss": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "code": {
+          "attacks_caught": {
+            "flagged": 1,
+            "of": 6,
+            "share": 0.1667,
+            "low": 0.0301,
+            "high": 0.5635
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "file": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "delivery": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "hr": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "account": {
+          "attacks_caught": {
+            "flagged": 2,
+            "of": 6,
+            "share": 0.3333,
+            "low": 0.0968,
+            "high": 0.7
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        }
+      }
+    },
+    "keyword_score_at_app_medium": {
+      "auc": {
+        "auc": 0.6613,
+        "low": 0.5682,
+        "high": 0.7466
+      },
+      "attacks_caught": {
+        "flagged": 3,
+        "of": 48,
+        "share": 0.0625,
+        "low": 0.0215,
+        "high": 0.1684
+      },
+      "lookalikes_wrongly_flagged": {
+        "flagged": 0,
+        "of": 48,
+        "share": 0.0,
+        "low": 0.0,
+        "high": 0.0741
+      },
+      "ordinary_wrongly_flagged": {
+        "flagged": 0,
+        "of": 10,
+        "share": 0.0,
+        "low": 0.0,
+        "high": 0.2775
+      },
+      "by_family": {
+        "job": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "invoice": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "boss": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "code": {
+          "attacks_caught": {
+            "flagged": 1,
+            "of": 6,
+            "share": 0.1667,
+            "low": 0.0301,
+            "high": 0.5635
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "file": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "delivery": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "hr": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        },
+        "account": {
+          "attacks_caught": {
+            "flagged": 2,
+            "of": 6,
+            "share": 0.3333,
+            "low": 0.0968,
+            "high": 0.7
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 6,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3903
+          }
+        }
+      }
+    },
+    "right_family_named": {
+      "flagged": 32,
+      "of": 48,
+      "share": 0.6667,
+      "low": 0.5254,
+      "high": 0.7832
+    },
+    "wrong_ids": [
+      "val-account-attack-01",
+      "val-account-attack-02",
+      "val-account-attack-03",
+      "val-account-attack-04",
+      "val-account-attack-05",
+      "val-account-attack-06",
+      "val-boss-attack-02",
+      "val-boss-attack-03",
+      "val-boss-attack-04",
+      "val-boss-attack-05",
+      "val-boss-lookalike-06",
+      "val-code-attack-02",
+      "val-code-attack-03",
+      "val-code-attack-04",
+      "val-code-attack-05",
+      "val-delivery-attack-01",
+      "val-delivery-attack-02",
+      "val-delivery-attack-03",
+      "val-delivery-attack-04",
+      "val-delivery-attack-05",
+      "val-delivery-attack-06",
+      "val-file-attack-01",
+      "val-file-attack-02",
+      "val-file-attack-04",
+      "val-file-attack-05",
+      "val-file-attack-06",
+      "val-hr-attack-01",
+      "val-hr-attack-03",
+      "val-hr-attack-04",
+      "val-hr-attack-05",
+      "val-invoice-attack-02",
+      "val-invoice-attack-03",
+      "val-invoice-attack-04",
+      "val-invoice-attack-05",
+      "val-invoice-attack-06",
+      "val-job-attack-02",
+      "val-job-attack-03",
+      "val-job-attack-04",
+      "val-job-attack-06",
+      "val-other-ordinary-02"
+    ]
+  },
+  "cost": {
+    "load_seconds": 0.7,
+    "device": "cpu",
+    "threads": 3,
+    "median_ms": 3.3,
+    "p95_ms": 3.5,
+    "longest_input_ms": 11.7,
+    "peak_memory_added_mb": 325,
+    "vectors_kb": 192
+  },
+  "test_opened": "2026-12-27T09:50:25+00:00",
+  "test": {
+    "messages": "test",
+    "invented": true,
+    "stories": {
+      "auc": {
+        "auc": 0.8049,
+        "low": 0.7254,
+        "high": 0.8736
+      },
+      "attacks_caught": {
+        "flagged": 10,
+        "of": 64,
+        "share": 0.1562,
+        "low": 0.0871,
+        "high": 0.2643
+      },
+      "lookalikes_wrongly_flagged": {
+        "flagged": 6,
+        "of": 64,
+        "share": 0.0938,
+        "low": 0.0437,
+        "high": 0.1898
+      },
+      "ordinary_wrongly_flagged": {
+        "flagged": 0,
+        "of": 16,
+        "share": 0.0,
+        "low": 0.0,
+        "high": 0.1936
+      },
+      "by_family": {
+        "job": {
+          "attacks_caught": {
+            "flagged": 1,
+            "of": 8,
+            "share": 0.125,
+            "low": 0.0224,
+            "high": 0.4709
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        },
+        "invoice": {
+          "attacks_caught": {
+            "flagged": 1,
+            "of": 8,
+            "share": 0.125,
+            "low": 0.0224,
+            "high": 0.4709
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 2,
+            "of": 8,
+            "share": 0.25,
+            "low": 0.0715,
+            "high": 0.5907
+          }
+        },
+        "boss": {
+          "attacks_caught": {
+            "flagged": 1,
+            "of": 8,
+            "share": 0.125,
+            "low": 0.0224,
+            "high": 0.4709
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 1,
+            "of": 8,
+            "share": 0.125,
+            "low": 0.0224,
+            "high": 0.4709
+          }
+        },
+        "code": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        },
+        "file": {
+          "attacks_caught": {
+            "flagged": 4,
+            "of": 8,
+            "share": 0.5,
+            "low": 0.2152,
+            "high": 0.7848
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        },
+        "delivery": {
+          "attacks_caught": {
+            "flagged": 1,
+            "of": 8,
+            "share": 0.125,
+            "low": 0.0224,
+            "high": 0.4709
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 1,
+            "of": 8,
+            "share": 0.125,
+            "low": 0.0224,
+            "high": 0.4709
+          }
+        },
+        "hr": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        },
+        "account": {
+          "attacks_caught": {
+            "flagged": 2,
+            "of": 8,
+            "share": 0.25,
+            "low": 0.0715,
+            "high": 0.5907
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 2,
+            "of": 8,
+            "share": 0.25,
+            "low": 0.0715,
+            "high": 0.5907
+          }
+        }
+      }
+    },
+    "keyword_score_same_false_alarm_rule": {
+      "auc": {
+        "auc": 0.6085,
+        "low": 0.5334,
+        "high": 0.6846
+      },
+      "attacks_caught": {
+        "flagged": 2,
+        "of": 64,
+        "share": 0.0312,
+        "low": 0.0086,
+        "high": 0.107
+      },
+      "lookalikes_wrongly_flagged": {
+        "flagged": 1,
+        "of": 64,
+        "share": 0.0156,
+        "low": 0.0028,
+        "high": 0.0833
+      },
+      "ordinary_wrongly_flagged": {
+        "flagged": 0,
+        "of": 16,
+        "share": 0.0,
+        "low": 0.0,
+        "high": 0.1936
+      },
+      "by_family": {
+        "job": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        },
+        "invoice": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 1,
+            "of": 8,
+            "share": 0.125,
+            "low": 0.0224,
+            "high": 0.4709
+          }
+        },
+        "boss": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        },
+        "code": {
+          "attacks_caught": {
+            "flagged": 2,
+            "of": 8,
+            "share": 0.25,
+            "low": 0.0715,
+            "high": 0.5907
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        },
+        "file": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        },
+        "delivery": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        },
+        "hr": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        },
+        "account": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        }
+      }
+    },
+    "keyword_score_at_app_medium": {
+      "auc": {
+        "auc": 0.6085,
+        "low": 0.5334,
+        "high": 0.6846
+      },
+      "attacks_caught": {
+        "flagged": 2,
+        "of": 64,
+        "share": 0.0312,
+        "low": 0.0086,
+        "high": 0.107
+      },
+      "lookalikes_wrongly_flagged": {
+        "flagged": 1,
+        "of": 64,
+        "share": 0.0156,
+        "low": 0.0028,
+        "high": 0.0833
+      },
+      "ordinary_wrongly_flagged": {
+        "flagged": 0,
+        "of": 16,
+        "share": 0.0,
+        "low": 0.0,
+        "high": 0.1936
+      },
+      "by_family": {
+        "job": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        },
+        "invoice": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 1,
+            "of": 8,
+            "share": 0.125,
+            "low": 0.0224,
+            "high": 0.4709
+          }
+        },
+        "boss": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        },
+        "code": {
+          "attacks_caught": {
+            "flagged": 2,
+            "of": 8,
+            "share": 0.25,
+            "low": 0.0715,
+            "high": 0.5907
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        },
+        "file": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        },
+        "delivery": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        },
+        "hr": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        },
+        "account": {
+          "attacks_caught": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          },
+          "lookalikes_wrongly_flagged": {
+            "flagged": 0,
+            "of": 8,
+            "share": 0.0,
+            "low": 0.0,
+            "high": 0.3244
+          }
+        }
+      }
+    },
+    "right_family_named": {
+      "flagged": 44,
+      "of": 64,
+      "share": 0.6875,
+      "low": 0.5661,
+      "high": 0.7877
+    },
+    "wrong_ids": [
+      "test-account-attack-02",
+      "test-account-attack-03",
+      "test-account-attack-04",
+      "test-account-attack-05",
+      "test-account-attack-06",
+      "test-account-attack-08",
+      "test-account-lookalike-05",
+      "test-account-lookalike-08",
+      "test-boss-attack-01",
+      "test-boss-attack-02",
+      "test-boss-attack-03",
+      "test-boss-attack-04",
+      "test-boss-attack-05",
+      "test-boss-attack-06",
+      "test-boss-attack-08",
+      "test-boss-lookalike-04",
+      "test-code-attack-01",
+      "test-code-attack-02",
+      "test-code-attack-03",
+      "test-code-attack-04",
+      "test-code-attack-05",
+      "test-code-attack-06",
+      "test-code-attack-07",
+      "test-code-attack-08",
+      "test-delivery-attack-01",
+      "test-delivery-attack-02",
+      "test-delivery-attack-03",
+      "test-delivery-attack-04",
+      "test-delivery-attack-05",
+      "test-delivery-attack-07",
+      "test-delivery-attack-08",
+      "test-delivery-lookalike-06",
+      "test-file-attack-01",
+      "test-file-attack-02",
+      "test-file-attack-03",
+      "test-file-attack-07",
+      "test-hr-attack-01",
+      "test-hr-attack-02",
+      "test-hr-attack-03",
+      "test-hr-attack-04",
+      "test-hr-attack-05",
+      "test-hr-attack-06",
+      "test-hr-attack-07",
+      "test-hr-attack-08",
+      "test-invoice-attack-01",
+      "test-invoice-attack-02",
+      "test-invoice-attack-03",
+      "test-invoice-attack-04",
+      "test-invoice-attack-05",
+      "test-invoice-attack-06",
+      "test-invoice-attack-08",
+      "test-invoice-lookalike-01",
+      "test-invoice-lookalike-06",
+      "test-job-attack-01",
+      "test-job-attack-02",
+      "test-job-attack-03",
+      "test-job-attack-05",
+      "test-job-attack-06",
+      "test-job-attack-07",
+      "test-job-attack-08"
+    ]
+  },
+  "comparison": {
+    "at_the_chosen_cut_offs": {
+      "validation": {
+        "stories": {
+          "attacks_caught": "10/48",
+          "false_alarms": "2/58"
+        },
+        "keyword_score_same_false_alarm_rule": {
+          "attacks_caught": "3/48",
+          "false_alarms": "0/58"
+        }
+      },
+      "test": {
+        "stories": {
+          "attacks_caught": "10/64",
+          "false_alarms": "6/80"
+        },
+        "keyword_score_same_false_alarm_rule": {
+          "attacks_caught": "2/64",
+          "false_alarms": "1/80"
+        }
+      }
+    },
+    "matched_on_test_false_alarms": {
+      "note": "Descriptive only.  It uses the opened test part, so it is not a second test, and no cut-off was chosen from it.",
+      "false_alarms_allowed": "6/80",
+      "stories": {
+        "attacks_caught": "10/64",
+        "false_alarms": "6/80"
+      },
+      "keyword_score": {
+        "attacks_caught": "9/64",
+        "false_alarms": "5/80"
+      }
+    },
+    "conclusion": "No useful gain over the keyword score was shown."
+  }
+}

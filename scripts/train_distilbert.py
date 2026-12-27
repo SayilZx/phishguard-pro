@@ -1,7 +1,13 @@
 """
 scripts/train_distilbert.py
 ============================
-Fine-tuning pipeline for the DistilBERT phishing text classifier.
+The first fine-tuning pipeline, kept as a record.  scripts/train_message_model.py
+replaces it.
+
+The model it makes is never approved for the app: the data is not real mail (see
+the fallback below) and was never tested on unseen sources.  It is saved to its
+own folder, models/distilbert_phishing/, which the app does not use, and the
+script stops if that folder already holds anything.
 
 Run from the project root:
     source venv/bin/activate
@@ -83,11 +89,20 @@ log = get_logger(__name__)
 RAW_DIR       = settings.DATA_RAW_DIR
 PROCESSED_DIR = settings.DATA_PROCESSED_DIR
 MODELS_DIR    = PROJECT_ROOT / "models"
-MODEL_SAVE    = settings.DISTILBERT_MODEL_PATH
+# Fixed, not a setting: the folder in the settings is for the approved model
+MODEL_SAVE    = MODELS_DIR / "distilbert_phishing"
 EMAIL_CSV     = PROCESSED_DIR / "email_dataset.csv"
 
-for d in (RAW_DIR, PROCESSED_DIR, MODELS_DIR, MODEL_SAVE):
+for d in (RAW_DIR, PROCESSED_DIR):
     d.mkdir(parents=True, exist_ok=True)
+
+
+def prepare_output_folder(folder: Path) -> None:
+    """Create the output folder, or stop if it already holds anything."""
+    if folder.is_symlink() or (folder.exists() and (
+            not folder.is_dir() or any(folder.iterdir()))):
+        raise SystemExit(f"{folder} already holds files. Move them away first: nothing is replaced.")
+    folder.mkdir(parents=True, exist_ok=True)
 
 # ---------------------------------------------------------------------------
 # Hyperparameters — tuned for M1 Mac CPU/MPS
@@ -466,6 +481,7 @@ def _print_results(acc, prec, rec, f1, auc, cm, n_test: int) -> None:
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
+    prepare_output_folder(MODEL_SAVE)
     print("\n" + "━"*62)
     print("  PhishGuard Pro — DistilBERT Fine-Tuning Pipeline")
     print("━"*62)
