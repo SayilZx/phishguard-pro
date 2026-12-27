@@ -5,9 +5,11 @@ with the fake models and the test database.
 
 import json
 import re
+from types import SimpleNamespace
 
 import pytest
 
+from backend.link_rules.approval import LinkRules
 from backend.url_extractor.feature_extractor import FEATURE_NAMES
 from tests.conftest import (PROJECT_ROOT, FakeClassifier, FakeEncoder, FakeUrlModel, attach_models,
                             run_sql)
@@ -122,23 +124,51 @@ def test_nothing_is_called_safe():
             assert re.search(r"doesn't (prove|make).*safe|safe (pages|links)", line), line
 
 
-def test_landing_figures_are_the_recorded_ones(client):
-    """
-    The page may show only the one test of version 3.1.  It says "in 100", so it needs the
-    share of all links, not the headline rate, which is the mean of two rates.
-    """
-    html = client.get("/").get_data(as_text=True)
+def landing(app, client, version_3=None, version_2="2.1", rules=None):
+    attach_models(app, FakeUrlModel() if version_2 else None)
+    app.config["MODEL_VERSIONS"] = {"url": version_2, "message": None, "attack_stories": None}
+    app.config["LINK_MODEL_V3"] = version_3 and SimpleNamespace(version=version_3)
+    app.config["LINK_RULES_IN_USE"] = rules
+    return client.get("/").get_data(as_text=True)
+
+
+def assert_figures(html, version, links, caught, wrong):
+    """The page says "in 100", so it needs the share of all links of the one test."""
+    assert f"version {version} of that score once, on {links:,} links" in html
+    assert f"{caught} in 100 of the phishing links" in html and f"{wrong} in 100 genuine" in html
+    assert html.count('<span class="on">') == caught + wrong
+
+
+def test_landing_figures_are_those_of_version_3_1_while_it_is_in_use(app, client):
     result = json.loads((PROJECT_ROOT / "data/processed/url_evaluation_v3.json").read_text())
-    links = result["rows"]["phishing"] + result["rows"]["genuine, random"]
 
     def share(kind):
         parts = [result["headline"][kind]["medium"]["v3"][name] for name in ("homepages", "with_path")]
         return round(100 * sum(part["warned"] for part in parts) / sum(part["links"] for part in parts))
 
-    caught, wrong = share("phishing caught"), share("false alarms")
-    assert f"version 3.1 of that score once, on {links:,} links" in html
-    assert f"{caught} in 100 of the phishing links" in html and f"{wrong} in 100 genuine" in html
-    assert html.count('<span class="on">') == caught + wrong
+    assert_figures(landing(app, client, "3.1"), "3.1", result["rows"]["phishing"] + result["rows"]["genuine, random"],
+                   share("phishing caught"), share("false alarms"))
+
+
+def test_landing_figures_are_those_of_the_fallback_while_that_is_in_use(app, client):
+    result = json.loads((PROJECT_ROOT / "data/processed/url_evaluation_v2.1.json").read_text())
+    part = result["fresh_test"]["all"]["v2.1"]["medium_or_high"]
+    counts = part["confusion_matrix"]
+    html = landing(app, client)
+    assert_figures(html, "2.1", part["rows"], round(100 * counts["true_positive"] / part["phishing"]),
+                   round(100 * counts["false_positive"] / part["legitimate"]))
+    assert "3.1" not in html and "10,055" not in html
+
+
+@pytest.mark.parametrize("state, words", [
+    ({"version_3": "3.2"}, "don't have test results for the version"),
+    ({"version_2": "2.0"}, "don't have test results for the version"),
+    ({"version_3": "3.1", "rules": LinkRules("1.0", None, True)}, "don't have test results for the version"),
+    ({"version_3": "3.1", "rules": LinkRules("1.0", "3.1")}, "don't have test results for the version"),
+    ({"version_2": None}, "switched off at the moment")])
+def test_landing_page_has_no_figures_without_a_test_of_what_is_in_use(app, client, state, words):
+    html = landing(app, client, **state)
+    assert words in html and "in 100" not in html and '<span class="on">' not in html
 
 
 def test_every_measurement_has_a_label():
@@ -175,6 +205,7 @@ def test_each_level_on_all_pages(app, user, open_page, score, name, title, advic
     assert page.inner_text(".advice") == advice
     assert page.locator("#report-button").count() == (1 if score > 0.7 else 0)
     assert page.locator("#verdict-link strong").inner_text() == "news.example"
+    page.wait_for_selector(".recent__row")           # loaded after the result is shown
     assert page.locator(".recent__row").count() == 1
     assert page.input_value("#url-input") == ""
 
@@ -453,7 +484,7 @@ def test_signs_are_shown_as_facts(app, user, open_page, width, height, score):
 
 @pytest.mark.parametrize("width", [320, 375, 1280])
 @pytest.mark.parametrize("link, score, title, words", [
-    ("https://bit.ly/3example", 0.95, "This link has strong warning signs", "including genuine ones"),
+    ("https://bit.ly/3example", 0.95, "We can't tell where this link goes", "including genuine ones"),
     ("https://micros0ft.com/", 0.2, "A low score, but look at the name", "Our score can miss such links"),
 ])
 def test_how_to_read_the_level(app, user, open_page, width, link, score, title, words):
@@ -807,8 +838,8 @@ def test_at_sign_is_noticed(app, user, open_page):
     page = open_page("/check", token=user.token)
     scan_link(page, "https://news.example@other.example/")
     assert "Everything before the @ is ignored." in page.inner_text("#noticed")
-    page.click(".recent__row")                       # a saved scan has no list from the server
-    assert "It has an @." in page.inner_text("#noticed")
+    page.click(".recent__row")                       # for a saved scan the address is read again
+    assert "Everything before the @ is ignored." in page.inner_text("#noticed")
     assert "stood out" not in page.inner_text("#noticed")
 
 

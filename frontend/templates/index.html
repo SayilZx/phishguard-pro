@@ -87,16 +87,28 @@
 <section class="limits" id="limits">
   <div class="limits__intro">
     <h2>It won't catch everything, and we'll tell you so</h2>
-    <p>PhishGuard also scores each link's risk. We tested version 3.1 of that score once, on 10,055 links from websites it had never seen.</p>
+    {% if tested %}
+    <p>PhishGuard also scores each link's risk. We tested version {{ score_version }} of that score once, on {{ tested.links }} links from websites it had never seen.</p>
+    {% elif has_score %}
+    <p>PhishGuard also scores each link's risk. We don't have test results for the version that is running now, so we show no figures here.</p>
+    {% else %}
+    <p>PhishGuard can also score a link's risk, but the score is switched off at the moment. You can still read an address at the top of this page.</p>
+    {% endif %}
+  </div>
+  {% if tested %}
+  <div>
+    {{ dots(tested.caught, tested.caught ~ " of 100 dots filled", "amber") }}
+    <p class="limits__result">It warned about {{ tested.caught }} in 100 of the phishing links and missed the rest. A low score doesn't prove a link is safe.</p>
   </div>
   <div>
-    {{ dots(61, "61 of 100 dots filled", "amber") }}
-    <p class="limits__result">It warned about 61 in 100 of the phishing links and missed the rest. A low score doesn't prove a link is safe.</p>
+    {{ dots(tested.false_alarms, tested.false_alarms ~ " of 100 dots filled", "white") }}
+    <p class="limits__result">It also warned about {{ tested.false_alarms }} in 100 genuine links. In separate tests it warned about most genuine short links and front pages of sites on shared hosting, so treat a warning as a reason to check.</p>
   </div>
+  {% elif has_score %}
   <div>
-    {{ dots(4, "4 of 100 dots filled", "white") }}
-    <p class="limits__result">It also warned about 4 in 100 genuine links. In separate tests it warned about most genuine short links and front pages of sites on shared hosting, so treat a warning as a reason to check.</p>
+    <p class="limits__result">It misses some phishing links, and it warns about some genuine ones. A low score doesn't prove a link is safe, and a warning is a reason to check.</p>
   </div>
+  {% endif %}
 </section>
 
 <section class="block promises">

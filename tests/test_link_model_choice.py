@@ -401,8 +401,10 @@ def test_signs_are_facts_and_not_the_reasons(app, user):
     attach_models(app, FakeUrlModel(0.9))
     body = user.scan(url="https://paypa1.example@micros0ft-login.example:8443/x").get_json()
     assert body["link_signs"][0].startswith("The site name looks like Microsoft")
-    assert body["reasons"] == body["checks"]["url"]["reasons"] == [
+    # The check says only what the model said.  The facts follow it in the list for people
+    assert body["checks"]["url"]["reasons"] == body["reasons"][:1] == [
         "The link model found strong warning signs in the address."]
+    assert body["reasons"][1:1 + len(body["link_signs"])] == body["link_signs"]
 
 
 def test_signs_do_not_change_the_score(app, user):

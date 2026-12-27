@@ -1,0 +1,7 @@
+{
+ "about": "Model scores, on the app's scale, from which a page on a shared place is MEDIUM_RISK and above which it is HIGH_RISK. Validation gave no reason for limits other than the usual ones: link model 3.2 learned from genuine pages on shared hosting, and stricter or looser limits traded phishing for false alarms without a gain.",
+ "shared_places": {
+  "medium_from": 0.4,
+  "high_above": 0.7
+ }
+}

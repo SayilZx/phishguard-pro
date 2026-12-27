@@ -200,8 +200,10 @@ def test_lookups_never_change_the_result(app, user, lookups, score):
     lookups.whois_error = lookups.dns_error = OSError("refused")
     failed = user.scan(url=URL).get_json()
     assert failed["url_result"]["whois"]["status"] == failed["url_result"]["dns"]["status"] == "failed"
-    for field in ("combined_score", "verdict", "reasons", "link_signs", "checks"):
+    for field in ("combined_score", "verdict", "link_signs", "checks"):
         assert fine[field] == failed[field], field
+    # The only difference is that the missing answer is mentioned
+    assert failed["reasons"] == [*fine["reasons"], "We couldn't find out when the site was registered."]
 
 
 def test_a_failed_lookup_does_not_quote_the_answer(user, lookups, logs):

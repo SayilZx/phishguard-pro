@@ -45,6 +45,7 @@ INSECURE_SECRET_KEYS: frozenset[str] = frozenset({
 MIN_SECRET_KEY_LENGTH: int = 32
 
 LINK_MODEL_CHOICES: frozenset[str] = frozenset({"auto", "2.1"})
+LINK_RULES_CHOICES: frozenset[str] = frozenset({"auto", "off", "preview"})
 
 _TRUE_VALUES: frozenset[str] = frozenset({"1", "true", "yes", "on"})
 
@@ -120,6 +121,12 @@ class Settings:
     # "2.1": always 2.1, for example to go back to it without changing any file.
     LINK_MODEL: str = field(
         default_factory=lambda: os.getenv("LINK_MODEL", "").strip().lower().removeprefix("v") or "auto"
+    )
+    # Rules for short links, lookalike names, company sites and shared places.
+    # "auto": on if a committed record approves them.  "off": never on.
+    # "preview": on without an approval, to look at them.  Refused in production.
+    LINK_RULES: str = field(
+        default_factory=lambda: os.getenv("LINK_RULES", "").strip().lower() or "auto"
     )
     DISTILBERT_MODEL_PATH: Path = field(
         default_factory=lambda: PROJECT_ROOT
@@ -238,6 +245,8 @@ class Settings:
 
         if self.LINK_MODEL not in LINK_MODEL_CHOICES:
             problems.append("LINK_MODEL must be 'auto' or '2.1'.")
+        if self.LINK_RULES not in LINK_RULES_CHOICES:
+            problems.append("LINK_RULES must be 'auto', 'off' or 'preview'.")
 
         for origin in self.CORS_ALLOWED_ORIGINS:
             if origin != "*" and not _ORIGIN_RE.fullmatch(origin):
@@ -262,6 +271,8 @@ class Settings:
                     "RATE_LIMIT_STORAGE_URI must name a shared store such as Redis, "
                     "not in-memory storage."
                 )
+            if self.LINK_RULES == "preview":
+                problems.append("LINK_RULES must not be 'preview': these rules are not approved.")
             if self.FLASK_DEBUG:
                 problems.append("FLASK_DEBUG must be off.")
             if problems:

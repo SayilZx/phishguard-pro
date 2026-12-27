@@ -7,14 +7,12 @@ results in plain words.
 
 from __future__ import annotations
 
-import re
 from typing import Callable, NamedTuple, Optional, Sequence
 
+from backend.link_rules.rules import MODEL_SAYS as LINK_MODEL_SAYS, Judged, judge
 from backend.message_checks import companies, job_requests
 from backend.message_checks.links import Link, read_message
-from backend.message_checks.user_pages import is_user_page
 from backend.nlp_engine.preprocessor import is_english
-from backend.url_extractor.feature_extractor import _URL_SHORTENERS, _is_ip_address
 from backend.url_extractor.url_risk import verdict_of
 
 # Links of one message that the link model scores.  The rest are counted and
@@ -23,13 +21,6 @@ MAX_LINKS_CHECKED = 300
 
 # Scores of many addresses, in the same order.  None: that one could not be scored.
 ScoreLinks = Callable[[Sequence[str]], Sequence[Optional[float]]]
-
-LINK_MODEL_SAYS = {
-    "LOW_RISK": "The link model found no strong warning signs in the address.",
-    "MEDIUM_RISK": "The link model found some warning signs in the address.",
-    "HIGH_RISK": "The link model found strong warning signs in the address.",
-}
-
 
 class MessageFindings(NamedTuple):
     checks: dict[str, dict]      # by name, see schemas.CheckResult
@@ -52,22 +43,9 @@ def rule_result(found: bool, reasons: list[str]) -> dict:
     return check_result("completed", reasons, verdict="MEDIUM_RISK" if found else None)
 
 
-def describe_link(url: str, host: str, score: float) -> list[str]:
-    """What the link model said about an address and what can be seen in it."""
-    reasons = [LINK_MODEL_SAYS[verdict_of(score)]]
-    authority = re.split(r"[/\\?#]", re.sub(r"^(?:http|ftp)s?:[/\\]*", "", url, flags=re.I), maxsplit=1)[0]
-    if "@" in authority:
-        reasons.append("Everything before the @ is ignored by browsers, so it can be bait.")
-    if _is_ip_address(host):
-        reasons.append("The address is a number instead of a name.")
-    if host.removeprefix("www.") in _URL_SHORTENERS:
-        reasons.append("It is a shortened link, so the address where it ends is hidden.")
-    if is_user_page(url, host):
-        reasons.append("It is in a place where anyone can put up a page.")
-    if host.startswith("xn--") or ".xn--" in host:
-        reasons.append("The name has letters from outside the basic alphabet. "
-                       "Some look like ordinary letters.")
-    return reasons
+def describe_link(judged: Judged) -> list[str]:
+    """What the link model and the rules said about an address and what can be seen in it."""
+    return [*judged.why, *(judged.facts.signs if judged.facts else ())]
 
 
 def _in_checking_order(links: list[Link]) -> list[Link]:
@@ -85,20 +63,25 @@ def _in_checking_order(links: list[Link]) -> list[Link]:
     return misleading + first + rest
 
 
-def _check_links(links: list[Link], score_links: Optional[ScoreLinks]
+def _check_links(links: list[Link], score_links: Optional[ScoreLinks], has_rules: bool
                  ) -> tuple[dict, dict, list[str], Optional[float]]:
     chosen = _in_checking_order(links)[:MAX_LINKS_CHECKED]
     usable = [link.url for link in chosen if link.host]
-    results = dict(zip(usable, score_links(usable))) if score_links and usable else {}
+    scores = score_links(usable) if score_links and usable else [None] * len(usable)
+    results = dict(zip(usable, judge(usable, scores, apply=has_rules)))
     details = []
     for link in chosen:
-        score = results.get(link.url)
-        if score is None:
+        judged = results.get(link.url)
+        facts = judged.facts if judged else None
+        if judged is None or judged.score is None:
             status = "failed" if score_links else "not_run"
             entry = check_result(status, ["This link could not be checked."])
         else:
-            entry = check_result("completed", describe_link(link.url, link.host, score), score)
-        details.append({"url": link.url, "site": link.site, "text": link.text, **entry})
+            entry = check_result("completed", describe_link(judged), judged.score)
+        details.append({
+            "url": link.url, "site": link.site, "text": link.text, **entry,
+            "destination_hidden": facts.destination_hidden if facts else None,
+            "service": facts.service._asdict() if facts and facts.service else None})
 
     scores = [entry["score"] for entry in details if entry["score"] is not None]
     summary = {
@@ -120,6 +103,7 @@ def _check_links(links: list[Link], score_links: Optional[ScoreLinks]
         words = {"MEDIUM_RISK": "medium risk", "HIGH_RISK": "high risk"}
         risky.sort(key=lambda entry: -entry["score"])
         reasons = [f"A link in the message to {entry['site']} is {words[entry['verdict']]}."
+                   + (" We can't tell where it goes." if entry["destination_hidden"] else "")
                    for entry in risky[:3]]
         if len(risky) > 3:
             reasons.append(f"{len(risky) - 3} more links in the message have warning signs.")
@@ -133,16 +117,17 @@ def _check_links(links: list[Link], score_links: Optional[ScoreLinks]
     return check_result("completed", list(dict.fromkeys(reasons)), highest), summary, notices, highest
 
 
-def check_contents(raw: str, score_links: Optional[ScoreLinks]
+def check_contents(raw: str, score_links: Optional[ScoreLinks], has_rules: bool = False
                    ) -> MessageFindings:
     """
     Args:
         raw:         The message as it was submitted.
         score_links: Gives the risk scores of addresses from their text alone.
                      None instead of a function: no link model.
+        has_rules:   True if the link rules may change these scores.
     """
     message = read_message(raw)
-    links_check, summary, notices, links_score = _check_links(message.links, score_links)
+    links_check, summary, notices, links_score = _check_links(message.links, score_links, has_rules)
     compared = companies.compare(message)
     asks_to_run = job_requests.asks_to_run_something(message)
     checks = {"message_links": links_check}

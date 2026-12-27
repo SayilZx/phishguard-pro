@@ -274,6 +274,22 @@ class CheckResult(BaseModel):
     reasons: list[str] = Field(default_factory=list, description="The result in plain words.")
 
 
+class LinkService(BaseModel):
+    """A service where anyone can make a page, share a file or similar."""
+
+    name: str = Field(..., description="Name of the service, or its address if we do not know the name.")
+    run_by: Optional[str] = Field(default=None, description="Who runs the service. Null if not known.")
+    what: Optional[str] = Field(
+        default=None, description='What people put there, such as "site", "file", "form" or "group invite".')
+
+
+class LinkCompany(BaseModel):
+    """A listed company and the proven address of it that a link is on."""
+
+    name: str
+    site: str
+
+
 class MessageLink(CheckResult):
     """One link of the message.  Only its text was looked at; it was not opened."""
 
@@ -282,6 +298,10 @@ class MessageLink(CheckResult):
     text: Optional[str] = Field(
         default=None, description="The words shown instead of the address, if there are any.",
     )
+    destination_hidden: Optional[bool] = Field(
+        default=None, description="As in ScanResponse, for this link.")
+    service: Optional[LinkService] = Field(
+        default=None, description="As link_service in ScanResponse, for this link.")
 
 
 class MessageLinks(BaseModel):
@@ -383,7 +403,10 @@ class ScanResponse(BaseModel):
     )
     reasons: list[str] = Field(
         default_factory=list,
-        description="Why the verdict is MEDIUM_RISK or HIGH_RISK. Empty for LOW_RISK.",
+        description="Everything the pages tell about the result: first why the verdict is MEDIUM_RISK "
+                    "or HIGH_RISK, then what we noticed in the address, the message and the "
+                    "registration of the site. What we noticed is no proof, and is there for "
+                    "LOW_RISK too. Empty if nothing stood out.",
     )
     warnings: list[MessageWarning] = Field(
         default_factory=list, description="Rules that found something in the message.",
@@ -396,8 +419,9 @@ class ScanResponse(BaseModel):
     )
     model_versions: dict[str, Optional[str]] = Field(
         default_factory=dict,
-        description='Version of each model: "url", "message", "attack_stories". Null when off. '
-                    '"url" is the model that scored every link of this scan.',
+        description='Version of each model: "url", "message", "attack_stories", and of the '
+                    '"link_rules". Null when off. "url" is the model that scored every link of '
+                    'this scan. Rules that are only tried out have "preview" in their version.',
     )
     link_signs: Optional[list[str]] = Field(
         default=None,
@@ -407,7 +431,37 @@ class ScanResponse(BaseModel):
     link_note: Optional[str] = Field(
         default=None,
         description="How to read the level of the submitted link, for kinds of links that the model "
-                    "often gets wrong. It changes no score. Null if there is nothing to add.",
+                    "often gets wrong, or what to do with it. It changes no score. Null if there is "
+                    "nothing to add.",
+    )
+    destination_hidden: Optional[bool] = Field(
+        default=None,
+        description="True for a short link such as bit.ly/x: we can't tell where it goes. "
+                    "Null if no link was submitted or it was not checked.",
+    )
+    link_service: Optional[LinkService] = Field(
+        default=None,
+        description="Set if the submitted link is in a place where anyone can make a page. "
+                    "Such a page is never vouched for, whatever its level.",
+    )
+    link_company: Optional[LinkCompany] = Field(
+        default=None,
+        description="Set if the submitted link is on a proven site of a listed company and has no trick in "
+                    "it, such as the address of another site.",
+    )
+    link_site_of: Optional[LinkCompany] = Field(
+        default=None,
+        description="Set instead of link_company if the submitted link is on a proven site of a listed company, "
+                    "but may lead elsewhere, or the page may have been made by a user.",
+    )
+    link_model_score: Optional[float] = Field(
+        default=None, ge=0.0, le=1.0,
+        description="Score of the link model alone. url_result.url_score is the score after the link rules.",
+    )
+    link_rules: list[str] = Field(
+        default_factory=list,
+        description='The link rules that changed the score: "short_link", "shared_place", "company_site", '
+                    '"lookalike". Empty while the rules are off.',
     )
 
 
@@ -462,4 +516,11 @@ class HealthResponse(BaseModel):
     link_model_fallback: bool = Field(
         default=False,
         description="True if link model 3 is approved but could not be loaded, so the older one is used.")
+    link_rules_version: Optional[str] = Field(
+        default=None, description='Version of the link rules in use, with "preview" if they are not approved. '
+                                  "Null while they are off.")
+    link_rules_failed: bool = Field(
+        default=False,
+        description="True if the link rules should be in use but had to be left out, because a file was changed or "
+                    "is damaged. The link model then decides alone.")
     version: str = Field(default="1.0.0")

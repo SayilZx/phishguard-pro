@@ -63,6 +63,7 @@ TEST_ENV = {
     "DB_PASSWORD": os.environ.get("TEST_DB_PASSWORD", ""),
     "XGBOOST_MODEL_PATH": "tests/no-such-model.json",
     "LINK_MODEL": "2.1",
+    "LINK_RULES": "off",
     "DISTILBERT_MODEL_PATH": "tests/no-such-model",
     "DISTILBERT_BASE_MODEL": "no-such-model",
     "SIMILARITY_THRESHOLD": "0.8",
@@ -314,12 +315,20 @@ class FakeEncoder:
         }
 
 
+def need_files(*paths):
+    """Skip the test, and name the files, where model files are missing.  They are not in git."""
+    if missing := [Path(path).name for path in paths if not Path(path).is_file()]:
+        pytest.skip(f"Model files that are not on this computer: {', '.join(missing)}")
+
+
 def attach_models(application, url=None, message=None, encoder=None):
     from backend.url_extractor.url_risk import RiskCutoffs
 
     application.config["XGB_MODEL"] = url
     application.config["LINK_MODEL_V3"] = None
     application.config["LINK_MODEL_V3_FAILED"] = False
+    application.config["LINK_RULES_IN_USE"] = None
+    application.config["LINK_RULES_FAILED"] = False
     # At the app's own limits, so a fake score of 0.9 stays 0.9
     application.config["URL_CUTOFFS"] = RiskCutoffs(0.40, 0.70)
     application.config["NLP_CLASSIFIER"] = message

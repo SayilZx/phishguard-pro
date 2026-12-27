@@ -207,6 +207,7 @@ UNSAFE = {
     "memory_storage_upper_case": {"RATE_LIMIT_STORAGE_URI": "MEMORY://"},
     "empty_storage": {"RATE_LIMIT_STORAGE_URI": ""},
     "debug": {"FLASK_DEBUG": "true"},
+    "rules_without_approval": {"LINK_RULES": "preview"},
 }
 
 

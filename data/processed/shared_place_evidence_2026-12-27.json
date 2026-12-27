@@ -1,0 +1,1600 @@
+{
+ "about": "Evidence for backend/link_rules/shared_places.json. Made by scripts/shared_place_evidence.py. Counts and names of hosts only.",
+ "looked_up": "2026-12-27",
+ "crawl": "CC-MAIN-2026-43",
+ "addresses": {
+  "api.whatsapp.com/": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "whatsapp.com/catalog": {
+   "addresses": 132,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "whatsapp.com/channel": {
+   "addresses": 2819,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 9
+  },
+  "call.whatsapp.com/": {
+   "addresses": 1,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "chat.whatsapp.com/": {
+   "addresses": 1,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "wa.me/": {
+   "addresses": 3567,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 25
+  },
+  "drive.google.com/": {
+   "addresses": 4846,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 39
+  },
+  "drive.usercontent.google.com/": {
+   "addresses": 1,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "photos.google.com/share": {
+   "addresses": 3300,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 37
+  },
+  "colab.research.google.com/": {
+   "addresses": 1,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "colab.research.google.com/drive": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "calendar.google.com/calendar": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "gemini.google.com/share": {
+   "addresses": 768,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 2
+  },
+  "gemini.google.com/gem": {
+   "addresses": 413,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "notebooklm.google.com/notebook": {
+   "addresses": 730,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "paypal.com/ncp": {
+   "addresses": 1507,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "paypal.com/donate": {
+   "addresses": 3677,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 2
+  },
+  "paypal.com/us/paypalme": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "paypal.com/gb/paypalme": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "paypal.com/paypalme": {
+   "addresses": 699,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "venmo.com/u": {
+   "addresses": 2720,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 2
+  },
+  "wise.com/pay": {
+   "addresses": 86,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "checkout.revolut.com/": {
+   "addresses": 95,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "invoice.stripe.com/": {
+   "addresses": 45,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "paystack.com/pay": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "paystack.com/buy": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "paystack.shop/": {
+   "addresses": 257,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "flutterwave.com/pay": {
+   "addresses": 383,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 2
+  },
+  "flutterwave.com/store": {
+   "addresses": 56,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "paper.dropbox.com/": {
+   "addresses": 294,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "dropbox.com/request": {
+   "addresses": 2053,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "xd.adobe.com/view": {
+   "addresses": 919,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 2
+  },
+  "documentcloud.adobe.com/link": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "share.icloud.com/": {
+   "addresses": 155,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "forms.zoho.com/": {
+   "addresses": 1,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "zohopublic.com/": {
+   "addresses": 316,
+   "hosts": 21,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "forms.zohopublic.com/": {
+   "addresses": 1,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "app.hubspot.com/documents": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "share.hsforms.com/": {
+   "addresses": 5974,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 6
+  },
+  "figma.com/proto": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "figma.com/community": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "figma.com/@": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "drive.proton.me/": {
+   "addresses": 719,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "chatgpt.com/share": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "chatgpt.com/g": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "powerforms.docusign.net/": {
+   "addresses": 617,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 2
+  },
+  "vinted.com/member": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "vinted.com/items": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "vinted.fr/member": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "vinted.co.uk/member": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "olx.pl/d": {
+   "addresses": 4087,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 5
+  },
+  "olx.pt/d": {
+   "addresses": 1919,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 2
+  },
+  "olx.ua/d": {
+   "addresses": 5599,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 4
+  },
+  "olx.ro/d": {
+   "addresses": 4783,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 4
+  },
+  "olx.com.br/": {
+   "addresses": 151,
+   "hosts": 77,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "gumtree.com/p": {
+   "addresses": 1600,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 2
+  },
+  "snapchat.com/add": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "snapchat.com/@": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "snapchat.com/t": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "open.kakao.com/": {
+   "addresses": 1,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "invite.viber.com/": {
+   "addresses": 2285,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 2
+  },
+  "blogspot.com.ng/": {
+   "addresses": 75,
+   "hosts": 26,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "blogspot.co.uk/": {
+   "addresses": 3752,
+   "hosts": 899,
+   "blocks_read": 2,
+   "blocks": 16
+  },
+  "base44.app/": {
+   "addresses": 4856,
+   "hosts": 718,
+   "blocks_read": 2,
+   "blocks": 3
+  },
+  "telegram.dog/": {
+   "addresses": 2645,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 2
+  },
+  "selar.com/": {
+   "addresses": 478,
+   "hosts": 50,
+   "blocks_read": 2,
+   "blocks": 2
+  },
+  "selar.co/": {
+   "addresses": 147,
+   "hosts": 12,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "linkedin.com/slink": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "maps.app.goo.gl/": {
+   "addresses": 326,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 2
+  },
+  "figma.com/make": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "figma.com/site": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "figma.com/slides": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "figma.com/design": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "figma.com/file": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "zoom.us/rec": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "us02web.zoom.us/rec": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "linktree.com/": {
+   "addresses": 171,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "business.facebook.com/": {
+   "addresses": 1,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "outlook.office365.com/book": {
+   "addresses": 4382,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 3
+  },
+  "outlook.office365.com/owa/calendar": {
+   "addresses": 5536,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 2
+  },
+  "outlook.office.com/book": {
+   "addresses": 2343,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 3
+  },
+  "outlook.office.com/bookwithme": {
+   "addresses": 1200,
+   "hosts": 1,
+   "blocks_read": 2,
+   "blocks": 2
+  },
+  "outlook.office.com/owa/calendar": {
+   "addresses": 152,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "web.whatsapp.com/send": {
+   "addresses": 0,
+   "hosts": 0,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "flutterwave.com/donate": {
+   "addresses": 57,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  },
+  "paypal.com/cgi-bin/webscr": {
+   "addresses": 555,
+   "hosts": 1,
+   "blocks_read": 1,
+   "blocks": 1
+  }
+ },
+ "certificates": {
+  "selar.com": {
+   "owner": "",
+   "names": [
+    "selar.com"
+   ],
+   "name_servers": []
+  },
+  "selar.co": {
+   "owner": "",
+   "names": [
+    "selar.co"
+   ],
+   "name_servers": [
+    "lars.ns.cloudflare.com",
+    "robin.ns.cloudflare.com"
+   ]
+  },
+  "telegram.dog": {
+   "owner": "",
+   "names": [
+    "telegram.dog"
+   ],
+   "name_servers": [
+    "ns-cloud-b1.googledomains.com",
+    "ns-cloud-b2.googledomains.com",
+    "ns-cloud-b3.googledomains.com",
+    "ns-cloud-b4.googledomains.com"
+   ]
+  },
+  "t.me": {
+   "owner": "",
+   "names": [
+    "t.me"
+   ],
+   "name_servers": [
+    "ns-cloud-b1.googledomains.com",
+    "ns-cloud-b2.googledomains.com",
+    "ns-cloud-b3.googledomains.com",
+    "ns-cloud-b4.googledomains.com"
+   ]
+  },
+  "telegram.me": {
+   "owner": "",
+   "names": [
+    "telegram.me"
+   ],
+   "name_servers": [
+    "ns-cloud-d1.googledomains.com",
+    "ns-cloud-d2.googledomains.com",
+    "ns-cloud-d3.googledomains.com",
+    "ns-cloud-d4.googledomains.com"
+   ]
+  },
+  "paystack.shop": {
+   "owner": "",
+   "names": [
+    "paystack.shop"
+   ],
+   "name_servers": [
+    "dion.ns.cloudflare.com",
+    "hope.ns.cloudflare.com"
+   ]
+  },
+  "paystack.com": {
+   "owner": "",
+   "names": [
+    "paystack.com"
+   ],
+   "name_servers": [
+    "dion.ns.cloudflare.com",
+    "hope.ns.cloudflare.com"
+   ]
+  },
+  "share.icloud.com": {
+   "owner": "Apple Inc.",
+   "names": [
+    "icloud.com"
+   ],
+   "name_servers": []
+  },
+  "gloworld.com": {
+   "owner": "",
+   "names": [
+    "gloworld.com"
+   ],
+   "name_servers": [
+    "agustin.ns.cloudflare.com",
+    "walk.ns.cloudflare.com"
+   ]
+  },
+  "blogspot.com": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.com.ng": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.co.uk": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "invite.viber.com": {
+   "owner": "Viber Media S.à r.l.",
+   "names": [
+    "viber.com"
+   ],
+   "name_servers": []
+  },
+  "open.kakao.com": {
+   "owner": "Kakao Corp.",
+   "names": [
+    "kakao.com"
+   ],
+   "name_servers": []
+  },
+  "base44.app": {
+   "owner": "",
+   "names": [
+    "base44.app"
+   ],
+   "name_servers": [
+    "jeff.ns.cloudflare.com",
+    "raegan.ns.cloudflare.com"
+   ]
+  },
+  "sportybet.com": {
+   "owner": "",
+   "names": [
+    "sportybet.com"
+   ],
+   "name_servers": [
+    "daisy.ns.cloudflare.com",
+    "rob.ns.cloudflare.com"
+   ]
+  },
+  "9mobile.com.ng": {
+   "error": "TimeoutError",
+   "name_servers": [
+    "ns1-05.azure-dns.com",
+    "ns2-05.azure-dns.net",
+    "ns3-05.azure-dns.org",
+    "ns4-05.azure-dns.info"
+   ]
+  },
+  "opayweb.com": {
+   "owner": "OPAY DIGITAL SERVICES PTE. LTD.",
+   "names": [
+    "opayweb.com"
+   ],
+   "name_servers": [
+    "ns-1493.awsdns-58.org",
+    "ns-1670.awsdns-16.co.uk",
+    "ns-471.awsdns-58.com",
+    "ns-769.awsdns-32.net"
+   ]
+  },
+  "flutterwave.com": {
+   "owner": "",
+   "names": [
+    "flutterwave.com"
+   ],
+   "name_servers": [
+    "austin.ns.cloudflare.com",
+    "olga.ns.cloudflare.com"
+   ]
+  },
+  "paystack.co": {
+   "owner": "",
+   "names": [
+    "paystack.co"
+   ],
+   "name_servers": [
+    "dion.ns.cloudflare.com",
+    "hope.ns.cloudflare.com"
+   ]
+  },
+  "npower.gov.ng": {
+   "error": "TimeoutError",
+   "name_servers": [
+    "ns1.galaxybackbone.com",
+    "ns2.galaxybackbone.com"
+   ]
+  },
+  "blogspot.sn": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.tw": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.fi": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": []
+  },
+  "blogspot.hr": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.md": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.li": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.is": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": []
+  },
+  "blogspot.bg": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.ug": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.am": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.lu": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.mk": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.be": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.com.cy": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.lt": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.ba": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.com.eg": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.com.es": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.com.by": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.co.ke": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.com.ee": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.qa": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.co.id": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.com.mt": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.al": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.cl": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.rs": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.com.co": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.gr": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.pe": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.si": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.com.uy": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": []
+  },
+  "blogspot.com.ar": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.co.il": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.com.tr": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.nl": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.kr": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.it": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.ca": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.co.za": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.mx": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.fr": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.my": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.in": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.sk": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.co.at": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.se": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": []
+  },
+  "blogspot.de": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.ch": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.ae": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.dk": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.com.br": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.cz": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.co.nz": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.ro": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.sg": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.ie": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "zohopublic.com": {
+   "owner": "",
+   "names": [
+    "zohopublic.com"
+   ],
+   "error": "gaierror",
+   "name_servers": [
+    "ns1.zohocorp.com",
+    "ns11.zns-53.com",
+    "ns21.zns-53.net",
+    "ns31.zns-53.com",
+    "ns41.zns-53.net",
+    "pdns90.ultradns.biz",
+    "pdns90.ultradns.com",
+    "pdns90.ultradns.net"
+   ]
+  },
+  "hsforms.com": {
+   "error": "gaierror",
+   "name_servers": [
+    "jerry.ns.cloudflare.com",
+    "yolanda.ns.cloudflare.com"
+   ]
+  },
+  "olx.pt": {
+   "owner": "",
+   "names": [
+    "olx.pt"
+   ],
+   "name_servers": [
+    "ns1.olx.pt",
+    "ns2.olx.pt",
+    "ns3.olx.pt",
+    "ns4.olx.pt"
+   ]
+  },
+  "olx.pl": {
+   "owner": "",
+   "names": [
+    "olx.pl"
+   ],
+   "name_servers": [
+    "ns1.olx.pl",
+    "ns2.olx.pl",
+    "ns3.olx.pl",
+    "ns4.olx.pl"
+   ]
+  },
+  "vinted.com": {
+   "owner": "",
+   "names": [
+    "vinted.com"
+   ],
+   "name_servers": [
+    "ns-1234.awsdns-26.org",
+    "ns-1550.awsdns-01.co.uk",
+    "ns-453.awsdns-56.com",
+    "ns-926.awsdns-51.net"
+   ]
+  },
+  "blogspot.hk": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.hu": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.jp": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.pt": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.com.au": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.no": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  },
+  "blogspot.ru": {
+   "owner": "",
+   "names": [
+    "blogspot.com"
+   ],
+   "name_servers": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+   ]
+  }
+ },
+ "entities": {
+  "Q5570033": {
+   "name": "Globacom",
+   "official website": [
+    "https://www.gloworld.com/"
+   ]
+  },
+  "Q20007086": {
+   "name": "Google Photos",
+   "official website": [
+    "https://photos.google.com/"
+   ],
+   "owner, operator or developer": [
+    "Google",
+    "Google"
+   ]
+  },
+  "Q96755544": {
+   "name": "N-Power (Nigeria)",
+   "official website": [
+    "http://npower.gov.ng"
+   ]
+  },
+  "Q116698014": {
+   "name": "Gemini",
+   "official website": [
+    "https://gemini.google.com/"
+   ],
+   "owner, operator or developer": [
+    "Google",
+    "Google",
+    "Alphabet Inc."
+   ]
+  },
+  "Q124559107": {
+   "name": "Gemini Notebook",
+   "official website": [
+    "https://notebook.google/"
+   ],
+   "owner, operator or developer": [
+    "Google"
+   ]
+  },
+  "Q128033530": {
+   "name": "OPay",
+   "official website": [
+    "https://www.opaybank.com/"
+   ]
+  },
+  "Q134980661": {
+   "name": "Base44",
+   "official website": [
+    "https://base44.com/"
+   ],
+   "owner, operator or developer": [
+    "Wix.com"
+   ]
+  }
+ }
+}

@@ -8,6 +8,7 @@ import re
 
 import pytest
 
+from backend.api.reasons import about_address
 from backend.url_extractor import feature_extractor
 from backend.utils.helpers import extract_hostname
 from tests.conftest import PROJECT_ROOT
@@ -123,13 +124,10 @@ def test_both_suffix_lists_give_the_same_site(open_page):
     assert not different, f"{len(different)} names differ: {dict(list(different.items())[:20])}"
 
 
-def test_word_lists_match_the_backend():
+def test_word_list_matches_the_backend():
     code = (PROJECT_ROOT / "frontend/static/js/link.js").read_text(encoding="utf-8")
-    for name, expected in (("LINK_KEYWORDS", feature_extractor._SUSPICIOUS_KEYWORDS),
-                           ("LINK_SHORTENERS", feature_extractor._URL_SHORTENERS),
-                           ("LINK_FREE_HOSTS", feature_extractor._FREE_HOSTING_PLATFORMS)):
-        body = re.search(rf"const {name} = \[(.*?)\];", code, re.S).group(1)
-        assert set(re.findall(r"'([^']+)'", body)) == set(expected), name
+    body = re.search(r"const LINK_FREE_HOSTS = \[(.*?)\];", code, re.S).group(1)
+    assert set(re.findall(r"'([^']+)'", body)) == set(feature_extractor._FREE_HOSTING_PLATFORMS)
 
 
 def read_on_page(page, link):
@@ -155,8 +153,8 @@ def test_reader_explains_each_kind_of_link(open_page):
         assert read_on_page(page, link) == text
 
 
-def test_only_whole_words_are_named(open_page):
-    notes = open_page("/").evaluate("link => PhishLink.noticeInLink(link)", "https://www.burbank.example/accessories/login")
+def test_only_whole_words_are_named():
+    notes = about_address("https://www.burbank.example/accessories/login", [])
     assert notes == ["It uses the word login. Fake sign-in pages often do.", "HTTPS is on, but that doesn't make a site safe."]
 
 

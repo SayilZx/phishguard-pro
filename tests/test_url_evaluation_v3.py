@@ -9,6 +9,7 @@ import pytest
 
 from scripts import evaluate_url_model_v3 as evaluation
 from scripts import url_plan_v3 as plan_rates
+from tests.conftest import need_files
 
 PLAN = json.loads(evaluation.PLAN.read_text(encoding="utf-8"))
 
@@ -132,6 +133,7 @@ def test_a_missing_column_stops_the_measurement():
 @pytest.fixture
 def place(tmp_path, monkeypatch):
     """The whole test with invented rows and scores, and its own folders.  xgboost is a stand-in here."""
+    need_files(evaluation.V2_1, evaluation.details_path(evaluation.V2_1))
     rows = rows_like_the_test()
     for name in ("t.json", "x.safetensors"):
         (tmp_path / name).write_text("model")

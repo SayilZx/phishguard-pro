@@ -76,12 +76,16 @@ def test_rules_alone_are_no_analysis_and_never_high():
 
 # --- Answers ---------------------------------------------------------------------
 
+NOTICED = "The message rushes you: “urgent”."        # what FakeClassifier finds in every message
+
+
 @pytest.mark.parametrize("link, message", [(0.90, 0.10), (0.10, 0.90)])
 def test_one_dangerous_check_decides(app, user, link, message):
     attach_models(app, FakeUrlModel(link), FakeClassifier(message))
     body = user.scan(url=URL, message=TEXT).get_json()
     assert body["combined_score"] == 0.90 and body["verdict"] == "HIGH_RISK"
-    assert len(body["reasons"]) == 1
+    [verdict, noticed] = body["reasons"]
+    assert "found strong warning signs" in verdict and noticed == NOTICED
 
 
 def test_dangerous_link_inside_a_message(app, user, lookups):
@@ -96,7 +100,7 @@ def test_dangerous_link_inside_a_message(app, user, lookups):
     assert "url" not in body["checks"]
     [link] = body["message_links"]["links"]
     assert (link["url"], link["site"], link["score"]) == (EVIL_LINK, "evil.example", 0.95)
-    assert body["reasons"] == ["A link in the message to evil.example is high risk."]
+    assert body["reasons"] == ["A link in the message to evil.example is high risk.", NOTICED]
     # Nothing was asked about it outside this machine
     assert lookups.whois_hosts == lookups.dns_hosts == []
 
@@ -150,7 +154,7 @@ def test_attack_stories_can_only_raise(app, user, logs, answer, status, score):
     assert body["combined_score"] == score
     assert body["checks"]["attack_stories"]["status"] == status
     if answer == "match":
-        assert body["reasons"] == ["The message reads like a fake invoice."]
+        assert body["reasons"] == ["The message reads like a fake invoice.", NOTICED]
     assert TEXT not in logs.text
 
 
@@ -211,9 +215,9 @@ def test_every_part_without_a_result_says_why(app, user):
 
 def test_low_risk_always_carries_a_caution(app, user):
     attach_models(app, FakeUrlModel(0.1), FakeClassifier(0.1))
-    for request in ({"url": URL}, {"message": TEXT}):
+    for request, noticed in (({"url": URL}, []), ({"message": TEXT}, [NOTICED])):
         body = user.scan(**request).get_json()
-        assert body["reasons"] == []
+        assert body["reasons"] == noticed
         assert "Low risk does not prove that something is safe." in body["notices"]
 
 
@@ -241,7 +245,8 @@ def test_links_above_the_limit_are_never_low_risk(app, user):
     body = user.scan(message=" ".join(f"https://a{n}.example/" for n in range(301))).get_json()
     assert (body["verdict"], body["combined_score"], body["partial"]) == ("MEDIUM_RISK", 0.4, True)
     assert body["checks_failed"] == [] and body["message_links"]["not_checked"] == 1
-    assert body["reasons"] == ["Not every link in the message was checked, so we do not call it low risk."]
+    assert body["reasons"] == ["Not every link in the message was checked, so we do not call it low risk.",
+                               NOTICED]
 
 
 @pytest.mark.parametrize("model", [FakeUrlModel(RuntimeError("broken")), FakeUrlModel(7), None])
@@ -281,7 +286,7 @@ OLD_PARTS = {
     "similarity_result": {"similarity_score": float, "is_known_threat": bool, "best_match_text": type(None)},
 }
 NEW_FIELDS = {"checks", "reasons", "warnings", "message_links", "notices", "model_versions", "link_signs",
-              "link_note"}
+              "link_note", "destination_hidden", "link_service", "link_company", "link_site_of", "link_model_score", "link_rules"}
 
 
 def test_older_clients_find_every_field_they_know(app, user):
@@ -305,7 +310,7 @@ def test_history_keeps_its_fields(app, user):
     assert set(row) == {
         "id", "url_scanned", "message_scanned", "url_score", "nlp_score", "similarity_score",
         "combined_score", "verdict", "cues_detected", "scan_type", "scanned_at", "checks_failed", "partial",
-        "link_note"}
+        "link_note", "reasons", "destination_hidden", "link_service", "link_company", "link_site_of"}
     # The danger was in the message, so it is not written down for the submitted link
     assert (row["url_score"], row["nlp_score"], row["combined_score"]) == (0.05, 0.1, 0.95)
     assert row["verdict"] == "phishing"
@@ -314,7 +319,7 @@ def test_history_keeps_its_fields(app, user):
 def test_model_versions(app, user):
     app.config["MODEL_VERSIONS"] = {"url": "2.1", "message": None, "attack_stories": None}
     assert user.scan(url=URL).get_json()["model_versions"] == {
-        "url": "2.1", "message": None, "attack_stories": None}
+        "url": "2.1", "message": None, "attack_stories": None, "link_rules": None}
 
 
 def test_no_record_means_that_the_message_models_are_off(make_app, monkeypatch, client):

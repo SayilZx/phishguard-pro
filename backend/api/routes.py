@@ -22,11 +22,14 @@ Scan pipeline (POST /api/v1/scan)
   2. If URL provided → link model 3 if a committed record approves it, otherwise
      2.1, and WHOIS and DNS under one time limit.  The model's output is converted
      to the app's risk scale (url_risk.py).  WHOIS and DNS are shown, not scored.
-     If version 3 fails for the link, 2.1 scores the whole scan.
+     If version 3 fails for the link, 2.1 scores the whole scan.  The link rules
+     (backend/link_rules) then add facts about the link, and change its score only
+     if a committed record approves them.
   3. If message provided → approved DistilBERT classifier, on the same scale.
   4. If neither check was completed by a trained model → 503, nothing saved.
   5. If message provided → its links get the link model from their text alone (no
-     WHOIS, no DNS, never opened), and the rules in backend/message_checks run.
+     WHOIS, no DNS, never opened) and the same link rules, and the rules in
+     backend/message_checks run.
      These also run when the message model is off.
   6. Compare the message with community reports, if the message check completed,
      and with the attack stories, if they are turned on.
@@ -58,6 +61,7 @@ from flask import Blueprint, request, jsonify, current_app, g
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.api import reasons as wording
 from backend.api.combine import combine_scores
 from backend.api.schemas import (
     ScanRequest, ReportRequest,
@@ -75,9 +79,8 @@ from backend.community_db.queries import (
     save_scan_record,
 )
 from backend.extensions import client_ip, limiter
-from backend.message_checks.run import (
-    LINK_MODEL_SAYS, check_contents, check_result, rule_result,
-)
+from backend.link_rules.rules import Facts, Judged, judge
+from backend.message_checks.run import check_contents, check_result, rule_result
 from backend.url_extractor.url_risk import HIGH_ABOVE, MEDIUM_FROM, verdict_of
 from backend.utils.helpers import extract_hostname, loggable_host
 from backend.utils.logger import describe_exception, get_logger
@@ -282,23 +285,28 @@ def _look_up(host: str) -> dict[str, dict]:
     return records
 
 
-def _link_signs(url: str) -> Optional[list[str]]:
-    """What can be seen in the address, in plain words.  None if that failed."""
-    try:
-        from backend.url_extractor.link_signals import reasons
-
-        return reasons(url)
-    except Exception as exc:  # noqa: BLE001
-        log.warning("The signs in a link could not be listed: %s", describe_exception(exc))
-        return None
+def _rules_for(scorer: Optional[LinkScorer]) -> Optional[Any]:
+    """The link rules if they are on and were approved with this link model."""
+    rules = current_app.config.get("LINK_RULES_IN_USE")
+    return rules if rules and scorer and rules.fit(scorer.version) else None
 
 
-def _link_note(url: str, verdict: str) -> Optional[str]:
+def _link_facts(facts: Optional[Facts]) -> dict:
+    """The facts about a link as fields of an answer.  All None if there are none."""
+    return {
+        "destination_hidden": facts.destination_hidden if facts else None,
+        "link_service": facts.service._asdict() if facts and facts.service else None,
+        "link_company": dict(zip(("name", "site"), facts.company)) if facts and facts.company else None,
+        "link_site_of": dict(zip(("name", "site"), facts.site_of)) if facts and facts.site_of else None,
+    }
+
+
+def _link_note(url: str, verdict: str, has_rules: bool) -> Optional[str]:
     """How to read this level for this kind of link.  None if there is nothing to add."""
     try:
         from backend.url_extractor.link_notes import link_note
 
-        return link_note(url, verdict)
+        return link_note(url, verdict, has_rules)
     except Exception as exc:  # noqa: BLE001
         log.warning("The note on a link could not be made: %s", describe_exception(exc))
         return None
@@ -332,8 +340,10 @@ def _check_url(url: str, include_features: bool, scorers: Sequence[LinkScorer]
         except Exception as exc:  # noqa: BLE001
             log.error("Link model %s failed for a link: %s", scorer.version, describe_exception(exc))
             continue
+        [judged] = judge([url], [url_score], apply=_rules_for(scorer) is not None)
         return {
-            "url_score": url_score,
+            "url_score": judged.score,
+            "judged":    judged,
             "features":  features if include_features else None,
             **_look_up(host),
         }, scorer
@@ -466,15 +476,15 @@ def _describe_url(url_data: Optional[dict], has_model: bool) -> dict:
     """
     CheckResult of the submitted URL.
 
-    It says only what the model said.  What can be seen in the address is in
-    ``link_signs``: the model does not tell which of it mattered for the score.
+    It says only what the model and the rules said.  What can be seen in the address is
+    in ``link_signs``: the model does not tell which of it mattered for the score.
     """
     if url_data is None:
         if not has_model:
             return check_result("not_run", ["The link model is not available."])
         return check_result("failed", ["The link could not be checked."])
-    score = url_data["url_score"]
-    return check_result("completed", [LINK_MODEL_SAYS[verdict_of(score)]], score)
+    judged: Judged = url_data["judged"]
+    return check_result("completed", list(judged.why), judged.score)
 
 
 # ---------------------------------------------------------------------------
@@ -514,6 +524,9 @@ def scan():
                             if scan_req.url else (None, None))
         # One link model for the whole scan, also for the links inside the message
         scorer = scorer or (scorers[0] if scorers else None)
+        rules = _rules_for(scorer)
+        judged: Optional[Judged] = url_data["judged"] if url_data else None
+        facts = judged.facts if judged else None
         nlp_data = _check_message(scan_req.message) if scan_req.message else None
 
         completed = [
@@ -543,7 +556,8 @@ def scan():
         if scan_req.message:
             checks["message"] = _describe_message(nlp_data)
             findings = check_contents(
-                scan_req.message, partial(_score_message_links, scorer=scorer) if scorer else None)
+                scan_req.message, partial(_score_message_links, scorer=scorer) if scorer else None,
+                has_rules=rules is not None)
             checks.update(findings.checks)
             raised_by += findings.raised_by
             if nlp_data:
@@ -581,6 +595,12 @@ def scan():
         cues_detected  = [
             cue for cue, active in ((nlp_data or {}).get("cues") or {}).items() if active
         ]
+        if judged:
+            reasons += wording.about_address(scan_req.url, facts.signs if facts else (),
+                                             bool(facts and facts.company))
+        reasons += wording.about_message(cues_detected, (nlp_data or {}).get("cue_keywords_found"))
+        if url_data:
+            reasons += wording.about_registration(scan_req.url, url_data["whois"])
         if len(completed) == 2:
             scan_type = "combined"
         else:
@@ -617,14 +637,19 @@ def scan():
                 checks_failed     = failed,
                 partial           = bool(failed or links_missed),
                 checks            = checks,
-                reasons           = reasons,
+                reasons           = list(dict.fromkeys(reasons)),
                 warnings          = findings.warnings if findings else [],
                 message_links     = findings.links if findings else None,
                 notices           = notices,
                 model_versions    = {**current_app.config["MODEL_VERSIONS"],
-                                     "url": scorer.version if scorer else None},
-                link_signs        = _link_signs(scan_req.url) if url_data else None,
-                link_note         = _link_note(scan_req.url, verdict_of(url_score)) if url_data else None,
+                                     "url": scorer.version if scorer else None,
+                                     "link_rules": rules.label if rules else None},
+                link_signs        = list(facts.signs) if facts else None,
+                link_note         = (_link_note(scan_req.url, verdict_of(url_score), rules is not None)
+                                     if url_data else None),
+                link_model_score  = judged.model_score if judged else None,
+                link_rules        = list(judged.rules) if judged else [],
+                **_link_facts(facts),
             )
         return jsonify(response_data.model_dump(mode="json")), 200
 
@@ -773,10 +798,16 @@ def history():
                 session, limit=limit, verdict_filter=verdict_filter,
                 consumer_id=g.api_consumer["consumer_id"],
             )
+        has_rules = _rules_for(next(iter(_link_scorers()), None)) is not None
         for scan in scans:
-            scored = scan.get("url_scanned") and scan.get("url_score") is not None
-            scan["link_note"] = (_link_note(scan["url_scanned"], verdict_of(scan["url_score"]))
+            url = scan.get("url_scanned")
+            scored = url and scan.get("url_score") is not None
+            scan["link_note"] = (_link_note(url, verdict_of(scan["url_score"]), has_rules)
                                  if scored else None)
+            # Read again from the saved address: nothing of this is in the database
+            facts = judge([url], [None])[0].facts if url else None
+            scan.update(_link_facts(facts))
+            scan["reasons"] = wording.of_saved_scan(scan, facts.signs if facts else ())
         response = HistoryResponse(count=len(scans), scans=scans)
         return jsonify(response.model_dump(mode="json")), 200
 
@@ -828,6 +859,7 @@ def health():
     classifier   = current_app.config.get("NLP_CLASSIFIER")
     encoder      = current_app.config.get("SENTENCE_ENCODER")
     scorers      = _link_scorers()
+    rules        = _rules_for(scorers[0] if scorers else None)
 
     distilbert_ok = bool(classifier and classifier.is_loaded)
     encoder_ok    = bool(encoder    and encoder.is_loaded)
@@ -845,6 +877,8 @@ def health():
         xgboost_loaded          = xgboost_ok,
         link_model_version      = scorers[0].version if scorers else None,
         link_model_fallback     = bool(current_app.config.get("LINK_MODEL_V3_FAILED")),
+        link_rules_version      = rules.label if rules else None,
+        link_rules_failed       = bool(current_app.config.get("LINK_RULES_FAILED")),
     )
     http_code = 200 if status == "ok" else 503
     return jsonify(response.model_dump(mode="json")), http_code

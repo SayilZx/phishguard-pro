@@ -1,0 +1,688 @@
+# Companies to look up for backend/link_rules/companies_more.json, see scripts/company_evidence.py.
+# name | Wikidata entity | other names | x: also a word, a place, a person or a short code | domains not to use, with the reason
+# The entity was chosen by hand after its label, description and country were read on 2026-12-27.
+# Nigerian banks
+Fidelity Bank Nigeria|Q5446777|Fidelity Bank|x
+Union Bank of Nigeria|Q7885401||
+Wema Bank|Q16734253||
+Sterling Bank|Q7611369||x
+First City Monument Bank|Q5452739|FCMB|x
+Polaris Bank|Q7537673||x
+Keystone Bank|Q6398444||x
+Unity Bank|Q7893758||x
+Ecobank|Q930225||
+Jaiz Bank|Q6124318||
+Providus Bank|Q60751889||
+Globus Bank|Q110908879||x
+Titan Trust Bank|Q110915472||
+SunTrust Bank Nigeria|Q55394506||x
+Standard Chartered|Q548278||
+Stanbic IBTC|Q18636309|Stanbic IBTC Holdings|
+Rand Merchant Bank Nigeria|Q110972780||x
+Development Bank of Nigeria|Q110972559||
+Bank of Industry|Q110972887||x
+Bank of Agriculture|Q55604843||x
+Federal Mortgage Bank of Nigeria|Q55611534||
+# Nigerian and African payment services
+Kuda|Q108919305|Kuda Bank|x
+OPay|Q128033530||x
+PalmPay|Q140814882||
+Moniepoint|Q116873326||
+FairMoney|Q140814879||
+Renmoney|Q140814456||
+PiggyVest|Q130357130||
+Interswitch|Q19903351||
+Remita|Q123050338||
+SystemSpecs|Q30593738||
+Paga|Q130340024||x
+LemFi|Q140638609||
+Sendwave|Q110989838||
+WorldRemit|Q22909828||
+Remitly|Q65073425||
+Payoneer|Q7156870||
+Skrill|Q311277||
+Neteller|Q1978592||
+Selar|Q131936954||x
+# Nigerian and African telecoms and television
+MTN Nigeria|Q25991756||x
+MTN|Q1813361|MTN Group|x
+Airtel Nigeria|Q25999174||
+Airtel Africa|Q4699029||
+Airtel|Q854867|Bharti Airtel|
+Globacom|Q5570033|Glo|
+DStv|Q1155790||x
+MultiChoice|Q3642635||x
+StarTimes|Q33362176||x
+Showmax|Q21485165||
+IROKOtv|Q5973567||
+Vodacom|Q1856518||
+Vodafone|Q122141||
+Telkom|Q1818970||
+Cell C|Q5058146||x
+Ethio telecom|Q5403583||
+Maroc Telecom|Q2299942||
+# Nigerian public bodies
+Central Bank of Nigeria|Q1627120||
+National Identity Management Commission|Q24913619|NIMC|x
+Joint Admissions and Matriculation Board|Q6269074|JAMB|x
+West African Examinations Council|Q2993835|WAEC|x|waecheadquartersgh.org: one office
+National Examinations Council|Q17109177|NECO|x
+Federal Road Safety Corps|Q5440417|FRSC|x
+Economic and Financial Crimes Commission|Q431302|EFCC|x
+Corporate Affairs Commission|Q5172392||x
+National Youth Service Corps|Q6979523|NYSC|x
+Nigeria Customs Service|Q17109217||
+Nigeria Deposit Insurance Corporation|Q7032807|NDIC|x
+NNPC|Q1671299|Nigerian National Petroleum Corporation|x
+Nigeria Police Force|Q836615||
+NAFDAC|Q6970209||
+National Open University of Nigeria|Q6974654||
+National Universities Commission|Q6979211||x
+Nigerian Postal Service|Q4045343|NIPOST|x
+Nigerian Exchange Group|Q838766||
+Nigeria Centre for Disease Control|Q85789085||
+Securities and Exchange Commission Nigeria|Q7444917||x
+Industrial Training Fund|Q115012130||x
+SMEDAN|Q123382247||
+# Betting
+Bet9ja|Q21485092||
+NairaBET|Q95632521||
+1xBet|Q65123501||
+Betway|Q20313269||
+Betano|Q116444780||
+William Hill|Q4053147||x
+DraftKings|Q21189310||
+FanDuel|Q5433511||
+Hollywoodbets|Q46996031||
+# Nigerian and African commerce, travel and utilities
+Konga|Q17063480||x
+Jiji|Q39059538||x
+GIG Logistics|Q104845232||x
+Bolt|Q20529164||x
+inDrive|Q29960503||x
+Glovo|Q30899488||
+Chowdeck|Q140638534||
+Arik Air|Q660986||
+Air Peace|Q18161750||x
+Green Africa Airways|Q60847842||x
+Overland Airways|Q1987495||x
+Aero Contractors|Q381286||x
+ValueJet|Q116413236||
+Travelstart|Q7836116||
+Dangote|Q3013553|Dangote Group|
+Shoprite|Q1857639||
+Oando|Q7074355||
+TotalEnergies|Q154037||
+Nairaland|Q6959743||
+Hotels.ng|Q22908973||x
+Jobberman|Q65040683||
+Ikeja Electric|Q28194789||
+Kano Electricity Distribution Company|Q114904222|KEDCO|x
+Port Harcourt Electricity Distribution Company|Q25052453||
+Leadway Assurance|Q140882936||
+NEM Insurance|Q140882938||x
+AIICO Insurance|Q136400135||
+Takealot|Q54460012||
+Kenya Power|Q6392687||x
+Eskom|Q1367885||
+Kenya Revenue Authority|Q6392690||
+Ghana Revenue Authority|Q5555396||
+South African Social Security Agency|Q7565793|SASSA|x
+South African Post Office|Q7565777||
+The Courier Guy|Q116753262||x
+Ethiopian Airlines|Q245233||
+Kenya Airways|Q638900||
+RwandAir|Q392542||
+# African banks
+Capitec|Q5035822|Capitec Bank|
+African Bank|Q4689703||x
+TymeBank|Q65066197||
+Investec|Q1671741||
+Equity Bank Kenya|Q5384664||x
+KCB Bank|Q140811812||x
+Co-operative Bank of Kenya|Q140811806||
+CRDB Bank|Q5013848||
+GCB Bank|Q1521346||x
+CalBank|Q4035559||
+Fidelity Bank Ghana|Q5446778||x
+Attijariwafa Bank|Q758052||
+Banque Misr|Q2060638||
+National Bank of Egypt|Q4119563||
+Commercial International Bank|Q5152506||x
+Afriland First Bank|Q4690128||
+# British and Irish banks
+Monzo|Q25206290||
+Starling Bank|Q19903669||x
+Nationwide Building Society|Q846735||x
+Halifax|Q3310164||x
+Bank of Scotland|Q627381||
+Royal Bank of Scotland|Q160126||
+Metro Bank|Q6824499||x
+Virgin Money|Q2527746||
+First Direct|Q5452919||x
+Tesco Bank|Q7705429||
+Co-operative Bank|Q3520318||x
+Allied Irish Banks|Q1642179||
+Bank of Ireland|Q806689||
+Permanent TSB|Q3154461||
+Ulster Bank|Q2613366||
+# American and Canadian banks
+PNC Bank|Q38928||x
+Truist|Q795486||
+Goldman Sachs|Q193326||
+Morgan Stanley|Q334204||
+Citizens Bank|Q5122694||x
+Ally|Q2032800|Ally Bank|x
+Discover|Q5281775|Discover Card|x
+Navy Federal Credit Union|Q6982632|Navy Federal|
+USAA|Q7865722||x
+Fifth Third Bank|Q1411810||
+KeyBank|Q1740314||
+M&T Bank|Q3272257||x
+Regions Bank|Q917131||x
+Huntington Bank|Q798819||x
+SoFi|Q17020720||x
+Chime|Q85752013||x
+Charles Schwab|Q1066028||
+Fidelity Investments|Q1411292||
+Vanguard|Q849363||x
+Robinhood|Q18155123||x
+E*TRADE|Q2607502|E-Trade|
+Bank of Montreal|Q806693|BMO|x
+National Bank of Canada|Q634298||
+Desjardins|Q2933350||x
+Tangerine|Q15238797||x
+Interac|Q3153067||
+# European banks
+Crédit Agricole|Q590952||
+Société Générale|Q270363||
+Crédit Mutuel|Q642627||
+Banque Populaire|Q846647||x
+La Banque Postale|Q3206431||
+Groupe BPCE|Q806941|BPCE|x
+Boursorama|Q2110465||
+Commerzbank|Q157617||
+N26|Q27479372||x
+Postbank|Q708835||x
+Deutsche Kreditbank|Q1203255|DKB|x
+CaixaBank|Q847225||
+Banco Sabadell|Q762330||
+Bankinter|Q806808||
+UniCredit|Q45568||
+Banco BPM|Q27331643||
+Rabobank|Q252004||
+ABN AMRO|Q287471||
+bunq|Q24084541||x
+KBC|Q29560723|KBC Bank|x
+Belfius|Q1956014||
+UBS|Q193199||x
+PostFinance|Q449233||
+Raiffeisen|Q2127528||
+Erste Group|Q1310001||
+PKO Bank Polski|Q578832||
+mBank|Q1160928||x
+Bank Pekao|Q806642||
+ING Bank Śląski|Q1410383||x
+Alior Bank|Q9148395||
+Bank Millennium|Q4855947||
+Nordea|Q1123823||
+Danske Bank|Q1636974||
+Swedbank|Q1145493||
+SEB|Q975655||x
+Handelsbanken|Q1421630||
+DNB|Q80788||x
+OTP Bank|Q912778||x
+# Asian, Middle Eastern and Latin American banks
+Axis Bank|Q2003549||x
+Kotak Mahindra Bank|Q2040404||
+Punjab National Bank|Q2743499||
+Bank of Baroda|Q2003797||
+Canara Bank|Q2003777||
+Union Bank of India|Q2004078||
+Paytm|Q19757718||
+PhonePe|Q30324297||
+Razorpay|Q109985545||
+Maybank|Q1364018||
+CIMB|Q3045976||x
+Public Bank Berhad|Q3046561||x
+Bank Central Asia|Q806626|KlikBCA|
+Bank Mandiri|Q806639||
+Bank Rakyat Indonesia|Q623042||
+Bank Negara Indonesia|Q2882611||
+United Overseas Bank|Q2064074|UOB|x
+BDO Unibank|Q4854129||
+Bank of the Philippine Islands|Q2501256||
+Metrobank|Q1925799||
+GCash|Q107299057||x
+Vietcombank|Q6122995||
+Kasikornbank|Q276557||
+Siam Commercial Bank|Q2038986||
+Bangkok Bank|Q806483||
+Hang Seng Bank|Q1575470||
+Bank of China|Q790068||
+ICBC|Q26463|Industrial and Commercial Bank of China|x
+China Construction Bank|Q26299||
+Bank of China (Hong Kong)|Q787060|BOCHK|x
+MUFG Bank|Q988284|MUFG|x
+Mizuho Bank|Q2882956|Mizuho|
+Sumitomo Mitsui Banking Corporation|Q2660418|SMBC|x
+Emirates NBD|Q5372575||
+Al Rajhi Bank|Q1761176||
+First Abu Dhabi Bank|Q29124183||
+QNB|Q1136759|Qatar National Bank|x
+Banco do Brasil|Q610817||
+Caixa Econômica Federal|Q835283||
+Bancolombia|Q806206||
+Banco de Chile|Q2882085||
+Banorte|Q806914||
+# Payments
+Zelle|Q22907300||x
+Affirm|Q65085822||x
+Afterpay|Q55639119||
+Adyen|Q4686934||
+Worldpay|Q7915220||
+Paysafe|Q1977666||
+paysafecard|Q580428||
+Alipay|Q493556||
+WeChat|Q283233||
+Trustly|Q18449475||
+iDEAL|Q1832580||x
+Bizum|Q66106225||
+Swish|Q7658819||x
+# Parcels and post
+TNT|Q1105744|TNT Express|x
+Purolator|Q7261372||
+OnTrac|Q18154269||
+Yodel|Q17020712||x
+Parcel2Go|Q48797758||
+InPost|Q3182097||
+Poczta Polska|Q168833||
+Swiss Post|Q614803||
+Österreichische Post|Q1763505||x
+bpost|Q740553||x
+PostNord|Q3181430||
+Posten Norge|Q1815701|Posten Bring|
+Posti|Q843453||x
+CTT|Q1024518|CTT Correios de Portugal|x
+Česká pošta|Q341090||
+Magyar Posta|Q145614||
+Yamato Transport|Q6584353||
+Sagawa Express|Q7399082||
+Korea Post|Q483280||
+Hongkong Post|Q196631||
+China Post|Q1066476||
+SF Express|Q7390019||x
+Cainiao|Q16947973||
+J&T Express|Q95690344||x
+Ninja Van|Q107272402||
+Pos Malaysia|Q6112623||
+Pos Indonesia|Q4273095||
+JNE|Q6127003||x
+Blue Dart|Q54621493||
+Delhivery|Q55609321||
+DTDC|Q55608802||x
+Correo Argentino|Q4036566||
+Estafeta|Q108185876||x
+Emirates Post|Q5372577||
+Saudi Post|Q7427149||
+Israel Post|Q671700||
+Cyprus Post|Q5200484||
+Mondial Relay|Q3320547||
+Geopost|Q580465||
+SEUR|Q9076554||x
+Hellenic Post|Q1275135|ELTA|x
+# Streaming, social and games
+Hulu|Q1630304||x
+Paramount+|Q27903045|Paramount Plus|
+Prime Video|Q4740856|Amazon Prime Video|x
+Crunchyroll|Q1142035||
+DAZN|Q30133334||x
+Deezer|Q602243||
+Tidal|Q19711013||x
+SoundCloud|Q568769||
+Snapchat|Q333618||
+Snap|Q27022329||x
+Pinterest|Q255381||
+Reddit|Q1136||
+Discord|Q22907849||x
+Signal|Q19718090||x
+Viber|Q332707||
+LINE|Q602471||x
+Tinder|Q15078152||x
+Bumble|Q21233433||x
+Badoo|Q799677||
+Patreon|Q15861362||
+Quora|Q51711||
+Threads|Q120281745||x
+Bluesky|Q78194383||x
+Roblox|Q692989||
+Epic Games|Q739711||
+Fortnite|Q349375||
+PlayStation|Q719629|PlayStation Network|
+Sony|Q6014034||x
+Xbox|Q736181||x
+Nintendo|Q8093||
+Ubisoft|Q188273||
+Electronic Arts|Q173941||x
+Riot Games|Q1060165||
+Blizzard Entertainment|Q178824||
+Battle.net|Q725130||x
+Minecraft|Q49740||
+Garena|Q2994389||
+Steam|Q337535||x
+Canal+|Q1032540||x
+Sky|Q2033167||x
+Virgin Media|Q1199764||
+NordVPN|Q48816099||
+ExpressVPN|Q48812033||
+Norton|Q677085||x
+McAfee|Q267313||
+Avast|Q136007681||x
+Kaspersky|Q489943||
+Malwarebytes|Q1783235||
+Bitdefender|Q854605||
+LastPass|Q2418462||
+1Password|Q2150861||
+Dashlane|Q18149120||
+Bitwarden|Q56319818||
+Proton|Q30537036|Proton Mail|x
+Yahoo|Q37093||
+AOL|Q27585||x
+GMX|Q353410||x
+WEB.DE|Q2553290||x
+T-Online|Q590940||
+Mail.ru|Q42232||x
+Yandex|Q5281||
+Zoho|Q8063247||x
+Fastmail|Q1006504||x
+Naver|Q485639||x
+Kakao|Q17684312||x
+Baidu|Q14772||
+Tencent|Q860580||
+Telegram|Q15616276||
+# Crypto
+Kraken|Q22906202||x
+KuCoin|Q97572932||
+Bybit|Q109424729||
+OKX|Q55627184||x
+Crypto.com|Q105659003||x
+Bitfinex|Q29647473||
+Bitstamp|Q16971589||
+Bitget|Q138641419||
+Huobi|Q19892740|HTX|x|hbg.com huobi.com huobi.io huobi.vc: names it used before it became HTX, not checked
+Trust Wallet|Q136330662||
+Ledger|Q112112628||x
+Trezor|Q102265616||
+Exodus|Q135796419||x
+Uniswap|Q104438477||
+OpenSea|Q106650129||x
+Blockchain.com|Q15960875||x
+Bitpanda|Q109391386||
+BitPay|Q17001443||
+Bitvavo|Q133040428||
+Bitso|Q76761850||x
+WazirX|Q127604628||
+CoinMarketCap|Q56251056||
+CoinGecko|Q118759101||
+PancakeSwap|Q111446865||
+eToro|Q5324516||x
+Plus500|Q15176605||
+Coincheck|Q23680142||
+bitFlyer|Q28688900||
+# Telecoms
+Verizon|Q467752||
+AT&T|Q35476||x
+T-Mobile|Q3511885||
+Deutsche Telekom|Q9396||
+Comcast|Q1113804||
+Xfinity|Q5151002||
+Spectrum|Q2961234||x
+Cox|Q5179879|Cox Communications|x
+Rogers|Q165684|Rogers Communications|x
+Bell Canada|Q815694||
+Telus|Q165858||x
+O2|Q1759255||x
+Three|Q19840922|Three UK|x
+BT|Q593786|BT Group|x
+TalkTalk|Q3514518||
+giffgaff|Q5559900||
+Free Mobile|Q2058517||x
+SFR|Q218765||x
+Bouygues Telecom|Q581438||
+Orange|Q1431486|Orange S.A.|x
+Movistar|Q967735||
+Telefónica|Q160229||
+TIM|Q1120617||x
+WindTre|Q28119223||
+KPN|Q338633||x
+Ziggo|Q2382166||x
+Proximus|Q2005282||
+Swisscom|Q644324||
+Telstra|Q721162||
+Optus|Q865038||x
+Spark New Zealand|Q1549526||x
+Singtel|Q864923||
+StarHub|Q7440544||
+Jio|Q18643672||x
+BSNL|Q278834||x
+Etisalat|Q543449||
+Turkcell|Q283852||
+Türk Telekom|Q263700||
+Orange Polska|Q1465005||x
+Telcel|Q3517255||
+Vivo|Q1428656||x
+NTT Docomo|Q853958||
+# Jobs
+Indeed|Q1045367||x
+Glassdoor|Q15954148||
+ZipRecruiter|Q8072594||
+Upwork|Q3344170||
+Fiverr|Q5410132||
+Freelancer.com|Q5500950||x
+CareerBuilder|Q1035868||
+Monster.com|Q692041||x
+XING|Q681849||x
+Naukri|Q17012148||
+JobStreet|Q11310671||
+SEEK|Q23680064||x
+Workday|Q8034666||x
+Randstad|Q267840||
+ManpowerGroup|Q1472539||
+# Shops, travel and utilities
+AliExpress|Q29904317||
+Alibaba|Q1359568|Alibaba.com|
+Shein|Q107377209||x
+Etsy|Q1353939||x
+Target|Q1046951||x
+Best Buy|Q533415||x
+Costco|Q715583||
+Home Depot|Q864407|The Home Depot|
+Lowe's|Q1373493||x
+Wayfair|Q3540193||
+IKEA|Q54078||x
+Zalando|Q136570||
+Allegro|Q58014||x
+OLX|Q1948478||x
+MediaMarkt|Q2381223||
+Lidl|Q151954||x
+Aldi|Q125054||x
+Tesco|Q487494||x
+Sainsbury's|Q152096||
+Asda|Q297410||x
+Marks & Spencer|Q714491||
+Currys|Q3246464||x
+Carrefour|Q217599||
+Flipkart|Q1381966||
+Myntra|Q6947830||
+Lazada|Q18712406||
+Tokopedia|Q12521890||
+Coupang|Q12620655||
+Taobao|Q2117484||
+JD.com|Q3598926||x
+bol|Q609913||x
+Cdiscount|Q2943530||
+Fnac|Q676585||x
+leboncoin|Q3228701||
+Vinted|Q11935495||
+Depop|Q24900594||x
+Subito|Q86452434||x
+Marktplaats|Q2381841||
+Gumtree|Q5618258||
+Kleinanzeigen|Q57313925|eBay Kleinanzeigen|
+Craigslist|Q788500||
+Shopify|Q7501150||
+Noon|Q60914457||x
+Trendyol|Q20473304||
+Hepsiburada|Q6042123||
+Rakuten|Q973054||
+Mercari|Q21019721||
+Nike|Q483915||x
+Adidas|Q3895||
+H&M|Q188326||x
+Louis Vuitton|Q191485||
+Gucci|Q178516||x
+Rolex|Q62288||x
+Ray-Ban|Q653941||
+Ticketmaster|Q2609162||
+StubHub|Q7627285||
+Eventbrite|Q5416738||
+Expedia|Q8085893|Expedia Group|
+Trip.com|Q18345164||x
+Tripadvisor|Q1770710||
+Agoda|Q395182||x
+Hotels.com|Q3068067||x
+Skyscanner|Q1319169|||biletbayi.com: another brand
+Ryanair|Q170614||
+easyJet|Q191551||
+British Airways|Q8766||
+Emirates|Q180432||x
+Qatar Airways|Q208033||
+Lufthansa|Q9325||
+Delta Air Lines|Q188920||
+American Airlines|Q32396||
+United Airlines|Q174769||
+Turkish Airlines|Q4548||
+Air France|Q131005||
+KLM|Q181912||x
+Virgin Atlantic|Q32277||
+Lyft|Q17077936||x
+Grab|Q20873932||x
+Gojek|Q20426955||x
+Deliveroo|Q22000919||
+Just Eat|Q6315697|||10bis.co.il justeattakeaway.com: other brands of the group
+DoorDash|Q20714323||
+Grubhub|Q17019647||
+foodpanda|Q16981132||
+BlaBlaCar|Q2905238||
+Trainline|Q7783585||x
+Deutsche Bahn|Q9322||
+Trenitalia|Q286650||
+SNCF|Q13646||x
+National Rail|Q26334||x
+Transport for London|Q682520||
+E-ZPass|Q800074||x
+SunPass|Q7638154||x
+Linkt|Q5575059||x
+British Gas|Q2925725||x
+EDF Energy|Q3045865||
+E.ON|Q270223||x
+Scottish Power|Q1778417||
+ENGIE|Q13416787||x
+Enel|Q651222||x
+Iberdrola|Q1437502||
+Endesa|Q1275336||
+Vattenfall|Q157675||
+# Software and services
+Oracle|Q19900||x
+IBM|Q37156||x
+HP|Q21404084|HP Inc.|x
+Dell|Q27500963|Dell Technologies|x
+Lenovo|Q14799||
+Cisco|Q173395||x
+Citrix|Q916196||
+VMware|Q11407||
+Atlassian|Q757307||
+Trello|Q7838011||
+HubSpot|Q5926631||
+Mailchimp|Q6735673||
+SendGrid|Q16961710||
+Twilio|Q7858039||
+Cloudflare|Q4778915||
+DigitalOcean|Q17052116||
+Heroku|Q2350702||
+Netlify|Q56102498||
+Vercel|Q56069184||
+Namecheap|Q6544704||
+Hostinger|Q55613975||
+Bluehost|Q4930366||
+OVHcloud|Q568183||
+IONOS|Q882107||x
+STRATO|Q2353933||x
+Wix|Q420506||x
+Squarespace|Q7582097||
+WordPress.com|Q2001888|WordPress|
+Notion|Q60747998||x
+Figma|Q96186334||
+Canva|Q23498528||
+Grammarly|Q16840770||
+Evernote|Q430526||
+Box|Q4951483||x
+WeTransfer|Q15142862||
+TeamViewer|Q61740994||
+AnyDesk|Q27926810||
+Asana|Q4468073||x
+monday.com|Q65073369||x
+Zendesk|Q15401349||
+Freshworks|Q117782453||
+SAP|Q552581||x
+Xero|Q8043794||x
+Sage|Q1469903||x
+FreshBooks|Q5502916||
+OpenAI|Q21708200||
+ChatGPT|Q115564437||
+Anthropic|Q116758847||x
+Coursera|Q499962||
+Udemy|Q7877165||
+Duolingo|Q2918660||
+Huawei|Q160120|||huaweitechcafeteria.com: a guide
+Xiaomi|Q1636958||
+OPPO|Q2084900||x
+Infinix|Q30594096||
+Tecno|Q22909292|Tecno Mobile|x
+itel|Q56375178|itel Mobile|x
+Garmin|Q658789||
+Fitbit|Q5455414||
+Airtable|Q23016614||
+Calendly|Q111946817||
+GitLab|Q16639197||
+Bitbucket|Q2493781||
+Docker|Q21892650||x
+Webflow|Q20160951||
+Linktree|Q96177589||
+Medium|Q16186120||x
+Substack|Q63435709||
+Typeform|Q24910393||
+Jotform|Q24959818||
+SurveyMonkey|Q162852||
+Tumblr|Q384060||
+Vimeo|Q156376||
+Dailymotion|Q769222||
+MediaFire|Q1139037||
+Internet Archive|Q461||
+Gumroad|Q11221981||
+Ko-fi|Q77949925||x
+Buy Me a Coffee|Q108939982||
+GoFundMe|Q5574625||
+Kickstarter|Q34755||x
+Indiegogo|Q6024522||
+# More names and addresses of companies that companies.json has already
+Jumia|Q17061030||
+Visa|Q328840||x
+GLS|Q131122762||x
+Independent National Electoral Commission|Q17091794|INEC|x
+TAJBank|Q110979341||
+National Pension Commission|Q116980455|PenCom|x
+Nigerian Ports Authority|Q7033005||
+National Information Technology Development Agency|Q25056674|NITDA|x
+National Bureau of Statistics Nigeria|Q6971159||x
+N-Power|Q96755544||x

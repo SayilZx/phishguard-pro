@@ -1,0 +1,2704 @@
+{
+ "about": "Places where anyone can put up a page, a file, a form or an invitation. Being here is no sign of danger and no sign of safety. host covers every name in front of it. With paths, only addresses that start with one of them count. With official_paths (from user_pages.json), the start page and those addresses are the own pages of the service, and everything else is a page of a user. run_by is the company behind the service, or the service itself where no other owner was found. Every line has its source; nothing is from memory. Facts were looked up on 2026-12-27.",
+ "sources": {
+  "shared_place_evidence_2026-12-27.json": "Made by scripts/shared_place_evidence.py: how many addresses the index of Common Crawl has there, and who the certificate names. Counts only.",
+  "Phishing rows of dataset_v3.2": "Links that TweetFeed, CERT Polska, PhreshPhish or Phishing.Database reported on a site that a company runs itself. They show that others can put pages there. Only counts are given.",
+  "Public Suffix List": "The private part names the company that asked for the entry. The copy in the package tldextract was read.",
+  "Wikidata": "The entity has this address as its official website; where it says so, owner, operator or developer was read as well.",
+  "companies.json, user_pages.json": "Lists of the message checks in this project."
+ },
+ "places": [
+  {
+   "host": "chat.whatsapp.com",
+   "service": "WhatsApp",
+   "run_by": "Meta",
+   "what": "group invite",
+   "evidence": "Wikidata Q1049511, 2026-12-27: official website and developer"
+  },
+  {
+   "host": "whatsapp.com",
+   "service": "WhatsApp",
+   "run_by": "Meta",
+   "what": "channel",
+   "evidence": "Wikidata Q1049511, 2026-12-27: official website and developer; shared_place_evidence_2026-12-27.json: 132 addresses in the index of CC-MAIN-2026-43",
+   "paths": [
+    "channel",
+    "catalog"
+   ]
+  },
+  {
+   "host": "wa.me",
+   "service": "WhatsApp",
+   "run_by": "Meta",
+   "what": "chat",
+   "evidence": "companies.json: certificate 2026-12-27; Wikidata Q1049511"
+  },
+  {
+   "host": "t.me",
+   "service": "Telegram",
+   "run_by": "Telegram FZ-LLC",
+   "what": "channel",
+   "evidence": "user_pages.json; Wikidata Q15616276 for who runs Telegram"
+  },
+  {
+   "host": "telegram.me",
+   "service": "Telegram",
+   "run_by": "Telegram FZ-LLC",
+   "what": "channel",
+   "evidence": "user_pages.json; Wikidata Q15616276 for who runs Telegram"
+  },
+  {
+   "host": "telegra.ph",
+   "service": "Telegraph",
+   "run_by": "Telegram FZ-LLC",
+   "what": "page",
+   "evidence": "Wikidata Q115250490, 2026-12-27: official website and owner"
+  },
+  {
+   "host": "discord.gg",
+   "service": "Discord",
+   "run_by": "Discord",
+   "what": "group invite",
+   "evidence": "Wikidata Q22907849, 2026-12-27: official website"
+  },
+  {
+   "host": "discord.com",
+   "service": "Discord",
+   "run_by": "Discord",
+   "what": "group invite",
+   "evidence": "Wikidata Q22907849, 2026-12-27: official website",
+   "paths": [
+    "invite"
+   ]
+  },
+  {
+   "host": "drive.google.com",
+   "service": "Google Drive",
+   "run_by": "Google",
+   "what": "file",
+   "evidence": "Wikidata Q125851182, 2026-12-27: official website and developer"
+  },
+  {
+   "host": "docs.google.com",
+   "service": "Google Docs",
+   "run_by": "Google",
+   "what": "file",
+   "evidence": "Wikidata Q125464341, 2026-12-27: official website and owner"
+  },
+  {
+   "host": "forms.google.com",
+   "service": "Google Forms",
+   "run_by": "Google",
+   "what": "form",
+   "evidence": "Wikidata Q47014869, 2026-12-27: official website and developer"
+  },
+  {
+   "host": "forms.gle",
+   "service": "Google Forms",
+   "run_by": "Google",
+   "what": "form",
+   "evidence": "user_pages.json; Wikidata Q47014869 for who runs Google Forms"
+  },
+  {
+   "host": "sites.google.com",
+   "service": "Google Sites",
+   "run_by": "Google",
+   "what": "site",
+   "evidence": "Wikidata Q623456, 2026-12-27: official website and owner"
+  },
+  {
+   "host": "groups.google.com",
+   "service": "Google Groups",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "Wikidata Q840820, 2026-12-27: official website and owner"
+  },
+  {
+   "host": "youtube.com",
+   "service": "YouTube",
+   "run_by": "Google",
+   "what": "video",
+   "evidence": "Wikidata Q866, 2026-12-27: official website and owner"
+  },
+  {
+   "host": "youtu.be",
+   "service": "YouTube",
+   "run_by": "Google",
+   "what": "video",
+   "evidence": "Wikidata Q866, 2026-12-27: official website and owner"
+  },
+  {
+   "host": "blogger.com",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "site",
+   "evidence": "Wikidata Q171186, 2026-12-27: official website and owner"
+  },
+  {
+   "host": "dropbox.com",
+   "service": "Dropbox",
+   "run_by": "Dropbox",
+   "what": "file",
+   "evidence": "Wikidata Q142539, 2026-12-27: official website and owner; shared_place_evidence_2026-12-27.json: 2053 addresses in the index of CC-MAIN-2026-43; path c: 8 links in the phishing rows of dataset_v3.2",
+   "paths": [
+    "s",
+    "sh",
+    "scl",
+    "l",
+    "t",
+    "transfer",
+    "request",
+    "c"
+   ]
+  },
+  {
+   "host": "onedrive.live.com",
+   "service": "OneDrive",
+   "run_by": "Microsoft",
+   "what": "file",
+   "evidence": "Wikidata Q864889, 2026-12-27: official website and owner"
+  },
+  {
+   "host": "1drv.ms",
+   "service": "OneDrive",
+   "run_by": "Microsoft",
+   "what": "file",
+   "evidence": "user_pages.json; Wikidata Q864889 for who runs OneDrive"
+  },
+  {
+   "host": "sharepoint.com",
+   "service": "SharePoint",
+   "run_by": "Microsoft",
+   "what": "file",
+   "evidence": "companies.json; Wikidata Q18833 for the developer"
+  },
+  {
+   "host": "forms.office.com",
+   "service": "Microsoft Forms",
+   "run_by": "Microsoft",
+   "what": "form",
+   "evidence": "user_pages.json; companies.json for office.com"
+  },
+  {
+   "host": "forms.cloud.microsoft",
+   "service": "Microsoft Forms",
+   "run_by": "Microsoft",
+   "what": "form",
+   "evidence": "user_pages.json; companies.json for office.com"
+  },
+  {
+   "host": "box.com",
+   "service": "Box",
+   "run_by": "Box",
+   "what": "file",
+   "evidence": "Wikidata Q4951483, 2026-12-27: official website",
+   "paths": [
+    "s",
+    "v",
+    "file"
+   ]
+  },
+  {
+   "host": "mediafire.com",
+   "service": "MediaFire",
+   "run_by": "MediaFire",
+   "what": "file",
+   "evidence": "Wikidata Q1139037, 2026-12-27: official website"
+  },
+  {
+   "host": "wetransfer.com",
+   "service": "WeTransfer",
+   "run_by": "WeTransfer",
+   "what": "file",
+   "evidence": "Wikidata Q15142862, 2026-12-27: official website"
+  },
+  {
+   "host": "scribd.com",
+   "service": "Scribd",
+   "run_by": "Scribd",
+   "what": "file",
+   "evidence": "Wikidata Q1467888, 2026-12-27: official website"
+  },
+  {
+   "host": "issuu.com",
+   "service": "Issuu",
+   "run_by": "Issuu",
+   "what": "file",
+   "evidence": "Wikidata Q1982075, 2026-12-27: official website"
+  },
+  {
+   "host": "slideshare.net",
+   "service": "SlideShare",
+   "run_by": "Scribd",
+   "what": "file",
+   "evidence": "Wikidata Q1426432, 2026-12-27: official website"
+  },
+  {
+   "host": "archive.org",
+   "service": "Internet Archive",
+   "run_by": "Internet Archive",
+   "what": "file",
+   "evidence": "Wikidata Q461, 2026-12-27: official website",
+   "paths": [
+    "details",
+    "download"
+   ]
+  },
+  {
+   "host": "web.archive.org",
+   "service": "Internet Archive",
+   "run_by": "Internet Archive",
+   "what": "copy of a page",
+   "evidence": "Wikidata Q461, 2026-12-27: for who runs archive.org"
+  },
+  {
+   "host": "fiverr.com",
+   "service": "Fiverr",
+   "run_by": "Fiverr",
+   "what": "page",
+   "evidence": "Wikidata Q5410132, 2026-12-27: official website and operator"
+  },
+  {
+   "host": "snapchat.com",
+   "service": "Snapchat",
+   "run_by": "Snap Inc.",
+   "what": "page",
+   "evidence": "Wikidata Q333618, 2026-12-27: official website and developer",
+   "paths": [
+    "add"
+   ]
+  },
+  {
+   "host": "typeform.com",
+   "service": "Typeform",
+   "run_by": "Typeform",
+   "what": "form",
+   "evidence": "Wikidata Q24910393, 2026-12-27: official website"
+  },
+  {
+   "host": "jotform.com",
+   "service": "Jotform",
+   "run_by": "Jotform",
+   "what": "form",
+   "evidence": "Wikidata Q24959818, 2026-12-27: official website"
+  },
+  {
+   "host": "surveymonkey.com",
+   "service": "SurveyMonkey",
+   "run_by": "SurveyMonkey",
+   "what": "form",
+   "evidence": "Wikidata Q162852, 2026-12-27: official website"
+  },
+  {
+   "host": "airtable.com",
+   "service": "Airtable",
+   "run_by": "Airtable",
+   "what": "form",
+   "evidence": "Wikidata Q23016614, 2026-12-27: official website"
+  },
+  {
+   "host": "canva.com",
+   "service": "Canva",
+   "run_by": "Canva",
+   "what": "page",
+   "evidence": "Wikidata Q23498528, 2026-12-27: official website",
+   "paths": [
+    "design"
+   ]
+  },
+  {
+   "host": "my.canva.site",
+   "service": "Canva",
+   "run_by": "Canva",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "notion.so",
+   "service": "Notion",
+   "run_by": "Notion Labs",
+   "what": "page",
+   "evidence": "Public Suffix List, private part, 2026-12-27: named as the site of Notion Labs"
+  },
+  {
+   "host": "notion.site",
+   "service": "Notion",
+   "run_by": "Notion Labs",
+   "what": "page",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "trello.com",
+   "service": "Trello",
+   "run_by": "Atlassian",
+   "what": "page",
+   "evidence": "Wikidata Q7838011, 2026-12-27: official website and owner"
+  },
+  {
+   "host": "figma.com",
+   "service": "Figma",
+   "run_by": "Figma",
+   "what": "file",
+   "evidence": "Wikidata Q96186334, 2026-12-27: official website and developer",
+   "paths": [
+    "file",
+    "design",
+    "proto",
+    "board"
+   ]
+  },
+  {
+   "host": "calendly.com",
+   "service": "Calendly",
+   "run_by": "Calendly",
+   "what": "page",
+   "evidence": "Wikidata Q111946817, 2026-12-27: official website"
+  },
+  {
+   "host": "vercel.app",
+   "service": "Vercel",
+   "run_by": "Vercel Inc.",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "netlify.app",
+   "service": "Netlify",
+   "run_by": "Netlify",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "github.io",
+   "service": "GitHub Pages",
+   "run_by": "GitHub",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "gitlab.io",
+   "service": "GitLab Pages",
+   "run_by": "GitLab",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "pages.dev",
+   "service": "Cloudflare Pages",
+   "run_by": "Cloudflare",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "workers.dev",
+   "service": "Cloudflare Workers",
+   "run_by": "Cloudflare",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "r2.dev",
+   "service": "Cloudflare storage",
+   "run_by": "Cloudflare",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "trycloudflare.com",
+   "service": "Cloudflare Tunnel",
+   "run_by": "Cloudflare",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "web.app",
+   "service": "Firebase",
+   "run_by": "Google",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "firebaseapp.com",
+   "service": "Firebase",
+   "run_by": "Google",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "appspot.com",
+   "service": "Google Cloud",
+   "run_by": "Google",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "run.app",
+   "service": "Google Cloud",
+   "run_by": "Google",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "blogspot.com",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "azurewebsites.net",
+   "service": "Azure",
+   "run_by": "Microsoft",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "blob.core.windows.net",
+   "service": "Azure storage",
+   "run_by": "Microsoft",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "web.core.windows.net",
+   "service": "Azure storage",
+   "run_by": "Microsoft",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "amplifyapp.com",
+   "service": "AWS Amplify",
+   "run_by": "Amazon",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "cloudfront.net",
+   "service": "Amazon CloudFront",
+   "run_by": "Amazon",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "herokuapp.com",
+   "service": "Heroku",
+   "run_by": "Heroku",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "onrender.com",
+   "service": "Render",
+   "run_by": "Render",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "fly.dev",
+   "service": "Fly.io",
+   "run_by": "Fly.io",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "replit.app",
+   "service": "Replit",
+   "run_by": "Replit",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "repl.co",
+   "service": "Replit",
+   "run_by": "Replit",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "glitch.me",
+   "service": "Glitch",
+   "run_by": "Glitch",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "ngrok.io",
+   "service": "ngrok",
+   "run_by": "ngrok",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "ngrok.app",
+   "service": "ngrok",
+   "run_by": "ngrok",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "ngrok-free.app",
+   "service": "ngrok",
+   "run_by": "ngrok",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "deno.dev",
+   "service": "Deno Deploy",
+   "run_by": "Deno Land",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "streamlit.app",
+   "service": "Streamlit",
+   "run_by": "Snowflake",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "lovable.app",
+   "service": "Lovable",
+   "run_by": "Lovable",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "bubbleapps.io",
+   "service": "Bubble",
+   "run_by": "Bubble",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "typedream.app",
+   "service": "Typedream",
+   "run_by": "Typedream",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "duckdns.org",
+   "service": "DuckDNS",
+   "run_by": "DuckDNS",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "ddns.net",
+   "service": "No-IP",
+   "run_by": "No-IP",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "no-ip.org",
+   "service": "No-IP",
+   "run_by": "No-IP",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "zapto.org",
+   "service": "No-IP",
+   "run_by": "No-IP",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "hopto.org",
+   "service": "No-IP",
+   "run_by": "No-IP",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "altervista.org",
+   "service": "Altervista",
+   "run_by": "Altervista",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "pantheonsite.io",
+   "service": "Pantheon",
+   "run_by": "Pantheon",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "wordpress.com",
+   "service": "WordPress.com",
+   "run_by": "Automattic",
+   "what": "site",
+   "evidence": "Wikidata Q2001888, 2026-12-27: official website and owner"
+  },
+  {
+   "host": "weebly.com",
+   "service": "Weebly",
+   "run_by": "Block",
+   "what": "site",
+   "evidence": "Wikidata Q2705110, 2026-12-27: official website and description; the owner of square.site in the Public Suffix List"
+  },
+  {
+   "host": "wixsite.com",
+   "service": "Wix",
+   "run_by": "Wix",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "wixstudio.com",
+   "service": "Wix",
+   "run_by": "Wix",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "wixstudio.io",
+   "service": "Wix",
+   "run_by": "Wix",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "webflow.io",
+   "service": "Webflow",
+   "run_by": "Webflow",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "framer.website",
+   "service": "Framer",
+   "run_by": "Framer",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "framer.app",
+   "service": "Framer",
+   "run_by": "Framer",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "carrd.co",
+   "service": "Carrd",
+   "run_by": "Carrd",
+   "what": "site",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "square.site",
+   "service": "Square Online",
+   "run_by": "Block",
+   "what": "shop",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "myshopify.com",
+   "service": "Shopify",
+   "run_by": "Shopify",
+   "what": "shop",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "gitbook.io",
+   "service": "GitBook",
+   "run_by": "GitBook",
+   "what": "page",
+   "evidence": "Wikidata Q114839057, 2026-12-27: official website"
+  },
+  {
+   "host": "neocities.org",
+   "service": "Neocities",
+   "run_by": "Neocities",
+   "what": "site",
+   "evidence": "Wikidata Q17071099, 2026-12-27: official website"
+  },
+  {
+   "host": "strikingly.com",
+   "service": "Strikingly",
+   "run_by": "Strikingly",
+   "what": "site",
+   "evidence": "Wikidata Q18385833, 2026-12-27: official website"
+  },
+  {
+   "host": "bigcartel.com",
+   "service": "Big Cartel",
+   "run_by": "Big Cartel",
+   "what": "shop",
+   "evidence": "Wikidata Q120733814, 2026-12-27: official website"
+  },
+  {
+   "host": "godaddysites.com",
+   "service": "GoDaddy website builder",
+   "run_by": "GoDaddy",
+   "what": "site",
+   "evidence": "user_pages.json; companies.json for GoDaddy"
+  },
+  {
+   "host": "tumblr.com",
+   "service": "Tumblr",
+   "run_by": "Automattic",
+   "what": "page",
+   "evidence": "Wikidata Q384060, 2026-12-27: official website and owner"
+  },
+  {
+   "host": "linktr.ee",
+   "service": "Linktree",
+   "run_by": "Linktree",
+   "what": "page",
+   "evidence": "Wikidata Q96177589, 2026-12-27: official website"
+  },
+  {
+   "host": "beacons.ai",
+   "service": "Beacons",
+   "run_by": "Beacons",
+   "what": "page",
+   "evidence": "Wikidata Q117798095, 2026-12-27: official website"
+  },
+  {
+   "host": "medium.com",
+   "service": "Medium",
+   "run_by": "Medium",
+   "what": "page",
+   "evidence": "Wikidata Q16186120, 2026-12-27: official website"
+  },
+  {
+   "host": "substack.com",
+   "service": "Substack",
+   "run_by": "Substack",
+   "what": "page",
+   "evidence": "Wikidata Q63435709, 2026-12-27: official website"
+  },
+  {
+   "host": "patreon.com",
+   "service": "Patreon",
+   "run_by": "Patreon",
+   "what": "page",
+   "evidence": "Wikidata Q15861362, 2026-12-27: official website"
+  },
+  {
+   "host": "ko-fi.com",
+   "service": "Ko-fi",
+   "run_by": "Ko-fi",
+   "what": "page",
+   "evidence": "Wikidata Q77949925, 2026-12-27: official website"
+  },
+  {
+   "host": "buymeacoffee.com",
+   "service": "Buy Me a Coffee",
+   "run_by": "Buy Me a Coffee",
+   "what": "page",
+   "evidence": "Wikidata Q108939982, 2026-12-27: official website"
+  },
+  {
+   "host": "gofundme.com",
+   "service": "GoFundMe",
+   "run_by": "GoFundMe",
+   "what": "page",
+   "evidence": "Wikidata Q5574625, 2026-12-27: official website",
+   "paths": [
+    "f"
+   ]
+  },
+  {
+   "host": "kickstarter.com",
+   "service": "Kickstarter",
+   "run_by": "Kickstarter",
+   "what": "page",
+   "evidence": "Wikidata Q34755, 2026-12-27: official website",
+   "paths": [
+    "projects"
+   ]
+  },
+  {
+   "host": "indiegogo.com",
+   "service": "Indiegogo",
+   "run_by": "Indiegogo",
+   "what": "page",
+   "evidence": "Wikidata Q6024522, 2026-12-27: official website",
+   "paths": [
+    "projects"
+   ]
+  },
+  {
+   "host": "selar.co",
+   "service": "Selar",
+   "run_by": "Selar",
+   "what": "shop",
+   "evidence": "Wikidata Q131936954, 2026-12-27: official website"
+  },
+  {
+   "host": "gumroad.com",
+   "service": "Gumroad",
+   "run_by": "Gumroad",
+   "what": "shop",
+   "evidence": "Wikidata Q11221981, 2026-12-27: official website"
+  },
+  {
+   "host": "etsy.com",
+   "service": "Etsy",
+   "run_by": "Etsy",
+   "what": "shop",
+   "evidence": "Wikidata Q1353939, 2026-12-27: official website",
+   "paths": [
+    "shop",
+    "listing"
+   ]
+  },
+  {
+   "host": "eventbrite.com",
+   "service": "Eventbrite",
+   "run_by": "Eventbrite",
+   "what": "page",
+   "evidence": "Wikidata Q5416738, 2026-12-27: official website",
+   "paths": [
+    "e",
+    "o"
+   ]
+  },
+  {
+   "host": "meetup.com",
+   "service": "Meetup",
+   "run_by": "Meetup",
+   "what": "page",
+   "evidence": "Wikidata Q1625371, 2026-12-27: official website"
+  },
+  {
+   "host": "paypal.me",
+   "service": "PayPal.Me",
+   "run_by": "PayPal",
+   "what": "payment page",
+   "evidence": "companies.json: certificate 2026-12-27"
+  },
+  {
+   "host": "buy.stripe.com",
+   "service": "Stripe",
+   "run_by": "Stripe",
+   "what": "payment page",
+   "evidence": "user_pages.json; companies.json for stripe.com"
+  },
+  {
+   "host": "donate.stripe.com",
+   "service": "Stripe",
+   "run_by": "Stripe",
+   "what": "payment page",
+   "evidence": "user_pages.json; companies.json for stripe.com"
+  },
+  {
+   "host": "jiji.ng",
+   "service": "Jiji",
+   "run_by": "Jiji",
+   "what": "shop",
+   "evidence": "Wikidata Q39059538, 2026-12-27: official website"
+  },
+  {
+   "host": "nairaland.com",
+   "service": "Nairaland",
+   "run_by": "Nairaland",
+   "what": "page",
+   "evidence": "Wikidata Q6959743, 2026-12-27: official website"
+  },
+  {
+   "host": "craigslist.org",
+   "service": "Craigslist",
+   "run_by": "Craigslist",
+   "what": "page",
+   "evidence": "Wikidata Q788500, 2026-12-27: official website"
+  },
+  {
+   "host": "facebook.com",
+   "service": "Facebook",
+   "run_by": "Meta",
+   "what": "page",
+   "evidence": "Wikidata Q355, 2026-12-27: official website and owner",
+   "official_paths": [
+    "login",
+    "login.php",
+    "help",
+    "settings",
+    "security",
+    "hacked",
+    "recover",
+    "checkpoint",
+    "n",
+    "nd",
+    "privacy",
+    "policies",
+    "policies_center",
+    "legal",
+    "terms",
+    "terms.php",
+    "email",
+    "o.php",
+    "confirmemail.php",
+    "business",
+    "ads",
+    "notifications"
+   ]
+  },
+  {
+   "host": "instagram.com",
+   "service": "Instagram",
+   "run_by": "Meta",
+   "what": "page",
+   "evidence": "Wikidata Q209330, 2026-12-27: official website and owner",
+   "official_paths": [
+    "accounts",
+    "about",
+    "legal",
+    "privacy",
+    "help"
+   ]
+  },
+  {
+   "host": "threads.com",
+   "service": "Threads",
+   "run_by": "Meta",
+   "what": "page",
+   "evidence": "Wikidata Q120281745, 2026-12-27: official website and owner"
+  },
+  {
+   "host": "threads.net",
+   "service": "Threads",
+   "run_by": "Meta",
+   "what": "page",
+   "evidence": "Wikidata Q120281745, 2026-12-27: official website and owner"
+  },
+  {
+   "host": "linkedin.com",
+   "service": "LinkedIn",
+   "run_by": "LinkedIn",
+   "what": "page",
+   "evidence": "Wikidata Q213660, 2026-12-27: official website and operator",
+   "paths": [
+    "in",
+    "company",
+    "pulse",
+    "posts",
+    "groups",
+    "events",
+    "feed",
+    "jobs"
+   ]
+  },
+  {
+   "host": "reddit.com",
+   "service": "Reddit",
+   "run_by": "Reddit",
+   "what": "page",
+   "evidence": "Wikidata Q1136, 2026-12-27: official website and owner",
+   "paths": [
+    "r",
+    "u",
+    "user"
+   ]
+  },
+  {
+   "host": "pinterest.com",
+   "service": "Pinterest",
+   "run_by": "Pinterest",
+   "what": "page",
+   "evidence": "Wikidata Q255381, 2026-12-27: official website and owner"
+  },
+  {
+   "host": "quora.com",
+   "service": "Quora",
+   "run_by": "Quora",
+   "what": "page",
+   "evidence": "Wikidata Q51711, 2026-12-27: official website"
+  },
+  {
+   "host": "soundcloud.com",
+   "service": "SoundCloud",
+   "run_by": "SoundCloud",
+   "what": "page",
+   "evidence": "Wikidata Q568769, 2026-12-27: official website"
+  },
+  {
+   "host": "bsky.app",
+   "service": "Bluesky",
+   "run_by": "Bluesky",
+   "what": "page",
+   "evidence": "Wikidata Q78194383, 2026-12-27: official website and operator"
+  },
+  {
+   "host": "vimeo.com",
+   "service": "Vimeo",
+   "run_by": "Vimeo",
+   "what": "video",
+   "evidence": "Wikidata Q156376, 2026-12-27: official website"
+  },
+  {
+   "host": "dailymotion.com",
+   "service": "Dailymotion",
+   "run_by": "Dailymotion",
+   "what": "video",
+   "evidence": "Wikidata Q769222, 2026-12-27: official website"
+  },
+  {
+   "host": "github.com",
+   "service": "GitHub",
+   "run_by": "GitHub",
+   "what": "page",
+   "evidence": "Wikidata Q364, 2026-12-27: official website",
+   "official_paths": [
+    "login",
+    "settings",
+    "security",
+    "features",
+    "about",
+    "pricing",
+    "site",
+    "notifications",
+    "account",
+    "sessions",
+    "password_reset",
+    "enterprise",
+    "contact",
+    "marketplace",
+    "organizations"
+   ]
+  },
+  {
+   "host": "gist.github.com",
+   "service": "GitHub Gist",
+   "run_by": "GitHub",
+   "what": "file",
+   "evidence": "user_pages.json; Wikidata Q364"
+  },
+  {
+   "host": "bitbucket.org",
+   "service": "Bitbucket",
+   "run_by": "Atlassian",
+   "what": "file",
+   "evidence": "Wikidata Q2493781, 2026-12-27: official website and owner"
+  },
+  {
+   "host": "gitlab.com",
+   "service": "GitLab",
+   "run_by": "GitLab",
+   "what": "file",
+   "evidence": "Wikidata Q16639197, 2026-12-27: official website"
+  },
+  {
+   "host": "huggingface.co",
+   "service": "Hugging Face",
+   "run_by": "Hugging Face",
+   "what": "page",
+   "evidence": "Wikidata Q108943604, 2026-12-27: official website",
+   "paths": [
+    "spaces",
+    "datasets"
+   ]
+  },
+  {
+   "host": "x.com",
+   "service": "X",
+   "run_by": "X Corp.",
+   "what": "page",
+   "evidence": "Wikidata Q918, 2026-12-27: official website and owner",
+   "official_paths": [
+    "login",
+    "settings",
+    "i",
+    "account",
+    "tos",
+    "privacy",
+    "home",
+    "notifications"
+   ]
+  },
+  {
+   "host": "twitter.com",
+   "service": "X",
+   "run_by": "X Corp.",
+   "what": "page",
+   "evidence": "Wikidata Q918, 2026-12-27: official website and owner",
+   "official_paths": [
+    "login",
+    "settings",
+    "i",
+    "account",
+    "tos",
+    "privacy",
+    "home",
+    "notifications"
+   ]
+  },
+  {
+   "host": "tiktok.com",
+   "service": "TikTok",
+   "run_by": "TikTok",
+   "what": "video",
+   "evidence": "Wikidata Q48938223, 2026-12-27: official website",
+   "official_paths": [
+    "login",
+    "legal",
+    "about",
+    "setting",
+    "safety"
+   ]
+  },
+  {
+   "host": "evernote.com",
+   "service": "Evernote",
+   "run_by": "Evernote",
+   "what": "page",
+   "evidence": "company_evidence_2026-12-27.json for who runs it; pages of others there: 20 links in the phishing rows of dataset_v3.2",
+   "paths": [
+    "shard"
+   ]
+  },
+  {
+   "host": "lite.evernote.com",
+   "service": "Evernote",
+   "run_by": "Evernote",
+   "what": "page",
+   "evidence": "company_evidence_2026-12-27.json for who runs it; pages of others there: 9 links in the phishing rows of dataset_v3.2"
+  },
+  {
+   "host": "share.evernote.com",
+   "service": "Evernote",
+   "run_by": "Evernote",
+   "what": "page",
+   "evidence": "company_evidence_2026-12-27.json for who runs it; pages of others there: 2 links in the phishing rows of dataset_v3.2"
+  },
+  {
+   "host": "teams.live.com",
+   "service": "Microsoft Teams",
+   "run_by": "Microsoft",
+   "what": "group invite",
+   "evidence": "companies.json for who runs live.com; invitations of others there: 5 links in the phishing rows of dataset_v3.2",
+   "paths": [
+    "l"
+   ]
+  },
+  {
+   "host": "checkout.shopify.com",
+   "service": "Shopify",
+   "run_by": "Shopify",
+   "what": "shop",
+   "evidence": "company_evidence_2026-12-27.json for who runs it; pages of others there: 5 links in the phishing rows of dataset_v3.2"
+  },
+  {
+   "host": "forms.monday.com",
+   "service": "monday.com",
+   "run_by": "monday.com",
+   "what": "form",
+   "evidence": "company_evidence_2026-12-27.json for who runs it; pages of others there: 2 links in the phishing rows of dataset_v3.2"
+  },
+  {
+   "host": "form.asana.com",
+   "service": "Asana",
+   "run_by": "Asana",
+   "what": "form",
+   "evidence": "company_evidence_2026-12-27.json for who runs it; pages of others there: 1 links in the phishing rows of dataset_v3.2"
+  },
+  {
+   "host": "workdrive.zoho.com",
+   "service": "Zoho WorkDrive",
+   "run_by": "Zoho",
+   "what": "file",
+   "evidence": "company_evidence_2026-12-27.json for who runs it; pages of others there: 1 links in the phishing rows of dataset_v3.2"
+  },
+  {
+   "host": "opensea.io",
+   "service": "OpenSea",
+   "run_by": "OpenSea",
+   "what": "page",
+   "evidence": "company_evidence_2026-12-27.json for who runs it; pages of others there: 2 links in the phishing rows of dataset_v3.2",
+   "paths": [
+    "collection"
+   ]
+  },
+  {
+   "host": "messenger.com",
+   "service": "Messenger",
+   "run_by": "Meta",
+   "what": "chat",
+   "evidence": "companies.json for who runs it; chat links there: 2 links in the phishing rows of dataset_v3.2",
+   "paths": [
+    "t"
+   ]
+  },
+  {
+   "host": "ncv.microsoft.com",
+   "service": "a form service of Microsoft",
+   "run_by": "Microsoft",
+   "what": "form",
+   "evidence": "companies.json for who runs microsoft.com; pages of others there: 1 link in the phishing rows of dataset_v3.2"
+  },
+  {
+   "host": "ecv.microsoft.com",
+   "service": "a form service of Microsoft",
+   "run_by": "Microsoft",
+   "what": "form",
+   "evidence": "companies.json for who runs microsoft.com; pages of others there: 1 link in the phishing rows of dataset_v3.2"
+  },
+  {
+   "host": "answers.microsoft.com",
+   "service": "Microsoft Community",
+   "run_by": "Microsoft",
+   "what": "page",
+   "evidence": "companies.json for who runs microsoft.com; pages of others there: 1 link in the phishing rows of dataset_v3.2"
+  },
+  {
+   "host": "docusign.net",
+   "service": "Docusign",
+   "run_by": "Docusign",
+   "what": "file",
+   "evidence": "companies.json for who runs it; documents of others there: 3 links in the phishing rows of dataset_v3.2",
+   "paths": [
+    "signing"
+   ]
+  },
+  {
+   "host": "docs.zoom.us",
+   "service": "Zoom Docs",
+   "run_by": "Zoom",
+   "what": "file",
+   "evidence": "companies.json for who runs zoom.us; pages of others there: 1 link in the phishing rows of dataset_v3.2"
+  },
+  {
+   "host": "photos.google.com",
+   "service": "Google Photos",
+   "run_by": "Google",
+   "what": "file",
+   "evidence": "Wikidata Q20007086, 2026-12-27: official website and owner; shared_place_evidence_2026-12-27.json: 3300 addresses in the index of CC-MAIN-2026-43",
+   "paths": [
+    "share"
+   ]
+  },
+  {
+   "host": "gemini.google.com",
+   "service": "Gemini",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "Wikidata Q116698014, 2026-12-27: official website and owner; shared_place_evidence_2026-12-27.json: 768 addresses below gemini.google.com/share, 413 addresses below gemini.google.com/gem in the index of CC-MAIN-2026-43",
+   "paths": [
+    "share",
+    "gem"
+   ]
+  },
+  {
+   "host": "notebooklm.google.com",
+   "service": "Google NotebookLM",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: 730 addresses in the index of CC-MAIN-2026-43; Wikidata Q124559107 for who runs it",
+   "paths": [
+    "notebook"
+   ]
+  },
+  {
+   "host": "calendar.google.com",
+   "service": "Google Calendar",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "calendars of others there: 6 genuine addresses in the training crawl; companies.json for who runs google.com",
+   "paths": [
+    "calendar"
+   ]
+  },
+  {
+   "host": "paypal.com",
+   "service": "PayPal",
+   "run_by": "PayPal",
+   "what": "payment page",
+   "evidence": "shared_place_evidence_2026-12-27.json: 1507 addresses below paypal.com/ncp, 3677 addresses below paypal.com/donate, 699 addresses below paypal.com/paypalme, 555 addresses below paypal.com/cgi-bin/webscr in the index of CC-MAIN-2026-43; companies.json for who runs it",
+   "paths": [
+    "ncp",
+    "donate",
+    "paypalme",
+    "cgi-bin/webscr"
+   ]
+  },
+  {
+   "host": "venmo.com",
+   "service": "Venmo",
+   "run_by": "Venmo",
+   "what": "payment page",
+   "evidence": "shared_place_evidence_2026-12-27.json: 2720 addresses in the index of CC-MAIN-2026-43; companies.json for who runs it",
+   "paths": [
+    "u"
+   ]
+  },
+  {
+   "host": "wise.com",
+   "service": "Wise",
+   "run_by": "Wise",
+   "what": "payment page",
+   "evidence": "shared_place_evidence_2026-12-27.json: 86 addresses in the index of CC-MAIN-2026-43; companies.json for who runs it",
+   "paths": [
+    "pay"
+   ]
+  },
+  {
+   "host": "checkout.revolut.com",
+   "service": "Revolut",
+   "run_by": "Revolut",
+   "what": "payment page",
+   "evidence": "shared_place_evidence_2026-12-27.json: 95 addresses in the index of CC-MAIN-2026-43; companies.json for who runs it"
+  },
+  {
+   "host": "invoice.stripe.com",
+   "service": "Stripe",
+   "run_by": "Stripe",
+   "what": "payment page",
+   "evidence": "shared_place_evidence_2026-12-27.json: 45 addresses in the index of CC-MAIN-2026-43; companies.json for who runs it"
+  },
+  {
+   "host": "paystack.shop",
+   "service": "Paystack",
+   "run_by": "Paystack",
+   "what": "shop",
+   "evidence": "shared_place_evidence_2026-12-27.json: 257 addresses in the index of CC-MAIN-2026-43; same name servers as paystack.com"
+  },
+  {
+   "host": "flutterwave.com",
+   "service": "Flutterwave",
+   "run_by": "Flutterwave",
+   "what": "payment page",
+   "evidence": "shared_place_evidence_2026-12-27.json: 383 addresses below flutterwave.com/pay, 56 addresses below flutterwave.com/store, 57 addresses below flutterwave.com/donate in the index of CC-MAIN-2026-43; certificate shows no owner",
+   "paths": [
+    "pay",
+    "store",
+    "donate"
+   ]
+  },
+  {
+   "host": "paper.dropbox.com",
+   "service": "Dropbox Paper",
+   "run_by": "Dropbox",
+   "what": "file",
+   "evidence": "shared_place_evidence_2026-12-27.json: 294 addresses in the index of CC-MAIN-2026-43; companies.json for who runs it"
+  },
+  {
+   "host": "xd.adobe.com",
+   "service": "Adobe XD",
+   "run_by": "Adobe",
+   "what": "file",
+   "evidence": "shared_place_evidence_2026-12-27.json: 919 addresses in the index of CC-MAIN-2026-43; companies.json for who runs it",
+   "paths": [
+    "view"
+   ]
+  },
+  {
+   "host": "share.icloud.com",
+   "service": "iCloud",
+   "run_by": "Apple",
+   "what": "file",
+   "evidence": "shared_place_evidence_2026-12-27.json: 155 addresses in the index of CC-MAIN-2026-43; certificate of Apple Inc."
+  },
+  {
+   "host": "forms.zoho.com",
+   "service": "Zoho Forms",
+   "run_by": "Zoho",
+   "what": "form",
+   "evidence": "form of another there: 1 genuine address in the training crawl; company_evidence_2026-12-27.json for who runs it"
+  },
+  {
+   "host": "zohopublic.com",
+   "service": "Zoho",
+   "run_by": "Zoho",
+   "what": "form",
+   "evidence": "shared_place_evidence_2026-12-27.json: 316 addresses under 21 names in the index of CC-MAIN-2026-43; 12 links in the phishing rows of dataset_v3.2; name servers of zohocorp.com"
+  },
+  {
+   "host": "share.hsforms.com",
+   "service": "hsforms.com",
+   "run_by": null,
+   "what": "form",
+   "evidence": "shared_place_evidence_2026-12-27.json: 5974 addresses in the index of CC-MAIN-2026-43; who runs it is not proven"
+  },
+  {
+   "host": "drive.proton.me",
+   "service": "Proton Drive",
+   "run_by": "Proton",
+   "what": "file",
+   "evidence": "shared_place_evidence_2026-12-27.json: 719 addresses in the index of CC-MAIN-2026-43; company_evidence_2026-12-27.json for who runs it"
+  },
+  {
+   "host": "powerforms.docusign.net",
+   "service": "Docusign",
+   "run_by": "Docusign",
+   "what": "form",
+   "evidence": "shared_place_evidence_2026-12-27.json: 617 addresses in the index of CC-MAIN-2026-43; companies.json for who runs it"
+  },
+  {
+   "host": "olx.pl",
+   "service": "OLX",
+   "run_by": "OLX",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: 4087 addresses in the index of CC-MAIN-2026-43; company_evidence_2026-12-27.json for who runs it",
+   "paths": [
+    "d"
+   ]
+  },
+  {
+   "host": "olx.pt",
+   "service": "olx.pt",
+   "run_by": null,
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: 1919 addresses in the index of CC-MAIN-2026-43; who runs it is not proven",
+   "paths": [
+    "d"
+   ]
+  },
+  {
+   "host": "olx.ua",
+   "service": "OLX",
+   "run_by": "OLX",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: 5599 addresses in the index of CC-MAIN-2026-43; company_evidence_2026-12-27.json for who runs it",
+   "paths": [
+    "d"
+   ]
+  },
+  {
+   "host": "olx.ro",
+   "service": "OLX",
+   "run_by": "OLX",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: 4783 addresses in the index of CC-MAIN-2026-43; company_evidence_2026-12-27.json for who runs it",
+   "paths": [
+    "d"
+   ]
+  },
+  {
+   "host": "linktree.com",
+   "service": "Linktree",
+   "run_by": "Linktree",
+   "what": "page",
+   "evidence": "Wikidata P11079 (Linktree ID), 2026-12-27; shared_place_evidence_2026-12-27.json: 171 addresses in the index of CC-MAIN-2026-43"
+  },
+  {
+   "host": "outlook.office365.com",
+   "service": "Microsoft Bookings and shared calendars",
+   "run_by": "Microsoft",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: 4382 addresses below outlook.office365.com/book, 5536 addresses below outlook.office365.com/owa/calendar in the index of CC-MAIN-2026-43; companies.json for who runs it",
+   "paths": [
+    "book",
+    "owa/calendar"
+   ]
+  },
+  {
+   "host": "outlook.office.com",
+   "service": "Microsoft Bookings and shared calendars",
+   "run_by": "Microsoft",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: 2343 addresses below outlook.office.com/book, 1200 addresses below outlook.office.com/bookwithme, 152 addresses below outlook.office.com/owa/calendar in the index of CC-MAIN-2026-43; companies.json for who runs it",
+   "paths": [
+    "book",
+    "bookwithme",
+    "owa/calendar"
+   ]
+  },
+  {
+   "host": "gumtree.com",
+   "service": "Gumtree",
+   "run_by": "Gumtree",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: 1600 addresses in the index of CC-MAIN-2026-43; company_evidence_2026-12-27.json for who runs it",
+   "paths": [
+    "p"
+   ]
+  },
+  {
+   "host": "invite.viber.com",
+   "service": "Viber",
+   "run_by": "Viber Media",
+   "what": "group invite",
+   "evidence": "Wikidata P10230 (Viber group ID), 2026-12-27; shared_place_evidence_2026-12-27.json: 2285 addresses in the index of CC-MAIN-2026-43; certificate of Viber Media"
+  },
+  {
+   "host": "base44.app",
+   "service": "Base44",
+   "run_by": "Wix.com",
+   "what": "site",
+   "evidence": "shared_place_evidence_2026-12-27.json: 4856 addresses under 718 names in the index of CC-MAIN-2026-43; Wikidata Q134980661 for who owns Base44"
+  },
+  {
+   "host": "telegram.dog",
+   "service": "telegram.dog",
+   "run_by": null,
+   "what": "channel",
+   "evidence": "shared_place_evidence_2026-12-27.json: 2645 addresses in the index of CC-MAIN-2026-43; who runs it is not proven"
+  },
+  {
+   "host": "selar.com",
+   "service": "selar.com",
+   "run_by": null,
+   "what": "shop",
+   "evidence": "shared_place_evidence_2026-12-27.json: 478 addresses under 50 names in the index of CC-MAIN-2026-43; who runs it is not proven"
+  },
+  {
+   "host": "blogspot.ae",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.al",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.am",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.ba",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.be",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.bg",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.ca",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.ch",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.cl",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.co.at",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.co.id",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.co.il",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.co.ke",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.co.nz",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.co.uk",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.co.za",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.com.ar",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.com.au",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.com.br",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.com.by",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.com.co",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.com.cy",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.com.ee",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.com.eg",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.com.es",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.com.mt",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.com.ng",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.com.tr",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.com.uy",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.cz",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.de",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.dk",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.fi",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.fr",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.gr",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.hk",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.hr",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.hu",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.ie",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.in",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.is",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.it",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.jp",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.kr",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.li",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.lt",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.lu",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.md",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.mk",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.mx",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.my",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.nl",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.no",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.pe",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.pt",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.qa",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.ro",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.rs",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.ru",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.se",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.sg",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.si",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.sk",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.sn",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.tw",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "blogspot.ug",
+   "service": "Blogger",
+   "run_by": "Google",
+   "what": "page",
+   "evidence": "shared_place_evidence_2026-12-27.json: answers with the certificate of blogspot.com"
+  },
+  {
+   "host": "s3-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-ap-east-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-ap-northeast-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-ap-northeast-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-ap-northeast-3.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-ap-south-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-ap-southeast-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-ap-southeast-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-ca-central-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-eu-central-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-eu-north-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-eu-west-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-eu-west-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-eu-west-3.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-external-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-me-south-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-sa-east-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-us-east-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-us-gov-east-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-us-gov-west-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-us-west-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-us-west-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website-ap-northeast-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website-ap-southeast-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website-ap-southeast-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website-eu-west-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website-sa-east-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website-us-east-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website-us-gov-west-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website-us-west-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website-us-west-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.af-south-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.ap-east-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.ap-northeast-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.ap-northeast-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.ap-northeast-3.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.ap-south-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.ap-south-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.ap-southeast-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.ap-southeast-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.ap-southeast-3.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.ap-southeast-4.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.ap-southeast-5.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.ca-central-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.ca-west-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.cn-north-1.amazonaws.com.cn",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.cn-northwest-1.amazonaws.com.cn",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.eu-central-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.eu-central-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.eu-north-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.eu-south-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.eu-south-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.eu-west-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.eu-west-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.eu-west-3.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.il-central-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.me-central-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.me-south-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.sa-east-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.us-east-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.us-east-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.us-gov-east-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.us-gov-west-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.us-west-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3-website.us-west-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.af-south-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.ap-east-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.ap-northeast-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.ap-northeast-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.ap-northeast-3.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.ap-south-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.ap-south-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.ap-southeast-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.ap-southeast-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.ap-southeast-3.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.ap-southeast-4.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.ap-southeast-5.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.ca-central-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.ca-west-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.cn-north-1.amazonaws.com.cn",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.cn-northwest-1.amazonaws.com.cn",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.eu-central-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.eu-central-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.eu-north-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.eu-south-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.eu-south-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.eu-west-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.eu-west-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.eu-west-3.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.il-central-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.me-central-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.me-south-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.sa-east-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.us-east-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.us-east-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.us-gov-east-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.us-gov-west-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.us-west-1.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  },
+  {
+   "host": "s3.us-west-2.amazonaws.com",
+   "service": "Amazon S3",
+   "run_by": "Amazon",
+   "what": "file",
+   "evidence": "Public Suffix List, private part, 2026-12-27"
+  }
+ ]
+}

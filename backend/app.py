@@ -14,7 +14,7 @@ Start-up sequence inside create_app()
   2. Enable CORS for configured origins, then authentication, then rate limiting
   3. Initialise database — create tables if they don't exist
   4. Load link model 2.1 from models/ (graceful fallback if missing), and link
-     model 3 if a committed record approves it
+     model 3 and the link rules, each if a committed record approves it
   5. Load the DistilBERT classifier, if a committed record approves it
   6. Load the sentence encoder and the attack stories, on the same condition
   7. Register API blueprint  (/api/v1/*)
@@ -33,6 +33,7 @@ Running the server
 
 import hashlib
 import json
+import logging
 import math
 import re
 import sys
@@ -114,6 +115,8 @@ def create_app() -> Flask:
     app.config["URL_CUTOFFS"]      = None
     app.config["LINK_MODEL_V3"]    = None     # used instead of 2.1 when it is loaded
     app.config["LINK_MODEL_V3_FAILED"] = False     # approved, but could not be loaded
+    app.config["LINK_RULES_IN_USE"] = None    # backend/link_rules, or None: they change no score
+    app.config["LINK_RULES_FAILED"] = False   # approved, but something does not match
     app.config["NLP_CLASSIFIER"]   = None
     app.config["MESSAGE_CUTOFFS"]  = None
     app.config["SENTENCE_ENCODER"] = None
@@ -178,6 +181,7 @@ def create_app() -> Flask:
     # ── ML model loading ─────────────────────────────────────────────────────
     _load_xgboost(app)
     _load_link_model_v3(app)
+    _load_link_rules(app)
     _load_distilbert(app)
     _load_sentence_encoder(app)
     _load_attack_stories(app)
@@ -326,6 +330,62 @@ def _load_link_model_v3(app: Flask) -> None:
                  app.config["MODEL_VERSIONS"]["url"] or "2.1 is missing, so nothing")
 
 
+# Results of the one-time tests at MEDIUM_RISK or higher, for the landing page:
+# data/processed/url_evaluation_v3.json and url_evaluation_v2.1.json
+_TESTED = {
+    "3.1": {"links": "10,055", "caught": 61, "false_alarms": 4},
+    "2.1": {"links": "49,102", "caught": 63, "false_alarms": 13},
+}
+
+
+def _score_in_use(app: Flask) -> dict:
+    """
+    What the landing page may say about the link score.
+
+    ``tested`` holds the results of exactly what is in use.  It is None for a version
+    without a result here, and while the link rules change scores.
+    """
+    model = app.config.get("LINK_MODEL_V3")
+    if model is not None:
+        version = model.version
+    elif app.config.get("XGB_MODEL") is not None and app.config.get("URL_CUTOFFS") is not None:
+        version = app.config["MODEL_VERSIONS"].get("url")
+    else:
+        return {"has_score": False, "score_version": None, "tested": None}
+    rules = app.config.get("LINK_RULES_IN_USE")
+    has_rules = rules is not None and rules.fit(version)
+    return {"has_score": True, "score_version": version,
+            "tested": None if has_rules else _TESTED.get(version)}
+
+
+def _load_link_rules(app: Flask) -> None:
+    """
+    Turn the link rules on if a committed record approves them, or for a preview.
+
+    Whatever goes wrong, the link model decides alone.  /health shows the version in use
+    and whether approved rules had to be left out.
+    """
+    from backend.link_rules import approval
+
+    app.config["LINK_RULES_IN_USE"], app.config["LINK_RULES_FAILED"] = None, False
+    if settings.LINK_RULES == "off":
+        log.info("The link rules are not used: LINK_RULES is set to off.")
+        return
+    is_preview = settings.LINK_RULES == "preview"
+    try:
+        rules = approval.preview_rules() if is_preview else approval.load_approved_rules(approval.APPROVAL_RECORD)
+    except approval.RulesNotApproved as exc:
+        log.info("The link rules change no score. %s", exc)
+    except Exception as exc:  # noqa: BLE001
+        app.config["LINK_RULES_FAILED"] = True
+        log.error("The link rules were asked for but are not used: %s %s The link model decides alone.",
+                  describe_exception(exc), exc if isinstance(exc, ValueError) else "")
+    else:
+        app.config["LINK_RULES_IN_USE"] = rules
+        log.log(logging.WARNING if is_preview else logging.INFO,
+                "Link rules %s are used with link model %s.", rules.label, rules.link_model or "in use")
+
+
 def _load_distilbert(app: Flask) -> None:
     """
     Initialise the DistilBERT classifier singleton and attach it to the app.
@@ -395,7 +455,7 @@ def _register_frontend_routes(app: Flask) -> None:
     @app.route("/")
     def index():
         """Landing page.  Its link reader runs in the browser only."""
-        return render_template("index.html")
+        return render_template("index.html", **_score_in_use(app))
 
     @app.route("/check")
     def check_page():

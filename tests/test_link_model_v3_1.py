@@ -13,8 +13,10 @@ import sys
 import pytest
 
 from backend.url_extractor import approved_link_model as approved
-from backend.url_extractor.link_notes import LOW_LOOKALIKE, WARNED, link_note
-from tests.conftest import PROJECT_ROOT, FakeUrlModel, attach_models
+from backend.url_extractor.link_notes import (
+    IMITATION, LOW_LOOKALIKE, LOW_PLACE, NAME_BEFORE_AT, OWN_SITE, SHORT_ADVICE, WARNED, link_note,
+)
+from tests.conftest import PROJECT_ROOT, FakeUrlModel, attach_models, need_files
 
 RECORD = json.loads(approved.APPROVAL_RECORD.read_text()) if approved.APPROVAL_RECORD.is_file() else {}
 RESULT = json.loads((PROJECT_ROOT / "data/processed/url_evaluation_v3.json").read_text())
@@ -69,9 +71,7 @@ print(json.dumps({"scores": scores, "health": answer, "versions": [scorer.versio
 def run_real(choice):
     names = [*RECORD.get("files_sha256", {"no record": 0}), "xgboost_url_classifier.json",
              "xgboost_url_classifier.details.json"]
-    missing = [name for name in names if not (approved.MODEL_FOLDER / name).is_file()]
-    if missing:
-        pytest.skip(f"Not on this computer: {', '.join(missing)}")
+    need_files(*(approved.MODEL_FOLDER / name for name in names))
     done = subprocess.run([sys.executable, "-c", REAL, choice], cwd=PROJECT_ROOT, env=dict(os.environ),
                           capture_output=True, text=True, timeout=120)
     assert done.returncode == 0, done.stderr[-2000:]
@@ -196,20 +196,30 @@ def test_the_missed_target_and_the_counts_are_stated(readme, summary):
 @pytest.mark.parametrize("url, verdict, note", [
     (SHORT, "HIGH_RISK", WARNED["short"]),
     (SHORT, "MEDIUM_RISK", WARNED["short"]),
-    (SHORT, "LOW_RISK", None),
+    (SHORT, "LOW_RISK", SHORT_ADVICE),
     ("https://bit.ly/", "HIGH_RISK", None),                         # the service's own page
     (HOSTED, "HIGH_RISK", WARNED["hosting"]),
     ("https://my-example-shop.weebly.com", "MEDIUM_RISK", WARNED["hosting"]),
-    ("https://example-bakery.pages.dev/menu", "HIGH_RISK", None),   # not measured
+    ("https://example-bakery.pages.dev/menu", "HIGH_RISK", WARNED["place"]),   # not measured
+    ("https://example-bakery.pages.dev/menu", "LOW_RISK", LOW_PLACE),
+    ("https://www.microsoft.com/", "HIGH_RISK", OWN_SITE.format(company="Microsoft")),
     ("https://docs.google.com/document/d/example/edit", "HIGH_RISK", WARNED["file"]),
     ("https://www.example.com/menu", "HIGH_RISK", None),
     ("https://www.example.com/menu", "LOW_RISK", None),
     (LOOKALIKE, "LOW_RISK", LOW_LOOKALIKE),
-    (LOOKALIKE, "HIGH_RISK", None),
+    (LOOKALIKE, "HIGH_RISK", IMITATION.format(company="Microsoft")),
+    ("https://paypal-login.weebly.com", "HIGH_RISK", IMITATION.format(company="PayPal")),
+    ("https://paypal.com@example.weebly.com", "HIGH_RISK", NAME_BEFORE_AT.format(site="example.weebly.com")),
+    ("https://paypal-login.page.link/x", "HIGH_RISK", IMITATION.format(company="PayPal") + " " + SHORT_ADVICE),
     ("https://www.microsoft.com/", "LOW_RISK", None),
 ])
 def test_link_note(url, verdict, note):
     assert link_note(url, verdict) == note
+
+
+def test_with_the_link_rules_the_test_of_the_model_alone_is_not_quoted():
+    assert link_note(SHORT, "MEDIUM_RISK", has_rules=True) == SHORT_ADVICE
+    assert link_note(HOSTED, "HIGH_RISK", has_rules=True) == WARNED["place"]
 
 
 def test_notes_agree_with_the_test():

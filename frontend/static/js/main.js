@@ -7,12 +7,14 @@
  *
  * Fields used
  *   scan answer:  verdict, combined_score, url_result, nlp_result,
- *                 similarity_result, cues_detected, scan_id, partial, checks_failed,
- *                 checks, warnings, message_links, notices, link_signs, link_note,
- *                 model_versions
+ *                 similarity_result, scan_id, partial, checks_failed, checks, reasons,
+ *                 message_links, notices, link_note, destination_hidden, link_service,
+ *                 link_company, link_site_of, link_rules, link_model_score, model_versions
  *   history row:  id, url_scanned, message_scanned, url_score, nlp_score,
- *                 similarity_score, combined_score, cues_detected, scanned_at,
- *                 partial, checks_failed, link_note
+ *                 similarity_score, combined_score, scanned_at, partial, checks_failed,
+ *                 reasons, link_note, destination_hidden, link_service, link_company, link_site_of
+ *
+ * What we noticed is worded by the server only (reasons), so that the API tells the same.
  */
 'use strict';
 
@@ -145,12 +147,6 @@ const LEVELS = {
 };
 const VERDICT_LEVELS = { LOW_RISK: 'low', MEDIUM_RISK: 'medium', HIGH_RISK: 'high' };
 const CHECK_NAMES = { url: 'link check', message: 'message check' };
-const CUE_TEXT = {
-  URGENCY: 'The message rushes you',
-  FEAR: 'The message tries to scare you',
-  IMPERSONATION: 'The message claims to come from someone you trust',
-  REWARD_BAITING: 'The message promises a prize or reward',
-};
 
 function levelFromScore(score) {
   if (score < 0.40) return 'low';
@@ -182,22 +178,24 @@ function normaliseScan(data) {
     urlScore: data.url_result?.url_score ?? data.url_score ?? null,
     messageScore: data.nlp_result?.nlp_score ?? data.nlp_score ?? null,
     similarity: data.similarity_result?.similarity_score ?? data.similarity_score ?? null,
-    cues: data.cues_detected || [],
-    keywords: data.nlp_result?.cue_keywords_found || {},
+    reasons: Array.isArray(data.reasons) ? data.reasons.map(String) : null,
     foundLinks: data.nlp_result?.embedded_urls || [],
     features: data.url_result?.features || null,
     whois: data.url_result?.whois || null,
     dns: data.url_result?.dns || null,
-    // null for a saved scan, or if the server could not list them
-    signs: Array.isArray(data.link_signs) ? data.link_signs.map(String) : null,
     linkNote: data.link_note || '',
+    hidden: data.destination_hidden === true,
+    service: data.link_service?.name || '',
+    company: data.link_company?.name || data.link_site_of?.name || '',
     linkModel: data.model_versions?.url || '',
+    linkRules: data.model_versions?.link_rules || '',
+    rulesUsed: Array.isArray(data.link_rules) && data.link_rules.length > 0,
+    modelScore: typeof data.link_model_score === 'number' ? data.link_model_score : null,
     isNew: Boolean(data.url_result || data.nlp_result),
     partial: Boolean(data.partial),
     failed: data.checks_failed || [],
     // Only a new scan has these: they are not saved
     checks: data.checks || {},
-    warnings: data.warnings || [],
     links: data.message_links || null,
     limits: data.notices || [],
     when: data.scanned_at || data.timestamp || '',
@@ -218,22 +216,30 @@ const isBaited = link => Boolean(link?.bait && link.baitIsName && !link.isEmail)
 /** How to read the level of this kind of link.  Only if the level is that of the link. */
 const noteOf = scan => (scan.urlScore !== null && levelFromScore(scan.urlScore) === scan.level ? scan.linkNote : '');
 
-const noteLine = scan => (noteOf(scan) ? [make('p', 'link-note', noteOf(scan))] : []);
+/** For these the server's sentence says what to do, so it is the advice itself. */
+const noteIsAdvice = scan => Boolean(noteOf(scan) && !scan.hasMessage
+  && (scan.hidden || (scan.company && scan.level !== 'low')));
+
+const noteLine = scan => (noteOf(scan) && !noteIsAdvice(scan) ? [make('p', 'link-note', noteOf(scan))] : []);
 
 function titleOf(scan) {
   const link = scan.url ? PhishLink.readLink(scan.url) : null;
   if (isBaited(link)) return "This link doesn't go where it says it does";
+  if (scan.hidden && !scan.hasMessage) return "We can't tell where this link goes";
   if (scan.level === 'high') {
     if (scan.url && scan.hasMessage) return 'We found strong warning signs';
     return `This ${scan.url ? 'link' : 'message'} has strong warning signs`;
   }
   if (scan.level === 'medium') return 'Be careful with this one';
   if (isIncomplete(scan)) return 'No strong warning signs in the part we checked';
+  if (scan.hidden) return "We can't tell where this link goes";
+  if (scan.service) return 'Anyone could have made this page';
   if (noteOf(scan)) return 'A low score, but look at the name';
   return 'No strong warning signs';
 }
 
 function adviceOf(scan) {
+  if (noteIsAdvice(scan)) return noteOf(scan);
   if (isIncomplete(scan) && scan.level === 'low') {
     return "Not everything was checked, so don't rely on this result. Take care before you sign in or pay.";
   }
@@ -248,6 +254,7 @@ function adviceOf(scan) {
       : "Don't open any of the links, reply or share any details.";
   }
   if (scan.level === 'medium') {
+    if (scan.service) return "Don't sign in, pay or type in any details there unless you know who made the page.";
     return scan.url
       ? "Go to the company's own website or app instead of using this link."
       : 'Contact the sender another way before you reply or pay.';
@@ -275,6 +282,8 @@ function showSubject(scan) {
   const link = scan.url ? PhishLink.readLink(scan.url) : null;
   let text = '';
   if (isBaited(link)) text = 'The name before the @ is bait. The highlighted part is the real site.';
+  else if (scan.hidden) text = 'The highlighted part is only the short link service. The site behind it is hidden.';
+  else if (scan.service) text = 'The highlighted part is a service that anyone can use. It does not show who made the page.';
   else if (link) text = 'The highlighted part is the real site. Make sure it is the one you expected.';
   else if (scan.message) text = `“${shorten(scan.message, 160)}”`;
   byId('verdict-text').textContent = text;
@@ -285,31 +294,10 @@ function shorten(text, limit) {
   return clean.length > limit ? `${clean.slice(0, limit - 1)}…` : clean;
 }
 
+/** The server's list as it is.  Only an empty one gets a sentence of our own. */
 function noticesOf(scan) {
-  const notes = scan.url ? PhishLink.noticeInLink(scan.url, scan.signs) : [];
-  scan.cues.forEach(cue => {
-    const words = (scan.keywords[cue] || []).map(word => `“${word}”`).join(', ');
-    notes.push(`${CUE_TEXT[cue] || cue}${words ? `: ${words}` : ''}.`);
-  });
-  if (scan.similarity !== null && scan.similarity >= 0.8) {
-    notes.push('The message is similar to one that was confirmed as phishing.');
-  }
-  scan.warnings.forEach(warning => notes.push(warning.text));
-  ['message_links', 'attack_stories'].forEach(name => {
-    const check = scan.checks[name];
-    if (['MEDIUM_RISK', 'HIGH_RISK'].includes(check?.verdict)) notes.push(...check.reasons);
-  });
-  if (scan.whois?.is_recently_registered === 1) {
-    notes.push(`The site was registered only ${countOf(scan.whois.domain_age_days, 'day')} ago.`);
-  } else if (scan.whois && scan.whois.status !== 'not_run' && !(scan.whois.domain_age_days >= 0) && !PhishLink.readLink(scan.url)?.isIp) {
-    notes.push("We couldn't find out when the site was registered.");
-  }
-  if (!notes.length) {
-    notes.push(scan.level === 'low'
-      ? `Nothing in the ${basisOf(scan)} stood out.`
-      : `The score comes from the ${basisOf(scan)} as a whole. No single part stood out.`);
-  }
-  return notes;
+  if (!scan.reasons) return ["We can't list what we noticed for this result. Check it again to see it."];
+  return scan.reasons.length ? scan.reasons : [`Nothing in the ${basisOf(scan)} stood out.`];
 }
 
 /** Signs are facts, not the reasons for the score: the model does not tell those. */
@@ -748,12 +736,14 @@ function scoreRows(scan) {
   };
   return [
     line('Link check', scan.urlScore, 'url'),
+    scan.rulesUsed && scan.modelScore !== null ? ['Link model alone', scoreText(scan.modelScore)] : null,
     line('Message check', scan.messageScore, 'message'),
     typeof scan.checks.message_links?.score === 'number'
       ? ['Riskiest link in the message', scoreText(scan.checks.message_links.score)] : null,
     scan.similarity ? ['Likeness to confirmed phishing', scoreText(scan.similarity)] : null,
     ['Overall', scoreText(scan.score)],
     scan.linkModel && (scan.urlScore !== null || scan.links?.checked) ? ['Link model used', `Version ${scan.linkModel}`] : null,
+    scan.linkRules && (scan.urlScore !== null || scan.links?.checked) ? ['Link rules used', `Version ${scan.linkRules}`] : null,
   ].filter(Boolean);
 }
 
@@ -795,6 +785,7 @@ function linksPanel(scan) {
     const words = (link.text || '').replace(/\p{C}/gu, '').trim();
     return make('li', '', make('span', 'link-text', ...PhishLink.linkNodes(link.url)),
       words ? make('p', 'quiet', `Shown as “${shorten(words, 120)}”`) : null,
+      link.destination_hidden === true ? make('p', 'quiet', "We can't tell where this link goes.") : null,
       make('p', 'quiet', typeof link.score === 'number' ? `${outcomeOf(link)}, ${scoreText(link.score)}` : outcomeOf(link)));
   });
   const { checked, found } = scan.links;
@@ -880,7 +871,7 @@ function renderResultPage(scan) {
     if (scan.hasMessage && scan.score > Math.max(scan.urlScore ?? 0, scan.messageScore ?? 0)) {
       panels.push(make('p', 'quiet wide', 'The overall score also counts links or warnings we found in the message. We keep the score, but not which ones they were.'));
     }
-    panels.push(make('p', 'quiet wide', 'This is a saved scan. We keep its scores, but not the public records, the measurements, everything we noticed or which link model gave the score.'));
+    panels.push(make('p', 'quiet wide', 'This is a saved scan. We keep its scores and read its address again. We do not keep the public records, the measurements, the answer of each check or which link model gave the score.'));
   }
   byId('result-content').replaceChildren(...panels);
 }
