@@ -1,0 +1,451 @@
+{
+  "round": "first",
+  "asked": "2026-12-27T12:20:43+00:00 to 2026-12-27T14:59:45+00:00",
+  "chosen": 2599,
+  "looked_up": 2599,
+  "left_out_only_one_class_at_that_time": 272,
+  "groups": {
+    "genuine, Wikidata": {
+      "names": 300,
+      "outcomes": {
+        "found": 193,
+        "no server": 94,
+        "missing": 9,
+        "error": 3,
+        "timeout": 1
+      },
+      "missing_percent_of_answered": 4.5,
+      "missing_ci95": [
+        2.4,
+        8.2
+      ],
+      "with_age": 188,
+      "median_age_days": 6739.5,
+      "younger_than_30_days_percent": 0.5,
+      "younger_than_90_days_percent": 0.5,
+      "younger_than_365_days_percent": 2.7
+    },
+    "genuine, random crawl": {
+      "names": 1000,
+      "outcomes": {
+        "found": 734,
+        "no server": 261,
+        "error": 4,
+        "timeout": 1
+      },
+      "missing_percent_of_answered": 0.0,
+      "missing_ci95": [
+        0.0,
+        0.5
+      ],
+      "with_age": 721,
+      "median_age_days": 2724.8,
+      "younger_than_30_days_percent": 0.1,
+      "younger_than_90_days_percent": 1.7,
+      "younger_than_365_days_percent": 9.3
+    },
+    "genuine, same endings": {
+      "names": 378,
+      "outcomes": {
+        "found": 303,
+        "refused": 72,
+        "no server": 2,
+        "timeout": 1
+      },
+      "missing_percent_of_answered": 0.0,
+      "missing_ci95": [
+        0,
+        1.3
+      ],
+      "with_age": 303,
+      "median_age_days": 308.9,
+      "younger_than_30_days_percent": 2.0,
+      "younger_than_90_days_percent": 10.2,
+      "younger_than_365_days_percent": 56.4
+    },
+    "phishing": {
+      "names": 649,
+      "outcomes": {
+        "found": 563,
+        "refused": 80,
+        "no server": 4,
+        "missing": 1,
+        "timeout": 1
+      },
+      "missing_percent_of_answered": 0.2,
+      "missing_ci95": [
+        0.0,
+        1.0
+      ],
+      "with_age": 563,
+      "median_age_days": 2.8,
+      "younger_than_30_days_percent": 86.1,
+      "younger_than_90_days_percent": 91.1,
+      "younger_than_365_days_percent": 98.6
+    }
+  },
+  "same_ending": {
+    "casa": {
+      "phishing": {
+        "names": 154,
+        "outcomes": {
+          "found": 80,
+          "refused": 73,
+          "timeout": 1
+        },
+        "missing_percent_of_answered": 0.0,
+        "missing_ci95": [
+          0,
+          4.6
+        ],
+        "with_age": 80,
+        "median_age_days": 2.3,
+        "younger_than_30_days_percent": 100.0,
+        "younger_than_90_days_percent": 100.0,
+        "younger_than_365_days_percent": 100.0
+      },
+      "genuine": {
+        "names": 163,
+        "outcomes": {
+          "found": 91,
+          "refused": 71,
+          "timeout": 1
+        },
+        "missing_percent_of_answered": 0.0,
+        "missing_ci95": [
+          0.0,
+          4.1
+        ],
+        "with_age": 91,
+        "median_age_days": 308.9,
+        "younger_than_30_days_percent": 2.2,
+        "younger_than_90_days_percent": 7.7,
+        "younger_than_365_days_percent": 53.8
+      },
+      "age_auc": 1.0
+    },
+    "cfd": {
+      "phishing": {
+        "names": 91,
+        "outcomes": {
+          "found": 90,
+          "missing": 1
+        },
+        "missing_percent_of_answered": 1.1,
+        "missing_ci95": [
+          0.2,
+          6.0
+        ],
+        "with_age": 90,
+        "median_age_days": 2.1,
+        "younger_than_30_days_percent": 97.8,
+        "younger_than_90_days_percent": 97.8,
+        "younger_than_365_days_percent": 100.0
+      },
+      "genuine": {
+        "names": 96,
+        "outcomes": {
+          "found": 96
+        },
+        "missing_percent_of_answered": 0.0,
+        "missing_ci95": [
+          0.0,
+          3.8
+        ],
+        "with_age": 96,
+        "median_age_days": 202.1,
+        "younger_than_30_days_percent": 1.0,
+        "younger_than_90_days_percent": 17.7,
+        "younger_than_365_days_percent": 90.6
+      },
+      "age_auc": 0.986
+    },
+    "com": {
+      "phishing": {
+        "names": 85,
+        "outcomes": {
+          "found": 85
+        },
+        "missing_percent_of_answered": 0.0,
+        "missing_ci95": [
+          0.0,
+          4.3
+        ],
+        "with_age": 85,
+        "median_age_days": 2.9,
+        "younger_than_30_days_percent": 83.5,
+        "younger_than_90_days_percent": 89.4,
+        "younger_than_365_days_percent": 92.9
+      },
+      "genuine": {
+        "names": 515,
+        "outcomes": {
+          "found": 511,
+          "missing": 4
+        },
+        "missing_percent_of_answered": 0.8,
+        "missing_ci95": [
+          0.3,
+          2.0
+        ],
+        "with_age": 511,
+        "median_age_days": 3285.7,
+        "younger_than_30_days_percent": 0.0,
+        "younger_than_90_days_percent": 0.6,
+        "younger_than_365_days_percent": 7.8
+      },
+      "age_auc": 0.968
+    },
+    "digital": {
+      "phishing": {
+        "names": 12,
+        "outcomes": {
+          "found": 12
+        },
+        "missing_percent_of_answered": 0.0,
+        "missing_ci95": [
+          0.0,
+          24.3
+        ],
+        "with_age": 12,
+        "median_age_days": 3.9,
+        "younger_than_30_days_percent": 75.0,
+        "younger_than_90_days_percent": 75.0,
+        "younger_than_365_days_percent": 100.0
+      },
+      "genuine": {
+        "names": 13,
+        "outcomes": {
+          "found": 13
+        },
+        "missing_percent_of_answered": 0.0,
+        "missing_ci95": [
+          0.0,
+          22.8
+        ],
+        "with_age": 13,
+        "median_age_days": 1313.8,
+        "younger_than_30_days_percent": 0.0,
+        "younger_than_90_days_percent": 7.7,
+        "younger_than_365_days_percent": 7.7
+      },
+      "age_auc": 0.981
+    },
+    "icu": {
+      "phishing": {
+        "names": 11,
+        "outcomes": {
+          "found": 11
+        },
+        "missing_percent_of_answered": 0.0,
+        "missing_ci95": [
+          0.0,
+          25.9
+        ],
+        "with_age": 11,
+        "median_age_days": 3.0,
+        "younger_than_30_days_percent": 100.0,
+        "younger_than_90_days_percent": 100.0,
+        "younger_than_365_days_percent": 100.0
+      },
+      "genuine": {
+        "names": 12,
+        "outcomes": {
+          "found": 12
+        },
+        "missing_percent_of_answered": 0.0,
+        "missing_ci95": [
+          0.0,
+          24.3
+        ],
+        "with_age": 12,
+        "median_age_days": 388.9,
+        "younger_than_30_days_percent": 0.0,
+        "younger_than_90_days_percent": 8.3,
+        "younger_than_365_days_percent": 33.3
+      },
+      "age_auc": 1.0
+    },
+    "net": {
+      "phishing": {
+        "names": 81,
+        "outcomes": {
+          "found": 81
+        },
+        "missing_percent_of_answered": 0.0,
+        "missing_ci95": [
+          0,
+          4.5
+        ],
+        "with_age": 81,
+        "median_age_days": 2.6,
+        "younger_than_30_days_percent": 100.0,
+        "younger_than_90_days_percent": 100.0,
+        "younger_than_365_days_percent": 100.0
+      },
+      "genuine": {
+        "names": 42,
+        "outcomes": {
+          "found": 41,
+          "missing": 1
+        },
+        "missing_percent_of_answered": 2.4,
+        "missing_ci95": [
+          0.4,
+          12.3
+        ],
+        "with_age": 41,
+        "median_age_days": 3742.1,
+        "younger_than_30_days_percent": 0.0,
+        "younger_than_90_days_percent": 4.9,
+        "younger_than_365_days_percent": 4.9
+      },
+      "age_auc": 1.0
+    },
+    "org": {
+      "phishing": {
+        "names": 53,
+        "outcomes": {
+          "found": 53
+        },
+        "missing_percent_of_answered": 0.0,
+        "missing_ci95": [
+          0,
+          6.8
+        ],
+        "with_age": 53,
+        "median_age_days": 2.7,
+        "younger_than_30_days_percent": 94.3,
+        "younger_than_90_days_percent": 100.0,
+        "younger_than_365_days_percent": 100.0
+      },
+      "genuine": {
+        "names": 75,
+        "outcomes": {
+          "found": 75
+        },
+        "missing_percent_of_answered": 0.0,
+        "missing_ci95": [
+          0.0,
+          4.9
+        ],
+        "with_age": 75,
+        "median_age_days": 4877.9,
+        "younger_than_30_days_percent": 1.3,
+        "younger_than_90_days_percent": 4.0,
+        "younger_than_365_days_percent": 6.7
+      },
+      "age_auc": 0.999
+    },
+    "pro": {
+      "phishing": {
+        "names": 10,
+        "outcomes": {
+          "found": 10
+        },
+        "missing_percent_of_answered": 0.0,
+        "missing_ci95": [
+          0,
+          27.8
+        ],
+        "with_age": 10,
+        "median_age_days": 3.9,
+        "younger_than_30_days_percent": 70.0,
+        "younger_than_90_days_percent": 90.0,
+        "younger_than_365_days_percent": 100.0
+      },
+      "genuine": {
+        "names": 18,
+        "outcomes": {
+          "found": 18
+        },
+        "missing_percent_of_answered": 0.0,
+        "missing_ci95": [
+          0.0,
+          17.6
+        ],
+        "with_age": 18,
+        "median_age_days": 3389.1,
+        "younger_than_30_days_percent": 0.0,
+        "younger_than_90_days_percent": 0.0,
+        "younger_than_365_days_percent": 5.6
+      },
+      "age_auc": 0.994
+    },
+    "sbs": {
+      "phishing": {
+        "names": 19,
+        "outcomes": {
+          "found": 19
+        },
+        "missing_percent_of_answered": 0.0,
+        "missing_ci95": [
+          0.0,
+          16.8
+        ],
+        "with_age": 19,
+        "median_age_days": 3.6,
+        "younger_than_30_days_percent": 89.5,
+        "younger_than_90_days_percent": 100.0,
+        "younger_than_365_days_percent": 100.0
+      },
+      "genuine": {
+        "names": 20,
+        "outcomes": {
+          "found": 20
+        },
+        "missing_percent_of_answered": 0.0,
+        "missing_ci95": [
+          0,
+          16.1
+        ],
+        "with_age": 20,
+        "median_age_days": 244.3,
+        "younger_than_30_days_percent": 5.0,
+        "younger_than_90_days_percent": 5.0,
+        "younger_than_365_days_percent": 80.0
+      },
+      "age_auc": 0.995
+    },
+    "top": {
+      "phishing": {
+        "names": 13,
+        "outcomes": {
+          "found": 13
+        },
+        "missing_percent_of_answered": 0.0,
+        "missing_ci95": [
+          0.0,
+          22.8
+        ],
+        "with_age": 13,
+        "median_age_days": 4.0,
+        "younger_than_30_days_percent": 69.2,
+        "younger_than_90_days_percent": 92.3,
+        "younger_than_365_days_percent": 100.0
+      },
+      "genuine": {
+        "names": 14,
+        "outcomes": {
+          "found": 14
+        },
+        "missing_percent_of_answered": 0.0,
+        "missing_ci95": [
+          0.0,
+          21.5
+        ],
+        "with_age": 14,
+        "median_age_days": 371.2,
+        "younger_than_30_days_percent": 14.3,
+        "younger_than_90_days_percent": 14.3,
+        "younger_than_365_days_percent": 50.0
+      },
+      "age_auc": 0.956
+    }
+  },
+  "age_auc": {
+    "genuine, Wikidata": 0.996,
+    "genuine, random crawl": 0.99,
+    "genuine, same endings": 0.965
+  }
+}

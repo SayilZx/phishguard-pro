@@ -3,6 +3,7 @@ The pages: routes, headers and wording, and their behaviour in a real browser
 with the fake models and the test database.
 """
 
+import json
 import re
 
 import pytest
@@ -122,12 +123,15 @@ def test_nothing_is_called_safe():
 
 
 def test_landing_figures_are_the_recorded_ones(client):
-    """The page may show only the figures of the fresh test in the README."""
+    """The page may show only the headline figures of the one test of version 3.1."""
     html = client.get("/").get_data(as_text=True)
-    readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "49,102 links" in html and "49,102" in readme
-    assert "63 in 100" in html and "1 in 8" in html
-    assert html.count('<span class="on">') == 63 + 13
+    result = json.loads((PROJECT_ROOT / "data/processed/url_evaluation_v3.json").read_text())
+    links = result["rows"]["phishing"] + result["rows"]["genuine, random"]
+    caught, wrong = (round(100 * result["headline"][kind]["medium"]["v3"]["rate"])
+                     for kind in ("phishing caught", "false alarms"))
+    assert f"version 3.1 of that score once, on {links:,} links" in html
+    assert f"{caught} in 100 phishing" in html and f"{wrong} in 100 genuine" in html
+    assert html.count('<span class="on">') == caught + wrong
 
 
 def test_every_measurement_has_a_label():
@@ -152,7 +156,7 @@ def models(app, score=0.9, message=0.8, similarity=0.0):
     (0.52, "Medium risk", "Be careful with this one",
      "Go to the company's own website or app instead of using this link."),
     (0.09, "Low risk", "No strong warning signs",
-     "That doesn't prove it's safe. Take care before you sign in or pay."),
+     "That doesn't prove it's safe: our score misses many dangerous links. Take care before you sign in or pay."),
 ])
 def test_each_level_on_all_pages(app, user, open_page, score, name, title, advice):
     models(app, score)
@@ -436,8 +440,27 @@ def test_signs_are_shown_as_facts(app, user, open_page, width, height, score):
     row = page.locator(".outcomes li", has_text="The link you entered").inner_text()
     assert "Microsoft" not in row
     if score < 0.4:
-        assert "That doesn't prove it's safe." in text
+        assert "That doesn't prove it's safe: our score misses many" in text
     assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
+
+
+@pytest.mark.parametrize("width", [320, 375, 1280])
+@pytest.mark.parametrize("link, score, title, words", [
+    ("https://bit.ly/3example", 0.95, "This link has strong warning signs", "including genuine ones"),
+    ("https://micros0ft.com/", 0.2, "A low score, but look at the name", "Our score can miss such links"),
+])
+def test_how_to_read_the_level(app, user, open_page, width, link, score, title, words):
+    models(app, score)
+    page = open_page("/check", token=user.token, width=width)
+    scan_link(page, link)
+    assert page.inner_text("#verdict-title") == title and words in page.inner_text("#summary")
+    assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
+    page.click("text=See every check")
+    page.wait_for_selector(".outcomes")
+    assert words in page.inner_text("#result-content") and page.evaluate(LAYOUT) == []
+    page = open_page("/check", token=user.token, width=width)
+    page.click(".recent__row >> nth=0")
+    assert words in page.inner_text("#summary")
 
 
 @pytest.mark.parametrize("width", [320, 375, 1280])

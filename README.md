@@ -7,7 +7,7 @@ An AI-powered phishing detection system built as a final year project.
 | Layer | Technology |
 |-------|-----------|
 | Backend API | Python 3.10, Flask |
-| URL Classifier | XGBoost |
+| URL Classifier | XGBoost and a model that reads the characters of the link |
 | NLP Engine | DistilBERT (HuggingFace) |
 | Semantic Search | Sentence Transformers |
 | Community DB | PostgreSQL + SQLAlchemy |
@@ -100,7 +100,15 @@ Training also writes `models/xgboost_url_classifier.details.json`. Keep it besid
 
 ### Which link model is used
 
-There are two link models. Version 2.1 is the one made by the commands above. Version 3 is used instead only if the committed record `data/processed/url_model_v3_approval.json` says `"approved": true` and lists the checksum of its details file and of both its model files. Without that record the app uses version 2.1.
+The app uses **version 3.1**. The committed record `data/processed/url_model_v3_approval.json` approves it and lists the checksum of its details file and of both its model files. Version 2.1, made by the commands above, stays as the fallback.
+
+The model files are not in the repository, so a fresh copy of the project has no version 3.1: it uses version 2.1 and writes an error to the log. A model that you train yourself has other checksums and is not covered by the record. Test it before you approve it. These scripts made version 3.1; section 2 of the [technical summary](docs/technical_summary.md) says what each one does:
+
+```bash
+python scripts/build_url_dataset_v3.py --help
+python scripts/train_url_model_v3.py --help
+python scripts/approve_link_model.py --help
+```
 
 - If version 3 is approved but a file is missing, damaged or not the approved one, the app writes an error to the log and uses version 2.1.
 - The record also covers the code and the lists that decide a score, such as `link_signals.py` and `companies.json`. After any edit of them, even of a text shown to the user, version 3 needs a new approval. `python scripts/approve_link_model.py` writes the record; it approves only with `--approve`.
@@ -162,14 +170,32 @@ The user must be allowed to create schemas in that database. One migration test 
 
 Please read these results with care. The original figures for the email model and the samples are in [evaluation_results.txt](data/processed/evaluation_results.txt).
 
-- **URL model (version 2.1): one weak signal, not a reliable detector.** It was tested once on 49,102 URLs from domains it had never seen:
+- **Link model (version 3.1): better than version 2.1, but still one weak signal.** Both versions were tested once, together, on 4,455 phishing and 5,600 genuine links from websites that neither had seen:
 
-  | Level | Phishing caught | Legitimate URLs wrongly flagged |
-  |--|--|--|
-  | MEDIUM_RISK or higher | 63.1% | 12.5% |
-  | HIGH_RISK | 42.4% | 2.7% |
+  | Level | Phishing caught: 3.1 | 2.1 | Genuine links wrongly flagged: 3.1 | 2.1 |
+  |--|--|--|--|--|
+  | MEDIUM_RISK or higher | 65.6% | 46.5% | 4.1% | 15.4% |
+  | HIGH_RISK | 40.6% | 18.6% | 0.6% | 3.5% |
 
-  It also warned about 8 of 72 ordinary Nigerian pages and 8 of 38 others. Most legitimate `http` pages are flagged. Correcting three features and retraining did not make this version better than version 2 overall; the lower false alarm rate comes from the new risk levels, which also catch less phishing. Details are in section 7 of the [technical summary](docs/technical_summary.md).
+  Each rate is the mean of the rate for homepages and the rate for pages with a path. By the rule set before the test, version 3.1 replaces version 2.1. **It did not reach the target of 75% caught at MEDIUM_RISK.** It did meet both targets for false alarms (at most 5% and 1%).
+
+  What to know before you rely on it:
+
+  - **It misses about a third of phishing links. "Low risk" never means safe.**
+  - **Genuine sites on endings that phishing often uses, such as `.shop`, are often flagged.** At MEDIUM_RISK version 3.1 is worse here than version 2.1: 29.3% against 26.2%, and for homepages 43.1% against 28.2%. At HIGH_RISK it is 7.9% against 9.3%.
+  - **A warning says little about some kinds of links**, because genuine ones get it too:
+
+    | Genuine links wrongly flagged | MEDIUM_RISK or higher: 3.1 | 2.1 | HIGH_RISK: 3.1 | 2.1 |
+    |--|--|--|--|--|
+    | Short links | 96.1% | 99.3% | 87.0% | 98.3% |
+    | Customer sites on shared hosting (homepages) | 83.9% | 90.1% | 43.5% | 43.0% |
+    | Shared files | 42.6% | 49.5% | 24.4% | 38.9% |
+
+  - Only 349 of the phishing links have a path, though they make up half of the caught rate.
+  - The genuine links come from a web crawl. We assume that they are genuine; nobody checked them by hand.
+  - A name that imitates a company can still score low. `micros0ft.com` does, although the app says that it looks like Microsoft.
+
+  These figures cannot be compared with the earlier test of version 2.1 (63.1% caught and 12.5% false alarms at MEDIUM_RISK, on 49,102 links): the links are different. Details of both tests are in section 7 of the [technical summary](docs/technical_summary.md).
 - **Email model: no meaningful accuracy score yet.** The recorded perfect score came from 100 built-in synthetic emails. The data has only 10 different sentences, and the same sentences were used for training. It says nothing about accuracy on real emails.
 - **Ten hand-written samples (earlier models):** 7 of 10 were correct. Three of the five legitimate samples were flagged as phishing.
 
@@ -178,11 +204,11 @@ Do not rely on this project as your only protection against phishing.
 ## Modules
 
 ### URL Extractor
-Scores the text of a URL with a trained link model and converts its output to the app's risk levels. Version 2.1 uses 23 features and XGBoost.
+Scores the text of a URL with a trained link model and converts its output to the app's risk levels. Version 3.1 adds up two models: XGBoost on numbers about the link, and a model that reads groups of characters. Version 2.1 uses only XGBoost, on 23 features.
 
-WHOIS and DNS details are looked up and shown, but do not change the score. Both lookups together get 4 seconds. One that is too slow, is refused or finds no record is shown as "Couldn't be checked", never as a good sign. Internal names and addresses are not looked up.
+WHOIS and DNS details are looked up and shown, but do not change the score. The age of a website and its certificate history are not in the score either; section 7 of the technical summary says why. Both lookups together get 4 seconds. One that is too slow, is refused or finds no record is shown as "Couldn't be checked", never as a good sign. Internal names and addresses are not looked up.
 
-The result also lists what can be seen in the address in plain words, for example that a name looks like a known company's or that anyone can make a page there. These are facts and not proof: the model does not tell which of them mattered for the score.
+The result also lists what can be seen in the address in plain words, for example that a name looks like a known company's or that anyone can make a page there. These are facts and not proof: the model does not tell which of them mattered for the score. For short links, shared hosting and shared files the app adds that genuine ones often get a warning too.
 
 ### NLP Engine
 DistilBERT classifies message text as phishing or legitimate, and Sentence Transformers compare a message with confirmed reports and with invented attack stories. Both load only with a committed approval record, and both are off at the moment. Nothing is downloaded when the app starts.
@@ -197,4 +223,6 @@ The highest score of the completed checks counts, so one dangerous result is nev
 PostgreSQL store for reported phishing URLs, each user's scan history and token hashes. The text of a reported message is not shared with other users.
 
 ## License
-MIT. The photo, the font and the suffix list library have their own licences; see [CREDITS.md](CREDITS.md).
+MIT. The lists of links behind the link model have their own terms. The authors of PhreshPhish ask that it "should only be used for anti-phishing research". The terms of Common Crawl make the user cover its costs if a third party makes a claim about the use, and name training a model as such a use. See [CREDITS.md](CREDITS.md) and [`data/link_sources_v3.json`](data/link_sources_v3.json).
+
+The photo, the font and the suffix list library have their own licences; see [CREDITS.md](CREDITS.md).

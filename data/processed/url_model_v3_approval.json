@@ -1,0 +1,29 @@
+{
+  "approved": true,
+  "version": "3.1",
+  "details": "url_model_v3.1.details.json",
+  "files_sha256": {
+    "url_model_v3.1.details.json": "41aa9e1af9c05514da02b73924402093eca83f00ee590522a07c4063f83ab9f1",
+    "url_model_v3.1_trees.json": "53480c6eac6dab4d5190b015430941103e005055a97ee19028d4b18e52de1e35",
+    "url_model_v3.1_text.safetensors": "b11100db43ae19534af171cfc7538999f7c5ed5b9435f9027d0886ce45605b9f"
+  },
+  "code_sha256": {
+    "backend/message_checks/companies.json": "6a9a45d30f4765ea94862a9bfdc7c5145b0d041549d268e8591513f33d21c726",
+    "backend/message_checks/user_pages.json": "f1a273fa68cf6283ba53efe55bd074fb1f7608b8e179da61cbc04c2619ef2367",
+    "backend/message_checks/user_pages.py": "8a494eaf34530145addd6ed5bbe7ba76d0dd331ca30cd19d082be2c0bda14678",
+    "backend/url_extractor/feature_extractor.py": "6d5e1842cc8ef6f96d165d98199e5c0946c10129a81dd0d41e5229564c173f2f",
+    "backend/url_extractor/link_model.py": "455c132a8c88f38f213b5b22c55718c52e632c0956e337698a27c0880704e225",
+    "backend/url_extractor/link_signals.py": "6c71d118f02f1a502b8ab184efa2f445eb95379ee5f247d4d6cd1a403704e17d",
+    "backend/url_extractor/link_text_model.py": "0b15366b321279d39046bef4d927bf5c3c14680566f1d2976f538cab826d431a",
+    "backend/url_extractor/url_risk.py": "bf8d37cee51ece1736b070499db14a210d965a25ae68b1488fa96980a5962bd3",
+    "backend/utils/helpers.py": "f4ff7fe5b54e54240d923ef307c80bf75f862eaf120dcd1557bb5ea8b2ca3e99"
+  },
+  "package_versions": {
+    "python": "3.10.22",
+    "idna": "3.22",
+    "numpy": "1.26.4",
+    "scikit-learn": "1.5.1",
+    "tldextract": "5.4.0",
+    "xgboost": "2.1.1"
+  }
+}

@@ -526,6 +526,7 @@ h2 + .trick { border-top: 2px solid var(--navy); }
 .badge--partial { border: 1.5px solid var(--edge); padding-block: 2px; background: #FFFFFF; }
 .summary .report-status:empty { margin-top: -18px !important; }
 .advice { font-size: 21px; line-height: 1.4; font-weight: 600; }
+.link-note { max-width: 60ch; }
 .partial { padding: 12px 16px; border-left: 5px solid var(--amber); background: #FFF6E0; }
 
 .recent__row {

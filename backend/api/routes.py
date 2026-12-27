@@ -293,6 +293,17 @@ def _link_signs(url: str) -> Optional[list[str]]:
         return None
 
 
+def _link_note(url: str, verdict: str) -> Optional[str]:
+    """How to read this level for this kind of link.  None if there is nothing to add."""
+    try:
+        from backend.url_extractor.link_notes import link_note
+
+        return link_note(url, verdict)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("The note on a link could not be made: %s", describe_exception(exc))
+        return None
+
+
 def _check_url(url: str, include_features: bool, scorers: Sequence[LinkScorer]
                ) -> tuple[Optional[dict], Optional[LinkScorer]]:
     """
@@ -613,6 +624,7 @@ def scan():
                 model_versions    = {**current_app.config["MODEL_VERSIONS"],
                                      "url": scorer.version if scorer else None},
                 link_signs        = _link_signs(scan_req.url) if url_data else None,
+                link_note         = _link_note(scan_req.url, verdict_of(url_score)) if url_data else None,
             )
         return jsonify(response_data.model_dump(mode="json")), 200
 
@@ -761,6 +773,10 @@ def history():
                 session, limit=limit, verdict_filter=verdict_filter,
                 consumer_id=g.api_consumer["consumer_id"],
             )
+        for scan in scans:
+            scored = scan.get("url_scanned") and scan.get("url_score") is not None
+            scan["link_note"] = (_link_note(scan["url_scanned"], verdict_of(scan["url_score"]))
+                                 if scored else None)
         response = HistoryResponse(count=len(scans), scans=scans)
         return jsonify(response.model_dump(mode="json")), 200
 

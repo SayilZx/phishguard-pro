@@ -404,6 +404,11 @@ class ScanResponse(BaseModel):
         description="Facts that can be seen in the submitted address, in plain words. They are not "
                     "proof, and not the reasons for the score. Null if they could not be listed.",
     )
+    link_note: Optional[str] = Field(
+        default=None,
+        description="How to read the level of the submitted link, for kinds of links that the model "
+                    "often gets wrong. It changes no score. Null if there is nothing to add.",
+    )
 
 
 class ReportResponse(BaseModel):

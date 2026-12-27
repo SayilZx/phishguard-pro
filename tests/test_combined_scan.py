@@ -280,7 +280,8 @@ OLD_PARTS = {
                    "cue_keywords_found": dict, "embedded_urls": list},
     "similarity_result": {"similarity_score": float, "is_known_threat": bool, "best_match_text": type(None)},
 }
-NEW_FIELDS = {"checks", "reasons", "warnings", "message_links", "notices", "model_versions", "link_signs"}
+NEW_FIELDS = {"checks", "reasons", "warnings", "message_links", "notices", "model_versions", "link_signs",
+              "link_note"}
 
 
 def test_older_clients_find_every_field_they_know(app, user):
@@ -303,7 +304,8 @@ def test_history_keeps_its_fields(app, user):
     [row] = user.history().get_json()["scans"]
     assert set(row) == {
         "id", "url_scanned", "message_scanned", "url_score", "nlp_score", "similarity_score",
-        "combined_score", "verdict", "cues_detected", "scan_type", "scanned_at", "checks_failed", "partial"}
+        "combined_score", "verdict", "cues_detected", "scan_type", "scanned_at", "checks_failed", "partial",
+        "link_note"}
     # The danger was in the message, so it is not written down for the submitted link
     assert (row["url_score"], row["nlp_score"], row["combined_score"]) == (0.05, 0.1, 0.95)
     assert row["verdict"] == "phishing"

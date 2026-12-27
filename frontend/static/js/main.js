@@ -8,10 +8,11 @@
  * Fields used
  *   scan answer:  verdict, combined_score, url_result, nlp_result,
  *                 similarity_result, cues_detected, scan_id, partial, checks_failed,
- *                 checks, warnings, message_links, notices, link_signs, model_versions
+ *                 checks, warnings, message_links, notices, link_signs, link_note,
+ *                 model_versions
  *   history row:  id, url_scanned, message_scanned, url_score, nlp_score,
  *                 similarity_score, combined_score, cues_detected, scanned_at,
- *                 partial, checks_failed
+ *                 partial, checks_failed, link_note
  */
 'use strict';
 
@@ -189,6 +190,7 @@ function normaliseScan(data) {
     dns: data.url_result?.dns || null,
     // null for a saved scan, or if the server could not list them
     signs: Array.isArray(data.link_signs) ? data.link_signs.map(String) : null,
+    linkNote: data.link_note || '',
     linkModel: data.model_versions?.url || '',
     isNew: Boolean(data.url_result || data.nlp_result),
     partial: Boolean(data.partial),
@@ -213,6 +215,11 @@ const isIncomplete = scan => scan.partial || Boolean(scan.links?.not_checked);
 
 const isBaited = link => Boolean(link?.bait && link.baitIsName && !link.isEmail);
 
+/** How to read the level of this kind of link.  Only if the level is that of the link. */
+const noteOf = scan => (scan.urlScore !== null && levelFromScore(scan.urlScore) === scan.level ? scan.linkNote : '');
+
+const noteLine = scan => (noteOf(scan) ? [make('p', 'link-note', noteOf(scan))] : []);
+
 function titleOf(scan) {
   const link = scan.url ? PhishLink.readLink(scan.url) : null;
   if (isBaited(link)) return "This link doesn't go where it says it does";
@@ -222,6 +229,7 @@ function titleOf(scan) {
   }
   if (scan.level === 'medium') return 'Be careful with this one';
   if (isIncomplete(scan)) return 'No strong warning signs in the part we checked';
+  if (noteOf(scan)) return 'A low score, but look at the name';
   return 'No strong warning signs';
 }
 
@@ -229,7 +237,11 @@ function adviceOf(scan) {
   if (isIncomplete(scan) && scan.level === 'low') {
     return "Not everything was checked, so don't rely on this result. Take care before you sign in or pay.";
   }
-  if (scan.level === 'low') return "That doesn't prove it's safe. Take care before you sign in or pay.";
+  if (scan.level === 'low') {
+    return scan.url
+      ? "That doesn't prove it's safe: our score misses many dangerous links. Take care before you sign in or pay."
+      : "That doesn't prove it's safe. Take care before you sign in or pay.";
+  }
   if (scan.url && scan.hasMessage) {
     return scan.level === 'medium'
       ? 'Contact the sender another way before you use a link, reply or pay.'
@@ -511,6 +523,7 @@ function renderResultCard(data) {
       make('span', '', `Score ${scoreText(scan.score)}`)),
     ...(scan.partial ? [make('p', 'partial', partialNotice(scan))] : []),
     make('p', 'advice', adviceOf(scan)),
+    ...noteLine(scan),
     ...reportButton(scan),
     every,
   );
@@ -831,6 +844,7 @@ function renderResultPage(scan) {
       make('span', '', `Score ${scoreText(scan.score)}`)),
     ...(scan.partial ? [make('p', 'partial', partialNotice(scan))] : []),
     make('p', 'advice', adviceOf(scan)),
+    ...noteLine(scan),
     ...reportButton(scan));
   summary.setAttribute('aria-label', 'Risk score');
 

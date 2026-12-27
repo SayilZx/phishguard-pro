@@ -1,7 +1,7 @@
 # PhishGuard Pro — Technical Documentation Summary
 
 **Project:** Final Year Project — AI-Powered Phishing Detection System  
-**Generated:** 2026-06-05 · **Updated:** 2026-12-26 (security hardening)  
+**Generated:** 2026-06-05 · **Updated:** 2026-12-27 (link model 3.1)  
 **Stack:** Python 3.10 · Flask · XGBoost · DistilBERT · Sentence Transformers · PostgreSQL 16
 
 ---
@@ -34,7 +34,7 @@ User Input (URL and/or message text)
           ▼
 POST /api/v1/scan   (token check → rate limit → Pydantic validation)
           │
-          ├─ URL ──────► link model (version 3 if approved, otherwise 2.1) → url_score
+          ├─ URL ──────► link model 3.1 (2.1 as the fallback) → url_score
           │              (WHOIS and DNS details are shown, not scored)
           │
           └─ Message ──► DistilBERT, if approved → nlp_score
@@ -85,6 +85,7 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `backend/url_extractor/approved_link_model.py` | Loads link model 3 if a committed record approves it (section 5.1). |
 | `backend/url_extractor/time_limit.py` | Runs lookups at the same time under one time limit (4 s), and at most 40 of them at once. |
 | `backend/url_extractor/url_risk.py` | Converts the raw model output to the app's risk scale and checks that the details file belongs to the model file. |
+| `backend/url_extractor/link_notes.py` | One sentence on how to read the level of a short link, a site on shared hosting, a shared file or a low score with a name like a company's. Changes no score. |
 | `backend/url_extractor/whois_lookup.py` | WHOIS lookup of the real hostname. Returns `{status, domain_age_days, days_until_expiry, registrar, is_recently_registered}`; `-1`, or an empty registrar, means unknown. Internal names and addresses are not looked up. Answers are cached per domain (`lru_cache`, 512 entries), failed lookups are not. |
 | `backend/url_extractor/dns_checker.py` | DNS lookups of the real hostname (A, MX and NS records, 3.5 s together). Returns `{status, has_a_record, has_mx_record, has_ns_record, ns_count, a_record_ttl, ip_address, ip_country_code, is_fast_flux}`. Fast-flux flag: TTL < 300 s. Internal names and addresses are not looked up, and if a public name points to an internal address, `ip_address` and `ip_country_code` are left empty. The country comes from a local GeoLite2-Country file named in `GEOLITE2_DB_PATH`; without one it is an empty string. No geolocation service is contacted. Complete answers are cached per domain (`lru_cache`, 512 entries). |
 
@@ -135,6 +136,11 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `scripts/train_xgboost.py` | `check` looks for shortcuts in the data; `train` trains the XGBoost model and chooses the risk cut-offs on the validation set. Cannot read the test set. Saves `models/xgboost_url_classifier.json`. |
 | `scripts/evaluate_url_model.py` | The one test of version 2, kept as a record. It needs the feature code of commit `49d427f`. |
 | `scripts/evaluate_url_model_v2_1.py` | The one fresh test of version 2.1. Refuses to run again once a result is recorded. |
+| `scripts/build_url_dataset_v3.py` | Builds the data of version 3: collects links, reserves the new test first, then splits by registered domain and time. `check` repeats the shortcut and leakage checks. Never opens a link from the data. |
+| `scripts/train_url_model_v3.py` | `compare` tries text models and mixes, `train` trains version 3 and chooses its cut-offs on validation data. Cannot read the new test. |
+| `scripts/url_plan_v3.py` | The measurements of the test plan, for validation and for the test. |
+| `scripts/evaluate_url_model_v3.py` | The one test of versions 2.1 and 3.1 together. Refuses to run again, or if anything in the lock file has changed. |
+| `scripts/collect_site_records.py` | Study of website age: asks the registries when a site name was registered. Not part of the score. |
 | `scripts/fresh_test_sites.py` | The ordinary sites of the fresh test, fixed before the test. |
 | `scripts/url_metrics.py` | Measurements and confidence intervals shared by the URL training and evaluation scripts. |
 | `scripts/train_message_model.py` | Trains the message model that could be approved. Does not train while the shortcut check of the data has failed. |
@@ -171,6 +177,7 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 |------|---------|
 | `models/xgboost_url_classifier.json` | Trained XGBoost model, version 2.1. |
 | `models/xgboost_url_classifier.details.json` | Its checksum, features and risk cut-offs. The app needs this file. |
+| `models/url_model_v3.1.details.json`, `url_model_v3.1_trees.json`, `url_model_v3.1_text.safetensors` | Link model 3.1: inputs, weights and cut-offs, the trees, and the model that reads characters. |
 | `models/distilbert_base/` | Optional local copy of `distilbert-base-uncased`, the starting point for fine-tuning. |
 | `models/message_model_v1/` | Default place of the message model (`DISTILBERT_MODEL_PATH`). Loaded only with an approval record. |
 | `models/distilbert_phishing/` | Output of the old `scripts/train_distilbert.py`. Never approved and not used by the app. |
@@ -183,6 +190,13 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `data/processed/url_model_v2_cutoffs.json` | Cut-offs for version 2 by the rule of 2.1, for the comparison. |
 | `data/processed/url_model_v2.json` | Settings, thresholds and validation results of version 2. |
 | `data/processed/url_evaluation_v2.json` | The one test of version 2. |
+| `data/processed/url_evaluation_v3.json` | The one test of versions 2.1 and 3.1 on the same links. |
+| `data/processed/url_test_plan_v3.json`, `url_lock_v3.1.json` | The rules of that test, written before it, and the checksums it depended on. |
+| `data/processed/url_model_v3_approval.json` | The approval record of version 3.1. |
+| `data/processed/url_model_v3.1.json` | Settings, cut-offs and validation results of version 3.1. `url_design_v3.json` and `url_signals_v3.json` hold the comparisons behind the design. |
+| `data/processed/url_dataset_v3.1.json`, `url_dataset_v3.json` | Counts, dates and checksums of its data. `url_shortcut_check_v3.1.json` is the shortcut and leakage check. |
+| `data/processed/site_records_check_v3.json` | Results of the website age study. |
+| `data/link_sources_v3.json` | Every source of links that was looked at, with the words of its licence and the decision. |
 | `data/processed/url_features.csv` | Data of the earlier URL model, kept for the comparison. |
 | `data/processed/email_dataset.csv` | Email dataset: 500 rows, but only 10 different sentences, each repeated 50 times. |
 | `data/processed/evaluation_results.txt` | Original evaluation record of 2026-06-05, kept unchanged. Read it together with section 7. |
@@ -318,8 +332,9 @@ Checks a URL, a message, or both.
   "warnings": [],
   "message_links": {"found": 0, "checked": 0, "not_checked": 0, "limit": 300, "links": []},
   "notices": ["Links behind words or buttons are lost when a message is copied as plain text. ..."],
-  "model_versions": {"url": "2.1", "message": "1.0", "attack_stories": null},
-  "link_signs": ["The site name has the name PayPal together with a word such as “login” or “support”. This address is not one of the PayPal sites that we know, but our list is not complete."]
+  "model_versions": {"url": "3.1", "message": "1.0", "attack_stories": null},
+  "link_signs": ["The site name has the name PayPal together with a word such as “login” or “support”. This address is not one of the PayPal sites that we know, but our list is not complete."],
+  "link_note": null
 }
 ```
 
@@ -336,6 +351,7 @@ The example shows how an answer looks with an approved message model, and leaves
 | `notices` | What was not checked, and what the result does not mean. |
 | `model_versions` | Version of each model, `null` when it is off. `url` is the link model that scored every link of this scan. |
 | `link_signs` | What can be seen in the submitted address, in plain words. These are facts, not proof and not the reasons for the score: the model does not tell which of them mattered. An empty list means that nothing was noticed, `null` that there was no link or that the list could not be made. |
+| `link_note` | How to read the level of the submitted link, or `null`. It is set for a warning on a short link, a start page on shared hosting or a shared file, because genuine ones often get a warning too, and for a low score when the name is like that of a listed company. It changes no score. Each row of `/history` has it as well. |
 
 `checks_requested`, `checks_completed` and `checks_failed` still describe only the two main checks. `partial` is also `true` when a link in the message was not checked, because it was above the limit or could not be scored. The result is then at least `MEDIUM_RISK`, and `message_links.not_checked` gives the number. The history does not keep this number: there, `partial` covers only the two main checks.
 
@@ -483,7 +499,7 @@ Public status check. Returns `200` if all subsystems are healthy; `503` if any a
   "distilbert_loaded": true,
   "sentence_encoder_loaded": true,
   "xgboost_loaded": true,
-  "link_model_version": "2.1",
+  "link_model_version": "3.1",
   "link_model_fallback": false,
   "version": "1.0.0"
 }
@@ -578,7 +594,7 @@ Token owners. The tokens themselves are not stored.
 
 ### 5.1 Link models
 
-**Which one is used.** Version 2.1, described below, is always loaded if its files are there. Version 3 takes its place only if `data/processed/url_model_v3_approval.json` is committed with `"approved": true`. The record lists the SHA-256 of the details file, the trees and the text model; the details file names the other two again. It also lists the SHA-256 of every code and list file that decides a score. `backend/url_extractor/approved_link_model.py` describes the format.
+**Which one is used.** The app uses version 3.1, because `data/processed/url_model_v3_approval.json` says `"approved": true`. Version 2.1 is always loaded too, if its files are there, as the fallback. The record lists the SHA-256 of the details file, the trees and the text model; the details file names the other two again. It also lists the SHA-256 of every code and list file that decides a score. `backend/url_extractor/approved_link_model.py` describes the format.
 
 | What happens | Link model |
 |--|--|
@@ -596,7 +612,32 @@ Token owners. The tokens themselves are not stored.
 - A version 3 whose text model needs PyTorch is refused, because PyTorch and XGBoost can crash each other on a Mac.
 - The model version of a scan is not saved. Saved scores of different versions stand side by side in the history without a mark.
 
-#### Version 2.1 (XGBoost)
+#### Version 3.1 (trees and characters)
+
+Two models score the text of a link, and their results are added up:
+
+| Part | What it reads |
+|--|--|
+| Trees (XGBoost, 300 trees of depth 8), weight 1/3 | Numbers about the link: 20 of the 23 features below, without `has_http`, `has_https` and `query_length`, and the signals of `link_signals.py`: lookalike names, places where anyone can make a page, hidden destinations and misleading parts of an address |
+| Groups of characters (a linear model), weight 2/3 | Every group of 2 to 5 characters in the site name and the path |
+
+- Neither part sees whether a link uses `http` or `https`, or a leading `www.`. The lists of phishing links do not record these reliably. The character model does not read the query either.
+- Trained on 192,889 phishing and 237,081 genuine links (`url_dataset_v3.1.json`).
+- Both cut-offs were chosen on validation links of September and October 2026, for at most 4% (MEDIUM_RISK) and 0.75% (HIGH_RISK) false alarms: 0.7853 and 0.9413. They are converted to 0.40 and 0.70 in the app, as described for version 2.1.
+
+**What helped, each measured alone** on the validation links of the new period, as phishing caught at 5% false alarms (`url_signals_v3.json`):
+
+| Added to the features of version 2.1 (25.5% caught) | Change | Without phishing that uses company names |
+|--|--|--|
+| Groups of characters | +42.3 points | +38.2 points |
+| Lookalike names | +10.4 points | +3.5 points |
+| Misleading parts of an address | +9.1 points | +10.0 points |
+| Hidden destinations | +0.2 points, within chance | +0.2 points, within chance |
+| Pages anyone can make | -0.9 points, within chance | -0.9 points, within chance |
+
+A small neural network that reads characters caught less than the groups of characters (`url_design_v3.json`) and was left out.
+
+#### Version 2.1 (XGBoost), the fallback
 
 | Property | Value |
 |----------|-------|
@@ -852,7 +893,7 @@ A similarity below the threshold has no effect. A similarity of exactly 0 means 
 2. Check the settings; stop if they are unsafe (see section 9)
 3. Set up CORS, the proxy setting, the token check, rate limiting and security headers
 4. Create missing database tables, and check whether the schema needs migrating
-5. Load link model 2.1, and the link model 3, DistilBERT, Sentence Transformer and attack stories that a committed record approves
+5. Load link model 2.1, and the link model 3.1, DistilBERT, Sentence Transformer and attack stories that a committed record approves
 6. Register the API routes at `/api/v1`, the pages and the error handlers
 
 The app also starts when the database or a model is missing. Requests that need the missing part then get `503`, or a partial result, instead of a guessed verdict.
@@ -861,9 +902,85 @@ The app also starts when the database or a model is missing. Requests that need 
 
 ## 7. Evaluation Results
 
-The URL model was rebuilt on real data and measured twice on 2026-12-26: version 2 first, then version 2.1 on fresh rows. The email model, the ten samples and the published comparisons come from the original record, `data/processed/evaluation_results.txt`, created on 2026-06-05 and kept unchanged. **The email model has no meaningful accuracy score yet, and no result here shows how accurate the whole system is on real traffic.**
+The link model in use is version 3.1, tested once on 2026-12-27 together with version 2.1. The tests of version 2.1 and version 2 of 2026-12-26 follow as history. The email model, the ten samples and the published comparisons come from the original record, `data/processed/evaluation_results.txt`, created on 2026-06-05 and kept unchanged. **The email model has no meaningful accuracy score yet, and no result here shows how accurate the whole system is on real traffic.**
 
-### XGBoost URL Classifier, version 2.1
+### Link model, version 3.1
+
+**Version 3.1 is better than version 2.1, but it is still one weak signal. At MEDIUM_RISK it misses about a third of phishing links, so LOW_RISK never means safe.**
+
+Measured once by `scripts/evaluate_url_model_v3.py`, by a plan written before the training. Version 3.1 was locked and reviewed before the test. Neither model had seen the 4,455 phishing and 5,600 genuine links or their registered domains. Each rate is the mean of the rate for homepages and the rate for pages with a path; 95% intervals are in brackets, in percent. All numbers are in `data/processed/url_evaluation_v3.json`.
+
+| Metric | v3.1 | v2.1 |
+|--|--|--|
+| MEDIUM or HIGH: phishing caught | 65.6% (63.2–68.1) | 46.5% (43.9–49.3) |
+| MEDIUM or HIGH: false alarms | 4.1% (3.5–4.5) | 15.4% (14.5–16.4) |
+| HIGH: phishing caught | 40.6% (37.7–43.5) | 18.6% (16.1–21.0) |
+| HIGH: false alarms | 0.6% (0.4–0.8) | 3.5% (3.0–4.0) |
+
+- **Rule:** version 3.1 replaces version 2.1 only if it catches at least as many with fewer false alarms at both levels. It does.
+- **Target:** at MEDIUM_RISK at least 75% caught and at most 5% false alarms; at HIGH_RISK at most 1% false alarms. **The target for phishing caught was missed (65.6%).** Both targets for false alarms were met.
+
+**By part**
+
+| Links | Phishing / genuine | MEDIUM or HIGH: caught, v3.1 | v2.1 | MEDIUM or HIGH: false alarms, v3.1 | v2.1 |
+|--|--|--|--|--|--|
+| Homepages | 4,106 / 2,362 | 60.6% | 32.1% | 5.4% | 11.5% |
+| With a path | 349 / 3,238 | 70.5% | 61.0% | 2.7% | 19.4% |
+
+Only 349 phishing links have a path, but they make up half of the caught rate.
+
+**Where false alarms are common**
+
+These genuine links are not in the headline numbers.
+
+| Genuine links | Number | MEDIUM or HIGH: v3.1 | v2.1 | HIGH: v3.1 | v2.1 |
+|--|--|--|--|--|--|
+| Sites on endings that phishing prefers | 2,400 | **29.3%** | 26.2% | 7.9% | 9.3% |
+| Of these, homepages | 1,605 | **43.1%** | 28.2% | 11.0% | 10.4% |
+| Short links | 1,490 | 96.1% | 99.3% | 87.0% | 98.3% |
+| Customer sites on shared hosting, homepages | 372 | 83.9% | 90.1% | 43.5% | 43.0% |
+| Shared files | 664 | 42.6% | 49.5% | 24.4% | 38.9% |
+
+- **On endings that phishing prefers, such as `.shop`, version 3.1 is worse than version 2.1 at MEDIUM_RISK.**
+- A warning says little about a short link, a customer site on shared hosting or a shared file. The app says so beside the result. The short links come from only 6 services and the shared files from 7.
+- On shared hosting, version 3.1 caught 94.5% of 1,480 phishing homepages at MEDIUM_RISK (v2.1: 69.6%).
+
+**Other parts**
+
+- **`http` pages:** of 1,312 genuine pages scored as collected, with `http`, version 3.1 warned about 20.0% and version 2.1 about 95.0%. Version 3.1 gives the same answer for `http` and `https`.
+- **Lookalikes and company names:** version 3.1 caught 57 of 64, version 2.1 caught 39. This is a small and rough count.
+- **Login pages:** too few for a rate. Of 32 phishing links version 3.1 caught 28 and version 2.1 caught 21; of 26 genuine ones they flagged 6 and 15.
+
+**What these numbers do not show**
+
+- **They cannot be compared with the 63.1% and 12.5% of version 2.1 below.** That was another test with other links. Only models measured on the same links can be compared.
+- The genuine links come from the Common Crawl index. They are assumed to be genuine; nobody checked them by hand.
+- The genuine validation links on "same endings" were picked with a list of endings from the test period. They did not set the cut-offs.
+- One WhatsApp campaign is 668 of the 5,630 new phishing links in validation. Validation without company names, where version 3.1 caught 63.3% at MEDIUM_RISK, was the better guide to the test than the full set (66.6%).
+- `micros0ft.com` itself scores LOW_RISK, although the app names the lookalike.
+- The model sees only the text of a link, not the page.
+
+**Data**
+
+| Set | Phishing | Genuine | Dates of the phishing links |
+|--|--|--|--|
+| Training | 192,889 | 237,081 | to August 2026; one source has no dates |
+| Validation | 18,300 | 47,045 | to October 2026 |
+| Test, headline | 4,455 | 5,600 | November and December 2026 |
+
+- A registered domain is in one set only. Customer sites on shared hosting count separately and have their own group.
+- Sources and licences are in `CREDITS.md`; the exact words and the decisions are in `data/link_sources_v3.json`. Two terms need attention. The authors of PhreshPhish add to its CC BY 4.0 licence that the data "should only be used for anti-phishing research". The terms of Common Crawl make the user cover its costs if a third party makes a claim about the use, and name training a model as such a use.
+
+**Website age and certificate history are not in the score**
+
+- Age looks useful: in a separate study (`site_records_check_v3.json`), phishing sites had a median age of 2.8 days and random genuine sites of 2,725 days. A missing record alone did not give the answer away there: the registries answered that they had no such name for 0.2% of the phishing sites and 0.0% of the random genuine ones that they answered for.
+- It is left out because it could not be measured fairly. The genuine sites come from a web crawl, which cannot contain sites that are only days old, so nobody knows how many honest new sites an age signal would flag. The model also learns from links that are months or years old, whose sites are often deleted, and nobody recorded their age when they were listed. The lookups also fail often: the registries refused 80 of the 649 phishing names, and 261 of the 1,000 random genuine names have an ending without a server to ask.
+- Certificate history could not be measured. The public certificate log service failed on all five requests, so we stopped asking.
+- To use them later, the age and the first certificate must be recorded for phishing and genuine links on the day each link is collected, with failed lookups kept apart from missing records.
+
+### Earlier: XGBoost URL Classifier, version 2.1
+
+Version 2.1 was the link model until version 3.1 replaced it, and is now the fallback. This is its own test, on other links.
 
 **The URL model is one weak signal, not a reliable detector.** On new domains it misses 36.9% of phishing URLs, and at HIGH_RISK it misses 57.6%. A LOW_RISK answer does not mean that a URL is safe.
 
@@ -895,7 +1012,7 @@ Always guessing "phishing" would score 56.4% accuracy here; at MEDIUM or HIGH th
 - **The corrected features and the retraining did not make the model better overall.** Against v2 with cut-offs by the same rule, AUC-ROC changed by -0.8 points (-1.0 to -0.6), phishing caught at MEDIUM or HIGH by -1.6 points (-2.1 to -1.2) and at HIGH by -1.7 points (-2.2 to -1.3). The changes in false alarms (-0.2 points (-0.5 to +0.1) and +0.1 points (-0.0 to +0.3)) are within chance: both ranges include zero. The ranges do not include the variation between training runs. By part, AUC-ROC was higher on homepages (77.3% against 75.3%) and lower on pages with a path (87.6% against 89.4%) and on `https` (79.7% against 80.7%). The changes and their ranges were calculated after the test and changed nothing.
 - **The app gives fewer false alarms because of the new cut-offs, and it also catches less.** Compared with v2 as used before, false alarms at MEDIUM or HIGH went from 20.4% to 12.5% and phishing caught from 72.5% to 63.1%.
 - **The limits set on validation data were not met here.** They were 10% and 2% false alarms; the fresh test gave 12.5% and 2.7%.
-- Version 2.1 stays in the app. It was fixed before the test, and choosing between the models now would use up the test.
+- Version 2.1 stayed in the app at that time. It was fixed before the test, and choosing between the models now would use up the test.
 
 **Parts of the fresh test, version 2.1**
 
@@ -948,7 +1065,7 @@ All sites that version 2.1 wrongly warned about. Only the site is named, because
 
 Only models measured on the same rows can be compared.
 
-### First test, of the earlier version 2
+### Earlier still: first test, of version 2
 
 This part describes version 2, which the app no longer uses. The data, credits and shortcuts below also apply to version 2.1.
 
@@ -1105,22 +1222,22 @@ The recorded result should not be compared with published models such as Atawneh
 
 ## 8. Known Limitations
 
-### L1 — The URL model is only a weak signal
+### L1 — The link model is only a weak signal
 
-**Observed:** On new domains it misses 36.9% of phishing URLs and warns about 12.5% of legitimate ones (section 7).  
-**Cause:** The model sees only the text of the URL. It does not see the page or the reputation of the domain, and phishing addresses change over time.  
-**Next step:** Add domain reputation or page content, and retrain regularly.
+**Observed:** On new domains version 3.1 misses about a third of phishing links at MEDIUM_RISK (it caught 65.6%) and more than half at HIGH_RISK (it caught 40.6%). The target of 75% was not met (section 7).  
+**Cause:** The model sees only the text of the link. It does not see the page or the age of the site, and phishing addresses change over time.  
+**Next step:** Record website age and certificates on the day a link is collected, so that they can be tested fairly, and retrain regularly.
 
-### L2 — Legitimate `http` pages are mostly flagged
+### L2 — Some kinds of genuine links are mostly flagged
 
-**Observed:** 87.8% of the legitimate `http` URLs in the fresh test got a warning.  
-**Cause:** Almost no legitimate training URL uses `http`.  
-**Next step:** Add legitimate `http` pages to the training data, and test on a new set.
+**Observed:** At MEDIUM_RISK version 3.1 flags 96.1% of genuine short links, 83.9% of genuine customer sites on shared hosting, 42.6% of shared files and 43.1% of homepages on endings that phishing prefers.  
+**Cause:** Not measured. The address shows little that separates genuine links of these kinds from phishing.  
+**What the app does:** It says beside a warning that genuine short links, sites on shared hosting and shared files often get one too. It does not say so for unusual endings.  
+**Next step:** Add more genuine links of these kinds, and test on a new set.
 
-### L3 — The false alarm limits hold only for data like the validation set
+### L3 — The false alarm rates hold only for links like those of the test
 
-**Observed:** The cut-offs were set for at most 10% (MEDIUM_RISK) and 2% (HIGH_RISK) false alarms. The fresh test gave 12.5% and 2.7%.  
-**Cause:** Not established. The legitimate URLs of the fresh test are newer, from other domains, and include more homepages than those of the validation set.  
+**Observed:** 4.1% and 0.6% false alarms are for a random sample of a web crawl. Other links give other rates (L2).  
 **Also:** The rates are for one link. The highest score counts, so a message with several links has more chances of a false alarm.  
 **Next step:** Check the false alarm rate on real use and set the cut-offs again when the model is retrained.
 
