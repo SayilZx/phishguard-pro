@@ -7,7 +7,9 @@ Builds the data for version 3 of the link model.
     python scripts/build_url_dataset_v3.py crawl      # links from Common Crawl's index
     python scripts/build_url_dataset_v3.py finish-crawl  # only if the crawl was cut off
     python scripts/build_url_dataset_v3.py build      # reserve the test, then split and count
-    python scripts/build_url_dataset_v3.py check      # shortcuts and leakage
+    python scripts/build_url_dataset_v3.py crawl-endings  # version 3.1, see below
+    python scripts/build_url_dataset_v3.py build-3.1      # version 3.1 of the training rows
+    python scripts/build_url_dataset_v3.py check          # shortcuts and leakage of 3.1
 
 SAFETY: every link is handled as text.  Nothing here opens, resolves or looks up
 a link from the data.  The only hosts contacted are the data providers.
@@ -23,6 +25,14 @@ Order of work
      data of any kind.  Its rows go to a file of their own, which load() refuses.
   2. Validation, then training, take what is left.  A registered domain belongs to
      one set only.  Domains that trained version 2.1 never enter validation.
+
+Version 3.1
+-----------
+The first data set took ENDINGS from the phishing lists of November and December,
+which is the period of the test, and used them for the training rows as well.  In
+3.1 the training rows use training_endings(), counted on phishing listed before
+VALIDATION_FROM.  Only the genuine training rows of the pool "same endings" differ
+from the first data set.  Validation and the sealed test are the same rows.
 
 How the classes are made comparable
 -----------------------------------
@@ -69,9 +79,12 @@ from scripts import fresh_test_sites
 
 RAW_DIR   = PROJECT_ROOT / "data" / "raw" / "url_v3"
 FILES     = RAW_DIR / "downloads"
+MANIFEST_31  = PROJECT_ROOT / "data" / "processed" / "url_dataset_v3.1.json"
+SHORTCUTS_31 = PROJECT_ROOT / "data" / "processed" / "url_shortcut_check_v3.1.json"
 MANIFEST  = PROJECT_ROOT / "data" / "processed" / "url_dataset_v3.json"
 SHORTCUTS = PROJECT_ROOT / "data" / "processed" / "url_shortcut_check_v3.json"
-DATASET   = "dataset_v3.parquet"            # training and validation
+DATASET_30 = "dataset_v3.parquet"           # the first training and validation rows
+DATASET   = "dataset_v3.1.parquet"          # the ones in use, see "Version 3.1"
 TEST      = "SEALED_new_test_v3.parquet"    # the new test: used once, after v3 is locked
 
 SEED = 42
@@ -94,9 +107,19 @@ CRAWLS = {"train": "CC-MAIN-2026-34", "validation": "CC-MAIN-2026-43", "test": "
 RANDOM_BLOCKS = {"train": 1000, "validation": 300, "test": 700}
 ENDING_BLOCKS = {"train": 8, "validation": 3, "test": 5}     # for each ending
 WIKIS = ("simple", "yo", "ig", "sw", "ha", "hi", "id", "pt", "ar")
-# The endings that phishing used most in the lists of November and December 2026
+# The endings that phishing used most in the lists of November and December 2026.
+# That is the period of the test, so they must not shape training: it uses
+# training_endings().  The rows of validation and of the test were chosen with this
+# list before that was noticed, and stay as they are.
 ENDINGS = tuple("shop sbs cfd store top digital casa pro cyou click cc lat live online bond lol "
                 "info icu rest site pics space xyz vip club buzz help life tech cloud app dev".split())
+# How training_endings() counts: the last two months before validation, as many
+# months as the list above, and as many endings
+ENDINGS_FROM = "2026-07-01"
+NOT_COUNTED  = ("com", "net", "org")        # used by everybody
+OPEN_COUNTRY = ("cc",)                      # the country ending that the list above has too
+NEW_ENDING_BLOCKS = 4                       # as many as were read on average for the other endings
+
 PLATFORMS = ("dev,pages,", "dev,workers,", "app,vercel,", "com,weebly,", "io,github,", "io,gitbook,",
              "io,webflow,", "app,netlify,", "app,web,", "com,firebaseapp,", "com,blogspot,",
              "com,wixsite,", "com,wordpress,", "app,typedream,", "org,duckdns,", "site,framer,")
@@ -488,6 +511,40 @@ def _keep(kept: dict, index: bytes, path: bytes) -> None:
         del links[max(links)]
 
 
+def ending_of(domains: pd.Series) -> pd.Series:
+    return domains.str.rsplit(".", n=1).str[-1]
+
+
+def training_endings() -> tuple[str, ...]:
+    """The endings that phishing used most just before VALIDATION_FROM, most used first."""
+    rows = phishing_rows()
+    rows = rows[(rows["date"] < VALIDATION_FROM) & ~rows["shared"]].sort_values("date").drop_duplicates("domain")
+    found = ending_of(rows.loc[rows["date"] >= ENDINGS_FROM, "domain"])
+    usual = found.isin(NOT_COUNTED) | (found.str.len().eq(2) & ~found.isin(OPEN_COUNTRY))
+    found = found[~usual & found.str.fullmatch("[a-z]+")]
+    counts = found.value_counts().rename_axis("ending").reset_index(name="names")
+    return tuple(counts.sort_values(["names", "ending"], ascending=[False, True])["ending"].head(len(ENDINGS)))
+
+
+def crawl_endings() -> None:
+    """Blocks of the training crawl for the endings that only training_endings() has."""
+    if not allowed("common_crawl", "train"):
+        raise SystemExit("Common Crawl is switched off.")
+    index, folder = Crawl("train"), RAW_DIR / "crawl" / "train_new_endings"
+    folder.mkdir(parents=True, exist_ok=True)
+    parts = []
+    for ending in [name for name in training_endings() if name not in ENDINGS]:
+        blocks = list(index.span(f"{ending},"))
+        chosen = random.Random(f"{SEED}:3.1:{ending}").sample(blocks, min(NEW_ENDING_BLOCKS, len(blocks)))
+        for number in chosen:
+            path = folder / f"{number:07}-{ending}.parquet"
+            if not path.exists():
+                index.read("same endings", f"{ending},", number).to_parquet(path)
+            parts.append(pd.read_parquet(path))
+        print(f"  .{ending}: {len(chosen)} of {len(blocks)} blocks", flush=True)
+    pd.concat(parts, ignore_index=True).to_parquet(RAW_DIR / "crawl" / "train_new_endings.parquet")
+
+
 def crawl_rows(part: str) -> pd.DataFrame:
     frame = pd.read_parquet(RAW_DIR / "crawl" / f"{part}.parquet").drop_duplicates("url")
     return describe_all(frame.assign(source="common_crawl"))
@@ -742,6 +799,24 @@ def build_training(test: pd.DataFrame, bad: set[str], counts: dict) -> pd.DataFr
     return frame
 
 
+def replace_same_endings(old: pd.DataFrame, new: pd.DataFrame, endings: tuple[str, ...],
+                         never: set[str]) -> pd.DataFrame:
+    """
+    The first data set with another choice of endings: genuine training rows of the
+    pool "same endings" leave when their ending is not in ``endings``, and ``new``
+    rows come in by the rules of the first build.  Every other row stays.
+    """
+    pool = (old["set"] == "train") & (old["pool"] == "same endings") & (old["label"] == 0)
+    kept = old[~pool | ending_of(old["domain"]).isin(endings)]
+    new = new[ordinary_hosting(new) & ~new["domain"].isin(never | set(old["domain"]))
+              & ~new["key"].isin(old["key"]) & ending_of(new["domain"]).isin(set(endings) - set(ENDINGS))]
+    chosen = one_page_each(new, 0.6)
+    others = new[~new["key"].isin(chosen["key"]) & (new["kind"] == "path")]
+    added = take(pd.concat([chosen, take(others, cap=1)]), cap=2).drop_duplicates("key")
+    added = add_tags(added.assign(label=0, set="train"))
+    return pd.concat([kept, added[list(old.columns)]], ignore_index=True)
+
+
 def _genuine_crawl(part: str, never: set[str], homepages: float, pages: int = 1) -> pd.DataFrame:
     if not allowed("common_crawl", part):
         return pd.DataFrame(columns=COLUMNS)
@@ -770,6 +845,7 @@ def load(part: str) -> pd.DataFrame:
     """Rows for training or for choosing.  The test is never given out here."""
     if part not in ("train", "validation"):
         raise ValueError("Only train and validation can be read. The new test is used once, by its own script.")
+    # Version 3.1: the first file (DATASET_30) has training rows chosen with a list from the test period
     return pd.read_parquet(RAW_DIR / DATASET, filters=[("set", "==", part)]).reset_index(drop=True)
 
 
@@ -939,7 +1015,7 @@ def build() -> None:
     counts["tags"] = {part: {tag: {"phishing": int(rows.loc[rows["label"] == 1, tag].sum()),
                                    "genuine": int(rows.loc[rows["label"] == 0, tag].sum())} for tag in TAGS}
                       for part, rows in [*frame.groupby("set"), ("headline test", headline)]}
-    frame[[*COLUMNS, *TAGS]].to_parquet(RAW_DIR / DATASET)
+    frame[[*COLUMNS, *TAGS]].to_parquet(RAW_DIR / DATASET_30)
     test[[*COLUMNS, *TAGS, "group", "weight"]].reset_index(drop=True).to_parquet(test_path)
     test_path.chmod(0o444)
     files = sorted(path for path in FILES.iterdir() if path.is_file() and path.suffix != ".part")
@@ -954,7 +1030,7 @@ def build() -> None:
         "crawl_files": {part: _sha256(RAW_DIR / "crawl" / f"{part}.parquet") for part in CRAWLS
                         if (RAW_DIR / "crawl" / f"{part}.parquet").exists()},
         "crawl_blocks_read": blocks_read(),
-        "dataset": {"file": DATASET, "sha256": _sha256(RAW_DIR / DATASET)},
+        "dataset": {"file": DATASET_30, "sha256": _sha256(RAW_DIR / DATASET_30)},
         "test": {"file": TEST, "sha256": _sha256(test_path),
                  "headline": "homepages and pages with a path count half each, for both classes (column weight)"},
         "counts": counts,
@@ -963,13 +1039,75 @@ def build() -> None:
     print(json.dumps(counts, indent=1))
 
 
+def test_names() -> pd.DataFrame:
+    """What the leakage check needs of the sealed rows: names and labels, no text for a model."""
+    return pd.read_parquet(RAW_DIR / TEST, columns=["key", "domain", "site", "label", "group", "source"])
+
+
+def build_31() -> None:
+    """Version 3.1: the first data set with training endings from before VALIDATION_FROM."""
+    path, first = RAW_DIR / DATASET, json.loads(MANIFEST.read_text(encoding="utf-8"))
+    if path.exists():
+        raise SystemExit(f"{DATASET} exists already.")
+    for name in ("dataset", "test"):
+        if _sha256(RAW_DIR / first[name]["file"]) != first[name]["sha256"]:
+            raise SystemExit(f"The {name} file of the first build has changed.")
+    old = pd.read_parquet(RAW_DIR / DATASET_30)
+    names, endings = test_names(), training_endings()
+    never = (set(names.loc[names["group"] == "headline", "domain"]) | listed_as_bad()
+             | studied_domains() | listed_sites())
+    source = RAW_DIR / "crawl" / "train_new_endings.parquet"
+    new = describe_all(pd.read_parquet(source).drop_duplicates("url").assign(source="common_crawl"))
+    frame = replace_same_endings(old, new, endings, never)
+    frame.to_parquet(path)
+
+    def pool(rows: pd.DataFrame) -> pd.DataFrame:
+        return rows[(rows["set"] == "train") & (rows["pool"] == "same endings")]
+
+    before, after = pool(old), pool(frame)
+    manifest = {
+        "built": datetime.now(tz=timezone.utc).date().isoformat(),
+        "why": "The first training rows used endings counted on phishing of November and December 2026, "
+               "which is the period of the test.",
+        "changed": "Only genuine training rows of the pool 'same endings'.",
+        "first_build": "data/processed/url_dataset_v3.json",
+        "training_endings": {"counted_on": f"phishing first listed from {ENDINGS_FROM} and before {VALIDATION_FROM}",
+                             "list": endings, "new": [name for name in endings if name not in ENDINGS],
+                             "gone": [name for name in ENDINGS if name not in endings]},
+        "crawl_file": {"file": f"crawl/{source.name}", "sha256": _sha256(source),
+                       "blocks": len(list((RAW_DIR / "crawl" / "train_new_endings").glob("*.parquet")))},
+        "same_endings_rows": {"before": len(before), "removed": int((~before["key"].isin(after["key"])).sum()),
+                              "added": int((~after["key"].isin(before["key"])).sum()), "after": len(after)},
+        "validation_rows_sha256": {"first": rows_sha256(old[old["set"] == "validation"]),
+                                   "now": rows_sha256(frame[frame["set"] == "validation"])},
+        "other_training_rows_sha256": {
+            "first": rows_sha256(old[(old["set"] == "train") & (old["pool"] != "same endings")]),
+            "now": rows_sha256(frame[(frame["set"] == "train") & (frame["pool"] != "same endings")])},
+        "dataset": {"file": DATASET, "sha256": _sha256(path)},
+        "test": {**first["test"], "note": "The same sealed file as in the first build."},
+        "counts": {part: {**tally(rows), "by_source": {name: tally(some) for name, some in rows.groupby("source")}}
+                   for part, rows in frame.groupby("set")},
+    }
+    MANIFEST_31.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({name: manifest[name] for name in manifest if name != "counts"}, indent=1))
+
+
+def rows_sha256(rows: pd.DataFrame) -> str:
+    """Checksum of the rows themselves, in their order and with every column."""
+    text = rows.reset_index(drop=True).to_json(orient="split", index=False, date_format="iso")
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def check() -> None:
-    frame, test = pd.read_parquet(RAW_DIR / DATASET), pd.read_parquet(RAW_DIR / TEST)
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    manifest = json.loads(MANIFEST_31.read_text(encoding="utf-8"))
     for name in ("dataset", "test"):
         if _sha256(RAW_DIR / manifest[name]["file"]) != manifest[name]["sha256"]:
             raise SystemExit(f"The {name} file is not the one that was built.")
+    frame, test = pd.read_parquet(RAW_DIR / DATASET), test_names()
     overlaps = leakage(frame, test, earlier_domains())
+    pool = frame[(frame["set"] == "train") & (frame["pool"] == "same endings")]
+    overlaps["training rows of the pool 'same endings' on other endings"] = int(
+        (~ending_of(pool["domain"]).isin(training_endings())).sum())
     report = {
         "limit": v2_shortcut_limit(),
         "traits_alone_auc": shortcuts(frame),
@@ -979,7 +1117,7 @@ def check() -> None:
     }
     report["traits_over_the_limit"] = [name for name, found in report["traits_alone_auc"].items()
                                        if max(found["validation"], found["new sources only"]) >= report["limit"]]
-    SHORTCUTS.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    SHORTCUTS_31.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=1))
     if report["problems"]:
         raise SystemExit("Leakage: " + "; ".join(report["problems"]))
@@ -992,6 +1130,7 @@ def v2_shortcut_limit() -> float:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Build the data for version 3 of the link model.")
-    commands = {"download": download, "crawl": crawl, "finish-crawl": finish_crawl, "build": build, "check": check}
+    commands = {"download": download, "crawl": crawl, "finish-crawl": finish_crawl, "build": build,
+                "crawl-endings": crawl_endings, "build-3.1": build_31, "check": check}
     parser.add_argument("command", choices=commands)
     commands[parser.parse_args().command]()

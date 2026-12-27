@@ -21,8 +21,9 @@ Weights: phishing and genuine links count the same among homepages, and the same
 links with a path.  Inside such a group a source with n links gets n ** (1 - SOURCE_POWER)
 of the weight, so a big source does not drown the others.
 
-Nothing is overwritten: training stops if the model files exist.  --name and --version
-give the next model its own names.
+Nothing is overwritten: every command stops if its model files or its report exist.
+Version 3.1 has the design and settings of 3.0 and other training data.  --name and
+--version give another model its own names.
 """
 
 from __future__ import annotations
@@ -110,7 +111,7 @@ def validation_parts(rows: pd.DataFrame) -> dict[str, dict[str, np.ndarray]]:
     """
     The validation rows as yes/no arrays.  The cut-offs are chosen on ``new period``.
 
-    668 of its 5,630 phishing links are one campaign with the name WhatsApp in October
+    In the data of version 3.0, 668 of its 5,630 phishing links were one campaign with the name WhatsApp in October
     2026.  The part without company names shows what is left without such campaigns.
     """
     valid, old = rows["set"] == "validation", rows["source"] == "phreshphish"
@@ -211,7 +212,13 @@ def v2_1_levels(urls: pd.Series) -> dict[str, np.ndarray]:
 
 
 def choose_cutoffs(raw: np.ndarray, homepage: np.ndarray) -> RiskCutoffs:
-    """The lowest cut-offs, to four decimals, that keep the plan's limits on these genuine links."""
+    """
+    Cut-offs that keep the plan's limits on these genuine links.
+
+    Each is the lowest score of a genuine link at which the limit still holds, rounded up
+    to four decimals.  Between that score and the next lower one there is no genuine link
+    here, so a slightly lower number can meet the limit as well.
+    """
     medium = plan_limit(raw, homepage, MEDIUM_FALSE_ALARMS)             # Medium is >=, High is >
     high = plan_limit(raw, homepage, HIGH_FALSE_ALARMS)
     return RiskCutoffs(*(float(np.ceil(value * 1e4) / 1e4) for value in (medium, high)))
@@ -248,6 +255,8 @@ def compare(rows: pd.DataFrame, output: Path) -> None:
     PyTorch and xgboost each bring their own OpenMP library.  On macOS a program that
     used both hung once and crashed once, so the network is trained in a program of its own.
     """
+    if output.exists():
+        raise SystemExit(f"{output.name} exists.  Nothing was changed.")
     labels, homepage = rows["label"].to_numpy(), (rows["kind"] == "homepage").to_numpy()
     train = (rows["set"] == "train").to_numpy()
     texts = [link_text(url) for url in rows["clean"]]
@@ -370,13 +379,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Train the third link model.")
     parser.add_argument("command", choices=["compare", "train", "report"])
     parser.add_argument("--models", type=Path, default=MODELS)
-    parser.add_argument("--name", default="url_model_v3", help="start of the names of the model files")
-    parser.add_argument("--version", default="3.0")
+    parser.add_argument("--name", default="url_model_v3.1", help="start of the names of the model files")
+    parser.add_argument("--version", default="3.1")
     parser.add_argument("--output", type=Path, help="Where the results go")
     chosen = parser.parse_args()
     started, rows = time.time(), load_rows()
     if chosen.command == "compare":
-        compare(rows, chosen.output or PROCESSED / "url_design_v3.json")
+        compare(rows, chosen.output or PROCESSED / "url_design_v3.1.json")
     elif chosen.command == "report":
         describe(rows, files_of(chosen.models, chosen.name)["details"], chosen.output or PROCESSED / f"{chosen.name}.json")
     else:

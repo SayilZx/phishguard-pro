@@ -67,8 +67,10 @@ def how_often(signals: pd.DataFrame, rows: pd.DataFrame, parts: dict) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Measure each link signal alone.")
-    parser.add_argument("--output", type=Path, default=PROCESSED / "url_signals_v3.json")
+    parser.add_argument("--output", type=Path, default=PROCESSED / "url_signals_v3.1.json")
     chosen = parser.parse_args()
+    if chosen.output.exists():
+        raise SystemExit(f"{chosen.output.name} exists.  Nothing was changed.")
 
     rows = load_rows()
     labels, homepage = rows["label"].to_numpy(), (rows["kind"] == "homepage").to_numpy()

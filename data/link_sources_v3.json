@@ -8,6 +8,11 @@
       "page": "https://huggingface.co/datasets/phreshphish/phreshphish",
       "licence_page": "same page, 'License & Terms of Use'",
       "licence_quote": "The dataset is released under Creative Commons Attribution 4.0 International license and should only be used for anti-phishing research.",
+      "origin_of_the_phishing": {
+        "page": "https://arxiv.org/abs/2507.10854, section 3",
+        "quote": "Phishing URLs were primarily sourced from PhishTank, the AntiPhishing Working Group (APWG) eCrime eXchange, and NetCraft",
+        "in_plain_words": "PhreshPhish itself draws partly on PhishTank. PhishTank is not used directly in v3, but links that began there can be in the training and validation rows through PhreshPhish. The data has no column that tells which ones."
+      },
       "training": "unclear",
       "commercial_use": "unclear",
       "label": "phishing and genuine",
@@ -298,6 +303,11 @@
       "page": "https://commoncrawl.org",
       "licence_page": "https://commoncrawl.org/terms-of-use (last updated March 7, 2024)",
       "licence_quote": "CC grants you a limited, non-assignable, non-transferable, non-sublicensable, non-exclusive, limited license to access and use the Service ... CC strongly recommends that you obtain the advice of legal counsel before making any use, including commercial use, of the Service and/or the Crawled Content.",
+      "claims_clause": {
+        "page": "https://commoncrawl.org/terms-of-use, section 9 'Indemnification' (last updated March 7, 2024)",
+        "quote": "You shall indemnify, defend and hold harmless CC and its officers, directors, shareholders, members, managers, employees and agents from all out-of-pocket costs, damages, losses, judgments, fines, and expenses (including reasonable attorneys' fees) (collectively, \"Out-of-Pocket Costs\") arising from any third-party demand, claim or proceeding (each, a \"Third-Party Claim\") arising from your access to, or use of, the Site, the Service or the Crawled Content, including, without limitation, any actual or alleged: ... (ii) use of Crawled Content in connection with artificial intelligence, machine learning, or other similar technologies, including, without limitation, large language models and neural networks (collectively, \"AI Systems\"), including the use of Crawled Content for the purpose of developing, training, or deploying AI Systems;",
+        "in_plain_words": "Whoever uses the data must cover Common Crawl's costs if a third party makes a claim about that use. Training a model is named as such a use. This is not a ban on training."
+      },
       "training": "unclear",
       "commercial_use": "unclear",
       "label": "genuine (assumed)",

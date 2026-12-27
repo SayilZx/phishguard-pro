@@ -414,7 +414,9 @@ _WORDS_FOR_KIND = {
     "added": "{part} contains the name {company}. " + _NOT_LISTED,
     "exact": "{part} is {company}, with an ending that we do not know from this company. "
              "It may be a genuine site: our list is not complete.",
-    "subdomain": "The name {company} is in front of the real site, {site}.",
+    # Also true of genuine sites, so it says no more than what is there
+    "subdomain": "The name {company} is in front of the real site, {site}. A name in front does not show who runs "
+                 "a site, and genuine sites use such names too.",
     "path": "The name {company} is only in the part after the site name.",
 }
 LOOKALIKE_KINDS = tuple(_WORDS_FOR_KIND)
@@ -739,15 +741,24 @@ _WELL_KNOWN_ENDINGS = frozenset("com net org gov edu".split())
 _WEB_WORDS_RE = re.compile(r"^(?:https?|www)(?=[a-z0-9]{3})|^(?:https?|www)$")
 
 
+def _chosen_labels(host: str) -> list[str]:
+    """The names in a host without a leading www and without the ending."""
+    labels = host.removeprefix("www.").split(".")
+    own = len(_SUFFIXES.extract_str(host).suffix.split("."))
+    return labels[:-own] or labels[:1]
+
+
+def _chosen_words(host: str) -> list[str]:
+    return [word for label in _chosen_labels(host) for word in _tokens(label)]
+
+
 def misleading(parts: Parts) -> dict[str, int]:
     """Numbers about the shape of the site name."""
     host = parts.host
     if _is_ip_address(host):
         return {**dict.fromkeys(MISLEADING_NAMES, 0), "odd_port": int(parts.port not in (None, 80, 443))}
     labels = host.removeprefix("www.").split(".")
-    own = len(_SUFFIXES.extract_str(host).suffix.split("."))
-    chosen = labels[:-own] or labels[:1]
-    words = [word for label in chosen for word in _tokens(label)]
+    chosen, words = _chosen_labels(host), _chosen_words(host)
     name = chosen[-1]
     return {
         # paypal.com.evil.example and com-login.example, not "dot-com"
@@ -772,7 +783,18 @@ MISLEADING_NAMES = ("ending_in_the_middle", "web_word_in_name", "hyphens_in_name
                     "mixed_alphabets", "odd_port")
 
 
-def _misleading_reasons(found: dict[str, int], port: Optional[int], foreign_named: bool) -> list[str]:
+def _web_words(parts: Parts) -> str:
+    """
+    Which of “www”, “http” and “https” the names of a site begin with.
+
+    "httpstatus" is "http" and "status", so “https” is said only if it stands alone.
+    """
+    seen = [match.group() if word == match.group() else match.group().removesuffix("s")
+            for word in _chosen_words(parts.host) if (match := _WEB_WORDS_RE.match(word))]
+    return " and ".join(f"“{word}”" for word in dict.fromkeys(seen))
+
+
+def _misleading_reasons(found: dict[str, int], parts: Parts, foreign_named: bool) -> list[str]:
     texts = []
     if found["mixed_alphabets"]:
         texts.append("The address mixes letters from different alphabets, and some of them look alike.")
@@ -782,11 +804,12 @@ def _misleading_reasons(found: dict[str, int], port: Optional[int], foreign_name
     if found["ending_in_the_middle"]:
         texts.append("There is a part such as “com” in the middle of the site address. Look at its last part to see the real site.")
     if found["web_word_in_name"]:
-        texts.append("The site address has “www” or “https” inside a name. That does not make it safe.")
+        texts.append(f"The site address has {_web_words(parts)} inside a name. "
+                     "There it is only part of the name and says nothing about safety.")
     if found["hyphens_in_name"] >= 3:
         texts.append("The site address has many hyphens (-).")
     if found["odd_port"]:
-        texts.append(f"There is a number after the site name (:{port}). Most websites do not need one.")
+        texts.append(f"There is a number after the site name (:{parts.port}). Most websites do not need one.")
     return texts
 
 
@@ -820,7 +843,12 @@ def signal_features(url: str) -> dict[str, int]:
 
 
 # Too common on genuine sites to be worth a sentence
-_SILENT_KINDS = ("path", "subdomain")
+_SILENT_KINDS = ("path",)
+
+
+def _is_front_page(parts: Parts) -> bool:
+    """True for the page of a short-link or click-counting service itself, such as bit.ly with nothing after it."""
+    return not parts.path.strip("/\\") and _PLATFORM_KIND.get(parts.host.removeprefix("www.")) in ("short", "tracker")
 
 
 def reasons(url: str) -> list[str]:
@@ -837,7 +865,7 @@ def reasons(url: str) -> list[str]:
     found, shape = hidden(parts), misleading(parts)
     texts = [copy.reason] if copy and copy.kind not in _SILENT_KINDS else []
     texts += [text for name, text in _WORDS_FOR_HIDDEN.items() if found[name]]
-    if place:
+    if place and not _is_front_page(parts):
         texts.append(_WORDS_FOR_PLATFORM[place])
-    texts += _misleading_reasons(shape, parts.port, bool(copy and copy.kind == "foreign"))
+    texts += _misleading_reasons(shape, parts, bool(copy and copy.kind == "foreign"))
     return list(dict.fromkeys(texts))

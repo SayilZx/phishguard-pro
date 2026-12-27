@@ -324,7 +324,7 @@ def approve_script(files):
 
     files.record_path.unlink()
     return lambda *options: approve_link_model.main(
-        ["--folder", str(files.folder), "--record", str(files.record_path), *options])
+        ["--folder", str(files.folder), "--record", str(files.record_path), "--details", DETAILS, *options])
 
 
 def test_written_record_approves_only_when_told_to(app, files, approve_script):

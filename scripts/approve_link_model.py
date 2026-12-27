@@ -30,7 +30,7 @@ def main(arguments: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Write the approval record of link model 3.")
     parser.add_argument("--approve", action="store_true", help='write "approved": true')
     parser.add_argument("--replace", action="store_true", help="replace an existing record")
-    parser.add_argument("--details", default="url_model_v3.details.json", help="name of the details file")
+    parser.add_argument("--details", default="url_model_v3.1.details.json", help="name of the details file")
     parser.add_argument("--folder", type=Path, default=MODEL_FOLDER)
     parser.add_argument("--record", type=Path, default=APPROVAL_RECORD)
     options = parser.parse_args(arguments)

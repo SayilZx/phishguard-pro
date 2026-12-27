@@ -49,6 +49,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(build, "RAW_DIR", tmp_path)
     monkeypatch.setattr(build, "MANIFEST", tmp_path / "manifest.json")
     monkeypatch.setattr(build, "SHORTCUTS", tmp_path / "shortcuts.json")
+    monkeypatch.setattr(build, "MANIFEST_31", tmp_path / "manifest31.json")
     monkeypatch.setattr(build, "FILES", tmp_path)
     monkeypatch.setattr(build.v2, "RAW_DIR", tmp_path / "v2")
     (tmp_path / "v2").mkdir()
@@ -68,7 +69,7 @@ def world(tmp_path, monkeypatch):
 
 def built(world):
     build.build()
-    return pd.read_parquet(world / build.DATASET), pd.read_parquet(world / build.TEST)
+    return pd.read_parquet(world / build.DATASET_30), pd.read_parquet(world / build.TEST)
 
 
 @pytest.mark.parametrize("url, clean, kind", [
@@ -151,6 +152,7 @@ def test_both_halves_of_the_headline_count_the_same(world):
 
 def test_the_new_test_is_reserved_once_and_not_given_out(world):
     built(world)
+    (world / build.DATASET_30).rename(world / build.DATASET)
     with pytest.raises(SystemExit):
         build.build()
     for part in ("test", "headline", "all"):
@@ -160,6 +162,66 @@ def test_the_new_test_is_reserved_once_and_not_given_out(world):
     manifest = json.loads((world / "manifest.json").read_text())
     assert manifest["test"]["sha256"] == build._sha256(world / build.TEST)
     assert "://" not in json.dumps(manifest["counts"])
+
+
+def many(ending, count, date):
+    return [(f"https://{ending}{chr(97 + n // 26)}{chr(97 + n % 26)}.{ending}/a", date) for n in range(count)]
+
+
+def test_training_endings_use_no_phishing_from_the_validation_or_test_period(monkeypatch):
+    early = (many("shop", 9, "2026-08-31T23:59") + many("mom", 5, "2026-07-01T00:00")
+             + many("com", 30, "2026-08-01T00:00") + many("de", 30, "2026-08-01T00:00")
+             + many("cc", 3, "2026-08-01T00:00") + many("buzz", 40, "2026-06-30T00:00"))
+    late = many("bond", 50, "2026-09-01T00:00") + many("casa", 50, "2026-11-20T00:00")
+    monkeypatch.setattr(build, "phishing_rows", lambda: links(early, "tweetfeed"))
+    before = build.training_endings()
+    monkeypatch.setattr(build, "phishing_rows", lambda: links(early + late, "tweetfeed"))
+    assert build.training_endings() == before == ("shop", "mom", "cc")
+
+
+def test_only_the_genuine_training_rows_of_same_endings_change():
+    def rows(name, part, pool, label=0):
+        return links([(f"https://{name}/a", "2026-08-01")], "common_crawl", pool=pool).assign(label=label, set=part)
+
+    old = build.add_tags(pd.concat([
+        rows("stays.shop", "train", "same endings"), rows("leaves.dev", "train", "same endings"),
+        rows("random.dev", "train", "random"), rows("bad.dev", "train", "list", 1),
+        rows("checked.dev", "validation", "same endings")], ignore_index=True))
+    new = pd.concat([rows(name, "train", "same endings") for name in
+                     ("fresh.mom", "never.mom", "random.dev", "other.shop")], ignore_index=True)
+    frame = build.replace_same_endings(old, new, ("shop", "mom"), {"never.mom"})
+    assert list(frame["domain"]) == ["stays.shop", "random.dev", "bad.dev", "checked.dev", "fresh.mom"]
+    assert frame.iloc[-1][["label", "set", "pool"]].tolist() == [0, "train", "same endings"]
+    assert list(frame.columns) == list(old.columns)
+
+
+def test_version_31_leaves_the_first_files_alone_and_is_the_one_in_use(world, monkeypatch):
+    first, _ = built(world)
+    sums = {name: build._sha256(world / name) for name in (build.DATASET_30, build.TEST, "manifest.json")}
+    monkeypatch.setattr(build, "training_endings", lambda: ("shop", "mom"))
+    (world / "crawl" / "train_new_endings").mkdir(parents=True)
+    crawled = pd.DataFrame({"url": ["https://fresh.mom/a"], "date": ["2026-08-05"], "lang": [""],
+                            "pool": ["same endings"], "redirect": [""]})
+    crawled.to_parquet(world / "crawl" / "train_new_endings.parquet")
+    build.build_31()
+    assert sums == {name: build._sha256(world / name) for name in sums}
+    valid = first[first["set"] == "validation"].reset_index(drop=True)
+    pd.testing.assert_frame_equal(build.load("validation").reset_index(drop=True), valid)
+    assert set(build.load("train")["domain"]) - set(first["domain"]) == {"fresh.mom"}
+    with pytest.raises(ValueError):
+        build.load("test")
+    with pytest.raises(SystemExit):
+        build.build_31()
+
+
+def test_the_built_validation_rows_are_those_of_the_first_build():
+    if not build.MANIFEST_31.exists():
+        pytest.skip("version 3.1 is not built")
+    now, first = (json.loads(path.read_text()) for path in (build.MANIFEST_31, build.MANIFEST))
+    for name in ("validation_rows_sha256", "other_training_rows_sha256"):
+        assert now[name]["first"] == now[name]["now"]
+    assert now["test"]["sha256"] == first["test"]["sha256"]
+    assert len(now["training_endings"]["list"]) == len(first["settings"]["endings"])
 
 
 def test_leakage_is_noticed(world):
@@ -268,7 +330,7 @@ def test_nothing_of_the_new_data_is_tracked_by_git():
 
 
 def test_committed_files_hold_no_link():
-    for path in (build.MANIFEST, build.SHORTCUTS, records.REPORT):
+    for path in (build.MANIFEST, build.SHORTCUTS, build.MANIFEST_31, build.SHORTCUTS_31, records.REPORT):
         if path.exists():
             assert "://" not in path.read_text(), path.name
 

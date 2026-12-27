@@ -183,6 +183,39 @@ def test_a_lock_is_never_replaced(place):
         evaluation.write_lock(place / "m.details.json", place / "lock.json")
 
 
+def test_saving_never_replaces_a_file(tmp_path):
+    path = tmp_path / "results.json"
+    evaluation.save(path, {"first": 1})
+    with pytest.raises(FileExistsError):
+        evaluation.save(path, {"second": 2})
+    assert json.loads(path.read_text()) == {"first": 1}
+    assert [file.name for file in tmp_path.iterdir()] == ["results.json"]
+
+
+def test_a_full_disk_leaves_nothing_that_stops_a_rerun(place, monkeypatch):
+    def full(_descriptor):
+        raise OSError(28, "No space left on device")
+    with monkeypatch.context() as change:
+        change.setattr(evaluation.os, "fsync", full)
+        with pytest.raises(OSError, match="No space"):
+            evaluation.test(place / "lock.json")
+    assert not (place / "results.json").exists() and not (place / "mistakes.csv").exists()
+    assert not list(place.glob(".*draft"))
+    evaluation.test(place / "lock.json")
+    assert (place / "results.json").exists()
+
+
+def test_a_lock_is_named_after_the_version_of_the_model(place, monkeypatch):
+    monkeypatch.setattr(evaluation, "PROCESSED", place)
+    command = ["evaluate_url_model_v3.py", "lock", "--details", str(place / "m.details.json"), "--name"]
+    monkeypatch.setattr("sys.argv", [*command, "v3.1"])
+    with pytest.raises(SystemExit, match="is version 9"):
+        evaluation.main()
+    monkeypatch.setattr("sys.argv", [*command, "v9"])
+    evaluation.main()
+    assert (place / "url_lock_v9.json").exists()
+
+
 def test_http_pages_are_scored_as_collected_only_where_asked(monkeypatch):
     rows = rows_like_the_test()
 

@@ -365,3 +365,60 @@ def test_lists_shared_with_the_message_checks_are_still_the_same():
     kinds = signals._PLATFORM_KIND
     assert all(kinds[host] == "short" for host in companies._SHORT_LINKS)
     assert all(kinds[host] == "tracker" for host in companies._MAIL_TRACKERS)
+
+
+@pytest.mark.parametrize("url, words", [
+    ("https://httpstatus.io", "“http”"), ("https://httpsbank.example.org", "“http”"),
+    ("https://https-login.example.org", "“https”"), ("https://wwwbank.org", "“www”"),
+    ("https://https-login.www-bank.example.org", "“https” and “www”"),
+])
+def test_only_web_words_that_are_there_are_named(url, words):
+    assert signals.reasons(url)[0].startswith(f"The site address has {words} inside a name.")
+
+
+@pytest.mark.parametrize("url, is_short", [
+    ("https://bit.ly", False), ("http://www.bit.ly/", False), ("https://bit.ly/abc", True), ("https://me.page.link", True)])
+def test_the_front_page_of_a_shortener_is_no_short_link(url, is_short):
+    assert any("short link" in text for text in signals.reasons(url)) is is_short
+    assert signals.signal_features(url)["platform_short"] == 1      # the model still gets the same number
+
+
+@pytest.mark.parametrize("url, counts", [("https://mailchi.mp/", False), ("https://mailchi.mp/a/b", True)])
+def test_the_front_page_of_a_click_counter_counts_no_clicks(url, counts):
+    assert any("counts clicks" in text for text in signals.reasons(url)) is counts
+    assert signals.signal_features(url)["platform_tracker"] == 1
+
+
+def test_a_company_name_in_front_of_the_real_site_has_a_reason():
+    text = signals.reasons("https://paypal-login.example.com")
+    assert len(text) == 1 and text[0].startswith("The name PayPal is in front of the real site, example.com.")
+    assert signals.signal_features("https://paypal-login.example.com")["lookalike_subdomain"] == 1
+
+
+def test_no_site_on_the_company_list_gets_a_reason_about_its_name():
+    listed = json.loads(COMPANIES_PATH.read_text(encoding="utf-8"))["companies"]
+    for domain in {domain for company in listed for domain in company["domains"]}:
+        for host in (domain, f"www.{domain}", f"login.{domain}"):
+            assert not any("in front of the real site" in text for text in signals.reasons(f"https://{host}")), host
+
+
+def test_reports_are_not_replaced(tmp_path):
+    from scripts import train_url_model_v3 as training
+    for command in (lambda path: training.compare(None, path), lambda path: training.describe(None, None, path)):
+        path = tmp_path / "report.json"
+        path.write_text("old")
+        with pytest.raises(SystemExit, match="exists"):
+            command(path)
+        assert path.read_text() == "old"
+
+
+def test_version_3_1_has_its_own_files(monkeypatch):
+    from scripts import train_url_model_v3 as training
+    seen = {}
+    monkeypatch.setattr(training, "load_rows", lambda: None)
+    monkeypatch.setattr(training, "train", lambda _rows, folder, output, name, version: seen.update(
+        files=[path.name for path in training.files_of(folder, name).values()], output=output.name, version=version))
+    monkeypatch.setattr("sys.argv", ["train_url_model_v3.py", "train"])
+    training.main()
+    assert seen == {"files": ["url_model_v3.1_trees.json", "url_model_v3.1_text.safetensors", "url_model_v3.1.details.json"],
+                    "output": "url_model_v3.1.json", "version": "3.1"}

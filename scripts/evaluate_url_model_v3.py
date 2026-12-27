@@ -4,9 +4,9 @@ scripts/evaluate_url_model_v3.py
 The one measurement of link models v2.1 and v3 on the new test, by the plan in
 data/processed/url_test_plan_v3.json.
 
-    python scripts/evaluate_url_model_v3.py lock --name v3.0   # record every checksum
+    python scripts/evaluate_url_model_v3.py lock --name v3.1   # record every checksum
     python scripts/evaluate_url_model_v3.py dry-run            # on validation rows
-    python scripts/evaluate_url_model_v3.py test --lock data/processed/url_lock_v3.0.json
+    python scripts/evaluate_url_model_v3.py test --lock data/processed/url_lock_v3.1.json
 
 ``test`` runs once.  It refuses if its result file exists, or if one checksum in the lock
 has changed: the plan, the test file, both models, the code that decides a score and the
@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -205,10 +206,26 @@ def mistakes(rows: pd.DataFrame, warned: dict) -> pd.DataFrame:
 
 
 def save(path: Path, report: dict) -> None:
-    """Complete or not at all, and never over an existing file."""
+    """
+    Complete or not at all, and never over an existing file.
+
+    A draft is written to the disk first.  os.link() then gives it its name and, unlike
+    a rename, fails if the name is taken.
+
+    Raises:
+        FileExistsError: If the file exists.  It is not changed.
+        OSError:         If it cannot be written.  Then there is no file.
+    """
     text = json.dumps(report, indent=2) + "\n"
-    with open(path, "x", encoding="utf-8") as file:
-        file.write(text)
+    draft = path.with_name(f".{path.name}.{os.getpid()}.draft")
+    try:
+        with open(draft, "w", encoding="utf-8") as file:
+            file.write(text)
+            file.flush()
+            os.fsync(file.fileno())
+        os.link(draft, path)
+    finally:
+        draft.unlink(missing_ok=True)
 
 
 def test(lock_path: Path) -> None:
@@ -263,14 +280,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Measure link models v2.1 and v3 on the new test.")
     commands = parser.add_subparsers(dest="command", required=True)
     lock = commands.add_parser("lock")
-    lock.add_argument("--name", required=True, help="for example v3.0")
+    lock.add_argument("--name", required=True, help="the version of the model, for example v3.1")
     dry = commands.add_parser("dry-run")
     dry.add_argument("--output", type=Path, required=True, help="a folder outside data/processed")
     for command in (lock, dry):
-        command.add_argument("--details", type=Path, default=MODELS / "url_model_v3.details.json")
+        command.add_argument("--details", type=Path, default=MODELS / "url_model_v3.1.details.json")
     commands.add_parser("test").add_argument("--lock", type=Path, required=True)
     chosen = parser.parse_args()
     if chosen.command == "lock":
+        version = json.loads(chosen.details.read_text(encoding="utf-8"))["version"]
+        if chosen.name != f"v{version}":
+            raise SystemExit(f"{chosen.details.name} is version {version}, not {chosen.name}.  Nothing was locked.")
         write_lock(chosen.details, PROCESSED / f"url_lock_{chosen.name}.json")
     elif chosen.command == "dry-run":
         dry_run(chosen.details, chosen.output)
