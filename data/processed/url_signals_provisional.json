@@ -1,0 +1,1302 @@
+{
+  "rows": 225797,
+  "how_often": {
+    "lookalike_foreign": {
+      "phishing_links": 0,
+      "genuine_links": 0,
+      "phishing_share": 0.0,
+      "genuine_share": 0.0,
+      "sites": 0
+    },
+    "lookalike_swap": {
+      "phishing_links": 7,
+      "genuine_links": 0,
+      "phishing_share": 0.00055,
+      "genuine_share": 0.0,
+      "sites": 7
+    },
+    "lookalike_typo": {
+      "phishing_links": 59,
+      "genuine_links": 12,
+      "phishing_share": 0.00466,
+      "genuine_share": 0.00036,
+      "sites": 52
+    },
+    "lookalike_front": {
+      "phishing_links": 65,
+      "genuine_links": 0,
+      "phishing_share": 0.00513,
+      "genuine_share": 0.0,
+      "sites": 62
+    },
+    "lookalike_pressed": {
+      "phishing_links": 71,
+      "genuine_links": 1,
+      "phishing_share": 0.0056,
+      "genuine_share": 3e-05,
+      "sites": 51
+    },
+    "lookalike_added": {
+      "phishing_links": 370,
+      "genuine_links": 16,
+      "phishing_share": 0.0292,
+      "genuine_share": 0.00048,
+      "sites": 118
+    },
+    "lookalike_exact": {
+      "phishing_links": 3,
+      "genuine_links": 15,
+      "phishing_share": 0.00024,
+      "genuine_share": 0.00045,
+      "sites": 13
+    },
+    "lookalike_subdomain": {
+      "phishing_links": 89,
+      "genuine_links": 6,
+      "phishing_share": 0.00702,
+      "genuine_share": 0.00018,
+      "sites": 58
+    },
+    "lookalike_path": {
+      "phishing_links": 64,
+      "genuine_links": 304,
+      "phishing_share": 0.00505,
+      "genuine_share": 0.00915,
+      "sites": 216
+    },
+    "platform_builder": {
+      "phishing_links": 761,
+      "genuine_links": 85,
+      "phishing_share": 0.06006,
+      "genuine_share": 0.00256,
+      "sites": 17
+    },
+    "platform_cloud": {
+      "phishing_links": 502,
+      "genuine_links": 14,
+      "phishing_share": 0.03962,
+      "genuine_share": 0.00042,
+      "sites": 39
+    },
+    "platform_ipfs": {
+      "phishing_links": 0,
+      "genuine_links": 0,
+      "phishing_share": 0.0,
+      "genuine_share": 0.0,
+      "sites": 0
+    },
+    "platform_tunnel": {
+      "phishing_links": 21,
+      "genuine_links": 0,
+      "phishing_share": 0.00166,
+      "genuine_share": 0.0,
+      "sites": 5
+    },
+    "platform_file": {
+      "phishing_links": 5,
+      "genuine_links": 36,
+      "phishing_share": 0.00039,
+      "genuine_share": 0.00108,
+      "sites": 7
+    },
+    "platform_form": {
+      "phishing_links": 13,
+      "genuine_links": 27,
+      "phishing_share": 0.00103,
+      "genuine_share": 0.00081,
+      "sites": 4
+    },
+    "platform_short": {
+      "phishing_links": 186,
+      "genuine_links": 1,
+      "phishing_share": 0.01468,
+      "genuine_share": 3e-05,
+      "sites": 6
+    },
+    "platform_tracker": {
+      "phishing_links": 60,
+      "genuine_links": 13,
+      "phishing_share": 0.00474,
+      "genuine_share": 0.00039,
+      "sites": 4
+    },
+    "platform_proxy": {
+      "phishing_links": 0,
+      "genuine_links": 0,
+      "phishing_share": 0.0,
+      "genuine_share": 0.0,
+      "sites": 0
+    },
+    "platform_social": {
+      "phishing_links": 15,
+      "genuine_links": 372,
+      "phishing_share": 0.00118,
+      "genuine_share": 0.0112,
+      "sites": 4
+    },
+    "platform_resold": {
+      "phishing_links": 100,
+      "genuine_links": 0,
+      "phishing_share": 0.00789,
+      "genuine_share": 0.0,
+      "sites": 1
+    },
+    "odd_ip_address": {
+      "phishing_links": 1,
+      "genuine_links": 0,
+      "phishing_share": 8e-05,
+      "genuine_share": 0.0,
+      "sites": 1
+    },
+    "words_before_at": {
+      "phishing_links": 17,
+      "genuine_links": 0,
+      "phishing_share": 0.00134,
+      "genuine_share": 0.0,
+      "sites": 5
+    },
+    "ip_address": {
+      "phishing_links": 67,
+      "genuine_links": 0,
+      "phishing_share": 0.00529,
+      "genuine_share": 0.0,
+      "sites": 56
+    },
+    "address_in_query": {
+      "phishing_links": 39,
+      "genuine_links": 0,
+      "phishing_share": 0.00308,
+      "genuine_share": 0.0,
+      "sites": 22,
+      "note": "Not a fair comparison if the genuine links lost their queries."
+    },
+    "address_in_path": {
+      "phishing_links": 70,
+      "genuine_links": 0,
+      "phishing_share": 0.00552,
+      "genuine_share": 0.0,
+      "sites": 19
+    },
+    "email_in_query": {
+      "phishing_links": 63,
+      "genuine_links": 0,
+      "phishing_share": 0.00497,
+      "genuine_share": 0.0,
+      "sites": 50,
+      "note": "Not a fair comparison if the genuine links lost their queries."
+    },
+    "email_in_path": {
+      "phishing_links": 1,
+      "genuine_links": 0,
+      "phishing_share": 8e-05,
+      "genuine_share": 0.0,
+      "sites": 1
+    },
+    "coded_letters": {
+      "phishing_links": 0,
+      "genuine_links": 0,
+      "phishing_share": 0.0,
+      "genuine_share": 0.0,
+      "sites": 0
+    },
+    "ending_in_the_middle": {
+      "phishing_links": 225,
+      "genuine_links": 24,
+      "phishing_share": 0.01776,
+      "genuine_share": 0.00072,
+      "sites": 110
+    },
+    "web_word_in_name": {
+      "phishing_links": 34,
+      "genuine_links": 5,
+      "phishing_share": 0.00268,
+      "genuine_share": 0.00015,
+      "sites": 31
+    },
+    "hyphens_in_name": {
+      "phishing_links": 1569,
+      "genuine_links": 243,
+      "phishing_share": 0.12383,
+      "genuine_share": 0.00732,
+      "sites": 635,
+      "counted_from": 2
+    },
+    "names_in_front": {
+      "phishing_links": 207,
+      "genuine_links": 28,
+      "phishing_share": 0.01634,
+      "genuine_share": 0.00084,
+      "sites": 73,
+      "counted_from": 3
+    },
+    "longest_name": {
+      "phishing_links": 2100,
+      "genuine_links": 1164,
+      "phishing_share": 0.16573,
+      "genuine_share": 0.03504,
+      "sites": 1472,
+      "counted_from": 20
+    },
+    "digits_in_name": {
+      "phishing_links": 1438,
+      "genuine_links": 861,
+      "phishing_share": 0.11349,
+      "genuine_share": 0.02592,
+      "sites": 1060
+    },
+    "pressing_words_in_name": {
+      "phishing_links": 1021,
+      "genuine_links": 678,
+      "phishing_share": 0.08058,
+      "genuine_share": 0.02041,
+      "sites": 832
+    },
+    "foreign_letters": {
+      "phishing_links": 15,
+      "genuine_links": 9,
+      "phishing_share": 0.00118,
+      "genuine_share": 0.00027,
+      "sites": 18
+    },
+    "mixed_alphabets": {
+      "phishing_links": 0,
+      "genuine_links": 0,
+      "phishing_share": 0.0,
+      "genuine_share": 0.0,
+      "sites": 0
+    },
+    "odd_port": {
+      "phishing_links": 30,
+      "genuine_links": 0,
+      "phishing_share": 0.00237,
+      "genuine_share": 0.0,
+      "sites": 10
+    }
+  },
+  "periods": {
+    "later period": {
+      "features of 2.1": {
+        "5%": {
+          "caught": {
+            "value": 0.6053,
+            "ci95": [
+              0.5586,
+              0.6586
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0499,
+            "ci95": [
+              0.0439,
+              0.0555
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.3998,
+            "ci95": [
+              0.3423,
+              0.4678
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0099,
+            "ci95": [
+              0.007,
+              0.0129
+            ]
+          }
+        }
+      },
+      "features of 2.1 without http and https": {
+        "5%": {
+          "caught": {
+            "value": 0.5224,
+            "ci95": [
+              0.4711,
+              0.5824
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0499,
+            "ci95": [
+              0.0436,
+              0.056
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.297,
+            "ci95": [
+              0.2323,
+              0.3709
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0099,
+            "ci95": [
+              0.0064,
+              0.013
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": -0.0829,
+            "ci95": [
+              -0.106,
+              -0.068
+            ]
+          },
+          "1%": {
+            "value": -0.1028,
+            "ci95": [
+              -0.136,
+              -0.073
+            ]
+          }
+        }
+      },
+      "+ lookalike": {
+        "5%": {
+          "caught": {
+            "value": 0.613,
+            "ci95": [
+              0.5703,
+              0.662
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0499,
+            "ci95": [
+              0.044,
+              0.0568
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.3894,
+            "ci95": [
+              0.3316,
+              0.4562
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0099,
+            "ci95": [
+              0.0067,
+              0.0133
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": 0.0077,
+            "ci95": [
+              -0.0026,
+              0.0223
+            ]
+          },
+          "1%": {
+            "value": -0.0104,
+            "ci95": [
+              -0.0321,
+              0.0138
+            ]
+          }
+        }
+      },
+      "+ platform": {
+        "5%": {
+          "caught": {
+            "value": 0.6272,
+            "ci95": [
+              0.5793,
+              0.6752
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0499,
+            "ci95": [
+              0.0442,
+              0.0555
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.4267,
+            "ci95": [
+              0.3691,
+              0.4939
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0099,
+            "ci95": [
+              0.0074,
+              0.0124
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": 0.0219,
+            "ci95": [
+              0.006,
+              0.0356
+            ]
+          },
+          "1%": {
+            "value": 0.0269,
+            "ci95": [
+              -0.0084,
+              0.0631
+            ]
+          }
+        }
+      },
+      "+ hidden": {
+        "5%": {
+          "caught": {
+            "value": 0.6147,
+            "ci95": [
+              0.5726,
+              0.6639
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0499,
+            "ci95": [
+              0.0442,
+              0.0562
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.4057,
+            "ci95": [
+              0.346,
+              0.4748
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0099,
+            "ci95": [
+              0.0071,
+              0.0127
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": 0.0095,
+            "ci95": [
+              -0.004,
+              0.0232
+            ]
+          },
+          "1%": {
+            "value": 0.0059,
+            "ci95": [
+              -0.0122,
+              0.0286
+            ]
+          }
+        }
+      },
+      "+ misleading": {
+        "5%": {
+          "caught": {
+            "value": 0.6296,
+            "ci95": [
+              0.5794,
+              0.6825
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0499,
+            "ci95": [
+              0.044,
+              0.0562
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.4155,
+            "ci95": [
+              0.3625,
+              0.4874
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0099,
+            "ci95": [
+              0.0069,
+              0.013
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": 0.0243,
+            "ci95": [
+              0.0123,
+              0.0363
+            ]
+          },
+          "1%": {
+            "value": 0.0157,
+            "ci95": [
+              -0.0184,
+              0.0474
+            ]
+          }
+        }
+      },
+      "+ all four groups": {
+        "5%": {
+          "caught": {
+            "value": 0.6488,
+            "ci95": [
+              0.6,
+              0.6973
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0499,
+            "ci95": [
+              0.0442,
+              0.0555
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.435,
+            "ci95": [
+              0.374,
+              0.4985
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0099,
+            "ci95": [
+              0.0066,
+              0.0129
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": 0.0435,
+            "ci95": [
+              0.0251,
+              0.059
+            ]
+          },
+          "1%": {
+            "value": 0.0352,
+            "ci95": [
+              -0.015,
+              0.0915
+            ]
+          }
+        }
+      },
+      "letter groups alone": {
+        "5%": {
+          "caught": {
+            "value": 0.7821,
+            "ci95": [
+              0.7402,
+              0.8186
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0499,
+            "ci95": [
+              0.0427,
+              0.0569
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.5842,
+            "ci95": [
+              0.5292,
+              0.643
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0099,
+            "ci95": [
+              0.007,
+              0.013
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": 0.1768,
+            "ci95": [
+              0.1274,
+              0.2228
+            ]
+          },
+          "1%": {
+            "value": 0.1845,
+            "ci95": [
+              0.1216,
+              0.2498
+            ]
+          }
+        }
+      },
+      "+ letter groups": {
+        "5%": {
+          "caught": {
+            "value": 0.8235,
+            "ci95": [
+              0.7871,
+              0.8564
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0499,
+            "ci95": [
+              0.0429,
+              0.0566
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.6121,
+            "ci95": [
+              0.5588,
+              0.6664
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0099,
+            "ci95": [
+              0.007,
+              0.013
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": 0.2182,
+            "ci95": [
+              0.1818,
+              0.2515
+            ]
+          },
+          "1%": {
+            "value": 0.2123,
+            "ci95": [
+              0.1615,
+              0.2636
+            ]
+          }
+        }
+      },
+      "+ all four groups + letter groups": {
+        "5%": {
+          "caught": {
+            "value": 0.828,
+            "ci95": [
+              0.7856,
+              0.8648
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0499,
+            "ci95": [
+              0.0438,
+              0.0559
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.6334,
+            "ci95": [
+              0.5836,
+              0.6894
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0099,
+            "ci95": [
+              0.0066,
+              0.013
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": 0.2227,
+            "ci95": [
+              0.1896,
+              0.2595
+            ]
+          },
+          "1%": {
+            "value": 0.2336,
+            "ci95": [
+              0.1673,
+              0.2858
+            ]
+          }
+        }
+      },
+      "genuine http links flagged at 5% false alarms": {
+        "links": 67,
+        "features of 2.1": 0.6119,
+        "features of 2.1 without http and https": 0.209,
+        "+ lookalike": 0.6567,
+        "+ platform": 0.6567,
+        "+ hidden": 0.6567,
+        "+ misleading": 0.6119,
+        "+ all four groups": 0.6716,
+        "letter groups alone": 0.1194,
+        "+ letter groups": 0.3731,
+        "+ all four groups + letter groups": 0.3731
+      },
+      "phishing https links caught at 5% false alarms": {
+        "links": 2388,
+        "features of 2.1": 0.459,
+        "features of 2.1 without http and https": 0.4757,
+        "+ lookalike": 0.4669,
+        "+ platform": 0.4837,
+        "+ hidden": 0.4715,
+        "+ misleading": 0.4891,
+        "+ all four groups": 0.5096,
+        "letter groups alone": 0.8053,
+        "+ letter groups": 0.7768,
+        "+ all four groups + letter groups": 0.7835
+      }
+    },
+    "same period": {
+      "features of 2.1": {
+        "5%": {
+          "caught": {
+            "value": 0.6906,
+            "ci95": [
+              0.6678,
+              0.7119
+            ]
+          },
+          "false_alarms": {
+            "value": 0.05,
+            "ci95": [
+              0.0453,
+              0.0549
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.4093,
+            "ci95": [
+              0.3842,
+              0.4407
+            ]
+          },
+          "false_alarms": {
+            "value": 0.01,
+            "ci95": [
+              0.008,
+              0.0128
+            ]
+          }
+        }
+      },
+      "features of 2.1 without http and https": {
+        "5%": {
+          "caught": {
+            "value": 0.6463,
+            "ci95": [
+              0.6236,
+              0.6699
+            ]
+          },
+          "false_alarms": {
+            "value": 0.0499,
+            "ci95": [
+              0.0449,
+              0.0555
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.3113,
+            "ci95": [
+              0.285,
+              0.3437
+            ]
+          },
+          "false_alarms": {
+            "value": 0.01,
+            "ci95": [
+              0.0076,
+              0.0126
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": -0.0443,
+            "ci95": [
+              -0.0594,
+              -0.031
+            ]
+          },
+          "1%": {
+            "value": -0.0979,
+            "ci95": [
+              -0.1184,
+              -0.0754
+            ]
+          }
+        }
+      },
+      "+ lookalike": {
+        "5%": {
+          "caught": {
+            "value": 0.6977,
+            "ci95": [
+              0.6749,
+              0.7196
+            ]
+          },
+          "false_alarms": {
+            "value": 0.05,
+            "ci95": [
+              0.0441,
+              0.0563
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.4288,
+            "ci95": [
+              0.402,
+              0.4592
+            ]
+          },
+          "false_alarms": {
+            "value": 0.01,
+            "ci95": [
+              0.0078,
+              0.0124
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": 0.0072,
+            "ci95": [
+              -0.0139,
+              0.0206
+            ]
+          },
+          "1%": {
+            "value": 0.0195,
+            "ci95": [
+              0.003,
+              0.0367
+            ]
+          }
+        }
+      },
+      "+ platform": {
+        "5%": {
+          "caught": {
+            "value": 0.7205,
+            "ci95": [
+              0.701,
+              0.742
+            ]
+          },
+          "false_alarms": {
+            "value": 0.05,
+            "ci95": [
+              0.0453,
+              0.0541
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.4498,
+            "ci95": [
+              0.4222,
+              0.4831
+            ]
+          },
+          "false_alarms": {
+            "value": 0.01,
+            "ci95": [
+              0.0078,
+              0.0123
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": 0.03,
+            "ci95": [
+              0.0131,
+              0.052
+            ]
+          },
+          "1%": {
+            "value": 0.0405,
+            "ci95": [
+              0.0029,
+              0.0731
+            ]
+          }
+        }
+      },
+      "+ hidden": {
+        "5%": {
+          "caught": {
+            "value": 0.6944,
+            "ci95": [
+              0.6727,
+              0.7165
+            ]
+          },
+          "false_alarms": {
+            "value": 0.05,
+            "ci95": [
+              0.0453,
+              0.0543
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.4113,
+            "ci95": [
+              0.3857,
+              0.4448
+            ]
+          },
+          "false_alarms": {
+            "value": 0.01,
+            "ci95": [
+              0.0081,
+              0.0126
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": 0.0039,
+            "ci95": [
+              -0.0022,
+              0.012
+            ]
+          },
+          "1%": {
+            "value": 0.0021,
+            "ci95": [
+              -0.0077,
+              0.0151
+            ]
+          }
+        }
+      },
+      "+ misleading": {
+        "5%": {
+          "caught": {
+            "value": 0.7271,
+            "ci95": [
+              0.7048,
+              0.7484
+            ]
+          },
+          "false_alarms": {
+            "value": 0.05,
+            "ci95": [
+              0.0452,
+              0.0544
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.431,
+            "ci95": [
+              0.407,
+              0.4628
+            ]
+          },
+          "false_alarms": {
+            "value": 0.01,
+            "ci95": [
+              0.0079,
+              0.0122
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": 0.0365,
+            "ci95": [
+              0.027,
+              0.0482
+            ]
+          },
+          "1%": {
+            "value": 0.0217,
+            "ci95": [
+              0.0025,
+              0.0436
+            ]
+          }
+        }
+      },
+      "+ all four groups": {
+        "5%": {
+          "caught": {
+            "value": 0.7596,
+            "ci95": [
+              0.7404,
+              0.7805
+            ]
+          },
+          "false_alarms": {
+            "value": 0.05,
+            "ci95": [
+              0.0455,
+              0.0538
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.494,
+            "ci95": [
+              0.4632,
+              0.5268
+            ]
+          },
+          "false_alarms": {
+            "value": 0.01,
+            "ci95": [
+              0.008,
+              0.0125
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": 0.0691,
+            "ci95": [
+              0.05,
+              0.0915
+            ]
+          },
+          "1%": {
+            "value": 0.0847,
+            "ci95": [
+              0.0341,
+              0.1305
+            ]
+          }
+        }
+      },
+      "letter groups alone": {
+        "5%": {
+          "caught": {
+            "value": 0.9157,
+            "ci95": [
+              0.9009,
+              0.9279
+            ]
+          },
+          "false_alarms": {
+            "value": 0.05,
+            "ci95": [
+              0.0453,
+              0.0551
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.7673,
+            "ci95": [
+              0.7402,
+              0.7932
+            ]
+          },
+          "false_alarms": {
+            "value": 0.01,
+            "ci95": [
+              0.0081,
+              0.012
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": 0.2252,
+            "ci95": [
+              0.2061,
+              0.2517
+            ]
+          },
+          "1%": {
+            "value": 0.358,
+            "ci95": [
+              0.3185,
+              0.3982
+            ]
+          }
+        }
+      },
+      "+ letter groups": {
+        "5%": {
+          "caught": {
+            "value": 0.9282,
+            "ci95": [
+              0.9134,
+              0.9395
+            ]
+          },
+          "false_alarms": {
+            "value": 0.05,
+            "ci95": [
+              0.0443,
+              0.0549
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.7883,
+            "ci95": [
+              0.7627,
+              0.8113
+            ]
+          },
+          "false_alarms": {
+            "value": 0.01,
+            "ci95": [
+              0.008,
+              0.012
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": 0.2376,
+            "ci95": [
+              0.2187,
+              0.2624
+            ]
+          },
+          "1%": {
+            "value": 0.3791,
+            "ci95": [
+              0.3455,
+              0.4131
+            ]
+          }
+        }
+      },
+      "+ all four groups + letter groups": {
+        "5%": {
+          "caught": {
+            "value": 0.9413,
+            "ci95": [
+              0.9359,
+              0.9481
+            ]
+          },
+          "false_alarms": {
+            "value": 0.05,
+            "ci95": [
+              0.0452,
+              0.0543
+            ]
+          }
+        },
+        "1%": {
+          "caught": {
+            "value": 0.8099,
+            "ci95": [
+              0.7917,
+              0.8287
+            ]
+          },
+          "false_alarms": {
+            "value": 0.01,
+            "ci95": [
+              0.0079,
+              0.0125
+            ]
+          }
+        },
+        "more_caught_than_2.1_features": {
+          "5%": {
+            "value": 0.2507,
+            "ci95": [
+              0.2301,
+              0.2782
+            ]
+          },
+          "1%": {
+            "value": 0.4006,
+            "ci95": [
+              0.3604,
+              0.4363
+            ]
+          }
+        }
+      },
+      "genuine http links flagged at 5% false alarms": {
+        "links": 236,
+        "features of 2.1": 0.6949,
+        "features of 2.1 without http and https": 0.2076,
+        "+ lookalike": 0.6695,
+        "+ platform": 0.6992,
+        "+ hidden": 0.6653,
+        "+ misleading": 0.7119,
+        "+ all four groups": 0.6992,
+        "letter groups alone": 0.1017,
+        "+ letter groups": 0.3263,
+        "+ all four groups + letter groups": 0.3602
+      },
+      "phishing https links caught at 5% false alarms": {
+        "links": 9666,
+        "features of 2.1": 0.599,
+        "features of 2.1 without http and https": 0.6092,
+        "+ lookalike": 0.6085,
+        "+ platform": 0.6375,
+        "+ hidden": 0.6049,
+        "+ misleading": 0.6475,
+        "+ all four groups": 0.6882,
+        "letter groups alone": 0.9136,
+        "+ letter groups": 0.9095,
+        "+ all four groups + letter groups": 0.9264
+      }
+    }
+  }
+}

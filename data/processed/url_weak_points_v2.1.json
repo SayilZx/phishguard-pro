@@ -1,0 +1,4038 @@
+{
+  "model": "2.1",
+  "model_sha256": "7512ceb781988466c11e6e06691d425a7b302980a40458454bce1ac1627c5bde",
+  "note": "Rates of the training set are too good, because the model was fitted on it. A link can be in several groups; main_reason counts each mistake once.",
+  "validation": {
+    "missed_below_medium": {
+      "rows": 12671,
+      "mistakes": 2716,
+      "rate": 0.2143,
+      "sites": 1950,
+      "groups": {
+        "https without www": {
+          "rows": 9154,
+          "mistakes": 2341,
+          "share_of_all_mistakes": 0.8619,
+          "rate_inside_group": 0.2557,
+          "sites": 1672,
+          "example_sites": [
+            "sa.com",
+            "jewelsandabove.com",
+            "page2708.shop",
+            "adobe.com",
+            "name.na",
+            "s.id"
+          ]
+        },
+        "homepage (no path)": {
+          "rows": 6750,
+          "mistakes": 1576,
+          "share_of_all_mistakes": 0.5803,
+          "rate_inside_group": 0.2335,
+          "sites": 1286,
+          "example_sites": [
+            "sa.com",
+            "name.na",
+            "jobsms.shop",
+            "hormoud.best",
+            "webflow.io",
+            "allwar.shop"
+          ]
+        },
+        ".com, .org, .net, .edu, .gov": {
+          "rows": 5543,
+          "mistakes": 1501,
+          "share_of_all_mistakes": 0.5527,
+          "rate_inside_group": 0.2708,
+          "sites": 1039,
+          "example_sites": [
+            "sa.com",
+            "jewelsandabove.com",
+            "oddcircles.com",
+            "adobe.com",
+            "callupcontact.com",
+            "wa-jobcareers.com"
+          ]
+        },
+        "deep page (a path)": {
+          "rows": 5921,
+          "mistakes": 1140,
+          "share_of_all_mistakes": 0.4197,
+          "rate_inside_group": 0.1925,
+          "sites": 701,
+          "example_sites": [
+            "jewelsandabove.com",
+            "oddcircles.com",
+            "page2708.shop",
+            "adobe.com",
+            "s.id",
+            "callupcontact.com"
+          ]
+        },
+        "page not in English": {
+          "rows": 4557,
+          "mistakes": 1045,
+          "share_of_all_mistakes": 0.3848,
+          "rate_inside_group": 0.2293,
+          "sites": 782,
+          "example_sites": [
+            "sa.com",
+            "name.na",
+            "jobsms.shop",
+            "hormoud.best",
+            "allwar.shop",
+            "velward.top"
+          ]
+        },
+        "one or more names in front of the site": {
+          "rows": 6386,
+          "mistakes": 819,
+          "share_of_all_mistakes": 0.3015,
+          "rate_inside_group": 0.1282,
+          "sites": 355,
+          "example_sites": [
+            "sa.com",
+            "adobe.com",
+            "name.na",
+            "jobsms.shop",
+            "wa-jobcareers.com",
+            "myshopify.com"
+          ]
+        },
+        "cheap or rarely seen ending (.top, .shop, .xyz)": {
+          "rows": 4578,
+          "mistakes": 707,
+          "share_of_all_mistakes": 0.2603,
+          "rate_inside_group": 0.1544,
+          "sites": 570,
+          "example_sites": [
+            "page2708.shop",
+            "jobsms.shop",
+            "hormoud.best",
+            "allwar.shop",
+            "velward.top",
+            "canva.site"
+          ]
+        },
+        "nothing to see: ordinary name and ending, homepage": {
+          "rows": 1307,
+          "mistakes": 550,
+          "share_of_all_mistakes": 0.2025,
+          "rate_inside_group": 0.4208,
+          "sites": 550,
+          "example_sites": [
+            "commit.tokyo",
+            "copyprint.cl",
+            "cdxyqrl.com",
+            "thebrooksrunningshoes.com",
+            "telaoiem.com",
+            "investirol.com"
+          ]
+        },
+        "Japanese page": {
+          "rows": 2575,
+          "mistakes": 470,
+          "share_of_all_mistakes": 0.173,
+          "rate_inside_group": 0.1825,
+          "sites": 278,
+          "example_sites": [
+            "sa.com",
+            "name.na",
+            "jobsms.shop",
+            "hormoud.best",
+            "allwar.shop",
+            "velward.top"
+          ]
+        },
+        "country ending": {
+          "rows": 1928,
+          "mistakes": 437,
+          "share_of_all_mistakes": 0.1609,
+          "rate_inside_group": 0.2267,
+          "sites": 291,
+          "example_sites": [
+            "name.na",
+            "s.id",
+            "webflow.io",
+            "jemi.so",
+            "snip.ly",
+            "panasonicsupport.in"
+          ]
+        },
+        "link had a query": {
+          "rows": 972,
+          "mistakes": 370,
+          "share_of_all_mistakes": 0.1362,
+          "rate_inside_group": 0.3807,
+          "sites": 335,
+          "example_sites": [
+            "mockplus.com",
+            "panasonicsupport.in",
+            "myshopify.com",
+            "doubleclick.net",
+            "scenethink.com",
+            "sbstck.com"
+          ]
+        },
+        "starts with www": {
+          "rows": 666,
+          "mistakes": 354,
+          "share_of_all_mistakes": 0.1303,
+          "rate_inside_group": 0.5315,
+          "sites": 270,
+          "example_sites": [
+            "oddcircles.com",
+            "callupcontact.com",
+            "wa-jobcareers.com",
+            "danubehome.com",
+            "lidarusa.com",
+            "sharepresentation.com"
+          ]
+        },
+        "short path (up to 10 characters)": {
+          "rows": 2444,
+          "mistakes": 242,
+          "share_of_all_mistakes": 0.0891,
+          "rate_inside_group": 0.099,
+          "sites": 205,
+          "example_sites": [
+            "page2708.shop",
+            "click.ly",
+            "tally.so",
+            "merchats.com",
+            "replit.app",
+            "portaly.cc"
+          ]
+        },
+        "imitated company (by the source) readable in the site name": {
+          "rows": 1559,
+          "mistakes": 212,
+          "share_of_all_mistakes": 0.0781,
+          "rate_inside_group": 0.136,
+          "sites": 179,
+          "example_sites": [
+            "whatsapp-wio.com",
+            "whatsapp-woi.com",
+            "whatsapp-wni.com",
+            "whatsappoivip.com",
+            "lovable.app",
+            "zoetispetcarerewrds.com"
+          ]
+        },
+        "login or account words": {
+          "rows": 1579,
+          "mistakes": 171,
+          "share_of_all_mistakes": 0.063,
+          "rate_inside_group": 0.1083,
+          "sites": 137,
+          "example_sites": [
+            "account-report-apeal.com",
+            "cprapid.com",
+            "vh.net.pl",
+            "hstgr.cloud",
+            "site.com",
+            "zeabur.app"
+          ]
+        },
+        "long path (over 60 characters)": {
+          "rows": 454,
+          "mistakes": 145,
+          "share_of_all_mistakes": 0.0534,
+          "rate_inside_group": 0.3194,
+          "sites": 43,
+          "example_sites": [
+            "jewelsandabove.com",
+            "oddcircles.com",
+            "callupcontact.com",
+            "scenethink.com",
+            "dynamics.com",
+            "danubehome.com"
+          ]
+        },
+        "digits in the site name": {
+          "rows": 1438,
+          "mistakes": 144,
+          "share_of_all_mistakes": 0.053,
+          "rate_inside_group": 0.1001,
+          "sites": 99,
+          "example_sites": [
+            "page2708.shop",
+            "w3spaces.com",
+            "a5ymw.vip",
+            "211os.com",
+            "pb63.it",
+            "hupp234.com"
+          ]
+        },
+        "site has links of both labels in the data": {
+          "rows": 631,
+          "mistakes": 131,
+          "share_of_all_mistakes": 0.0482,
+          "rate_inside_group": 0.2076,
+          "sites": 33,
+          "example_sites": [
+            "adobe.com",
+            "myshopify.com",
+            "webflow.io",
+            "canva.site",
+            "dynamics.com",
+            "resume.io"
+          ]
+        },
+        "name under a private ending such as sa.com": {
+          "rows": 100,
+          "mistakes": 93,
+          "share_of_all_mistakes": 0.0342,
+          "rate_inside_group": 0.93,
+          "sites": 1,
+          "example_sites": [
+            "sa.com"
+          ]
+        },
+        "page anyone can make (site builder)": {
+          "rows": 761,
+          "mistakes": 92,
+          "share_of_all_mistakes": 0.0339,
+          "rate_inside_group": 0.1209,
+          "sites": 12,
+          "example_sites": [
+            "adobe.com",
+            "myshopify.com",
+            "webflow.io",
+            "canva.site",
+            "mystrikingly.com",
+            "hubside.fr"
+          ]
+        },
+        "imitates a listed company in the site name": {
+          "rows": 664,
+          "mistakes": 76,
+          "share_of_all_mistakes": 0.028,
+          "rate_inside_group": 0.1145,
+          "sites": 52,
+          "example_sites": [
+            "whatsapp-wio.com",
+            "whatsapp-woi.com",
+            "whatsappoivip.com",
+            "whatsapp-wni.com",
+            "panasonicsupport.in",
+            "cprapid.com"
+          ]
+        },
+        "advert for a false support phone line": {
+          "rows": 115,
+          "mistakes": 67,
+          "share_of_all_mistakes": 0.0247,
+          "rate_inside_group": 0.5826,
+          "sites": 17,
+          "example_sites": [
+            "oddcircles.com",
+            "callupcontact.com",
+            "scenethink.com",
+            "onedesigns.com",
+            "cprapid.com",
+            "eksio.fr"
+          ]
+        },
+        "hyphens in the site name (2 or more)": {
+          "rows": 1569,
+          "mistakes": 52,
+          "share_of_all_mistakes": 0.0191,
+          "rate_inside_group": 0.0331,
+          "sites": 35,
+          "example_sites": [
+            "account-report-apeal.com",
+            "cprapid.com",
+            "lovable.app",
+            "webnode.cr",
+            "site.com",
+            "six-group.com"
+          ]
+        },
+        "page anyone can make (cloud hosting, public file network)": {
+          "rows": 502,
+          "mistakes": 37,
+          "share_of_all_mistakes": 0.0136,
+          "rate_inside_group": 0.0737,
+          "sites": 16,
+          "example_sites": [
+            "cprapid.com",
+            "pages.dev",
+            "replit.app",
+            "zeabur.app",
+            "us.kg",
+            "ddnsking.com"
+          ]
+        },
+        "short link": {
+          "rows": 186,
+          "mistakes": 32,
+          "share_of_all_mistakes": 0.0118,
+          "rate_inside_group": 0.172,
+          "sites": 4,
+          "example_sites": [
+            "s.id",
+            "snip.ly",
+            "encurtador.dev",
+            "n9.cl"
+          ]
+        },
+        "http": {
+          "rows": 3005,
+          "mistakes": 22,
+          "share_of_all_mistakes": 0.0081,
+          "rate_inside_group": 0.0073,
+          "sites": 19,
+          "example_sites": [
+            "abbewells.com",
+            "punuj.my.id",
+            "hkqwo.com",
+            "koetore.com",
+            "canalblog.com",
+            "bhz.my.id"
+          ]
+        },
+        "shared file or form": {
+          "rows": 18,
+          "mistakes": 12,
+          "share_of_all_mistakes": 0.0044,
+          "rate_inside_group": 0.6667,
+          "sites": 6,
+          "example_sites": [
+            "adobe.com",
+            "tally.so",
+            "typeform.com",
+            "qualtrics.com",
+            "marq.com",
+            "surveysparrow.com"
+          ]
+        },
+        "user page on a well-known service (video, social)": {
+          "rows": 15,
+          "mistakes": 8,
+          "share_of_all_mistakes": 0.0029,
+          "rate_inside_group": 0.5333,
+          "sites": 2,
+          "example_sites": [
+            "site.com",
+            "tiktok.com"
+          ]
+        },
+        "three or more names in front of the site": {
+          "rows": 207,
+          "mistakes": 7,
+          "share_of_all_mistakes": 0.0026,
+          "rate_inside_group": 0.0338,
+          "sites": 4,
+          "example_sites": [
+            "cprapid.com",
+            "z.com",
+            "cheridau.com",
+            "site.com"
+          ]
+        },
+        "free name for a home computer": {
+          "rows": 21,
+          "mistakes": 4,
+          "share_of_all_mistakes": 0.0015,
+          "rate_inside_group": 0.1905,
+          "sites": 1,
+          "example_sites": [
+            "work.gd"
+          ]
+        },
+        "on a listed company's own site": {
+          "rows": 3,
+          "mistakes": 3,
+          "share_of_all_mistakes": 0.0011,
+          "rate_inside_group": 1.0,
+          "sites": 2,
+          "example_sites": [
+            "messenger.com",
+            "adobe.com"
+          ]
+        },
+        "bare IP address": {
+          "rows": 67,
+          "mistakes": 0,
+          "share_of_all_mistakes": 0.0,
+          "rate_inside_group": 0.0,
+          "sites": 0,
+          "example_sites": []
+        }
+      },
+      "main_reason": {
+        "deep page (a path)": {
+          "mistakes": 732,
+          "share": 0.2695
+        },
+        "cheap or rarely seen ending (.top, .shop, .xyz)": {
+          "mistakes": 642,
+          "share": 0.2364
+        },
+        "nothing to see: ordinary name and ending, homepage": {
+          "mistakes": 481,
+          "share": 0.1771
+        },
+        "homepage (no path)": {
+          "mistakes": 291,
+          "share": 0.1071
+        },
+        "imitated company (by the source) readable in the site name": {
+          "mistakes": 154,
+          "share": 0.0567
+        },
+        "name under a private ending such as sa.com": {
+          "mistakes": 93,
+          "share": 0.0342
+        },
+        "page anyone can make (site builder)": {
+          "mistakes": 92,
+          "share": 0.0339
+        },
+        "imitates a listed company in the site name": {
+          "mistakes": 71,
+          "share": 0.0261
+        },
+        "advert for a false support phone line": {
+          "mistakes": 64,
+          "share": 0.0236
+        },
+        "page anyone can make (cloud hosting, public file network)": {
+          "mistakes": 37,
+          "share": 0.0136
+        },
+        "short link": {
+          "mistakes": 32,
+          "share": 0.0118
+        },
+        "shared file or form": {
+          "mistakes": 12,
+          "share": 0.0044
+        },
+        "user page on a well-known service (video, social)": {
+          "mistakes": 8,
+          "share": 0.0029
+        },
+        "free name for a home computer": {
+          "mistakes": 4,
+          "share": 0.0015
+        },
+        "on a listed company's own site": {
+          "mistakes": 3,
+          "share": 0.0011
+        }
+      }
+    },
+    "missed_not_high": {
+      "rows": 12671,
+      "mistakes": 6079,
+      "rate": 0.4798,
+      "sites": 3429,
+      "groups": {
+        "https without www": {
+          "rows": 9154,
+          "mistakes": 5508,
+          "share_of_all_mistakes": 0.9061,
+          "rate_inside_group": 0.6017,
+          "sites": 3011,
+          "example_sites": [
+            "adobe.com",
+            "sa.com",
+            "hubside.fr",
+            "jewelsandabove.com",
+            "jobsms.shop",
+            "page2708.shop"
+          ]
+        },
+        "homepage (no path)": {
+          "rows": 6750,
+          "mistakes": 3605,
+          "share_of_all_mistakes": 0.593,
+          "rate_inside_group": 0.5341,
+          "sites": 2070,
+          "example_sites": [
+            "sa.com",
+            "hubside.fr",
+            "jobsms.shop",
+            "mystrikingly.com",
+            "starready.shop",
+            "webflow.io"
+          ]
+        },
+        "one or more names in front of the site": {
+          "rows": 6386,
+          "mistakes": 3122,
+          "share_of_all_mistakes": 0.5136,
+          "rate_inside_group": 0.4889,
+          "sites": 1113,
+          "example_sites": [
+            "adobe.com",
+            "sa.com",
+            "hubside.fr",
+            "jobsms.shop",
+            "mystrikingly.com",
+            "starready.shop"
+          ]
+        },
+        "page not in English": {
+          "rows": 4557,
+          "mistakes": 3025,
+          "share_of_all_mistakes": 0.4976,
+          "rate_inside_group": 0.6638,
+          "sites": 1560,
+          "example_sites": [
+            "sa.com",
+            "hubside.fr",
+            "jobsms.shop",
+            "starready.shop",
+            "forum2x2.ru",
+            "datetx.shop"
+          ]
+        },
+        ".com, .org, .net, .edu, .gov": {
+          "rows": 5543,
+          "mistakes": 2678,
+          "share_of_all_mistakes": 0.4405,
+          "rate_inside_group": 0.4831,
+          "sites": 1617,
+          "example_sites": [
+            "adobe.com",
+            "sa.com",
+            "jewelsandabove.com",
+            "oddcircles.com",
+            "mystrikingly.com",
+            "whatsapp-wio.com"
+          ]
+        },
+        "deep page (a path)": {
+          "rows": 5921,
+          "mistakes": 2474,
+          "share_of_all_mistakes": 0.407,
+          "rate_inside_group": 0.4178,
+          "sites": 1463,
+          "example_sites": [
+            "adobe.com",
+            "jewelsandabove.com",
+            "page2708.shop",
+            "oddcircles.com",
+            "whatsapp-wio.com",
+            "s.id"
+          ]
+        },
+        "cheap or rarely seen ending (.top, .shop, .xyz)": {
+          "rows": 4578,
+          "mistakes": 2319,
+          "share_of_all_mistakes": 0.3815,
+          "rate_inside_group": 0.5066,
+          "sites": 1220,
+          "example_sites": [
+            "jobsms.shop",
+            "page2708.shop",
+            "starready.shop",
+            "forum2x2.ru",
+            "datetx.shop",
+            "dnafocus.shop"
+          ]
+        },
+        "Japanese page": {
+          "rows": 2575,
+          "mistakes": 1887,
+          "share_of_all_mistakes": 0.3104,
+          "rate_inside_group": 0.7328,
+          "sites": 733,
+          "example_sites": [
+            "sa.com",
+            "jobsms.shop",
+            "starready.shop",
+            "datetx.shop",
+            "dnafocus.shop",
+            "nycscience.shop"
+          ]
+        },
+        "country ending": {
+          "rows": 1928,
+          "mistakes": 897,
+          "share_of_all_mistakes": 0.1476,
+          "rate_inside_group": 0.4652,
+          "sites": 500,
+          "example_sites": [
+            "hubside.fr",
+            "s.id",
+            "webflow.io",
+            "bitbucket.io",
+            "name.na",
+            "jemi.so"
+          ]
+        },
+        "short path (up to 10 characters)": {
+          "rows": 2444,
+          "mistakes": 807,
+          "share_of_all_mistakes": 0.1328,
+          "rate_inside_group": 0.3302,
+          "sites": 667,
+          "example_sites": [
+            "page2708.shop",
+            "forum2x2.ru",
+            "wixstudio.com",
+            "bio.site",
+            "click.ly",
+            "replit.app"
+          ]
+        },
+        "nothing to see: ordinary name and ending, homepage": {
+          "rows": 1307,
+          "mistakes": 588,
+          "share_of_all_mistakes": 0.0967,
+          "rate_inside_group": 0.4499,
+          "sites": 588,
+          "example_sites": [
+            "commit.tokyo",
+            "opallegalservices.com",
+            "cdxyqrl.com",
+            "thebrooksrunningshoes.com",
+            "telaoiem.com",
+            "investirol.com"
+          ]
+        },
+        "link had a query": {
+          "rows": 972,
+          "mistakes": 585,
+          "share_of_all_mistakes": 0.0962,
+          "rate_inside_group": 0.6019,
+          "sites": 488,
+          "example_sites": [
+            "cprapid.com",
+            "dynalias.com",
+            "doubleclick.net",
+            "mockplus.com",
+            "panasonicsupport.in",
+            "scenethink.com"
+          ]
+        },
+        "starts with www": {
+          "rows": 666,
+          "mistakes": 446,
+          "share_of_all_mistakes": 0.0734,
+          "rate_inside_group": 0.6697,
+          "sites": 340,
+          "example_sites": [
+            "oddcircles.com",
+            "callupcontact.com",
+            "wa-jobcareers.com",
+            "danubehome.com",
+            "clickproduto.com.br",
+            "chrobinsonfactoringbytriumph.com"
+          ]
+        },
+        "imitated company (by the source) readable in the site name": {
+          "rows": 1559,
+          "mistakes": 408,
+          "share_of_all_mistakes": 0.0671,
+          "rate_inside_group": 0.2617,
+          "sites": 278,
+          "example_sites": [
+            "whatsapp-wio.com",
+            "whatsapp-wni.com",
+            "whatsapp-woi.com",
+            "whatsappoivip.com",
+            "lovable.app",
+            "myshopify.com"
+          ]
+        },
+        "login or account words": {
+          "rows": 1579,
+          "mistakes": 400,
+          "share_of_all_mistakes": 0.0658,
+          "rate_inside_group": 0.2533,
+          "sites": 302,
+          "example_sites": [
+            "cprapid.com",
+            "account-report-apeal.com",
+            "webflow.io",
+            "replit.app",
+            "chrobinsonfactoringbytriumph.com",
+            "vh.net.pl"
+          ]
+        },
+        "page anyone can make (site builder)": {
+          "rows": 761,
+          "mistakes": 361,
+          "share_of_all_mistakes": 0.0594,
+          "rate_inside_group": 0.4744,
+          "sites": 16,
+          "example_sites": [
+            "adobe.com",
+            "hubside.fr",
+            "mystrikingly.com",
+            "myshopify.com",
+            "webflow.io",
+            "wixstudio.com"
+          ]
+        },
+        "digits in the site name": {
+          "rows": 1438,
+          "mistakes": 337,
+          "share_of_all_mistakes": 0.0554,
+          "rate_inside_group": 0.2344,
+          "sites": 237,
+          "example_sites": [
+            "page2708.shop",
+            "forum2x2.ru",
+            "w3spaces.com",
+            "a5ymw.vip",
+            "workperx4me.com",
+            "cricdream11.com"
+          ]
+        },
+        "site has links of both labels in the data": {
+          "rows": 631,
+          "mistakes": 305,
+          "share_of_all_mistakes": 0.0502,
+          "rate_inside_group": 0.4834,
+          "sites": 40,
+          "example_sites": [
+            "adobe.com",
+            "myshopify.com",
+            "webflow.io",
+            "pages.dev",
+            "square.site",
+            "resume.io"
+          ]
+        },
+        "hyphens in the site name (2 or more)": {
+          "rows": 1569,
+          "mistakes": 254,
+          "share_of_all_mistakes": 0.0418,
+          "rate_inside_group": 0.1619,
+          "sites": 112,
+          "example_sites": [
+            "cprapid.com",
+            "mystrikingly.com",
+            "hubside.fr",
+            "replit.app",
+            "account-report-apeal.com",
+            "preview-domain.com"
+          ]
+        },
+        "imitates a listed company in the site name": {
+          "rows": 664,
+          "mistakes": 212,
+          "share_of_all_mistakes": 0.0349,
+          "rate_inside_group": 0.3193,
+          "sites": 96,
+          "example_sites": [
+            "whatsapp-wio.com",
+            "whatsapp-wni.com",
+            "whatsapp-woi.com",
+            "cprapid.com",
+            "whatsappoivip.com",
+            "whatsapp-qwt.com"
+          ]
+        },
+        "long path (over 60 characters)": {
+          "rows": 454,
+          "mistakes": 205,
+          "share_of_all_mistakes": 0.0337,
+          "rate_inside_group": 0.4515,
+          "sites": 66,
+          "example_sites": [
+            "jewelsandabove.com",
+            "oddcircles.com",
+            "callupcontact.com",
+            "scenethink.com",
+            "assiniboine.net",
+            "doubleclick.net"
+          ]
+        },
+        "page anyone can make (cloud hosting, public file network)": {
+          "rows": 502,
+          "mistakes": 157,
+          "share_of_all_mistakes": 0.0258,
+          "rate_inside_group": 0.3127,
+          "sites": 27,
+          "example_sites": [
+            "cprapid.com",
+            "replit.app",
+            "pages.dev",
+            "bitbucket.io",
+            "zeabur.app",
+            "dynalias.com"
+          ]
+        },
+        "http": {
+          "rows": 3005,
+          "mistakes": 136,
+          "share_of_all_mistakes": 0.0224,
+          "rate_inside_group": 0.0453,
+          "sites": 128,
+          "example_sites": [
+            "punuj.my.id",
+            "abbewells.com",
+            "webserver.pt",
+            "wathzapp.com",
+            "giare.store",
+            "bitfaunds.top"
+          ]
+        },
+        "name under a private ending such as sa.com": {
+          "rows": 100,
+          "mistakes": 96,
+          "share_of_all_mistakes": 0.0158,
+          "rate_inside_group": 0.96,
+          "sites": 1,
+          "example_sites": [
+            "sa.com"
+          ]
+        },
+        "advert for a false support phone line": {
+          "rows": 115,
+          "mistakes": 84,
+          "share_of_all_mistakes": 0.0138,
+          "rate_inside_group": 0.7304,
+          "sites": 20,
+          "example_sites": [
+            "oddcircles.com",
+            "callupcontact.com",
+            "scenethink.com",
+            "cprapid.com",
+            "onedesigns.com",
+            "webflow.io"
+          ]
+        },
+        "short link": {
+          "rows": 186,
+          "mistakes": 50,
+          "share_of_all_mistakes": 0.0082,
+          "rate_inside_group": 0.2688,
+          "sites": 4,
+          "example_sites": [
+            "s.id",
+            "snip.ly",
+            "encurtador.dev",
+            "n9.cl"
+          ]
+        },
+        "three or more names in front of the site": {
+          "rows": 207,
+          "mistakes": 29,
+          "share_of_all_mistakes": 0.0048,
+          "rate_inside_group": 0.1401,
+          "sites": 11,
+          "example_sites": [
+            "cprapid.com",
+            "awstrack.me",
+            "z.com",
+            "cheridau.com",
+            "site.com",
+            "nip.io"
+          ]
+        },
+        "shared file or form": {
+          "rows": 18,
+          "mistakes": 17,
+          "share_of_all_mistakes": 0.0028,
+          "rate_inside_group": 0.9444,
+          "sites": 7,
+          "example_sites": [
+            "typeform.com",
+            "adobe.com",
+            "tally.so",
+            "qualtrics.com",
+            "surveysparrow.com",
+            "mega.nz"
+          ]
+        },
+        "free name for a home computer": {
+          "rows": 21,
+          "mistakes": 13,
+          "share_of_all_mistakes": 0.0021,
+          "rate_inside_group": 0.619,
+          "sites": 5,
+          "example_sites": [
+            "work.gd",
+            "nip.io",
+            "ddnsfree.com",
+            "dyndns.org",
+            "servehttp.com"
+          ]
+        },
+        "user page on a well-known service (video, social)": {
+          "rows": 15,
+          "mistakes": 9,
+          "share_of_all_mistakes": 0.0015,
+          "rate_inside_group": 0.6,
+          "sites": 2,
+          "example_sites": [
+            "site.com",
+            "tiktok.com"
+          ]
+        },
+        "on a listed company's own site": {
+          "rows": 3,
+          "mistakes": 3,
+          "share_of_all_mistakes": 0.0005,
+          "rate_inside_group": 1.0,
+          "sites": 2,
+          "example_sites": [
+            "messenger.com",
+            "adobe.com"
+          ]
+        },
+        "bare IP address": {
+          "rows": 67,
+          "mistakes": 0,
+          "share_of_all_mistakes": 0.0,
+          "rate_inside_group": 0.0,
+          "sites": 0,
+          "example_sites": []
+        }
+      },
+      "main_reason": {
+        "cheap or rarely seen ending (.top, .shop, .xyz)": {
+          "mistakes": 2195,
+          "share": 0.3611
+        },
+        "deep page (a path)": {
+          "mistakes": 1482,
+          "share": 0.2438
+        },
+        "homepage (no path)": {
+          "mistakes": 680,
+          "share": 0.1119
+        },
+        "nothing to see: ordinary name and ending, homepage": {
+          "mistakes": 514,
+          "share": 0.0846
+        },
+        "page anyone can make (site builder)": {
+          "mistakes": 361,
+          "share": 0.0594
+        },
+        "imitated company (by the source) readable in the site name": {
+          "mistakes": 238,
+          "share": 0.0392
+        },
+        "imitates a listed company in the site name": {
+          "mistakes": 191,
+          "share": 0.0314
+        },
+        "page anyone can make (cloud hosting, public file network)": {
+          "mistakes": 157,
+          "share": 0.0258
+        },
+        "name under a private ending such as sa.com": {
+          "mistakes": 96,
+          "share": 0.0158
+        },
+        "advert for a false support phone line": {
+          "mistakes": 73,
+          "share": 0.012
+        },
+        "short link": {
+          "mistakes": 50,
+          "share": 0.0082
+        },
+        "shared file or form": {
+          "mistakes": 17,
+          "share": 0.0028
+        },
+        "free name for a home computer": {
+          "mistakes": 13,
+          "share": 0.0021
+        },
+        "user page on a well-known service (video, social)": {
+          "mistakes": 9,
+          "share": 0.0015
+        },
+        "on a listed company's own site": {
+          "mistakes": 3,
+          "share": 0.0005
+        }
+      }
+    },
+    "wrongly_medium_or_high": {
+      "rows": 33218,
+      "mistakes": 3315,
+      "rate": 0.0998,
+      "sites": 2217,
+      "groups": {
+        "deep page (a path)": {
+          "rows": 30469,
+          "mistakes": 2907,
+          "share_of_all_mistakes": 0.8769,
+          "rate_inside_group": 0.0954,
+          "sites": 1905,
+          "example_sites": [
+            "twitch.tv",
+            "youtube.com",
+            "2mdn.net",
+            "kipuworks.com",
+            "pixiv.net",
+            "tiktok.com"
+          ]
+        },
+        ".com, .org, .net, .edu, .gov": {
+          "rows": 26935,
+          "mistakes": 2389,
+          "share_of_all_mistakes": 0.7207,
+          "rate_inside_group": 0.0887,
+          "sites": 1550,
+          "example_sites": [
+            "youtube.com",
+            "2mdn.net",
+            "kipuworks.com",
+            "squarespace.com",
+            "pixiv.net",
+            "tiktok.com"
+          ]
+        },
+        "https without www": {
+          "rows": 13766,
+          "mistakes": 1696,
+          "share_of_all_mistakes": 0.5116,
+          "rate_inside_group": 0.1232,
+          "sites": 1103,
+          "example_sites": [
+            "2mdn.net",
+            "kipuworks.com",
+            "squarespace.com",
+            "dynamics.com",
+            "myshopify.com",
+            "appfolio.com"
+          ]
+        },
+        "starts with www": {
+          "rows": 19332,
+          "mistakes": 1531,
+          "share_of_all_mistakes": 0.4618,
+          "rate_inside_group": 0.0792,
+          "sites": 1104,
+          "example_sites": [
+            "twitch.tv",
+            "youtube.com",
+            "pixiv.net",
+            "betterhealth.vic.gov.au",
+            "tiktok.com",
+            "primevideo.com"
+          ]
+        },
+        "short path (up to 10 characters)": {
+          "rows": 2929,
+          "mistakes": 1355,
+          "share_of_all_mistakes": 0.4087,
+          "rate_inside_group": 0.4626,
+          "sites": 1114,
+          "example_sites": [
+            "twitch.tv",
+            "mamastar.jp",
+            "squarespace.com",
+            "dynamics.com",
+            "tiktok.com",
+            "youtube.com"
+          ]
+        },
+        "one or more names in front of the site": {
+          "rows": 7375,
+          "mistakes": 1322,
+          "share_of_all_mistakes": 0.3988,
+          "rate_inside_group": 0.1793,
+          "sites": 761,
+          "example_sites": [
+            "2mdn.net",
+            "kipuworks.com",
+            "squarespace.com",
+            "dynamics.com",
+            "myshopify.com",
+            "appfolio.com"
+          ]
+        },
+        "country ending": {
+          "rows": 5793,
+          "mistakes": 845,
+          "share_of_all_mistakes": 0.2549,
+          "rate_inside_group": 0.1459,
+          "sites": 605,
+          "example_sites": [
+            "twitch.tv",
+            "betterhealth.vic.gov.au",
+            "payrollservers.us",
+            "iress.com.au",
+            "medsafe.govt.nz",
+            "mamastar.jp"
+          ]
+        },
+        "page not in English": {
+          "rows": 3742,
+          "mistakes": 476,
+          "share_of_all_mistakes": 0.1436,
+          "rate_inside_group": 0.1272,
+          "sites": 373,
+          "example_sites": [
+            "crazygames.com",
+            "youtube.com",
+            "mamastar.jp",
+            "pixiv.net",
+            "portaldasfinancas.gov.pt",
+            "carview.co.jp"
+          ]
+        },
+        "homepage (no path)": {
+          "rows": 2749,
+          "mistakes": 408,
+          "share_of_all_mistakes": 0.1231,
+          "rate_inside_group": 0.1484,
+          "sites": 360,
+          "example_sites": [
+            "smarthub.coop",
+            "squarespace.com",
+            "arcgis.com",
+            "myshopify.com",
+            "appfolio.com",
+            "pages.dev"
+          ]
+        },
+        "login or account words": {
+          "rows": 2118,
+          "mistakes": 401,
+          "share_of_all_mistakes": 0.121,
+          "rate_inside_group": 0.1893,
+          "sites": 326,
+          "example_sites": [
+            "myshopify.com",
+            "ecwcloud.com",
+            "bankrate.com",
+            "onlinebank.com",
+            "ezyvet.com",
+            "secureinternetbank.com"
+          ]
+        },
+        "Japanese page": {
+          "rows": 1867,
+          "mistakes": 259,
+          "share_of_all_mistakes": 0.0781,
+          "rate_inside_group": 0.1387,
+          "sites": 192,
+          "example_sites": [
+            "crazygames.com",
+            "pixiv.net",
+            "mamastar.jp",
+            "carview.co.jp",
+            "toyota.jp",
+            "himanatokiniyaruo.com"
+          ]
+        },
+        "site has links of both labels in the data": {
+          "rows": 1042,
+          "mistakes": 213,
+          "share_of_all_mistakes": 0.0643,
+          "rate_inside_group": 0.2044,
+          "sites": 23,
+          "example_sites": [
+            "youtube.com",
+            "squarespace.com",
+            "tiktok.com",
+            "dynamics.com",
+            "myshopify.com",
+            "arcgis.com"
+          ]
+        },
+        "digits in the site name": {
+          "rows": 861,
+          "mistakes": 198,
+          "share_of_all_mistakes": 0.0597,
+          "rate_inside_group": 0.23,
+          "sites": 124,
+          "example_sites": [
+            "2mdn.net",
+            "flightradar24.com",
+            "desire2learn.com",
+            "tedk12.com",
+            "247sports.com",
+            "cloud9ortho.com"
+          ]
+        },
+        "http": {
+          "rows": 236,
+          "mistakes": 177,
+          "share_of_all_mistakes": 0.0534,
+          "rate_inside_group": 0.75,
+          "sites": 166,
+          "example_sites": [
+            "himanatokiniyaruo.com",
+            "world-fusigi.net",
+            "juno.com",
+            "kentiku-kouzou.jp",
+            "nii.ac.jp",
+            "saltcorner.com"
+          ]
+        },
+        "hyphens in the site name (2 or more)": {
+          "rows": 243,
+          "mistakes": 138,
+          "share_of_all_mistakes": 0.0416,
+          "rate_inside_group": 0.5679,
+          "sites": 63,
+          "example_sites": [
+            "squarespace.com",
+            "crazygames.com",
+            "poki-gdn.com",
+            "myshopify.com",
+            "arcgis.com",
+            "miles-and-more.com"
+          ]
+        },
+        "long path (over 60 characters)": {
+          "rows": 4388,
+          "mistakes": 121,
+          "share_of_all_mistakes": 0.0365,
+          "rate_inside_group": 0.0276,
+          "sites": 99,
+          "example_sites": [
+            "247sports.com",
+            "powerbi.com",
+            "squarespace.com",
+            "foxbusiness.com",
+            "golfdigest.com",
+            "cdn-surfline.com"
+          ]
+        },
+        "on a listed company's own site": {
+          "rows": 1007,
+          "mistakes": 88,
+          "share_of_all_mistakes": 0.0265,
+          "rate_inside_group": 0.0874,
+          "sites": 33,
+          "example_sites": [
+            "primevideo.com",
+            "metoffice.gov.uk",
+            "adobe.com",
+            "disneyplus.com",
+            "ssa.gov",
+            "westernunion.com"
+          ]
+        },
+        "user page on a well-known service (video, social)": {
+          "rows": 372,
+          "mistakes": 86,
+          "share_of_all_mistakes": 0.0259,
+          "rate_inside_group": 0.2312,
+          "sites": 4,
+          "example_sites": [
+            "youtube.com",
+            "tiktok.com",
+            "site.com",
+            "okta.com"
+          ]
+        },
+        "page anyone can make (site builder)": {
+          "rows": 85,
+          "mistakes": 58,
+          "share_of_all_mistakes": 0.0175,
+          "rate_inside_group": 0.6824,
+          "sites": 5,
+          "example_sites": [
+            "squarespace.com",
+            "myshopify.com",
+            "webflow.io",
+            "powerappsportals.com",
+            "square.site"
+          ]
+        },
+        "nothing to see: ordinary name and ending, homepage": {
+          "rows": 1929,
+          "mistakes": 44,
+          "share_of_all_mistakes": 0.0133,
+          "rate_inside_group": 0.0228,
+          "sites": 44,
+          "example_sites": [
+            "forterestaurant.com",
+            "firstnbank.bank",
+            "fundairing.com",
+            "bigtitswebcams.net",
+            "townofplymouth.org",
+            "diligentinstitute.com"
+          ]
+        },
+        "cheap or rarely seen ending (.top, .shop, .xyz)": {
+          "rows": 211,
+          "mistakes": 30,
+          "share_of_all_mistakes": 0.009,
+          "rate_inside_group": 0.1422,
+          "sites": 28,
+          "example_sites": [
+            "ada.support",
+            "chibanian.info",
+            "livecam.asia",
+            "tranny.one",
+            "pdf.live",
+            "unsee.cc"
+          ]
+        },
+        "three or more names in front of the site": {
+          "rows": 28,
+          "mistakes": 17,
+          "share_of_all_mistakes": 0.0051,
+          "rate_inside_group": 0.6071,
+          "sites": 12,
+          "example_sites": [
+            "site.com",
+            "adobe.com",
+            "edgenuity.com",
+            "siaticketing.com",
+            "mass.gov",
+            "treasury.gov"
+          ]
+        },
+        "shared file or form": {
+          "rows": 63,
+          "mistakes": 15,
+          "share_of_all_mistakes": 0.0045,
+          "rate_inside_group": 0.2381,
+          "sites": 4,
+          "example_sites": [
+            "genially.com",
+            "typeform.com",
+            "wetransfer.com",
+            "miro.com"
+          ]
+        },
+        "imitates a listed company in the site name": {
+          "rows": 50,
+          "mistakes": 11,
+          "share_of_all_mistakes": 0.0033,
+          "rate_inside_group": 0.22,
+          "sites": 10,
+          "example_sites": [
+            "agenziaentrateriscossione.gov.it",
+            "scotiabank-centre.com",
+            "barclaystar.com",
+            "yourpayroll.com.au",
+            "ciigroup.org",
+            "apexanalytix.com"
+          ]
+        },
+        "page anyone can make (cloud hosting, public file network)": {
+          "rows": 14,
+          "mistakes": 7,
+          "share_of_all_mistakes": 0.0021,
+          "rate_inside_group": 0.5,
+          "sites": 3,
+          "example_sites": [
+            "pages.dev",
+            "hf.space",
+            "awsapps.com"
+          ]
+        },
+        "advert for a false support phone line": {
+          "rows": 61,
+          "mistakes": 2,
+          "share_of_all_mistakes": 0.0006,
+          "rate_inside_group": 0.0328,
+          "sites": 2,
+          "example_sites": [
+            "citizensbank.com",
+            "southerncompany.com"
+          ]
+        },
+        "link had a query": {
+          "rows": 2,
+          "mistakes": 0,
+          "share_of_all_mistakes": 0.0,
+          "rate_inside_group": 0.0,
+          "sites": 0,
+          "example_sites": []
+        },
+        "short link": {
+          "rows": 1,
+          "mistakes": 0,
+          "share_of_all_mistakes": 0.0,
+          "rate_inside_group": 0.0,
+          "sites": 0,
+          "example_sites": []
+        }
+      },
+      "main_reason": {
+        "deep page (a path)": {
+          "mistakes": 1357,
+          "share": 0.4094
+        },
+        "one or more names in front of the site": {
+          "mistakes": 863,
+          "share": 0.2603
+        },
+        "login or account words": {
+          "mistakes": 352,
+          "share": 0.1062
+        },
+        "digits in the site name": {
+          "mistakes": 177,
+          "share": 0.0534
+        },
+        "http": {
+          "mistakes": 177,
+          "share": 0.0534
+        },
+        "hyphens in the site name (2 or more)": {
+          "mistakes": 89,
+          "share": 0.0268
+        },
+        "on a listed company's own site": {
+          "mistakes": 88,
+          "share": 0.0265
+        },
+        "user page on a well-known service (video, social)": {
+          "mistakes": 86,
+          "share": 0.0259
+        },
+        "page anyone can make (site builder)": {
+          "mistakes": 58,
+          "share": 0.0175
+        },
+        "cheap or rarely seen ending (.top, .shop, .xyz)": {
+          "mistakes": 24,
+          "share": 0.0072
+        },
+        "shared file or form": {
+          "mistakes": 15,
+          "share": 0.0045
+        },
+        "homepage (no path)": {
+          "mistakes": 12,
+          "share": 0.0036
+        },
+        "imitates a listed company in the site name": {
+          "mistakes": 10,
+          "share": 0.003
+        },
+        "page anyone can make (cloud hosting, public file network)": {
+          "mistakes": 7,
+          "share": 0.0021
+        }
+      }
+    },
+    "wrongly_high": {
+      "rows": 33218,
+      "mistakes": 662,
+      "rate": 0.0199,
+      "sites": 455,
+      "groups": {
+        "deep page (a path)": {
+          "rows": 30469,
+          "mistakes": 549,
+          "share_of_all_mistakes": 0.8293,
+          "rate_inside_group": 0.018,
+          "sites": 355,
+          "example_sites": [
+            "youtube.com",
+            "squarespace.com",
+            "tiktok.com",
+            "primevideo.com",
+            "kipuworks.com",
+            "poki-gdn.com"
+          ]
+        },
+        ".com, .org, .net, .edu, .gov": {
+          "rows": 26935,
+          "mistakes": 499,
+          "share_of_all_mistakes": 0.7538,
+          "rate_inside_group": 0.0185,
+          "sites": 310,
+          "example_sites": [
+            "youtube.com",
+            "squarespace.com",
+            "tiktok.com",
+            "primevideo.com",
+            "kipuworks.com",
+            "poki-gdn.com"
+          ]
+        },
+        "https without www": {
+          "rows": 13766,
+          "mistakes": 329,
+          "share_of_all_mistakes": 0.497,
+          "rate_inside_group": 0.0239,
+          "sites": 211,
+          "example_sites": [
+            "squarespace.com",
+            "kipuworks.com",
+            "poki-gdn.com",
+            "myshopify.com",
+            "dynamics.com",
+            "crazygames.com"
+          ]
+        },
+        "one or more names in front of the site": {
+          "rows": 7375,
+          "mistakes": 292,
+          "share_of_all_mistakes": 0.4411,
+          "rate_inside_group": 0.0396,
+          "sites": 179,
+          "example_sites": [
+            "squarespace.com",
+            "kipuworks.com",
+            "poki-gdn.com",
+            "myshopify.com",
+            "dynamics.com",
+            "crazygames.com"
+          ]
+        },
+        "starts with www": {
+          "rows": 19332,
+          "mistakes": 274,
+          "share_of_all_mistakes": 0.4139,
+          "rate_inside_group": 0.0142,
+          "sites": 191,
+          "example_sites": [
+            "youtube.com",
+            "tiktok.com",
+            "primevideo.com",
+            "twitch.tv",
+            "esv.org",
+            "mypa529ipaccount.com"
+          ]
+        },
+        "short path (up to 10 characters)": {
+          "rows": 2929,
+          "mistakes": 253,
+          "share_of_all_mistakes": 0.3822,
+          "rate_inside_group": 0.0864,
+          "sites": 201,
+          "example_sites": [
+            "twitch.tv",
+            "squarespace.com",
+            "kipuworks.com",
+            "jebbit.com",
+            "dynamics.com",
+            "tiktok.com"
+          ]
+        },
+        "country ending": {
+          "rows": 5793,
+          "mistakes": 145,
+          "share_of_all_mistakes": 0.219,
+          "rate_inside_group": 0.025,
+          "sites": 128,
+          "example_sites": [
+            "twitch.tv",
+            "sagaseibu-suidou.or.jp",
+            "weathertech.ca",
+            "credit-agricole.fr",
+            "tokyo-skytree.jp",
+            "webflow.io"
+          ]
+        },
+        "http": {
+          "rows": 236,
+          "mistakes": 125,
+          "share_of_all_mistakes": 0.1888,
+          "rate_inside_group": 0.5297,
+          "sites": 121,
+          "example_sites": [
+            "himanatokiniyaruo.com",
+            "juno.com",
+            "dragonflymax.com",
+            "maryland.gov",
+            "flexiblegraphite.net",
+            "averagenudes.com"
+          ]
+        },
+        "homepage (no path)": {
+          "rows": 2749,
+          "mistakes": 113,
+          "share_of_all_mistakes": 0.1707,
+          "rate_inside_group": 0.0411,
+          "sites": 107,
+          "example_sites": [
+            "squarespace.com",
+            "pages.dev",
+            "arcgis.com",
+            "webflow.io",
+            "forterestaurant.com",
+            "daishin-bussan.jp"
+          ]
+        },
+        "page not in English": {
+          "rows": 3742,
+          "mistakes": 112,
+          "share_of_all_mistakes": 0.1692,
+          "rate_inside_group": 0.0299,
+          "sites": 88,
+          "example_sites": [
+            "youtube.com",
+            "crazygames.com",
+            "himanatokiniyaruo.com",
+            "genially.com",
+            "sagaseibu-suidou.or.jp",
+            "shonenjumpplus.com"
+          ]
+        },
+        "site has links of both labels in the data": {
+          "rows": 1042,
+          "mistakes": 101,
+          "share_of_all_mistakes": 0.1526,
+          "rate_inside_group": 0.0969,
+          "sites": 11,
+          "example_sites": [
+            "youtube.com",
+            "squarespace.com",
+            "tiktok.com",
+            "myshopify.com",
+            "dynamics.com",
+            "arcgis.com"
+          ]
+        },
+        "hyphens in the site name (2 or more)": {
+          "rows": 243,
+          "mistakes": 77,
+          "share_of_all_mistakes": 0.1163,
+          "rate_inside_group": 0.3169,
+          "sites": 31,
+          "example_sites": [
+            "squarespace.com",
+            "poki-gdn.com",
+            "crazygames.com",
+            "myshopify.com",
+            "publicaccessnow.com",
+            "arcgis.com"
+          ]
+        },
+        "login or account words": {
+          "rows": 2118,
+          "mistakes": 65,
+          "share_of_all_mistakes": 0.0982,
+          "rate_inside_group": 0.0307,
+          "sites": 57,
+          "example_sites": [
+            "myshopify.com",
+            "site.com",
+            "mypa529ipaccount.com",
+            "miles-and-more.com",
+            "blub0x.com",
+            "bcaccountants.com.au"
+          ]
+        },
+        "Japanese page": {
+          "rows": 1867,
+          "mistakes": 56,
+          "share_of_all_mistakes": 0.0846,
+          "rate_inside_group": 0.03,
+          "sites": 44,
+          "example_sites": [
+            "crazygames.com",
+            "himanatokiniyaruo.com",
+            "qlife.jp",
+            "shonenjumpplus.com",
+            "sagaseibu-suidou.or.jp",
+            "2nn.jp"
+          ]
+        },
+        "digits in the site name": {
+          "rows": 861,
+          "mistakes": 51,
+          "share_of_all_mistakes": 0.077,
+          "rate_inside_group": 0.0592,
+          "sites": 40,
+          "example_sites": [
+            "247sports.com",
+            "desire2learn.com",
+            "tedk12.com",
+            "mypa529ipaccount.com",
+            "fox8.com",
+            "hotchocolate15k.com"
+          ]
+        },
+        "user page on a well-known service (video, social)": {
+          "rows": 372,
+          "mistakes": 49,
+          "share_of_all_mistakes": 0.074,
+          "rate_inside_group": 0.1317,
+          "sites": 3,
+          "example_sites": [
+            "youtube.com",
+            "tiktok.com",
+            "site.com"
+          ]
+        },
+        "page anyone can make (site builder)": {
+          "rows": 85,
+          "mistakes": 38,
+          "share_of_all_mistakes": 0.0574,
+          "rate_inside_group": 0.4471,
+          "sites": 3,
+          "example_sites": [
+            "squarespace.com",
+            "myshopify.com",
+            "webflow.io"
+          ]
+        },
+        "nothing to see: ordinary name and ending, homepage": {
+          "rows": 1929,
+          "mistakes": 35,
+          "share_of_all_mistakes": 0.0529,
+          "rate_inside_group": 0.0181,
+          "sites": 35,
+          "example_sites": [
+            "forterestaurant.com",
+            "ibako.co.jp",
+            "bigtitswebcams.net",
+            "townofplymouth.org",
+            "diligentinstitute.com",
+            "averagenudes.com"
+          ]
+        },
+        "long path (over 60 characters)": {
+          "rows": 4388,
+          "mistakes": 26,
+          "share_of_all_mistakes": 0.0393,
+          "rate_inside_group": 0.0059,
+          "sites": 19,
+          "example_sites": [
+            "247sports.com",
+            "squarespace.com",
+            "massgeneralbrighamhealthplan.org",
+            "kyosho.nagoya",
+            "health.wa.gov.au",
+            "golfdigest.com"
+          ]
+        },
+        "on a listed company's own site": {
+          "rows": 1007,
+          "mistakes": 24,
+          "share_of_all_mistakes": 0.0363,
+          "rate_inside_group": 0.0238,
+          "sites": 7,
+          "example_sites": [
+            "primevideo.com",
+            "disneyplus.com",
+            "london-fire.gov.uk",
+            "adobe.com",
+            "auspost.com.au",
+            "correosexpress.com"
+          ]
+        },
+        "shared file or form": {
+          "rows": 63,
+          "mistakes": 6,
+          "share_of_all_mistakes": 0.0091,
+          "rate_inside_group": 0.0952,
+          "sites": 1,
+          "example_sites": [
+            "genially.com"
+          ]
+        },
+        "cheap or rarely seen ending (.top, .shop, .xyz)": {
+          "rows": 211,
+          "mistakes": 6,
+          "share_of_all_mistakes": 0.0091,
+          "rate_inside_group": 0.0284,
+          "sites": 6,
+          "example_sites": [
+            "cabinetry.online",
+            "ada.support",
+            "awesomexxx.top",
+            "justlink.top",
+            "zerenoima.fun",
+            "workhorsescs.pro"
+          ]
+        },
+        "three or more names in front of the site": {
+          "rows": 28,
+          "mistakes": 5,
+          "share_of_all_mistakes": 0.0076,
+          "rate_inside_group": 0.1786,
+          "sites": 3,
+          "example_sites": [
+            "site.com",
+            "utah.edu",
+            "asu.edu"
+          ]
+        },
+        "page anyone can make (cloud hosting, public file network)": {
+          "rows": 14,
+          "mistakes": 3,
+          "share_of_all_mistakes": 0.0045,
+          "rate_inside_group": 0.2143,
+          "sites": 2,
+          "example_sites": [
+            "pages.dev",
+            "awsapps.com"
+          ]
+        },
+        "imitates a listed company in the site name": {
+          "rows": 50,
+          "mistakes": 3,
+          "share_of_all_mistakes": 0.0045,
+          "rate_inside_group": 0.06,
+          "sites": 3,
+          "example_sites": [
+            "scotiabank-centre.com",
+            "apexanalytix.com",
+            "agenziaentrateriscossione.gov.it"
+          ]
+        },
+        "advert for a false support phone line": {
+          "rows": 61,
+          "mistakes": 1,
+          "share_of_all_mistakes": 0.0015,
+          "rate_inside_group": 0.0164,
+          "sites": 1,
+          "example_sites": [
+            "southerncompany.com"
+          ]
+        },
+        "link had a query": {
+          "rows": 2,
+          "mistakes": 0,
+          "share_of_all_mistakes": 0.0,
+          "rate_inside_group": 0.0,
+          "sites": 0,
+          "example_sites": []
+        },
+        "short link": {
+          "rows": 1,
+          "mistakes": 0,
+          "share_of_all_mistakes": 0.0,
+          "rate_inside_group": 0.0,
+          "sites": 0,
+          "example_sites": []
+        }
+      },
+      "main_reason": {
+        "deep page (a path)": {
+          "mistakes": 151,
+          "share": 0.2281
+        },
+        "one or more names in front of the site": {
+          "mistakes": 134,
+          "share": 0.2024
+        },
+        "http": {
+          "mistakes": 125,
+          "share": 0.1888
+        },
+        "user page on a well-known service (video, social)": {
+          "mistakes": 49,
+          "share": 0.074
+        },
+        "login or account words": {
+          "mistakes": 45,
+          "share": 0.068
+        },
+        "hyphens in the site name (2 or more)": {
+          "mistakes": 43,
+          "share": 0.065
+        },
+        "digits in the site name": {
+          "mistakes": 39,
+          "share": 0.0589
+        },
+        "page anyone can make (site builder)": {
+          "mistakes": 38,
+          "share": 0.0574
+        },
+        "on a listed company's own site": {
+          "mistakes": 24,
+          "share": 0.0363
+        },
+        "shared file or form": {
+          "mistakes": 6,
+          "share": 0.0091
+        },
+        "page anyone can make (cloud hosting, public file network)": {
+          "mistakes": 3,
+          "share": 0.0045
+        },
+        "cheap or rarely seen ending (.top, .shop, .xyz)": {
+          "mistakes": 3,
+          "share": 0.0045
+        },
+        "imitates a listed company in the site name": {
+          "mistakes": 2,
+          "share": 0.003
+        }
+      }
+    }
+  },
+  "train": {
+    "missed_below_medium": {
+      "rows": 52277,
+      "mistakes": 8652,
+      "rate": 0.1655,
+      "sites": 6965,
+      "groups": {
+        "https without www": {
+          "rows": 36589,
+          "mistakes": 7428,
+          "share_of_all_mistakes": 0.8585,
+          "rate_inside_group": 0.203,
+          "sites": 5946,
+          "example_sites": [
+            "azurewebsites.net",
+            "formstack.com",
+            "ru.com",
+            "aero.tt",
+            "nipponbako.com",
+            "tempisite.com"
+          ]
+        },
+        "homepage (no path)": {
+          "rows": 26541,
+          "mistakes": 5528,
+          "share_of_all_mistakes": 0.6389,
+          "rate_inside_group": 0.2083,
+          "sites": 4910,
+          "example_sites": [
+            "azurewebsites.net",
+            "ru.com",
+            "aero.tt",
+            "godaddysites.com",
+            "workers.dev",
+            "zoetispetcarrewards.com"
+          ]
+        },
+        ".com, .org, .net, .edu, .gov": {
+          "rows": 23651,
+          "mistakes": 4892,
+          "share_of_all_mistakes": 0.5654,
+          "rate_inside_group": 0.2068,
+          "sites": 3741,
+          "example_sites": [
+            "azurewebsites.net",
+            "formstack.com",
+            "flowcode.com",
+            "ru.com",
+            "nipponbako.com",
+            "tempisite.com"
+          ]
+        },
+        "page not in English": {
+          "rows": 18334,
+          "mistakes": 3339,
+          "share_of_all_mistakes": 0.3859,
+          "rate_inside_group": 0.1821,
+          "sites": 2815,
+          "example_sites": [
+            "aero.tt",
+            "webcindario.com",
+            "tempisite.com",
+            "miyaji.shop",
+            "aendu.net",
+            "wpenginepowered.com"
+          ]
+        },
+        "deep page (a path)": {
+          "rows": 25736,
+          "mistakes": 3124,
+          "share_of_all_mistakes": 0.3611,
+          "rate_inside_group": 0.1214,
+          "sites": 2144,
+          "example_sites": [
+            "formstack.com",
+            "flowcode.com",
+            "nipponbako.com",
+            "tempisite.com",
+            "gebser.org",
+            "dogomania.com"
+          ]
+        },
+        "cheap or rarely seen ending (.top, .shop, .xyz)": {
+          "rows": 17807,
+          "mistakes": 2298,
+          "share_of_all_mistakes": 0.2656,
+          "rate_inside_group": 0.1291,
+          "sites": 2114,
+          "example_sites": [
+            "bestread.shop",
+            "medicalcourse.store",
+            "miyaji.shop",
+            "temporary-demo.site",
+            "studio.site",
+            "dvdde.shop"
+          ]
+        },
+        "one or more names in front of the site": {
+          "rows": 25761,
+          "mistakes": 2091,
+          "share_of_all_mistakes": 0.2417,
+          "rate_inside_group": 0.0812,
+          "sites": 1108,
+          "example_sites": [
+            "azurewebsites.net",
+            "formstack.com",
+            "ru.com",
+            "aero.tt",
+            "tempisite.com",
+            "metricool.com"
+          ]
+        },
+        "nothing to see: ordinary name and ending, homepage": {
+          "rows": 5016,
+          "mistakes": 2056,
+          "share_of_all_mistakes": 0.2376,
+          "rate_inside_group": 0.4099,
+          "sites": 2056,
+          "example_sites": [
+            "coretrustcreditunion.com",
+            "qbrcx.us",
+            "oficiallvivara.com",
+            "gomitzip.com",
+            "masterclicsolutions.com",
+            "loveisfilm.com"
+          ]
+        },
+        "Japanese page": {
+          "rows": 10394,
+          "mistakes": 1405,
+          "share_of_all_mistakes": 0.1624,
+          "rate_inside_group": 0.1352,
+          "sites": 1096,
+          "example_sites": [
+            "aero.tt",
+            "artcrossproject.com",
+            "aendu.net",
+            "miyaji.shop",
+            "speechscholarship.com",
+            "dvdde.shop"
+          ]
+        },
+        "starts with www": {
+          "rows": 3519,
+          "mistakes": 1204,
+          "share_of_all_mistakes": 0.1392,
+          "rate_inside_group": 0.3421,
+          "sites": 1022,
+          "example_sites": [
+            "flowcode.com",
+            "dogomania.com",
+            "bipsanfrancisco.com",
+            "bipsandiego.com",
+            "chess.com",
+            "grwebsites.com"
+          ]
+        },
+        "link had a query": {
+          "rows": 4031,
+          "mistakes": 1176,
+          "share_of_all_mistakes": 0.1359,
+          "rate_inside_group": 0.2917,
+          "sites": 1122,
+          "example_sites": [
+            "ru.com",
+            "aero.tt",
+            "californiainterventionist.net",
+            "whseas-web.cc",
+            "dropbox.com",
+            "blogspot.com"
+          ]
+        },
+        "country ending": {
+          "rows": 8153,
+          "mistakes": 1136,
+          "share_of_all_mistakes": 0.1313,
+          "rate_inside_group": 0.1393,
+          "sites": 887,
+          "example_sites": [
+            "aero.tt",
+            "wixstudio.io",
+            "nxcli.io",
+            "cfolks.pl",
+            "rr.nu",
+            "keepo.io"
+          ]
+        },
+        "short path (up to 10 characters)": {
+          "rows": 9884,
+          "mistakes": 682,
+          "share_of_all_mistakes": 0.0788,
+          "rate_inside_group": 0.069,
+          "sites": 592,
+          "example_sites": [
+            "campsite.bio",
+            "formstack.com",
+            "hootbio.com",
+            "wixstudio.io",
+            "shorturl.asia",
+            "linkin.bio"
+          ]
+        },
+        "imitated company (by the source) readable in the site name": {
+          "rows": 5390,
+          "mistakes": 646,
+          "share_of_all_mistakes": 0.0747,
+          "rate_inside_group": 0.1199,
+          "sites": 591,
+          "example_sites": [
+            "zoetispetcarrewards.com",
+            "whatsapp-wsi.com",
+            "us.com",
+            "stitchsfix.com",
+            "blendersoptics.com",
+            "whatsapp-soi.com"
+          ]
+        },
+        "login or account words": {
+          "rows": 6152,
+          "mistakes": 435,
+          "share_of_all_mistakes": 0.0503,
+          "rate_inside_group": 0.0707,
+          "sites": 383,
+          "example_sites": [
+            "formstack.com",
+            "cfolks.pl",
+            "workers.dev",
+            "nipponbako.com",
+            "flowcode.com",
+            "suite-verified-help.live"
+          ]
+        },
+        "site has links of both labels in the data": {
+          "rows": 2837,
+          "mistakes": 397,
+          "share_of_all_mistakes": 0.0459,
+          "rate_inside_group": 0.1399,
+          "sites": 105,
+          "example_sites": [
+            "azurewebsites.net",
+            "formstack.com",
+            "metricool.com",
+            "wpenginepowered.com",
+            "firebaseapp.com",
+            "myportfolio.com"
+          ]
+        },
+        "digits in the site name": {
+          "rows": 4847,
+          "mistakes": 292,
+          "share_of_all_mistakes": 0.0337,
+          "rate_inside_group": 0.0602,
+          "sites": 284,
+          "example_sites": [
+            "ecolinsit1.top",
+            "serv00.net",
+            "building1lisbon.com",
+            "cheapsale1.sbs",
+            "ake2.cyou",
+            "cruise778.com"
+          ]
+        },
+        "advert for a false support phone line": {
+          "rows": 1496,
+          "mistakes": 217,
+          "share_of_all_mistakes": 0.0251,
+          "rate_inside_group": 0.1451,
+          "sites": 59,
+          "example_sites": [
+            "nipponbako.com",
+            "gebser.org",
+            "dogomania.com",
+            "konfhub.com",
+            "bipsanfrancisco.com",
+            "bipsandiego.com"
+          ]
+        },
+        "page anyone can make (cloud hosting, public file network)": {
+          "rows": 2736,
+          "mistakes": 211,
+          "share_of_all_mistakes": 0.0244,
+          "rate_inside_group": 0.0771,
+          "sites": 46,
+          "example_sites": [
+            "azurewebsites.net",
+            "workers.dev",
+            "wpenginepowered.com",
+            "firebaseapp.com",
+            "onrender.com",
+            "cfolks.pl"
+          ]
+        },
+        "imitates a listed company in the site name": {
+          "rows": 1932,
+          "mistakes": 196,
+          "share_of_all_mistakes": 0.0227,
+          "rate_inside_group": 0.1014,
+          "sites": 144,
+          "example_sites": [
+            "azurewebsites.net",
+            "whatsapp-wsi.com",
+            "whatsapp-soi.com",
+            "whatsapp-wpi.com",
+            "cs-whatsapp.com",
+            "workers.dev"
+          ]
+        },
+        "long path (over 60 characters)": {
+          "rows": 2784,
+          "mistakes": 178,
+          "share_of_all_mistakes": 0.0206,
+          "rate_inside_group": 0.0639,
+          "sites": 77,
+          "example_sites": [
+            "nipponbako.com",
+            "dogomania.com",
+            "aestiticedu.com",
+            "gebser.org",
+            "bestread.shop",
+            "arizonaadam.com"
+          ]
+        },
+        "page anyone can make (site builder)": {
+          "rows": 1734,
+          "mistakes": 161,
+          "share_of_all_mistakes": 0.0186,
+          "rate_inside_group": 0.0928,
+          "sites": 25,
+          "example_sites": [
+            "campsite.bio",
+            "godaddysites.com",
+            "webcindario.com",
+            "wixstudio.io",
+            "myportfolio.com",
+            "studio.site"
+          ]
+        },
+        "shared file or form": {
+          "rows": 477,
+          "mistakes": 89,
+          "share_of_all_mistakes": 0.0103,
+          "rate_inside_group": 0.1866,
+          "sites": 14,
+          "example_sites": [
+            "formstack.com",
+            "fillout.com",
+            "office.com",
+            "docsend.com",
+            "dropbox.com",
+            "cognitoforms.com"
+          ]
+        },
+        "name under a private ending such as sa.com": {
+          "rows": 168,
+          "mistakes": 71,
+          "share_of_all_mistakes": 0.0082,
+          "rate_inside_group": 0.4226,
+          "sites": 8,
+          "example_sites": [
+            "ru.com",
+            "us.com",
+            "eu.org",
+            "com.de",
+            "uk.com",
+            "cn.com"
+          ]
+        },
+        "short link": {
+          "rows": 1592,
+          "mistakes": 62,
+          "share_of_all_mistakes": 0.0072,
+          "rate_inside_group": 0.0389,
+          "sites": 6,
+          "example_sites": [
+            "flowcode.com",
+            "shorturl.asia",
+            "app.link",
+            "short.gy",
+            "shorten.is",
+            "did.li"
+          ]
+        },
+        "hyphens in the site name (2 or more)": {
+          "rows": 6041,
+          "mistakes": 51,
+          "share_of_all_mistakes": 0.0059,
+          "rate_inside_group": 0.0084,
+          "sites": 46,
+          "example_sites": [
+            "suite-verified-help.live",
+            "verify-page-manage.cfd",
+            "platform-ads-device.sbs",
+            "manage-support-page.com",
+            "mca-niger-par-route.com",
+            "active-business-manage.cfd"
+          ]
+        },
+        "http": {
+          "rows": 12833,
+          "mistakes": 23,
+          "share_of_all_mistakes": 0.0027,
+          "rate_inside_group": 0.0018,
+          "sites": 21,
+          "example_sites": [
+            "ncel.my.id",
+            "weiss.co.za",
+            "buburkas.my.id",
+            "xxn.com",
+            "lmax.im",
+            "hrsa.nl"
+          ]
+        },
+        "user page on a well-known service (video, social)": {
+          "rows": 101,
+          "mistakes": 11,
+          "share_of_all_mistakes": 0.0013,
+          "rate_inside_group": 0.1089,
+          "sites": 3,
+          "example_sites": [
+            "freshdesk.com",
+            "instagram.com",
+            "facebook.com"
+          ]
+        },
+        "free name for a home computer": {
+          "rows": 207,
+          "mistakes": 8,
+          "share_of_all_mistakes": 0.0009,
+          "rate_inside_group": 0.0386,
+          "sites": 7,
+          "example_sites": [
+            "duckdns.org",
+            "ngrok.dev",
+            "sytes.net",
+            "dynv6.net",
+            "ddns.net",
+            "gotdns.com"
+          ]
+        },
+        "on a listed company's own site": {
+          "rows": 25,
+          "mistakes": 7,
+          "share_of_all_mistakes": 0.0008,
+          "rate_inside_group": 0.28,
+          "sites": 6,
+          "example_sites": [
+            "docusign.net",
+            "americanexpress.com",
+            "bing.com",
+            "microsoft.com",
+            "google.de",
+            "linkedin.com"
+          ]
+        },
+        "three or more names in front of the site": {
+          "rows": 1051,
+          "mistakes": 6,
+          "share_of_all_mistakes": 0.0007,
+          "rate_inside_group": 0.0057,
+          "sites": 6,
+          "example_sites": [
+            "appspot.com",
+            "uhaulpos.net",
+            "karonai.com",
+            "spnavnew.top",
+            "sagmagourmet.com",
+            "certificado.cc"
+          ]
+        },
+        "bare IP address": {
+          "rows": 290,
+          "mistakes": 0,
+          "share_of_all_mistakes": 0.0,
+          "rate_inside_group": 0.0,
+          "sites": 0,
+          "example_sites": []
+        }
+      },
+      "main_reason": {
+        "cheap or rarely seen ending (.top, .shop, .xyz)": {
+          "mistakes": 2110,
+          "share": 0.2439
+        },
+        "deep page (a path)": {
+          "mistakes": 1999,
+          "share": 0.231
+        },
+        "nothing to see: ordinary name and ending, homepage": {
+          "mistakes": 1827,
+          "share": 0.2112
+        },
+        "homepage (no path)": {
+          "mistakes": 1190,
+          "share": 0.1375
+        },
+        "imitated company (by the source) readable in the site name": {
+          "mistakes": 547,
+          "share": 0.0632
+        },
+        "page anyone can make (cloud hosting, public file network)": {
+          "mistakes": 211,
+          "share": 0.0244
+        },
+        "advert for a false support phone line": {
+          "mistakes": 202,
+          "share": 0.0233
+        },
+        "page anyone can make (site builder)": {
+          "mistakes": 161,
+          "share": 0.0186
+        },
+        "imitates a listed company in the site name": {
+          "mistakes": 157,
+          "share": 0.0181
+        },
+        "shared file or form": {
+          "mistakes": 89,
+          "share": 0.0103
+        },
+        "name under a private ending such as sa.com": {
+          "mistakes": 71,
+          "share": 0.0082
+        },
+        "short link": {
+          "mistakes": 62,
+          "share": 0.0072
+        },
+        "user page on a well-known service (video, social)": {
+          "mistakes": 11,
+          "share": 0.0013
+        },
+        "free name for a home computer": {
+          "mistakes": 8,
+          "share": 0.0009
+        },
+        "on a listed company's own site": {
+          "mistakes": 7,
+          "share": 0.0008
+        }
+      }
+    },
+    "missed_not_high": {
+      "rows": 52277,
+      "mistakes": 22093,
+      "rate": 0.4226,
+      "sites": 12994,
+      "groups": {
+        "https without www": {
+          "rows": 36589,
+          "mistakes": 19842,
+          "share_of_all_mistakes": 0.8981,
+          "rate_inside_group": 0.5423,
+          "sites": 11394,
+          "example_sites": [
+            "formstack.com",
+            "godaddysites.com",
+            "azurewebsites.net",
+            "webcindario.com",
+            "nipponbako.com",
+            "wpenginepowered.com"
+          ]
+        },
+        "homepage (no path)": {
+          "rows": 26541,
+          "mistakes": 13737,
+          "share_of_all_mistakes": 0.6218,
+          "rate_inside_group": 0.5176,
+          "sites": 8156,
+          "example_sites": [
+            "godaddysites.com",
+            "azurewebsites.net",
+            "webcindario.com",
+            "ru.com",
+            "aero.tt",
+            "firebaseapp.com"
+          ]
+        },
+        "page not in English": {
+          "rows": 18334,
+          "mistakes": 11112,
+          "share_of_all_mistakes": 0.503,
+          "rate_inside_group": 0.6061,
+          "sites": 5759,
+          "example_sites": [
+            "webcindario.com",
+            "aero.tt",
+            "wpenginepowered.com",
+            "cuteyellow.shop",
+            "oilsong.shop",
+            "serv00.net"
+          ]
+        },
+        "one or more names in front of the site": {
+          "rows": 25761,
+          "mistakes": 10997,
+          "share_of_all_mistakes": 0.4978,
+          "rate_inside_group": 0.4269,
+          "sites": 4147,
+          "example_sites": [
+            "formstack.com",
+            "godaddysites.com",
+            "azurewebsites.net",
+            "webcindario.com",
+            "wpenginepowered.com",
+            "ru.com"
+          ]
+        },
+        ".com, .org, .net, .edu, .gov": {
+          "rows": 23651,
+          "mistakes": 9866,
+          "share_of_all_mistakes": 0.4466,
+          "rate_inside_group": 0.4171,
+          "sites": 6179,
+          "example_sites": [
+            "flowcode.com",
+            "formstack.com",
+            "godaddysites.com",
+            "webcindario.com",
+            "azurewebsites.net",
+            "nipponbako.com"
+          ]
+        },
+        "cheap or rarely seen ending (.top, .shop, .xyz)": {
+          "rows": 17807,
+          "mistakes": 8810,
+          "share_of_all_mistakes": 0.3988,
+          "rate_inside_group": 0.4947,
+          "sites": 4715,
+          "example_sites": [
+            "cuteyellow.shop",
+            "oilsong.shop",
+            "arabpm.shop",
+            "givensea.shop",
+            "asiaal.shop",
+            "medradio.shop"
+          ]
+        },
+        "deep page (a path)": {
+          "rows": 25736,
+          "mistakes": 8356,
+          "share_of_all_mistakes": 0.3782,
+          "rate_inside_group": 0.3247,
+          "sites": 5153,
+          "example_sites": [
+            "flowcode.com",
+            "formstack.com",
+            "nipponbako.com",
+            "wpenginepowered.com",
+            "dogomania.com",
+            "tempisite.com"
+          ]
+        },
+        "Japanese page": {
+          "rows": 10394,
+          "mistakes": 7264,
+          "share_of_all_mistakes": 0.3288,
+          "rate_inside_group": 0.6989,
+          "sites": 2871,
+          "example_sites": [
+            "aero.tt",
+            "cuteyellow.shop",
+            "oilsong.shop",
+            "arabpm.shop",
+            "givensea.shop",
+            "asiaal.shop"
+          ]
+        },
+        "short path (up to 10 characters)": {
+          "rows": 9884,
+          "mistakes": 2899,
+          "share_of_all_mistakes": 0.1312,
+          "rate_inside_group": 0.2933,
+          "sites": 2322,
+          "example_sites": [
+            "wixstudio.io",
+            "campsite.bio",
+            "beacons.ai",
+            "keepo.io",
+            "flow.page",
+            "wpenginepowered.com"
+          ]
+        },
+        "country ending": {
+          "rows": 8153,
+          "mistakes": 2586,
+          "share_of_all_mistakes": 0.1171,
+          "rate_inside_group": 0.3172,
+          "sites": 1725,
+          "example_sites": [
+            "aero.tt",
+            "wixstudio.io",
+            "beacons.ai",
+            "cfolks.pl",
+            "keepo.io",
+            "fleek.co"
+          ]
+        },
+        "nothing to see: ordinary name and ending, homepage": {
+          "rows": 5016,
+          "mistakes": 2250,
+          "share_of_all_mistakes": 0.1018,
+          "rate_inside_group": 0.4486,
+          "sites": 2250,
+          "example_sites": [
+            "coretrustcreditunion.com",
+            "dacprt.com",
+            "loveisfilm.com",
+            "masterclicsolutions.com",
+            "gomitzip.com",
+            "oficiallvivara.com"
+          ]
+        },
+        "link had a query": {
+          "rows": 4031,
+          "mistakes": 2039,
+          "share_of_all_mistakes": 0.0923,
+          "rate_inside_group": 0.5058,
+          "sites": 1803,
+          "example_sites": [
+            "dropbox.com",
+            "ru.com",
+            "server-on.net",
+            "imsinar.com",
+            "abcsubmit.com",
+            "live-on.net"
+          ]
+        },
+        "starts with www": {
+          "rows": 3519,
+          "mistakes": 1847,
+          "share_of_all_mistakes": 0.0836,
+          "rate_inside_group": 0.5249,
+          "sites": 1323,
+          "example_sites": [
+            "flowcode.com",
+            "dogomania.com",
+            "bipsanfrancisco.com",
+            "grwebsites.com",
+            "calpnetwork.org",
+            "bipsandiego.com"
+          ]
+        },
+        "login or account words": {
+          "rows": 6152,
+          "mistakes": 1463,
+          "share_of_all_mistakes": 0.0662,
+          "rate_inside_group": 0.2378,
+          "sites": 1136,
+          "example_sites": [
+            "cfolks.pl",
+            "nipponbako.com",
+            "bankcustom.shop",
+            "wpenginepowered.com",
+            "formstack.com",
+            "inmotionhosting.com"
+          ]
+        },
+        "imitated company (by the source) readable in the site name": {
+          "rows": 5390,
+          "mistakes": 1322,
+          "share_of_all_mistakes": 0.0598,
+          "rate_inside_group": 0.2453,
+          "sites": 1047,
+          "example_sites": [
+            "whatsapp-wsi.com",
+            "whatsapp-wpi.com",
+            "whatsapp-soi.com",
+            "confidbookble.com",
+            "zoetispetcarrewards.com",
+            "orders-web.shop"
+          ]
+        },
+        "site has links of both labels in the data": {
+          "rows": 2837,
+          "mistakes": 1073,
+          "share_of_all_mistakes": 0.0486,
+          "rate_inside_group": 0.3782,
+          "sites": 167,
+          "example_sites": [
+            "formstack.com",
+            "azurewebsites.net",
+            "wpenginepowered.com",
+            "firebaseapp.com",
+            "web.app",
+            "blogspot.com"
+          ]
+        },
+        "digits in the site name": {
+          "rows": 4847,
+          "mistakes": 930,
+          "share_of_all_mistakes": 0.0421,
+          "rate_inside_group": 0.1919,
+          "sites": 820,
+          "example_sites": [
+            "serv00.net",
+            "dynv6.net",
+            "cheapsale1.sbs",
+            "fagem2021.com",
+            "tw1.ru",
+            "000.pe"
+          ]
+        },
+        "page anyone can make (site builder)": {
+          "rows": 1734,
+          "mistakes": 732,
+          "share_of_all_mistakes": 0.0331,
+          "rate_inside_group": 0.4221,
+          "sites": 38,
+          "example_sites": [
+            "godaddysites.com",
+            "webcindario.com",
+            "serv00.net",
+            "wixstudio.io",
+            "campsite.bio",
+            "beacons.ai"
+          ]
+        },
+        "page anyone can make (cloud hosting, public file network)": {
+          "rows": 2736,
+          "mistakes": 631,
+          "share_of_all_mistakes": 0.0286,
+          "rate_inside_group": 0.2306,
+          "sites": 82,
+          "example_sites": [
+            "azurewebsites.net",
+            "wpenginepowered.com",
+            "firebaseapp.com",
+            "workers.dev",
+            "web.app",
+            "onrender.com"
+          ]
+        },
+        "long path (over 60 characters)": {
+          "rows": 2784,
+          "mistakes": 600,
+          "share_of_all_mistakes": 0.0272,
+          "rate_inside_group": 0.2155,
+          "sites": 187,
+          "example_sites": [
+            "nipponbako.com",
+            "dogomania.com",
+            "meduskin.com",
+            "gebser.org",
+            "aestiticedu.com",
+            "aesthiq.org"
+          ]
+        },
+        "imitates a listed company in the site name": {
+          "rows": 1932,
+          "mistakes": 543,
+          "share_of_all_mistakes": 0.0246,
+          "rate_inside_group": 0.2811,
+          "sites": 335,
+          "example_sites": [
+            "azurewebsites.net",
+            "whatsapp-wsi.com",
+            "whatsapp-wpi.com",
+            "whatsapp-soi.com",
+            "cs-whatsapp.com",
+            "tempisite.com"
+          ]
+        },
+        "advert for a false support phone line": {
+          "rows": 1496,
+          "mistakes": 539,
+          "share_of_all_mistakes": 0.0244,
+          "rate_inside_group": 0.3603,
+          "sites": 82,
+          "example_sites": [
+            "nipponbako.com",
+            "dogomania.com",
+            "konfhub.com",
+            "gebser.org",
+            "bipsanfrancisco.com",
+            "netizenturkey.net"
+          ]
+        },
+        "hyphens in the site name (2 or more)": {
+          "rows": 6041,
+          "mistakes": 515,
+          "share_of_all_mistakes": 0.0233,
+          "rate_inside_group": 0.0853,
+          "sites": 385,
+          "example_sites": [
+            "daftpage.com",
+            "gorgias.help",
+            "workers.dev",
+            "dora.run",
+            "server-on.net",
+            "fleek.co"
+          ]
+        },
+        "http": {
+          "rows": 12833,
+          "mistakes": 432,
+          "share_of_all_mistakes": 0.0196,
+          "rate_inside_group": 0.0337,
+          "sites": 391,
+          "example_sites": [
+            "us.com",
+            "bsnret.com",
+            "powerindie.com",
+            "apk.watch",
+            "clique.ws",
+            "antedea.com"
+          ]
+        },
+        "shared file or form": {
+          "rows": 477,
+          "mistakes": 197,
+          "share_of_all_mistakes": 0.0089,
+          "rate_inside_group": 0.413,
+          "sites": 20,
+          "example_sites": [
+            "formstack.com",
+            "dropbox.com",
+            "evernote.com",
+            "office.com",
+            "fillout.com",
+            "filesusr.com"
+          ]
+        },
+        "short link": {
+          "rows": 1592,
+          "mistakes": 168,
+          "share_of_all_mistakes": 0.0076,
+          "rate_inside_group": 0.1055,
+          "sites": 16,
+          "example_sites": [
+            "flowcode.com",
+            "page.link",
+            "shorten.is",
+            "app.link",
+            "did.li",
+            "surl.li"
+          ]
+        },
+        "name under a private ending such as sa.com": {
+          "rows": 168,
+          "mistakes": 111,
+          "share_of_all_mistakes": 0.005,
+          "rate_inside_group": 0.6607,
+          "sites": 9,
+          "example_sites": [
+            "ru.com",
+            "us.com",
+            "com.de",
+            "eu.org",
+            "uk.com",
+            "cn.com"
+          ]
+        },
+        "three or more names in front of the site": {
+          "rows": 1051,
+          "mistakes": 41,
+          "share_of_all_mistakes": 0.0019,
+          "rate_inside_group": 0.039,
+          "sites": 25,
+          "example_sites": [
+            "certificado.cc",
+            "massivegrid.net",
+            "appspot.com",
+            "a2hosted.com",
+            "karonai.com",
+            "mydomain.zone"
+          ]
+        },
+        "free name for a home computer": {
+          "rows": 207,
+          "mistakes": 36,
+          "share_of_all_mistakes": 0.0016,
+          "rate_inside_group": 0.1739,
+          "sites": 9,
+          "example_sites": [
+            "duckdns.org",
+            "dynv6.net",
+            "ddns.net",
+            "gotdns.com",
+            "zapto.org",
+            "dyndns.info"
+          ]
+        },
+        "user page on a well-known service (video, social)": {
+          "rows": 101,
+          "mistakes": 19,
+          "share_of_all_mistakes": 0.0009,
+          "rate_inside_group": 0.1881,
+          "sites": 5,
+          "example_sites": [
+            "facebook.com",
+            "freshdesk.com",
+            "instagram.com",
+            "t.me",
+            "atlassian.net"
+          ]
+        },
+        "on a listed company's own site": {
+          "rows": 25,
+          "mistakes": 17,
+          "share_of_all_mistakes": 0.0008,
+          "rate_inside_group": 0.68,
+          "sites": 13,
+          "example_sites": [
+            "docusign.net",
+            "microsoft.com",
+            "outlook.com",
+            "americanexpress.com",
+            "google.co.il",
+            "bing.com"
+          ]
+        },
+        "bare IP address": {
+          "rows": 290,
+          "mistakes": 0,
+          "share_of_all_mistakes": 0.0,
+          "rate_inside_group": 0.0,
+          "sites": 0,
+          "example_sites": []
+        }
+      },
+      "main_reason": {
+        "cheap or rarely seen ending (.top, .shop, .xyz)": {
+          "mistakes": 8345,
+          "share": 0.3777
+        },
+        "deep page (a path)": {
+          "mistakes": 4924,
+          "share": 0.2229
+        },
+        "homepage (no path)": {
+          "mistakes": 2944,
+          "share": 0.1333
+        },
+        "nothing to see: ordinary name and ending, homepage": {
+          "mistakes": 2003,
+          "share": 0.0907
+        },
+        "imitated company (by the source) readable in the site name": {
+          "mistakes": 982,
+          "share": 0.0444
+        },
+        "page anyone can make (site builder)": {
+          "mistakes": 732,
+          "share": 0.0331
+        },
+        "page anyone can make (cloud hosting, public file network)": {
+          "mistakes": 631,
+          "share": 0.0286
+        },
+        "advert for a false support phone line": {
+          "mistakes": 503,
+          "share": 0.0228
+        },
+        "imitates a listed company in the site name": {
+          "mistakes": 481,
+          "share": 0.0218
+        },
+        "shared file or form": {
+          "mistakes": 197,
+          "share": 0.0089
+        },
+        "short link": {
+          "mistakes": 168,
+          "share": 0.0076
+        },
+        "name under a private ending such as sa.com": {
+          "mistakes": 111,
+          "share": 0.005
+        },
+        "free name for a home computer": {
+          "mistakes": 36,
+          "share": 0.0016
+        },
+        "user page on a well-known service (video, social)": {
+          "mistakes": 19,
+          "share": 0.0009
+        },
+        "on a listed company's own site": {
+          "mistakes": 17,
+          "share": 0.0008
+        }
+      }
+    },
+    "wrongly_medium_or_high": {
+      "rows": 127631,
+      "mistakes": 10199,
+      "rate": 0.0799,
+      "sites": 8074,
+      "groups": {
+        "deep page (a path)": {
+          "rows": 116408,
+          "mistakes": 8619,
+          "share_of_all_mistakes": 0.8451,
+          "rate_inside_group": 0.074,
+          "sites": 6903,
+          "example_sites": [
+            "clearcareonline.com",
+            "facebook.com",
+            "thefreedictionary.com",
+            "pro-football-reference.com",
+            "freshchat.com",
+            "service-now.com"
+          ]
+        },
+        ".com, .org, .net, .edu, .gov": {
+          "rows": 102663,
+          "mistakes": 7382,
+          "share_of_all_mistakes": 0.7238,
+          "rate_inside_group": 0.0719,
+          "sites": 5716,
+          "example_sites": [
+            "blogspot.com",
+            "clearcareonline.com",
+            "thefreedictionary.com",
+            "facebook.com",
+            "instructure.com",
+            "monday.com"
+          ]
+        },
+        "https without www": {
+          "rows": 51123,
+          "mistakes": 5236,
+          "share_of_all_mistakes": 0.5134,
+          "rate_inside_group": 0.1024,
+          "sites": 4072,
+          "example_sites": [
+            "clearcareonline.com",
+            "blogspot.com",
+            "instructure.com",
+            "monday.com",
+            "service-now.com",
+            "freshchat.com"
+          ]
+        },
+        "short path (up to 10 characters)": {
+          "rows": 11711,
+          "mistakes": 4750,
+          "share_of_all_mistakes": 0.4657,
+          "rate_inside_group": 0.4056,
+          "sites": 4142,
+          "example_sites": [
+            "thefreedictionary.com",
+            "freshchat.com",
+            "surveymonkey.com",
+            "service-now.com",
+            "clearcareonline.com",
+            "if-cdn.com"
+          ]
+        },
+        "starts with www": {
+          "rows": 76005,
+          "mistakes": 4618,
+          "share_of_all_mistakes": 0.4528,
+          "rate_inside_group": 0.0608,
+          "sites": 3897,
+          "example_sites": [
+            "facebook.com",
+            "thefreedictionary.com",
+            "pro-football-reference.com",
+            "surveymonkey.com",
+            "eporner.com",
+            "myworkday.com"
+          ]
+        },
+        "one or more names in front of the site": {
+          "rows": 27561,
+          "mistakes": 3974,
+          "share_of_all_mistakes": 0.3896,
+          "rate_inside_group": 0.1442,
+          "sites": 2910,
+          "example_sites": [
+            "blogspot.com",
+            "clearcareonline.com",
+            "instructure.com",
+            "monday.com",
+            "newsmemory.com",
+            "freshchat.com"
+          ]
+        },
+        "country ending": {
+          "rows": 22884,
+          "mistakes": 2565,
+          "share_of_all_mistakes": 0.2515,
+          "rate_inside_group": 0.1121,
+          "sites": 2135,
+          "example_sites": [
+            "github.io",
+            "service.gov.uk",
+            "care-planner.co.uk",
+            "healthdirect.gov.au",
+            "amazon.co.uk",
+            "mitsubishielectric.co.jp"
+          ]
+        },
+        "page not in English": {
+          "rows": 14875,
+          "mistakes": 1721,
+          "share_of_all_mistakes": 0.1687,
+          "rate_inside_group": 0.1157,
+          "sites": 1495,
+          "example_sites": [
+            "mitsubishielectric.co.jp",
+            "rakuten.ne.jp",
+            "fc2.com",
+            "mizuhobank.co.jp",
+            "shop-pro.jp",
+            "sagawa-exp.co.jp"
+          ]
+        },
+        "homepage (no path)": {
+          "rows": 11223,
+          "mistakes": 1580,
+          "share_of_all_mistakes": 0.1549,
+          "rate_inside_group": 0.1408,
+          "sites": 1370,
+          "example_sites": [
+            "instructure.com",
+            "blogspot.com",
+            "monday.com",
+            "newsmemory.com",
+            "smugmug.com",
+            "iheart.com"
+          ]
+        },
+        "login or account words": {
+          "rows": 7261,
+          "mistakes": 1258,
+          "share_of_all_mistakes": 0.1233,
+          "rate_inside_group": 0.1733,
+          "sites": 1104,
+          "example_sites": [
+            "myworkday.com",
+            "1password.com",
+            "bamboohr.com",
+            "worldbank.org",
+            "depositaccounts.com",
+            "commbank.com.au"
+          ]
+        },
+        "Japanese page": {
+          "rows": 7270,
+          "mistakes": 966,
+          "share_of_all_mistakes": 0.0947,
+          "rate_inside_group": 0.1329,
+          "sites": 802,
+          "example_sites": [
+            "mitsubishielectric.co.jp",
+            "rakuten.ne.jp",
+            "fc2.com",
+            "shop-pro.jp",
+            "mizuhobank.co.jp",
+            "mmea.biz"
+          ]
+        },
+        "http": {
+          "rows": 1019,
+          "mistakes": 705,
+          "share_of_all_mistakes": 0.0691,
+          "rate_inside_group": 0.6919,
+          "sites": 644,
+          "example_sites": [
+            "bom.gov.au",
+            "blogspot.com",
+            "wikidot.com",
+            "jigzone.com",
+            "house.gov",
+            "24timezones.com"
+          ]
+        },
+        "digits in the site name": {
+          "rows": 3030,
+          "mistakes": 659,
+          "share_of_all_mistakes": 0.0646,
+          "rate_inside_group": 0.2175,
+          "sites": 532,
+          "example_sites": [
+            "1password.com",
+            "lh1ondemand.com",
+            "fc2.com",
+            "southern-charms2.com",
+            "4chan.org",
+            "mye2shop.com"
+          ]
+        },
+        "long path (over 60 characters)": {
+          "rows": 18616,
+          "mistakes": 347,
+          "share_of_all_mistakes": 0.034,
+          "rate_inside_group": 0.0186,
+          "sites": 294,
+          "example_sites": [
+            "cbsnews.com",
+            "eporner.com",
+            "foxnews.com",
+            "superuser.com",
+            "obc-service.biz",
+            "motortrend.com"
+          ]
+        },
+        "site has links of both labels in the data": {
+          "rows": 2785,
+          "mistakes": 337,
+          "share_of_all_mistakes": 0.033,
+          "rate_inside_group": 0.121,
+          "sites": 95,
+          "example_sites": [
+            "blogspot.com",
+            "facebook.com",
+            "monday.com",
+            "azurewebsites.net",
+            "github.io",
+            "surveymonkey.com"
+          ]
+        },
+        "hyphens in the site name (2 or more)": {
+          "rows": 812,
+          "mistakes": 291,
+          "share_of_all_mistakes": 0.0285,
+          "rate_inside_group": 0.3584,
+          "sites": 228,
+          "example_sites": [
+            "pro-football-reference.com",
+            "service.gov.uk",
+            "azurewebsites.net",
+            "advanced-web-analytics.com",
+            "herocoders.com",
+            "cliniko.com"
+          ]
+        },
+        "nothing to see: ordinary name and ending, homepage": {
+          "rows": 7816,
+          "mistakes": 170,
+          "share_of_all_mistakes": 0.0167,
+          "rate_inside_group": 0.0218,
+          "sites": 170,
+          "example_sites": [
+            "dearborn.gov",
+            "busmarket.it",
+            "norcalrenfaire.org",
+            "nudegirlpics.net",
+            "atlas.gov.gr",
+            "brunodough.com"
+          ]
+        },
+        "on a listed company's own site": {
+          "rows": 2682,
+          "mistakes": 148,
+          "share_of_all_mistakes": 0.0145,
+          "rate_inside_group": 0.0552,
+          "sites": 87,
+          "example_sites": [
+            "service.gov.uk",
+            "amazon.co.uk",
+            "commbank.com.au",
+            "whatsapp.com",
+            "office.com",
+            "office365.com"
+          ]
+        },
+        "cheap or rarely seen ending (.top, .shop, .xyz)": {
+          "rows": 673,
+          "mistakes": 101,
+          "share_of_all_mistakes": 0.0099,
+          "rate_inside_group": 0.1501,
+          "sites": 97,
+          "example_sites": [
+            "mangahere.cc",
+            "duc.link",
+            "jointly.pro",
+            "vblink777.club",
+            "nudematurewomen.vip",
+            "allinsuranceforus.site"
+          ]
+        },
+        "page anyone can make (site builder)": {
+          "rows": 250,
+          "mistakes": 80,
+          "share_of_all_mistakes": 0.0078,
+          "rate_inside_group": 0.32,
+          "sites": 15,
+          "example_sites": [
+            "blogspot.com",
+            "wordpress.com",
+            "substack.com",
+            "weebly.com",
+            "linktr.ee",
+            "myportfolio.com"
+          ]
+        },
+        "user page on a well-known service (video, social)": {
+          "rows": 634,
+          "mistakes": 68,
+          "share_of_all_mistakes": 0.0067,
+          "rate_inside_group": 0.1073,
+          "sites": 11,
+          "example_sites": [
+            "facebook.com",
+            "twitter.com",
+            "x.com",
+            "instagram.com",
+            "linkedin.com",
+            "atlassian.net"
+          ]
+        },
+        "page anyone can make (cloud hosting, public file network)": {
+          "rows": 230,
+          "mistakes": 67,
+          "share_of_all_mistakes": 0.0066,
+          "rate_inside_group": 0.2913,
+          "sites": 17,
+          "example_sites": [
+            "azurewebsites.net",
+            "github.io",
+            "cloudfront.net",
+            "appspot.com",
+            "netlify.app",
+            "sharepoint.com"
+          ]
+        },
+        "three or more names in front of the site": {
+          "rows": 156,
+          "mistakes": 45,
+          "share_of_all_mistakes": 0.0044,
+          "rate_inside_group": 0.2885,
+          "sites": 32,
+          "example_sites": [
+            "ondemand.com",
+            "freshchat.com",
+            "alight.com",
+            "rackcdn.com",
+            "coxautoinc.com",
+            "mheducation.com"
+          ]
+        },
+        "shared file or form": {
+          "rows": 442,
+          "mistakes": 38,
+          "share_of_all_mistakes": 0.0037,
+          "rate_inside_group": 0.086,
+          "sites": 12,
+          "example_sites": [
+            "surveymonkey.com",
+            "airtable.com",
+            "box.com",
+            "filesusr.com",
+            "dropbox.com",
+            "google.com"
+          ]
+        },
+        "imitates a listed company in the site name": {
+          "rows": 166,
+          "mistakes": 36,
+          "share_of_all_mistakes": 0.0035,
+          "rate_inside_group": 0.2169,
+          "sites": 24,
+          "example_sites": [
+            "capitaloneshopping.com",
+            "microsoftazuread-sso.com",
+            "microsoftdynamics.us",
+            "mercadopago.com.mx",
+            "americanexpress.com.au",
+            "solutions-microsoft-solitaire-collection.com"
+          ]
+        },
+        "advert for a false support phone line": {
+          "rows": 256,
+          "mistakes": 17,
+          "share_of_all_mistakes": 0.0017,
+          "rate_inside_group": 0.0664,
+          "sites": 10,
+          "example_sites": [
+            "pissedconsumer.com",
+            "expressionscatalog.com",
+            "sierrapacificmortgage.com",
+            "wallethub.com",
+            "follett.com",
+            "service.gov.uk"
+          ]
+        },
+        "name under a private ending such as sa.com": {
+          "rows": 29,
+          "mistakes": 8,
+          "share_of_all_mistakes": 0.0008,
+          "rate_inside_group": 0.2759,
+          "sites": 2,
+          "example_sites": [
+            "us.com",
+            "uk.com"
+          ]
+        },
+        "link had a query": {
+          "rows": 9,
+          "mistakes": 3,
+          "share_of_all_mistakes": 0.0003,
+          "rate_inside_group": 0.3333,
+          "sites": 3,
+          "example_sites": [
+            "badhed.com",
+            "firsthorizon.com",
+            "live.com"
+          ]
+        },
+        "short link": {
+          "rows": 4,
+          "mistakes": 2,
+          "share_of_all_mistakes": 0.0002,
+          "rate_inside_group": 0.5,
+          "sites": 2,
+          "example_sites": [
+            "app.link",
+            "lnk.to"
+          ]
+        },
+        "free name for a home computer": {
+          "rows": 3,
+          "mistakes": 2,
+          "share_of_all_mistakes": 0.0002,
+          "rate_inside_group": 0.6667,
+          "sites": 2,
+          "example_sites": [
+            "mydns.jp",
+            "no-ip.org"
+          ]
+        }
+      },
+      "main_reason": {
+        "deep page (a path)": {
+          "mistakes": 4315,
+          "share": 0.4231
+        },
+        "one or more names in front of the site": {
+          "mistakes": 2738,
+          "share": 0.2685
+        },
+        "login or account words": {
+          "mistakes": 1179,
+          "share": 0.1156
+        },
+        "http": {
+          "mistakes": 705,
+          "share": 0.0691
+        },
+        "digits in the site name": {
+          "mistakes": 523,
+          "share": 0.0513
+        },
+        "hyphens in the site name (2 or more)": {
+          "mistakes": 202,
+          "share": 0.0198
+        },
+        "on a listed company's own site": {
+          "mistakes": 140,
+          "share": 0.0137
+        },
+        "cheap or rarely seen ending (.top, .shop, .xyz)": {
+          "mistakes": 83,
+          "share": 0.0081
+        },
+        "page anyone can make (site builder)": {
+          "mistakes": 72,
+          "share": 0.0071
+        },
+        "user page on a well-known service (video, social)": {
+          "mistakes": 68,
+          "share": 0.0067
+        },
+        "page anyone can make (cloud hosting, public file network)": {
+          "mistakes": 66,
+          "share": 0.0065
+        },
+        "shared file or form": {
+          "mistakes": 38,
+          "share": 0.0037
+        },
+        "imitates a listed company in the site name": {
+          "mistakes": 36,
+          "share": 0.0035
+        },
+        "homepage (no path)": {
+          "mistakes": 34,
+          "share": 0.0033
+        }
+      }
+    },
+    "wrongly_high": {
+      "rows": 127631,
+      "mistakes": 1628,
+      "rate": 0.0128,
+      "sites": 1457,
+      "groups": {
+        "deep page (a path)": {
+          "rows": 116408,
+          "mistakes": 1286,
+          "share_of_all_mistakes": 0.7899,
+          "rate_inside_group": 0.011,
+          "sites": 1137,
+          "example_sites": [
+            "teamup.com",
+            "freshchat.com",
+            "clearcareonline.com",
+            "exblog.jp",
+            "rakuten-sec.co.jp",
+            "gamedistribution.com"
+          ]
+        },
+        ".com, .org, .net, .edu, .gov": {
+          "rows": 102663,
+          "mistakes": 1195,
+          "share_of_all_mistakes": 0.734,
+          "rate_inside_group": 0.0116,
+          "sites": 1061,
+          "example_sites": [
+            "teamup.com",
+            "blogspot.com",
+            "freshchat.com",
+            "clearcareonline.com",
+            "4chan.org",
+            "weebly.com"
+          ]
+        },
+        "short path (up to 10 characters)": {
+          "rows": 11711,
+          "mistakes": 746,
+          "share_of_all_mistakes": 0.4582,
+          "rate_inside_group": 0.0637,
+          "sites": 689,
+          "example_sites": [
+            "freshchat.com",
+            "4chan.org",
+            "exblog.jp",
+            "llpgpro.com",
+            "x.com",
+            "epicordistribution.com"
+          ]
+        },
+        "https without www": {
+          "rows": 51123,
+          "mistakes": 745,
+          "share_of_all_mistakes": 0.4576,
+          "rate_inside_group": 0.0146,
+          "sites": 632,
+          "example_sites": [
+            "teamup.com",
+            "freshchat.com",
+            "clearcareonline.com",
+            "service-now.com",
+            "exblog.jp",
+            "itglue.com"
+          ]
+        },
+        "starts with www": {
+          "rows": 76005,
+          "mistakes": 683,
+          "share_of_all_mistakes": 0.4195,
+          "rate_inside_group": 0.009,
+          "sites": 650,
+          "example_sites": [
+            "rakuten-sec.co.jp",
+            "mizuhobank.co.jp",
+            "nps.gov",
+            "pro-football-reference.com",
+            "rakuten-bank.co.jp",
+            "intercity.pl"
+          ]
+        },
+        "one or more names in front of the site": {
+          "rows": 27561,
+          "mistakes": 669,
+          "share_of_all_mistakes": 0.4109,
+          "rate_inside_group": 0.0243,
+          "sites": 569,
+          "example_sites": [
+            "freshchat.com",
+            "blogspot.com",
+            "clearcareonline.com",
+            "gamedistribution.com",
+            "service.gov.uk",
+            "service-now.com"
+          ]
+        },
+        "http": {
+          "rows": 1019,
+          "mistakes": 404,
+          "share_of_all_mistakes": 0.2482,
+          "rate_inside_group": 0.3965,
+          "sites": 395,
+          "example_sites": [
+            "wikidot.com",
+            "blogspot.com",
+            "classicflyrodforum.com",
+            "dairyagendatoday.com",
+            "house.gov",
+            "smirkingchimp.com"
+          ]
+        },
+        "country ending": {
+          "rows": 22884,
+          "mistakes": 385,
+          "share_of_all_mistakes": 0.2365,
+          "rate_inside_group": 0.0168,
+          "sites": 352,
+          "example_sites": [
+            "service.gov.uk",
+            "rakuten-sec.co.jp",
+            "exblog.jp",
+            "github.io",
+            "iframe.ly",
+            "rakuten-bank.co.jp"
+          ]
+        },
+        "homepage (no path)": {
+          "rows": 11223,
+          "mistakes": 342,
+          "share_of_all_mistakes": 0.2101,
+          "rate_inside_group": 0.0305,
+          "sites": 337,
+          "example_sites": [
+            "house.gov",
+            "blogspot.com",
+            "bandcamp.com",
+            "overdrive.com",
+            "wordpress.com",
+            "norcalrenfaire.org"
+          ]
+        },
+        "page not in English": {
+          "rows": 14875,
+          "mistakes": 316,
+          "share_of_all_mistakes": 0.1941,
+          "rate_inside_group": 0.0212,
+          "sites": 292,
+          "example_sites": [
+            "rakuten-sec.co.jp",
+            "mizuhobank.co.jp",
+            "obc-service.biz",
+            "rakuten-bank.co.jp",
+            "remove.bg",
+            "tamigo.com"
+          ]
+        },
+        "login or account words": {
+          "rows": 7261,
+          "mistakes": 190,
+          "share_of_all_mistakes": 0.1167,
+          "rate_inside_group": 0.0262,
+          "sites": 173,
+          "example_sites": [
+            "itglue.com",
+            "mizuhobank.co.jp",
+            "rakuten-bank.co.jp",
+            "myaccountviewonline.com",
+            "tdo4endo.com",
+            "duosecurity.com"
+          ]
+        },
+        "digits in the site name": {
+          "rows": 3030,
+          "mistakes": 173,
+          "share_of_all_mistakes": 0.1063,
+          "rate_inside_group": 0.0571,
+          "sites": 161,
+          "example_sites": [
+            "4chan.org",
+            "tdo4endo.com",
+            "me2zengame.com",
+            "123formbuilder.com",
+            "fl511.com",
+            "yardiasp14.com"
+          ]
+        },
+        "Japanese page": {
+          "rows": 7270,
+          "mistakes": 168,
+          "share_of_all_mistakes": 0.1032,
+          "rate_inside_group": 0.0231,
+          "sites": 152,
+          "example_sites": [
+            "rakuten-sec.co.jp",
+            "rakuten-bank.co.jp",
+            "obc-service.biz",
+            "mizuhobank.co.jp",
+            "zakzak.co.jp",
+            "mitsubishielectric.co.jp"
+          ]
+        },
+        "nothing to see: ordinary name and ending, homepage": {
+          "rows": 7816,
+          "mistakes": 127,
+          "share_of_all_mistakes": 0.078,
+          "rate_inside_group": 0.0162,
+          "sites": 127,
+          "example_sites": [
+            "dearborn.gov",
+            "norcalrenfaire.org",
+            "trannyandshemale.com",
+            "hornylips.com",
+            "noblesseetroyautes.com",
+            "thedailycourier.com"
+          ]
+        },
+        "hyphens in the site name (2 or more)": {
+          "rows": 812,
+          "mistakes": 118,
+          "share_of_all_mistakes": 0.0725,
+          "rate_inside_group": 0.1453,
+          "sites": 104,
+          "example_sites": [
+            "pro-football-reference.com",
+            "filesusr.com",
+            "advanced-web-analytics.com",
+            "freshchat.com",
+            "service.gov.uk",
+            "mitsui-shopping-park.com"
+          ]
+        },
+        "site has links of both labels in the data": {
+          "rows": 2785,
+          "mistakes": 59,
+          "share_of_all_mistakes": 0.0362,
+          "rate_inside_group": 0.0212,
+          "sites": 35,
+          "example_sites": [
+            "blogspot.com",
+            "wordpress.com",
+            "weebly.com",
+            "filesusr.com",
+            "github.io",
+            "monday.com"
+          ]
+        },
+        "long path (over 60 characters)": {
+          "rows": 18616,
+          "mistakes": 56,
+          "share_of_all_mistakes": 0.0344,
+          "rate_inside_group": 0.003,
+          "sites": 51,
+          "example_sites": [
+            "obc-service.biz",
+            "aph.gov.au",
+            "smartasset.com",
+            "eporner.com",
+            "auctionmarts.com",
+            "over-blog.com"
+          ]
+        },
+        "on a listed company's own site": {
+          "rows": 2682,
+          "mistakes": 27,
+          "share_of_all_mistakes": 0.0166,
+          "rate_inside_group": 0.0101,
+          "sites": 22,
+          "example_sites": [
+            "service.gov.uk",
+            "skype.com",
+            "homeoffice.gov.uk",
+            "environment-agency.gov.uk",
+            "office.com",
+            "daera-ni.gov.uk"
+          ]
+        },
+        "cheap or rarely seen ending (.top, .shop, .xyz)": {
+          "rows": 673,
+          "mistakes": 23,
+          "share_of_all_mistakes": 0.0141,
+          "rate_inside_group": 0.0342,
+          "sites": 22,
+          "example_sites": [
+            "duc.link",
+            "furu1.online",
+            "fed76.info",
+            "nudewife.pro",
+            "pa-man.shop",
+            "immunodeficiency-treatments-us.bond"
+          ]
+        },
+        "page anyone can make (site builder)": {
+          "rows": 250,
+          "mistakes": 20,
+          "share_of_all_mistakes": 0.0123,
+          "rate_inside_group": 0.08,
+          "sites": 8,
+          "example_sites": [
+            "blogspot.com",
+            "wordpress.com",
+            "weebly.com",
+            "linktr.ee",
+            "framer.app",
+            "over-blog.com"
+          ]
+        },
+        "page anyone can make (cloud hosting, public file network)": {
+          "rows": 230,
+          "mistakes": 14,
+          "share_of_all_mistakes": 0.0086,
+          "rate_inside_group": 0.0609,
+          "sites": 9,
+          "example_sites": [
+            "github.io",
+            "azurewebsites.net",
+            "cloudfront.net",
+            "vercel.app",
+            "oraclecloud.com",
+            "web.app"
+          ]
+        },
+        "user page on a well-known service (video, social)": {
+          "rows": 634,
+          "mistakes": 12,
+          "share_of_all_mistakes": 0.0074,
+          "rate_inside_group": 0.0189,
+          "sites": 7,
+          "example_sites": [
+            "x.com",
+            "twitter.com",
+            "facebook.com",
+            "instagram.com",
+            "steamcommunity.com",
+            "slack.com"
+          ]
+        },
+        "three or more names in front of the site": {
+          "rows": 156,
+          "mistakes": 11,
+          "share_of_all_mistakes": 0.0068,
+          "rate_inside_group": 0.0705,
+          "sites": 11,
+          "example_sites": [
+            "oraclecloud.com",
+            "ohio-state.edu",
+            "3ds.com",
+            "lightspeed.app",
+            "9now.com.au",
+            "miamioh.edu"
+          ]
+        },
+        "shared file or form": {
+          "rows": 442,
+          "mistakes": 8,
+          "share_of_all_mistakes": 0.0049,
+          "rate_inside_group": 0.0181,
+          "sites": 4,
+          "example_sites": [
+            "filesusr.com",
+            "google.com",
+            "123formbuilder.com",
+            "dropbox.com"
+          ]
+        },
+        "imitates a listed company in the site name": {
+          "rows": 166,
+          "mistakes": 3,
+          "share_of_all_mistakes": 0.0018,
+          "rate_inside_group": 0.0181,
+          "sites": 3,
+          "example_sites": [
+            "uptodown.com",
+            "citibank.com.sg",
+            "wal-mart.com"
+          ]
+        },
+        "advert for a false support phone line": {
+          "rows": 256,
+          "mistakes": 3,
+          "share_of_all_mistakes": 0.0018,
+          "rate_inside_group": 0.0117,
+          "sites": 3,
+          "example_sites": [
+            "pissedconsumer.com",
+            "sephora.com",
+            "supercheapauto.com.au"
+          ]
+        },
+        "link had a query": {
+          "rows": 9,
+          "mistakes": 1,
+          "share_of_all_mistakes": 0.0006,
+          "rate_inside_group": 0.1111,
+          "sites": 1,
+          "example_sites": [
+            "firsthorizon.com"
+          ]
+        },
+        "free name for a home computer": {
+          "rows": 3,
+          "mistakes": 1,
+          "share_of_all_mistakes": 0.0006,
+          "rate_inside_group": 0.3333,
+          "sites": 1,
+          "example_sites": [
+            "no-ip.org"
+          ]
+        },
+        "short link": {
+          "rows": 4,
+          "mistakes": 0,
+          "share_of_all_mistakes": 0.0,
+          "rate_inside_group": 0.0,
+          "sites": 0,
+          "example_sites": []
+        },
+        "name under a private ending such as sa.com": {
+          "rows": 29,
+          "mistakes": 0,
+          "share_of_all_mistakes": 0.0,
+          "rate_inside_group": 0.0,
+          "sites": 0,
+          "example_sites": []
+        }
+      },
+      "main_reason": {
+        "deep page (a path)": {
+          "mistakes": 432,
+          "share": 0.2654
+        },
+        "http": {
+          "mistakes": 404,
+          "share": 0.2482
+        },
+        "one or more names in front of the site": {
+          "mistakes": 351,
+          "share": 0.2156
+        },
+        "login or account words": {
+          "mistakes": 165,
+          "share": 0.1014
+        },
+        "digits in the site name": {
+          "mistakes": 117,
+          "share": 0.0719
+        },
+        "hyphens in the site name (2 or more)": {
+          "mistakes": 70,
+          "share": 0.043
+        },
+        "on a listed company's own site": {
+          "mistakes": 24,
+          "share": 0.0147
+        },
+        "page anyone can make (site builder)": {
+          "mistakes": 16,
+          "share": 0.0098
+        },
+        "cheap or rarely seen ending (.top, .shop, .xyz)": {
+          "mistakes": 13,
+          "share": 0.008
+        },
+        "page anyone can make (cloud hosting, public file network)": {
+          "mistakes": 13,
+          "share": 0.008
+        },
+        "user page on a well-known service (video, social)": {
+          "mistakes": 12,
+          "share": 0.0074
+        },
+        "shared file or form": {
+          "mistakes": 8,
+          "share": 0.0049
+        },
+        "imitates a listed company in the site name": {
+          "mistakes": 3,
+          "share": 0.0018
+        }
+      }
+    }
+  },
+  "http_effect_validation": {
+    "genuine": {
+      "http_links": 236,
+      "medium_or_high": 0.75,
+      "medium_or_high_if_https": 0.1695,
+      "high": 0.5297,
+      "high_if_https": 0.0169
+    },
+    "phishing": {
+      "http_links": 3005,
+      "medium_or_high": 0.9927,
+      "medium_or_high_if_https": 0.4699,
+      "high": 0.9547,
+      "high_if_https": 0.2922
+    }
+  }
+}
