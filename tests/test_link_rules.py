@@ -5,6 +5,7 @@ or is the start page of a well-known site.  Nothing is opened or looked up.
 """
 
 import base64
+import hashlib
 import json
 import subprocess
 import sys
@@ -491,3 +492,14 @@ def test_limited_is_the_end_of_a_company_name(name):
                                   "micros0ftlimited.com", "limited-paypal.com", "paypalaccountlimited.com"])
 def test_limited_beside_another_sign_is_still_noticed(name):
     assert judge([f"https://{name}/"], [0.1])[0].verdict == "MEDIUM_RISK"
+
+
+def test_the_committed_approval_is_for_what_passed_the_test():
+    folder = PROJECT_ROOT / "data" / "processed"
+    record, lock, result = (json.loads((folder / name).read_text(encoding="utf-8")) for name in (
+        "link_rules_approval.json", "url_lock_link_rules.json", "url_evaluation_link_rules.json"))
+    assert record["approved"] is True and result["decision"]["link_rules_may_go_live"] is True
+    assert hashlib.sha256((folder / "url_lock_link_rules.json").read_bytes()).hexdigest() == result["lock"]["sha256"]
+    for part in ("code_sha256", "link_model", "link_model_files_sha256"):
+        assert record[part] == lock[part], part
+    assert record["code_sha256"] == approval.code_checksums()

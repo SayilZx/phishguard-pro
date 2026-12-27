@@ -341,7 +341,7 @@ Checks a URL, a message, or both.
   "warnings": [],
   "message_links": {"found": 0, "checked": 0, "not_checked": 0, "limit": 300, "links": []},
   "notices": ["Links behind words or buttons are lost when a message is copied as plain text. ..."],
-  "model_versions": {"url": "3.1", "message": "1.0", "attack_stories": null, "link_rules": null},
+  "model_versions": {"url": "3.1", "message": "1.0", "attack_stories": null, "link_rules": "1.0"},
   "link_signs": ["The site name has the name PayPal together with a word such as “login” or “support”. This address is not one of the PayPal sites that we know, but our list is not complete."],
   "link_note": null,
   "destination_hidden": false,
@@ -524,7 +524,7 @@ Public status check. Returns `200` if all subsystems are healthy; `503` if any a
   "xgboost_loaded": true,
   "link_model_version": "3.1",
   "link_model_fallback": false,
-  "link_rules_version": null,
+  "link_rules_version": "1.0",
   "link_rules_failed": false,
   "version": "1.0.0"
 }
@@ -639,7 +639,7 @@ Token owners. The tokens themselves are not stored.
 
 #### Rules for everyday links
 
-**Not in use yet.** They change scores only after `data/processed/link_rules_approval.json` approves them, and only together with the link model it names. They have passed test 1 of `data/processed/url_test_plan_everyday_2.json` (see "The two tests" below), but there is no approval record yet. The facts they find are shown already.
+**In use with version 3.1.** They change scores only because `data/processed/link_rules_approval.json` approves them, and only together with the link model it names. They were approved on 2026-12-27, after they passed test 1 of `data/processed/url_test_plan_everyday_2.json` (see "The two tests" below). With `LINK_RULES=off` they change no score, but the facts they find are still shown. While they are in use the landing page quotes no figures, because the test of version 3.1 was made without them.
 
 They work on the app's scale, in this order:
 
@@ -664,7 +664,7 @@ They work on the app's scale, in this order:
 
 `scripts/everyday_split.py` divides the sealed links with a fixed seed when test 1 is locked. Each test runs once, and counts as used from the moment it starts.
 
-**Result of test 1** (`data/processed/url_evaluation_link_rules.json`). All five points hold, so the rules may be approved:
+**Result of test 1** (`data/processed/url_evaluation_link_rules.json`). All five points hold, so the rules were approved:
 
 | Point | Limit | Version 3.1 alone | With the rules |
 |--|--|--|--|
@@ -1326,7 +1326,7 @@ The recorded result should not be compared with published models such as Atawneh
 
 **Observed:** At MEDIUM_RISK version 3.1 flags 96.1% of genuine short links, 83.9% of genuine customer sites on shared hosting, 42.6% of shared files and 43.1% of homepages on endings that phishing prefers.  
 **Cause:** Not measured. The address shows little that separates genuine links of these kinds from phishing.  
-**What the app does:** It says beside a warning that genuine short links, sites on shared hosting and shared files often get one too. It does not say so for unusual endings. Rules for short links and shared places are written, but are off until they pass their test (section 5.1).  
+**What the app does:** It says beside a warning that genuine short links, sites on shared hosting and shared files often get one too. It does not say so for unusual endings. With the link rules, which are in use now, a recognised short link is MEDIUM_RISK and the app says that it cannot tell where it goes. False alarms on shared hosting and unusual endings stay as they were (section 5.1).  
 **Next step:** Add more genuine links of these kinds, and test on a new set.
 
 ### L3 — The false alarm rates hold only for links like those of the test

@@ -121,19 +121,19 @@ The scripts treat every URL in the data as text and never open one. The list of 
 
 ### Rules for everyday links
 
-Rules on top of the link model are ready for four kinds of links. **They change no score yet.** They passed their one test, on links that nothing had scored before, together with link model 3.1 (`data/processed/url_evaluation_link_rules.json`), but they have not been switched on: link model 3.1 still decides alone. The conditions were fixed beforehand in `data/processed/url_test_plan_everyday_2.json`. That plan has a second test, for link model 3.2, which has not been run.
+Rules on top of the link model decide about four kinds of links. **They are in use with link model 3.1**, approved in `data/processed/link_rules_approval.json`. They passed their one test, on links that nothing had scored before, together with link model 3.1 (`data/processed/url_evaluation_link_rules.json`). The conditions were fixed beforehand in `data/processed/url_test_plan_everyday_2.json`. That plan has a second test, for link model 3.2, which has not been run.
 
-| Kind of link | What the rules will do |
+| Kind of link | What the rules do |
 |--|--|
 | Short links such as `bit.ly/x` | Always `MEDIUM_RISK`, because nobody can see where they go |
 | Clear imitations of a company we know, such as `micros0ft.com` | At least `MEDIUM_RISK` |
 | A proven site of a company we know | Never `HIGH_RISK` for how the link is written, unless it has anything unusual in it, such as another address, a code or words before an @, or others may have written the page |
 | Places where anyone can make a page, such as `github.io` or Google Drive | Never vouched for. The rules can use limits of their own here, but validation gave no reason for any, so the usual ones apply |
 
-What is live already: the app says when a link hides where it goes, who runs a shared place, and whose proven site an address is on. The API gives every reason that the pages show.
+The app also says when a link hides where it goes, who runs a shared place, and whose proven site an address is on. The API gives every reason that the pages show.
 
 - The rules are used only if `data/processed/link_rules_approval.json` approves them, and only with the link model they were tested with. After any edit of the rules or their lists they stay off until `python scripts/approve_link_rules.py --approve --replace` writes a new record. Do that only for rules that passed the test.
-- `LINK_RULES=off` keeps them off. `LINK_RULES=preview` turns them on without an approval, to try them out; the app does not start with it in production.
+- `LINK_RULES=off` turns them off, and link model 3.1 decides alone again. `LINK_RULES=preview` turns them on without an approval, to try them out; the app does not start with it in production.
 - `GET /api/v1/health` shows the version in use (`link_rules_version`) and whether approved rules had to be left out (`link_rules_failed`).
 
 ## API
