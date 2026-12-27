@@ -3,27 +3,26 @@ scripts/train_url_model_v3.py
 =============================
 Trains the third link model (backend/url_extractor/link_model.py).
 
-    python scripts/train_url_model_v3.py compare --data FILE    # which text model, which mix
-    python scripts/train_url_model_v3.py train   --data FILE    # train, choose cut-offs, save
+    python scripts/train_url_model_v3.py compare    # text models, mixes, source weights
+    python scripts/train_url_model_v3.py train      # train, choose cut-offs, save, report
+    python scripts/train_url_model_v3.py report     # only the report of a saved model
 
-The data file is a parquet file with the columns of scripts/build_url_dataset.py:
-clean (the link), label (1 = phishing), set, domain (registered domain) and date.
-Only the training and validation rows are read.  The test rows are never loaded.
+Reads the training and validation rows of scripts/build_url_dataset_v3.py through its
+load(), which does not give out the new test.
 
-Two ways to validate
+What is chosen where
 --------------------
-  same period    all training rows, all validation rows
-  later period   training rows before LATER_TRAIN_BEFORE, validation rows from
-                 LATER_FROM on
+Every design choice and both cut-offs use the new validation rows (September and October
+2026): the phishing links of that period, and as genuine links the random pool of the
+crawl.  The measure is the plan's rate, see scripts/url_plan_v3.py.  The PhreshPhish rows
+of 2024 and 2025 and the "same endings" pool are reported beside it and choose nothing.
 
-Phishing sites come in families: page2708.shop and page2808.help are two registered
-domains, so splitting by domain leaves relatives in both sets.  A model that reads
-characters gains from that, and the same-period numbers are too good.  Everything is
-chosen on the later period.
+Weights: phishing and genuine links count the same among homepages, and the same among
+links with a path.  Inside such a group a source with n links gets n ** (1 - SOURCE_POWER)
+of the weight, so a big source does not drown the others.
 
-Weights: as for version 2.1, so that having a path says nothing about the label.
-
-Nothing is overwritten: the model files get new names, and training stops if they exist.
+Nothing is overwritten: training stops if the model files exist.  --name and --version
+give the next model its own names.
 """
 
 from __future__ import annotations
@@ -31,6 +30,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -45,29 +45,38 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from backend.url_extractor.link_model import ALL_INPUT_NAMES, INPUT_NAMES, Mix, input_table, load_link_model
-from backend.url_extractor.link_text_model import (
-    LetterGroups, encode, link_text, save_text_model,
-)
-from backend.url_extractor.url_risk import RiskCutoffs
+from backend.url_extractor.approved_link_model import code_checksums, package_versions
+from backend.url_extractor.feature_extractor import FEATURE_NAMES
+from backend.url_extractor.link_model import INPUT_NAMES, Mix, input_table, load_link_model
+from backend.url_extractor.link_signals import read_link, signal_features
+from backend.url_extractor.link_text_model import LetterGroups, encode, link_text, save_text_model
+from backend.url_extractor.url_risk import HIGH_ABOVE, MEDIUM_FROM, RiskCutoffs, load_cutoffs, model_checksum
+from scripts.build_url_dataset_v3 import DATASET, RAW_DIR, load
 from scripts.train_xgboost import XGB_PARAMS
-from scripts.url_metrics import measure
+from scripts.url_metrics import feature_frame
+from scripts.url_plan_v3 import at_fixed_alarms, both_kinds, difference, plan_limit, plan_rate, share
 
-DEFAULT_DATA = PROJECT_ROOT / "data" / "raw" / "url_v2" / "dataset.parquet"
-PROCESSED    = PROJECT_ROOT / "data" / "processed"
-VERSION      = "3.0"
+PROCESSED = PROJECT_ROOT / "data" / "processed"
+MODELS    = PROJECT_ROOT / "models"
+V2_1      = MODELS / "xgboost_url_classifier.json"
 SEED, THREADS = 42, 4
+LOGIN_WORDS_RE = re.compile(r"(?i)log-?in|sign-?in|account|verif|secur|auth|passw|update|confirm|bank")
 
-LATER_TRAIN_BEFORE, LATER_FROM = "2025-03-01", "2025-05-01"
+TREE_PARAMS  = {**XGB_PARAMS, "max_depth": 8, "nthread": THREADS}
+TREE_ROUNDS  = 300
+HASH_BITS    = 20
+SOURCE_POWER = 0.5
+PENALTY      = 16.0                         # C of the linear model: higher is freer
+TEXT_WEIGHT  = 2.0                          # weight of the text model beside the trees
 
-TREE_PARAMS = {**XGB_PARAMS, "max_depth": 6, "nthread": THREADS}
-TREE_ROUNDS = 300
-HASH_BITS   = 20
-PENALTIES   = (4.0, 16.0, 64.0)             # C of the linear model: higher is freer
-TEXT_WEIGHTS = (0.5, 1.0, 2.0)              # weight of the text model beside the trees
+# For the command "compare"
+PENALTIES     = (4.0, 16.0, 64.0)
+TEXT_WEIGHTS  = (0.5, 1.0, 2.0, 3.0)
+SOURCE_POWERS = (0.0, 0.5, 1.0)
 
 # Limits for the cut-offs on validation data.  Below the owner's 5% and 1%, because
-# version 2.1 went from 10.0% to 12.5% and from 2.0% to 2.7% on new links
+# version 2.1 went from 10.0% to 12.5% and from 2.0% to 2.7% on new links.
+# Confirmed on 2026-12-27, before version 3 was trained.  They stay as they are.
 MEDIUM_FALSE_ALARMS, HIGH_FALSE_ALARMS = 0.04, 0.0075
 
 
@@ -75,32 +84,87 @@ MEDIUM_FALSE_ALARMS, HIGH_FALSE_ALARMS = 0.04, 0.0075
 # Data
 # ---------------------------------------------------------------------------
 
-def load(path: Path) -> pd.DataFrame:
-    """Training and validation rows.  Test rows are never read into memory."""
-    rows = pd.read_parquet(path, filters=[("set", "in", ["train", "validation"])],
-                           columns=["clean", "label", "set", "domain", "date"]).reset_index(drop=True)
+def load_rows() -> pd.DataFrame:
+    """Training and validation rows.  ``source_link`` is the link before it was cleaned."""
+    rows = pd.concat([load("train"), load("validation")], ignore_index=True)
+    return check_rows(rows.assign(source_link=rows["url"], date=rows["date"].fillna("").astype(str)))
+
+
+def check_rows(rows: pd.DataFrame) -> pd.DataFrame:
+    """
+    Raises:
+        ValueError: If a set is missing or not known, a site is in both sets, or rows of
+                    the new test are among them.
+    """
+    if {"group", "weight"} & set(rows.columns):
+        raise ValueError("These are rows of the new test.  They must not be loaded here.")
     if set(rows["set"]) != {"train", "validation"}:
-        raise ValueError("The file needs training and validation rows.")
+        raise ValueError("Training and validation rows are needed, and nothing else.")
     both = set(rows.loc[rows["set"] == "train", "domain"]) & set(rows.loc[rows["set"] == "validation", "domain"])
     if both:
         raise ValueError(f"{len(both)} registered domains are in training and in validation.")
-    rows["date"] = rows["date"].astype(str)
     return rows
 
 
-def periods(rows: pd.DataFrame) -> dict[str, tuple[np.ndarray, np.ndarray]]:
-    """``{name: (training rows, validation rows)}`` as yes/no arrays."""
-    train = (rows["set"] == "train").to_numpy()
-    early, late = (rows["date"] < LATER_TRAIN_BEFORE).to_numpy(), (rows["date"] >= LATER_FROM).to_numpy()
-    return {"later period": (train & early, ~train & late), "same period": (train, ~train)}
+def validation_parts(rows: pd.DataFrame) -> dict[str, dict[str, np.ndarray]]:
+    """
+    The validation rows as yes/no arrays.  The cut-offs are chosen on ``new period``.
+
+    668 of its 5,630 phishing links are one campaign with the name WhatsApp in October
+    2026.  The part without company names shows what is left without such campaigns.
+    """
+    valid, old = rows["set"] == "validation", rows["source"] == "phreshphish"
+    phishing, genuine = rows["label"] == 1, rows["label"] == 0
+    chance, endings = rows["pool"] == "random", rows["pool"] == "same endings"
+    new, random_pool = valid & ~old, valid & ~old & genuine & chance
+    masks = {"new period": {"phishing": new & phishing, "genuine": random_pool,
+                            "genuine, same endings": new & genuine & endings},
+             "new period, no company names": {"phishing": new & phishing & ~rows["company_name"], "genuine": random_pool},
+             "PhreshPhish": {"phishing": valid & old & phishing, "genuine": valid & old & genuine}}
+    return {part: {name: mask.to_numpy() for name, mask in found.items()} for part, found in masks.items()}
 
 
-def path_weights(has_path: np.ndarray, labels: np.ndarray) -> np.ndarray:
-    """Weights that balance the labels among homepages and among other pages."""
-    groups = pd.DataFrame({"path": has_path, "label": labels})
-    same_path = groups.groupby("path")["label"].transform("size")
-    same_both = groups.groupby(["path", "label"])["label"].transform("size")
-    return (same_path / same_both / 2).to_numpy()
+def link_groups(rows: pd.DataFrame) -> dict[str, np.ndarray]:
+    """Kinds of link that are reported apart.  A link can be in several."""
+    source = rows["source_link"].str.lower()
+    www = source.str.contains(r"^https?://www\.", regex=True).to_numpy()
+    path = np.array([read_link(url).path.strip("/") for url in rows["clean"]])
+    length = np.char.str_len(path)
+    signs = pd.DataFrame([signal_features(url) for url in rows["clean"]], index=rows.index)
+    hosted = [f"platform_{kind}" for kind in ("builder", "cloud", "ipfs", "tunnel", "resold")]
+    return {
+        "homepages without www": (length == 0) & ~www, "homepages with www": (length == 0) & www,
+        "pages with a path": length > 0,
+        "short paths (1 to 10 characters)": (length > 0) & (length <= 10),
+        "http page (scored as https)": rows["http_page"].to_numpy(),
+        "login or account words": rows["clean"].str.contains(LOGIN_WORDS_RE).to_numpy(),
+        "shared hosting": (signs[hosted].max(axis=1) == 1).to_numpy(),
+        "short links": (signs["platform_short"] == 1).to_numpy(),
+        "lookalikes of listed companies": (signs[[
+            name for name in signs if name.startswith("lookalike_") and name != "lookalike_path"]]
+            .max(axis=1) == 1).to_numpy(),
+    }
+
+
+def by_group(rows: pd.DataFrame, parts: dict, warned: dict[str, dict[str, np.ndarray]]) -> dict:
+    """False alarms and phishing caught for each kind of link, for each model and level."""
+    report: dict = {}
+    for group, inside in link_groups(rows).items():
+        report[group] = {}
+        for part, masks in parts.items():
+            for name, mask in masks.items():
+                chosen = inside & mask
+                report[group][f"{part}: {name}"] = {"links": int(chosen.sum())} | ({} if not chosen.any() else {
+                    model: {level: round(float(values[chosen].mean()), 4) for level, values in levels.items()}
+                    for model, levels in warned.items()})
+    return report
+
+
+def row_weights(rows: pd.DataFrame, power: float) -> np.ndarray:
+    """See "Weights" at the top."""
+    by_source = rows.groupby(["label", "kind", "source"])["label"].transform("size") ** -power
+    total = by_source.groupby([rows["label"], rows["kind"]]).transform("sum")
+    return (by_source / total * len(rows) / 4).to_numpy()
 
 
 # ---------------------------------------------------------------------------
@@ -134,25 +198,43 @@ def start_network(folder: Path, name: str, numbers, labels, weights, valid) -> s
 # Measuring
 # ---------------------------------------------------------------------------
 
-def cutoff_for(genuine: np.ndarray, share: float) -> float:
-    """The lowest score that keeps false alarms at or under ``share``; a warning is >= it."""
-    ordered = np.sort(genuine)[::-1]
-    allowed = int(np.floor(share * len(ordered)))
-    return float(np.nextafter(ordered[allowed], np.inf))
+def levels_of(raw: np.ndarray, cutoffs: RiskCutoffs) -> dict[str, np.ndarray]:
+    """Which links get a warning, by the scores that the app shows."""
+    scores = np.array([cutoffs.convert(float(value)) for value in raw])
+    return {"medium": scores >= MEDIUM_FROM, "high": scores > HIGH_ABOVE}
 
 
-def at_fixed_alarms(labels: np.ndarray, scores: np.ndarray, domains, repeats: int = 300) -> dict:
-    """Share caught at 5% and at 1% false alarms, with 95% intervals by registered domain."""
-    report = {}
-    for share in (0.05, 0.01):
-        result = measure(labels, scores, cutoff_for(scores[labels == 0], share), domains, repeats)
-        report[f"{share:.0%}"] = {"caught": result["recall"], "false_alarms": result["false_alarm_rate"]}
+def v2_1_levels(urls: pd.Series) -> dict[str, np.ndarray]:
+    model = xgb.Booster(model_file=str(V2_1))
+    raw = model.predict(xgb.DMatrix(feature_frame(urls), feature_names=FEATURE_NAMES))
+    return levels_of(raw, load_cutoffs(V2_1))
+
+
+def choose_cutoffs(raw: np.ndarray, homepage: np.ndarray) -> RiskCutoffs:
+    """The lowest cut-offs, to four decimals, that keep the plan's limits on these genuine links."""
+    medium = plan_limit(raw, homepage, MEDIUM_FALSE_ALARMS)             # Medium is >=, High is >
+    high = plan_limit(raw, homepage, HIGH_FALSE_ALARMS)
+    return RiskCutoffs(*(float(np.ceil(value * 1e4) / 1e4) for value in (medium, high)))
+
+
+def side_by_side(rows: pd.DataFrame, warned: dict, repeats: int = 1000) -> dict:
+    """Both models on the validation rows: by part, by source and by kind of link."""
+    homepage, domains = (rows["kind"] == "homepage").to_numpy(), rows["domain"].to_numpy()
+    parts, report = validation_parts(rows), {}
+    for part, masks in parts.items():
+        report[part] = {name: {level: {
+            **{model: both_kinds(found[level][mask], homepage[mask], domains[mask], repeats)
+               for model, found in warned.items()},
+            "v3_minus_v2.1": difference(warned["v3"][level][mask], warned["v2.1"][level][mask],
+                                        homepage[mask], domains[mask], repeats)}
+            for level in ("medium", "high")} for name, mask in masks.items()}
+    valid = (rows["set"] == "validation").to_numpy()
+    report["by_source"] = {f"{source}, {'phishing' if label else 'genuine'}, {kind}": {
+        model: {level: share(values[index], domains[index], 200) for level, values in found.items()}
+        for model, found in warned.items()}
+        for (source, label, kind), index in rows[valid].groupby(["source", "label", "kind"]).groups.items()}
+    report["by_kind_of_link"] = by_group(rows, parts, warned)
     return report
-
-
-def short(report: dict) -> str:
-    return "  ".join(f"{share}: {values['caught']['value']:.1%} {values['caught']['ci95']}"
-                     for share, values in report.items())
 
 
 # ---------------------------------------------------------------------------
@@ -161,108 +243,123 @@ def short(report: dict) -> str:
 
 def compare(rows: pd.DataFrame, output: Path) -> None:
     """
-    The text models alone and beside the trees, in both periods.
+    Text models alone and beside the trees, with several weights of the sources.
 
     PyTorch and xgboost each bring their own OpenMP library.  On macOS a program that
-    used both hung once and crashed once, so the networks are trained in programs of
-    their own.
+    used both hung once and crashed once, so the network is trained in a program of its own.
     """
-    labels = rows["label"].to_numpy()
+    labels, homepage = rows["label"].to_numpy(), (rows["kind"] == "homepage").to_numpy()
+    train = (rows["set"] == "train").to_numpy()
     texts = [link_text(url) for url in rows["clean"]]
-    table, columns, numbers = input_table(rows["clean"]), LetterGroups.columns(texts, HASH_BITS), encode(texts)
-    has_path = np.array([bool(text[2]) for text in texts])
-    report = {"rows": len(rows), "periods": {}}
-    folder = Path(tempfile.mkdtemp())
-    networks = {period: start_network(
-        folder, period, numbers[train], labels[train], path_weights(has_path[train], labels[train]),
-        numbers[valid]) for period, (train, valid) in periods(rows).items()}
-    for period, (train, valid) in periods(rows).items():
-        weights = path_weights(has_path[train], labels[train])
-        domains, truth = rows["domain"][valid], labels[valid]
-        trees = tree_margin(fit_trees(table[train], labels[train], weights, INPUT_NAMES), table[valid])
-        scores = {"trees": trees}
-        for penalty in PENALTIES:
-            model = fit_letter_groups(columns[train], labels[train], weights, penalty)
-            text = columns[valid] @ model.weights + model.bias
-            scores[f"letter groups, C={penalty:g}"] = text
-            for weight in TEXT_WEIGHTS:
-                scores[f"trees + {weight:g} x letter groups, C={penalty:g}"] = trees + weight * text
-        if networks[period].wait():
-            raise SystemExit("The training of the network failed.")
-        text = np.load(folder / f"{period}.npy")
-        scores["letter network"] = text
-        scores["trees + 1 x letter network"] = trees + text
-        best = scores[f"letter groups, C={PENALTIES[1]:g}"]
-        scores["trees + letter groups + letter network"] = trees + best + text
-        found = report["periods"][period] = {
-            "training_rows": int(train.sum()), "validation_rows": int(valid.sum()),
-            "validation_phishing": int(truth.sum()),
-            "models": {name: at_fixed_alarms(truth, np.asarray(value), domains) for name, value in scores.items()}}
-        print(period, {key: value for key, value in found.items() if key != "models"})
-        for name, value in found["models"].items():
-            print(f"  {name:48} {short(value)}", flush=True)
+    table, columns = input_table(rows["clean"]), LetterGroups.columns(texts, HASH_BITS)
+    weights = {power: row_weights(rows[train], power) for power in SOURCE_POWERS}
+    folder, numbers = Path(tempfile.mkdtemp()), encode(texts)
+    network = start_network(folder, "network", numbers[train], labels[train], weights[SOURCE_POWER], numbers[~train])
+
+    def text(penalty: float, power: float) -> np.ndarray:
+        model = fit_letter_groups(columns[train], labels[train], weights[power], penalty)
+        return columns @ model.weights + model.bias
+
+    trees = tree_margin(fit_trees(table[train], labels[train], weights[SOURCE_POWER], INPUT_NAMES), table)
+    scores = {"trees": trees}
+    for power in SOURCE_POWERS:
+        scores[f"letter groups, C={PENALTY:g}, source power {power:g}"] = text(PENALTY, power)
+    for penalty in PENALTIES:
+        reading = scores[f"letter groups, C={PENALTY:g}, source power {SOURCE_POWER:g}"] if penalty == PENALTY \
+            else text(penalty, SOURCE_POWER)
+        scores[f"letter groups, C={penalty:g}"] = reading
+        for weight in TEXT_WEIGHTS:
+            scores[f"trees + {weight:g} x letter groups, C={penalty:g}"] = trees + weight * reading
+    if network.wait():
+        raise SystemExit("The training of the network failed.")
+    reading = np.zeros(len(rows))
+    reading[~train] = np.load(folder / "network.npy")
+    chosen = scores[f"trees + {TEXT_WEIGHT:g} x letter groups, C={PENALTY:g}"]
+    scores |= {"letter network": reading, "trees + letter network": trees + reading,
+               "trees + letter groups + letter network": chosen + reading}
+    report = {"measure": "caught by the plan's rate when false alarms on validation are 4% and 0.75%",
+              "chosen": {"trees": TREE_PARAMS, "rounds": TREE_ROUNDS, "text_weight": TEXT_WEIGHT,
+                         "penalty": PENALTY, "source_power": SOURCE_POWER}, "parts": {}}
+    for name, part in validation_parts(rows).items():
+        found = report["parts"][name] = at_fixed_alarms(
+            scores, part["phishing"], part["genuine"], homepage, rows["domain"], "trees",
+            (MEDIUM_FALSE_ALARMS, HIGH_FALSE_ALARMS), 200)
+        print(name)
+        for model, levels in found.items():
+            print(f"  {model:44}" + "  ".join(f"{value['caught']:.1%} {value['ci95']}" for value in levels.values()),
+                  flush=True)
     _save(output, report)
 
 
-def train(rows: pd.DataFrame, folder: Path, output: Path, penalty: float, text_weight: float,
-          with_query: bool) -> None:
-    """
-    Choose the cut-offs, train on all training rows and save.
+def files_of(folder: Path, name: str) -> dict[str, Path]:
+    return {"trees": folder / f"{name}_trees.json", "text": folder / f"{name}_text.safetensors",
+            "details": folder / f"{name}.details.json"}
 
-    The two periods give two models with slightly different scores.  Each gets the
-    lowest cut-offs that keep to the limits on its own validation rows.  The final
-    model takes the stricter of the two for each level.
-    """
-    paths = {part: folder / name for part, name in (
-        ("trees", "url_model_v3_trees.json"), ("text", "url_model_v3_text.safetensors"),
-        ("details", "url_model_v3.details.json"))}
-    for path in paths.values():
+
+def train(rows: pd.DataFrame, folder: Path, output: Path, name: str, version: str) -> None:
+    """Train on the training rows, choose the cut-offs on validation, save, and compare with version 2.1."""
+    paths = files_of(folder, name)
+    for path in (*paths.values(), output):
         if path.exists():
             raise SystemExit(f"{path.name} exists.  Nothing was changed.")
-    names = ALL_INPUT_NAMES if with_query else INPUT_NAMES
-    labels, truth_domains = rows["label"].to_numpy(), rows["domain"]
-    texts = [link_text(url) for url in rows["clean"]]
-    table, columns = input_table(rows["clean"], names), LetterGroups.columns(texts, HASH_BITS)
-    has_path = np.array([bool(text[2]) for text in texts])
+    labels, homepage = rows["label"].to_numpy(), (rows["kind"] == "homepage").to_numpy()
+    learn = (rows["set"] == "train").to_numpy()
+    table = input_table(rows["clean"])
+    columns = LetterGroups.columns([link_text(url) for url in rows["clean"]], HASH_BITS)
+    weights = row_weights(rows[learn], SOURCE_POWER)
+    trees = fit_trees(table[learn], labels[learn], weights, INPUT_NAMES)
+    text = fit_letter_groups(columns[learn], labels[learn], weights, PENALTY)
+    mix = Mix(1 / (1 + TEXT_WEIGHT), TEXT_WEIGHT / (1 + TEXT_WEIGHT), 0.0)
+    raw = mix.raw(tree_margin(trees, table), columns @ text.weights + text.bias)
+    chooses = validation_parts(rows)["new period"]["genuine"]
+    cutoffs = choose_cutoffs(raw[chooses], homepage[chooses])
 
-    report = {"version": VERSION, "features": names, "tree_params": TREE_PARAMS, "tree_rounds": TREE_ROUNDS,
-              "penalty": penalty, "hash_bits": HASH_BITS, "text_weight": text_weight, "periods": {},
-              "limits": {"medium": MEDIUM_FALSE_ALARMS, "high": HIGH_FALSE_ALARMS}}
-    for period, (chosen, valid) in periods(rows).items():       # "same period" is last: the final model
-        weights = path_weights(has_path[chosen], labels[chosen])
-        trees = fit_trees(table[chosen], labels[chosen], weights, names)
-        text = fit_letter_groups(columns[chosen], labels[chosen], weights, penalty)
-        mix = Mix(1 / (1 + text_weight), text_weight / (1 + text_weight), 0.0)
-        raw = mix.raw(tree_margin(trees, table[valid]), columns[valid] @ text.weights + text.bias)
-        genuine = raw[labels[valid] == 0]
-        cutoffs = RiskCutoffs(*(round(cutoff_for(genuine, share) + 5e-5, 4)
-                                for share in (MEDIUM_FALSE_ALARMS, HIGH_FALSE_ALARMS)))
-        report["periods"][period] = {
-            "cutoffs": cutoffs._asdict(),
-            "medium_or_high": measure(labels[valid], raw, cutoffs.medium, truth_domains[valid]),
-            "high": measure(labels[valid], raw, float(np.nextafter(cutoffs.high, 1)), truth_domains[valid])}
-
-    # The stricter cut-off of the two periods
-    earlier, final = (RiskCutoffs(**report["periods"][name]["cutoffs"]) for name in report["periods"])
-    cutoffs = RiskCutoffs(max(earlier.medium, final.medium), max(earlier.high, final.high))
     folder.mkdir(parents=True, exist_ok=True)
     data = bytes(trees.save_raw("json"))
     with open(paths["trees"], "xb") as file:
         file.write(data)
-    record = {"version": VERSION, "features": names, "mix": mix._asdict(),
-              "risk_cutoffs": cutoffs._asdict(),
+    record = {"version": version, "features": INPUT_NAMES, "mix": mix._asdict(), "risk_cutoffs": cutoffs._asdict(),
               "files": {"trees": {"name": paths["trees"].name, "sha256": hashlib.sha256(data).hexdigest()},
                         "text": {"name": paths["text"].name, "sha256": save_text_model(text, paths["text"])}}}
     _save(paths["details"], record)
 
     # What the app will load must give the same scores
-    loaded = load_link_model(paths["details"])
-    sample = rows["clean"][valid].head(500).tolist()
-    if not np.allclose(loaded.raw_scores(sample), raw[:500], atol=1e-5):
+    valid = (rows["set"] == "validation").to_numpy()
+    if not np.allclose(load_link_model(paths["details"]).raw_scores(rows["clean"][valid].tolist()), raw[valid], atol=1e-6):
         raise SystemExit("The saved model gives other scores than the trained one.")
-    report["model"] = record
+    describe(rows, paths["details"], output)
+
+
+def describe(rows: pd.DataFrame, details: Path, output: Path) -> None:
+    """Write the report of a saved model: settings, checksums, and both models on validation."""
+    if output.exists():
+        raise SystemExit(f"{output.name} exists.  Nothing was changed.")
+    record = json.loads(details.read_text(encoding="utf-8"))
+    model, valid = load_link_model(details), rows["set"] == "validation"
+    learned, rows = int((~valid).sum()), rows[valid].reset_index(drop=True)
+    raw, homepage = model.raw_scores(rows["clean"].tolist()), (rows["kind"] == "homepage").to_numpy()
+    chooses = validation_parts(rows)["new period"]["genuine"]
+    if choose_cutoffs(raw[chooses], homepage[chooses]) != model.cutoffs:
+        raise SystemExit("The cut-offs of the model do not follow from these rows.")
+    report = {
+        "version": model.version, "model": record, "details_sha256": model_checksum(details),
+        "v2.1_sha256": model_checksum(V2_1), "data": {"file": DATASET, "sha256": model_checksum(RAW_DIR / DATASET)},
+        "code_sha256": code_checksums(), "package_versions": package_versions(),
+        "settings": {"tree_params": TREE_PARAMS, "tree_rounds": TREE_ROUNDS, "hash_bits": HASH_BITS,
+                     "penalty": PENALTY, "text_weight": TEXT_WEIGHT, "source_power": SOURCE_POWER, "seed": SEED,
+                     "training_rows": learned},
+        "cutoffs_chosen_on": {
+            "rows": "validation, new period, genuine links from the random pool of the crawl", "links": int(chooses.sum()),
+            "homepages": int((chooses & homepage).sum()), "limits": {"medium": MEDIUM_FALSE_ALARMS, "high": HIGH_FALSE_ALARMS}},
+        "validation": side_by_side(rows, {"v2.1": v2_1_levels(rows["clean"]), "v3": levels_of(raw, model.cutoffs)}),
+    }
     _save(output, report)
-    print(json.dumps(record["risk_cutoffs"]), "saved", *(path.name for path in paths.values()))
+    for part in validation_parts(rows):
+        for group, found in report["validation"][part].items():
+            for level, models in found.items():
+                print(f"{part}, {group}, {level}: " + "  ".join(
+                    f"{name} {models[name]['rate']:.1%} {models[name]['ci95']}" for name in ("v2.1", "v3")))
+    print(json.dumps(record["risk_cutoffs"]), details.name)
 
 
 def _save(path: Path, report: dict) -> None:
@@ -271,21 +368,19 @@ def _save(path: Path, report: dict) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train the third link model.")
-    parser.add_argument("command", choices=["compare", "train"])
-    parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
-    parser.add_argument("--models", type=Path, default=PROJECT_ROOT / "models")
+    parser.add_argument("command", choices=["compare", "train", "report"])
+    parser.add_argument("--models", type=Path, default=MODELS)
+    parser.add_argument("--name", default="url_model_v3", help="start of the names of the model files")
+    parser.add_argument("--version", default="3.0")
     parser.add_argument("--output", type=Path, help="Where the results go")
-    parser.add_argument("--penalty", type=float, default=16.0, help="C of the letter groups")
-    parser.add_argument("--text-weight", type=float, default=2.0)
-    parser.add_argument("--with-query", action="store_true",
-                        help="Use the signals about the query; only if genuine training links kept theirs")
     chosen = parser.parse_args()
-    started, rows = time.time(), load(chosen.data)
+    started, rows = time.time(), load_rows()
     if chosen.command == "compare":
-        compare(rows, chosen.output or PROCESSED / "url_text_models_provisional.json")
+        compare(rows, chosen.output or PROCESSED / "url_design_v3.json")
+    elif chosen.command == "report":
+        describe(rows, files_of(chosen.models, chosen.name)["details"], chosen.output or PROCESSED / f"{chosen.name}.json")
     else:
-        train(rows, chosen.models, chosen.output or PROCESSED / "url_model_v3.json",
-              chosen.penalty, chosen.text_weight, chosen.with_query)
+        train(rows, chosen.models, chosen.output or PROCESSED / f"{chosen.name}.json", chosen.name, chosen.version)
     print(f"{time.time() - started:.0f} s")
 
 

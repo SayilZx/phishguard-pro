@@ -9,8 +9,8 @@ link_text() leaves out what shows how a link was collected instead of what it is
 
   * http or https, because nearly every genuine training link has https,
   * a leading "www.", which a phishing site can add for free,
-  * the query and that there is one, because the genuine training links had
-    theirs removed.  What is hidden in a query is reported by link_signals.py.
+  * the query and that there is one, because the sources of links record it
+    differently.  What is hidden in a query is reported by link_signals.py.
 
 Two models are compared by scripts/train_url_model_v3.py:
 

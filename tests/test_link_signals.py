@@ -189,7 +189,7 @@ def test_a_link_encoded_twice_gives_the_same_numbers():
 
 def test_reasons_are_plain_and_never_name_a_verdict():
     texts = signals.reasons("https://paypal.com@micros0ft-login.example.org:8443/x?u=https://evil.org")
-    assert texts[0].startswith("The site name looks like Microsoft") and len(texts) == len(set(texts))
+    assert texts[0].startswith("The part in front of the real site (example.org) looks like Microsoft") and len(texts) == len(set(texts))
     assert not any(word in text.lower() for text in texts for word in ("phishing", "dangerous", "safe "))
     assert signals.reasons("https://www.example.org/news") == []
 
@@ -227,6 +227,10 @@ def test_saved_text_model_gives_the_same_scores(letters, tmp_path):
         text_model.save_text_model(letters, tmp_path / "m.safetensors")
 
 
+def test_the_same_model_always_has_the_same_checksum(letters, tmp_path):
+    assert len({text_model.save_text_model(letters, tmp_path / f"{number}.safetensors") for number in range(12)}) == 1
+
+
 def test_changed_text_model_is_refused(letters, tmp_path):
     path = tmp_path / "m.safetensors"
     checksum = text_model.save_text_model(letters, path)
@@ -248,30 +252,116 @@ def test_mix_stays_between_0_and_1():
     assert raw.min() >= 0 and raw.max() <= 1 and raw[1] == 0.5
 
 
-# --- Training scripts ------------------------------------------------------
+# --- Training script -------------------------------------------------------
 
-def table(tmp_path, rows):
-    path = tmp_path / "data.parquet"
-    pd.DataFrame(rows, columns=["clean", "label", "set", "domain", "date"]).to_parquet(path)
-    return path
+def link_rows(rows) -> pd.DataFrame:
+    """``(link, label, set, source, pool)`` as rows of the data set, other columns filled in."""
+    frame = pd.DataFrame(rows, columns=["clean", "label", "set", "source", "pool"])
+    path = frame["clean"].str.count("/") > 2
+    return frame.assign(domain=frame["clean"].str.split("/").str[2], kind=np.where(path, "path", "homepage"),
+                        source_link=frame["clean"], http_page=False, company_name=False)
 
 
-def test_training_never_loads_test_rows(tmp_path):
+def test_training_refuses_test_rows_and_a_site_in_two_sets():
+    from scripts.train_url_model_v3 import check_rows
+    good = link_rows([("https://a.example", 1, "train", "x", ""), ("https://b.example", 0, "validation", "x", "")])
+    assert len(check_rows(good)) == 2
+    for bad in (good.assign(group="headline"), good.assign(weight=1.0), good.assign(domain="a.example"),
+                good.assign(set=["train", "test"]), good.assign(set="train")):
+        with pytest.raises(ValueError):
+            check_rows(bad)
+
+
+def test_cutoffs_use_only_the_random_pool_of_the_new_period():
+    from scripts.train_url_model_v3 import validation_parts
+    rows = link_rows([("https://a.example", 0, "validation", "common_crawl", "random"),
+                      ("https://b.example", 0, "validation", "common_crawl", "same endings"),
+                      ("https://c.example", 0, "validation", "phreshphish", "old"),
+                      ("https://d.example", 0, "train", "common_crawl", "random"),
+                      ("https://e.example", 1, "validation", "tweetfeed", "list"),
+                      ("https://f.example", 1, "validation", "tweetfeed", "list")])
+    rows["company_name"] = rows["clean"] == "https://f.example"
+    parts = validation_parts(rows)
+    assert np.flatnonzero(parts["new period"]["genuine"]).tolist() == [0]
+    assert np.flatnonzero(parts["new period"]["genuine, same endings"]).tolist() == [1]
+    assert np.flatnonzero(parts["new period"]["phishing"]).tolist() == [4, 5]
+    assert np.flatnonzero(parts["new period, no company names"]["phishing"]).tolist() == [4]
+    assert np.flatnonzero(parts["PhreshPhish"]["genuine"]).tolist() == [2]
+
+
+def test_weights_balance_the_labels_and_hold_back_big_sources():
+    from scripts.train_url_model_v3 import row_weights
+    rows = link_rows([(f"https://h{n}.example", int(n < 9), "train", "big" if n < 8 else "small", "") for n in range(12)]
+                     + [(f"https://p{n}.example/x", int(n < 2), "train", "big", "") for n in range(6)])
+    weights = pd.Series(row_weights(rows, 0.5))
+    totals = weights.groupby([rows["kind"], rows["label"]]).sum()
+    assert np.allclose(totals, len(rows) / 4)
+    by_source = weights[(rows["label"] == 1) & (rows["kind"] == "homepage")].groupby(rows["source"]).sum()
+    assert by_source["big"] / by_source["small"] == pytest.approx(8 ** 0.5)
+
+
+def test_cutoffs_keep_the_limits_as_the_app_counts():
     from scripts import train_url_model_v3 as training
-    rows = [(f"https://{name}.example/x", 1, name, f"{name}.example", "2025-01-01")
-            for name in ("train", "validation", "test")]
-    assert set(training.load(table(tmp_path, rows))["set"]) == {"train", "validation"}
+    chance = np.random.default_rng(1)
+    raw, homepage = np.round(chance.random(4000), 5), chance.random(4000) < 0.4
+    found = training.levels_of(raw, training.choose_cutoffs(raw, homepage))
+    assert 0.035 < training.plan_rate(found["medium"], homepage) <= training.MEDIUM_FALSE_ALARMS
+    assert 0.005 < training.plan_rate(found["high"], homepage) <= training.HIGH_FALSE_ALARMS
 
 
-def test_training_refuses_a_site_in_two_sets(tmp_path):
+def test_training_never_replaces_a_model(tmp_path):
     from scripts import train_url_model_v3 as training
-    rows = [("https://a.example/x", 1, name, "a.example", "2025-01-01") for name in ("train", "validation")]
-    with pytest.raises(ValueError):
-        training.load(table(tmp_path, rows))
+    (tmp_path / "m_text.safetensors").write_text("old")
+    with pytest.raises(SystemExit, match="exists"):
+        training.train(None, tmp_path, tmp_path / "out.json", "m", "3.0")
+    assert (tmp_path / "m_text.safetensors").read_text() == "old"
 
 
-@pytest.mark.parametrize("share", [0.05, 0.01, 0.0])
-def test_cutoff_keeps_false_alarms_within_the_limit(share):
-    from scripts.train_url_model_v3 import cutoff_for
-    scores = np.round(np.random.default_rng(1).random(1000), 2)         # many ties
-    assert (scores >= cutoff_for(scores, share)).mean() <= share
+def test_groups_use_the_link_as_the_source_gave_it():
+    from scripts import train_url_model_v3 as training
+    rows = link_rows([("https://a.example", 0, "validation", "x", ""), ("https://b.example", 0, "validation", "x", ""),
+                      ("https://c.example/login", 0, "validation", "x", "")])
+    rows["source_link"] = ["http://www.a.example/", "https://b.example", "https://c.example/login"]
+    groups = {name: mask.tolist() for name, mask in training.link_groups(rows).items()}
+    assert groups["homepages with www"] == [True, False, False]
+    assert groups["homepages without www"] == [False, True, False]
+    assert groups["short paths (1 to 10 characters)"] == groups["login or account words"] == [False, False, True]
+
+
+# --- Words for the reader --------------------------------------------------
+
+@pytest.mark.parametrize("url, start", [
+    ("https://micros0ft-login.example.com", "The part in front of the real site (example.com) looks like Microsoft"),
+    ("https://micros0ft.com", "The site name looks like Microsoft"),
+    ("https://paypal-login.netlify.app", "The part in front of the real site (netlify.app)"),
+    ("https://paypal.com.evil.org", "The link shows a web address of PayPal at the start, but it goes to evil.org."),
+])
+def test_the_reason_says_which_part_imitates_a_company(url, start):
+    assert signals.reasons(url)[0].startswith(start)
+
+
+def test_a_company_list_that_is_not_complete_says_so():
+    for url in ("https://paypal-login.org", "https://facebookmarketing.com", "https://google.xyz"):
+        assert "our list is not complete" in signals.reasons(url)[0]
+
+
+def test_foreign_letters_are_mentioned_once():
+    text = "The site name has letters from outside the basic alphabet. Some look like ordinary letters."
+    assert signals.reasons("https://m\u00fcnchen.de") == [text]
+    assert text not in signals.reasons("https://\u0440\u0430ypal.com")
+
+
+def test_the_named_site_holds_no_markup():
+    for url in ("https://micros0ft-login.<b>evil</b>.org", "https://micros0ft-login.evil.org/<script>x</script>",
+                "https://micros0ft-login.evil.org:8443/\"><img>"):
+        try:
+            assert not any(sign in text for text in signals.reasons(url) for sign in "<>\"")
+        except ValueError:
+            pass
+
+
+def test_lists_shared_with_the_message_checks_are_still_the_same():
+    from backend.message_checks import companies
+    kinds = signals._PLATFORM_KIND
+    assert all(kinds[host] == "short" for host in companies._SHORT_LINKS)
+    assert all(kinds[host] == "tracker" for host in companies._MAIL_TRACKERS)

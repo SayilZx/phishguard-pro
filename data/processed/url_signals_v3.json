@@ -1,0 +1,2255 @@
+{
+  "training_rows": 430278,
+  "measure": "caught by the plan's rate at 5% and at 1% false alarms",
+  "how_often": {
+    "lookalike_foreign": {
+      "new period": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      }
+    },
+    "lookalike_swap": {
+      "new period": {
+        "phishing": {
+          "links": 1,
+          "share": 0.00018,
+          "sites": 1
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 1,
+          "share": 0.0002,
+          "sites": 1
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 7,
+          "share": 0.00055,
+          "sites": 7
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      }
+    },
+    "lookalike_typo": {
+      "new period": {
+        "phishing": {
+          "links": 5,
+          "share": 0.00089,
+          "sites": 3
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 5,
+          "share": 0.00102,
+          "sites": 3
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 59,
+          "share": 0.00466,
+          "sites": 45
+        },
+        "genuine": {
+          "links": 12,
+          "share": 0.00036,
+          "sites": 7
+        }
+      }
+    },
+    "lookalike_front": {
+      "new period": {
+        "phishing": {
+          "links": 2,
+          "share": 0.00036,
+          "sites": 2
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 65,
+          "share": 0.00513,
+          "sites": 62
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      }
+    },
+    "lookalike_pressed": {
+      "new period": {
+        "phishing": {
+          "links": 20,
+          "share": 0.00355,
+          "sites": 18
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 71,
+          "share": 0.0056,
+          "sites": 50
+        },
+        "genuine": {
+          "links": 1,
+          "share": 3e-05,
+          "sites": 1
+        }
+      }
+    },
+    "lookalike_added": {
+      "new period": {
+        "phishing": {
+          "links": 690,
+          "share": 0.12256,
+          "sites": 678
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 11,
+          "share": 0.00225,
+          "sites": 5
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 370,
+          "share": 0.0292,
+          "sites": 114
+        },
+        "genuine": {
+          "links": 16,
+          "share": 0.00048,
+          "sites": 4
+        }
+      }
+    },
+    "lookalike_exact": {
+      "new period": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 3,
+          "share": 0.00024,
+          "sites": 3
+        },
+        "genuine": {
+          "links": 15,
+          "share": 0.00045,
+          "sites": 10
+        }
+      }
+    },
+    "lookalike_subdomain": {
+      "new period": {
+        "phishing": {
+          "links": 24,
+          "share": 0.00426,
+          "sites": 18
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 7,
+          "share": 0.00143,
+          "sites": 4
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 89,
+          "share": 0.00702,
+          "sites": 52
+        },
+        "genuine": {
+          "links": 6,
+          "share": 0.00018,
+          "sites": 6
+        }
+      }
+    },
+    "lookalike_path": {
+      "new period": {
+        "phishing": {
+          "links": 16,
+          "share": 0.00284,
+          "sites": 15
+        },
+        "genuine": {
+          "links": 4,
+          "share": 0.00043,
+          "sites": 4
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 16,
+          "share": 0.00327,
+          "sites": 15
+        },
+        "genuine": {
+          "links": 4,
+          "share": 0.00043,
+          "sites": 4
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 64,
+          "share": 0.00505,
+          "sites": 41
+        },
+        "genuine": {
+          "links": 304,
+          "share": 0.0092,
+          "sites": 175
+        }
+      }
+    },
+    "platform_builder": {
+      "new period": {
+        "phishing": {
+          "links": 7,
+          "share": 0.00124,
+          "sites": 3
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 7,
+          "share": 0.00143,
+          "sites": 3
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 761,
+          "share": 0.06006,
+          "sites": 16
+        },
+        "genuine": {
+          "links": 85,
+          "share": 0.00257,
+          "sites": 7
+        }
+      }
+    },
+    "platform_cloud": {
+      "new period": {
+        "phishing": {
+          "links": 7,
+          "share": 0.00124,
+          "sites": 3
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 7,
+          "share": 0.00143,
+          "sites": 3
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 502,
+          "share": 0.03962,
+          "sites": 36
+        },
+        "genuine": {
+          "links": 14,
+          "share": 0.00042,
+          "sites": 5
+        }
+      }
+    },
+    "platform_ipfs": {
+      "new period": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      }
+    },
+    "platform_tunnel": {
+      "new period": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 21,
+          "share": 0.00166,
+          "sites": 5
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      }
+    },
+    "platform_file": {
+      "new period": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 5,
+          "share": 0.00039,
+          "sites": 3
+        },
+        "genuine": {
+          "links": 36,
+          "share": 0.00109,
+          "sites": 7
+        }
+      }
+    },
+    "platform_form": {
+      "new period": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 13,
+          "share": 0.00103,
+          "sites": 4
+        },
+        "genuine": {
+          "links": 27,
+          "share": 0.00082,
+          "sites": 3
+        }
+      }
+    },
+    "platform_short": {
+      "new period": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 186,
+          "share": 0.01468,
+          "sites": 5
+        },
+        "genuine": {
+          "links": 1,
+          "share": 3e-05,
+          "sites": 1
+        }
+      }
+    },
+    "platform_tracker": {
+      "new period": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 60,
+          "share": 0.00474,
+          "sites": 4
+        },
+        "genuine": {
+          "links": 13,
+          "share": 0.00039,
+          "sites": 1
+        }
+      }
+    },
+    "platform_proxy": {
+      "new period": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      }
+    },
+    "platform_social": {
+      "new period": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 15,
+          "share": 0.00118,
+          "sites": 3
+        },
+        "genuine": {
+          "links": 372,
+          "share": 0.01126,
+          "sites": 4
+        }
+      }
+    },
+    "platform_resold": {
+      "new period": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 100,
+          "share": 0.00789,
+          "sites": 1
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      }
+    },
+    "odd_ip_address": {
+      "new period": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 1,
+          "share": 8e-05,
+          "sites": 1
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      }
+    },
+    "words_before_at": {
+      "new period": {
+        "phishing": {
+          "links": 1,
+          "share": 0.00018,
+          "sites": 1
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 17,
+          "share": 0.00134,
+          "sites": 5
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      }
+    },
+    "ip_address": {
+      "new period": {
+        "phishing": {
+          "links": 42,
+          "share": 0.00746,
+          "sites": 42
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 42,
+          "share": 0.00858,
+          "sites": 42
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 67,
+          "share": 0.00529,
+          "sites": 56
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      }
+    },
+    "address_in_path": {
+      "new period": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 1,
+          "share": 0.00011,
+          "sites": 1
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 1,
+          "share": 0.00011,
+          "sites": 1
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 70,
+          "share": 0.00552,
+          "sites": 19
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      }
+    },
+    "email_in_path": {
+      "new period": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 1,
+          "share": 8e-05,
+          "sites": 1
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      }
+    },
+    "coded_letters": {
+      "new period": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      }
+    },
+    "ending_in_the_middle": {
+      "new period": {
+        "phishing": {
+          "links": 3,
+          "share": 0.00053,
+          "sites": 3
+        },
+        "genuine": {
+          "links": 3,
+          "share": 0.00032,
+          "sites": 3
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 2,
+          "share": 0.00041,
+          "sites": 2
+        },
+        "genuine": {
+          "links": 3,
+          "share": 0.00032,
+          "sites": 3
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 225,
+          "share": 0.01776,
+          "sites": 103
+        },
+        "genuine": {
+          "links": 24,
+          "share": 0.00073,
+          "sites": 7
+        }
+      }
+    },
+    "web_word_in_name": {
+      "new period": {
+        "phishing": {
+          "links": 10,
+          "share": 0.00178,
+          "sites": 7
+        },
+        "genuine": {
+          "links": 1,
+          "share": 0.00011,
+          "sites": 1
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 7,
+          "share": 0.00143,
+          "sites": 4
+        },
+        "genuine": {
+          "links": 1,
+          "share": 0.00011,
+          "sites": 1
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 34,
+          "share": 0.00268,
+          "sites": 26
+        },
+        "genuine": {
+          "links": 5,
+          "share": 0.00015,
+          "sites": 5
+        }
+      }
+    },
+    "hyphens_in_name": {
+      "counted_from": 2,
+      "new period": {
+        "phishing": {
+          "links": 221,
+          "share": 0.03925,
+          "sites": 169
+        },
+        "genuine": {
+          "links": 204,
+          "share": 0.02192,
+          "sites": 204
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 206,
+          "share": 0.04208,
+          "sites": 157
+        },
+        "genuine": {
+          "links": 204,
+          "share": 0.02192,
+          "sites": 204
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 1569,
+          "share": 0.12384,
+          "sites": 520
+        },
+        "genuine": {
+          "links": 242,
+          "share": 0.00732,
+          "sites": 120
+        }
+      }
+    },
+    "names_in_front": {
+      "counted_from": 3,
+      "new period": {
+        "phishing": {
+          "links": 2,
+          "share": 0.00036,
+          "sites": 2
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 1,
+          "share": 0.0002,
+          "sites": 1
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 207,
+          "share": 0.01634,
+          "sites": 60
+        },
+        "genuine": {
+          "links": 26,
+          "share": 0.00079,
+          "sites": 13
+        }
+      }
+    },
+    "longest_name": {
+      "counted_from": 20,
+      "new period": {
+        "phishing": {
+          "links": 486,
+          "share": 0.08632,
+          "sites": 411
+        },
+        "genuine": {
+          "links": 817,
+          "share": 0.08777,
+          "sites": 817
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 458,
+          "share": 0.09356,
+          "sites": 384
+        },
+        "genuine": {
+          "links": 817,
+          "share": 0.08777,
+          "sites": 817
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 2100,
+          "share": 0.16575,
+          "sites": 762
+        },
+        "genuine": {
+          "links": 1163,
+          "share": 0.03519,
+          "sites": 717
+        }
+      }
+    },
+    "digits_in_name": {
+      "new period": {
+        "phishing": {
+          "links": 1028,
+          "share": 0.18259,
+          "sites": 890
+        },
+        "genuine": {
+          "links": 829,
+          "share": 0.08906,
+          "sites": 829
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 996,
+          "share": 0.20347,
+          "sites": 858
+        },
+        "genuine": {
+          "links": 829,
+          "share": 0.08906,
+          "sites": 829
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 1438,
+          "share": 0.1135,
+          "sites": 699
+        },
+        "genuine": {
+          "links": 861,
+          "share": 0.02606,
+          "sites": 361
+        }
+      }
+    },
+    "pressing_words_in_name": {
+      "new period": {
+        "phishing": {
+          "links": 90,
+          "share": 0.01599,
+          "sites": 69
+        },
+        "genuine": {
+          "links": 59,
+          "share": 0.00634,
+          "sites": 59
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 76,
+          "share": 0.01553,
+          "sites": 57
+        },
+        "genuine": {
+          "links": 59,
+          "share": 0.00634,
+          "sites": 59
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 1021,
+          "share": 0.08058,
+          "sites": 380
+        },
+        "genuine": {
+          "links": 675,
+          "share": 0.02043,
+          "sites": 452
+        }
+      }
+    },
+    "foreign_letters": {
+      "new period": {
+        "phishing": {
+          "links": 4,
+          "share": 0.00071,
+          "sites": 4
+        },
+        "genuine": {
+          "links": 58,
+          "share": 0.00623,
+          "sites": 58
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 4,
+          "share": 0.00082,
+          "sites": 4
+        },
+        "genuine": {
+          "links": 58,
+          "share": 0.00623,
+          "sites": 58
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 15,
+          "share": 0.00118,
+          "sites": 14
+        },
+        "genuine": {
+          "links": 9,
+          "share": 0.00027,
+          "sites": 4
+        }
+      }
+    },
+    "mixed_alphabets": {
+      "new period": {
+        "phishing": {
+          "links": 2,
+          "share": 0.00036,
+          "sites": 2
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 2,
+          "share": 0.00041,
+          "sites": 2
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      }
+    },
+    "odd_port": {
+      "new period": {
+        "phishing": {
+          "links": 5,
+          "share": 0.00089,
+          "sites": 5
+        },
+        "genuine": {
+          "links": 1,
+          "share": 0.00011,
+          "sites": 1
+        }
+      },
+      "new period, no company names": {
+        "phishing": {
+          "links": 5,
+          "share": 0.00102,
+          "sites": 5
+        },
+        "genuine": {
+          "links": 1,
+          "share": 0.00011,
+          "sites": 1
+        }
+      },
+      "PhreshPhish": {
+        "phishing": {
+          "links": 30,
+          "share": 0.00237,
+          "sites": 10
+        },
+        "genuine": {
+          "links": 0,
+          "share": 0.0,
+          "sites": 0
+        }
+      }
+    }
+  },
+  "parts": {
+    "new period": {
+      "phishing": 5630,
+      "genuine": 9308,
+      "models": {
+        "2.1 features": {
+          "5%": {
+            "caught": 0.2552,
+            "ci95": [
+              0.2257,
+              0.2853
+            ]
+          },
+          "1%": {
+            "caught": 0.1001,
+            "ci95": [
+              0.0807,
+              0.1226
+            ]
+          }
+        },
+        "2.1 itself": {
+          "5%": {
+            "caught": 0.2085,
+            "ci95": [
+              0.1818,
+              0.2457
+            ],
+            "more_than_2.1_features": {
+              "value": -0.0467,
+              "ci95": [
+                -0.0721,
+                -0.0156
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.0896,
+            "ci95": [
+              0.0741,
+              0.105
+            ],
+            "more_than_2.1_features": {
+              "value": -0.0104,
+              "ci95": [
+                -0.0292,
+                0.004
+              ]
+            }
+          }
+        },
+        "+ lookalike": {
+          "5%": {
+            "caught": 0.3589,
+            "ci95": [
+              0.3275,
+              0.3914
+            ],
+            "more_than_2.1_features": {
+              "value": 0.1037,
+              "ci95": [
+                0.0815,
+                0.1223
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.2087,
+            "ci95": [
+              0.1832,
+              0.2338
+            ],
+            "more_than_2.1_features": {
+              "value": 0.1086,
+              "ci95": [
+                0.0886,
+                0.1285
+              ]
+            }
+          }
+        },
+        "+ platform": {
+          "5%": {
+            "caught": 0.246,
+            "ci95": [
+              0.2193,
+              0.2786
+            ],
+            "more_than_2.1_features": {
+              "value": -0.0092,
+              "ci95": [
+                -0.0208,
+                0.0054
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.1089,
+            "ci95": [
+              0.086,
+              0.1268
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0088,
+              "ci95": [
+                -0.0046,
+                0.0169
+              ]
+            }
+          }
+        },
+        "+ hidden": {
+          "5%": {
+            "caught": 0.2577,
+            "ci95": [
+              0.2308,
+              0.2862
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0024,
+              "ci95": [
+                -0.0107,
+                0.0138
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.0983,
+            "ci95": [
+              0.0811,
+              0.1204
+            ],
+            "more_than_2.1_features": {
+              "value": -0.0017,
+              "ci95": [
+                -0.0114,
+                0.0068
+              ]
+            }
+          }
+        },
+        "+ misleading": {
+          "5%": {
+            "caught": 0.3464,
+            "ci95": [
+              0.3068,
+              0.3773
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0912,
+              "ci95": [
+                0.0667,
+                0.1132
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.1269,
+            "ci95": [
+              0.1016,
+              0.1464
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0268,
+              "ci95": [
+                0.0063,
+                0.0398
+              ]
+            }
+          }
+        },
+        "+ all four groups": {
+          "5%": {
+            "caught": 0.4288,
+            "ci95": [
+              0.3941,
+              0.4649
+            ],
+            "more_than_2.1_features": {
+              "value": 0.1736,
+              "ci95": [
+                0.1497,
+                0.1991
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.2123,
+            "ci95": [
+              0.1862,
+              0.2418
+            ],
+            "more_than_2.1_features": {
+              "value": 0.1122,
+              "ci95": [
+                0.0907,
+                0.1352
+              ]
+            }
+          }
+        },
+        "letter groups alone": {
+          "5%": {
+            "caught": 0.684,
+            "ci95": [
+              0.6534,
+              0.718
+            ],
+            "more_than_2.1_features": {
+              "value": 0.4288,
+              "ci95": [
+                0.3899,
+                0.4654
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.4427,
+            "ci95": [
+              0.4099,
+              0.4706
+            ],
+            "more_than_2.1_features": {
+              "value": 0.3427,
+              "ci95": [
+                0.3047,
+                0.374
+              ]
+            }
+          }
+        },
+        "+ letter groups": {
+          "5%": {
+            "caught": 0.6777,
+            "ci95": [
+              0.651,
+              0.7125
+            ],
+            "more_than_2.1_features": {
+              "value": 0.4225,
+              "ci95": [
+                0.3885,
+                0.4617
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.4491,
+            "ci95": [
+              0.4188,
+              0.4867
+            ],
+            "more_than_2.1_features": {
+              "value": 0.349,
+              "ci95": [
+                0.311,
+                0.383
+              ]
+            }
+          }
+        },
+        "+ all four groups + letter groups": {
+          "5%": {
+            "caught": 0.6957,
+            "ci95": [
+              0.6701,
+              0.7321
+            ],
+            "more_than_2.1_features": {
+              "value": 0.4405,
+              "ci95": [
+                0.4074,
+                0.4781
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.4665,
+            "ci95": [
+              0.4354,
+              0.5039
+            ],
+            "more_than_2.1_features": {
+              "value": 0.3664,
+              "ci95": [
+                0.3311,
+                0.4047
+              ]
+            }
+          }
+        }
+      }
+    },
+    "new period, no company names": {
+      "phishing": 4895,
+      "genuine": 9308,
+      "models": {
+        "2.1 features": {
+          "5%": {
+            "caught": 0.265,
+            "ci95": [
+              0.2344,
+              0.2955
+            ]
+          },
+          "1%": {
+            "caught": 0.1051,
+            "ci95": [
+              0.0863,
+              0.1327
+            ]
+          }
+        },
+        "2.1 itself": {
+          "5%": {
+            "caught": 0.2196,
+            "ci95": [
+              0.1887,
+              0.2522
+            ],
+            "more_than_2.1_features": {
+              "value": -0.0454,
+              "ci95": [
+                -0.0734,
+                -0.0171
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.0941,
+            "ci95": [
+              0.0751,
+              0.1128
+            ],
+            "more_than_2.1_features": {
+              "value": -0.011,
+              "ci95": [
+                -0.03,
+                0.0058
+              ]
+            }
+          }
+        },
+        "+ lookalike": {
+          "5%": {
+            "caught": 0.2999,
+            "ci95": [
+              0.2668,
+              0.3276
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0349,
+              "ci95": [
+                0.0153,
+                0.0539
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.142,
+            "ci95": [
+              0.1194,
+              0.1688
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0369,
+              "ci95": [
+                0.0192,
+                0.0546
+              ]
+            }
+          }
+        },
+        "+ platform": {
+          "5%": {
+            "caught": 0.2558,
+            "ci95": [
+              0.2281,
+              0.2894
+            ],
+            "more_than_2.1_features": {
+              "value": -0.0092,
+              "ci95": [
+                -0.0227,
+                0.0059
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.1142,
+            "ci95": [
+              0.0927,
+              0.1402
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0091,
+              "ci95": [
+                -0.0045,
+                0.0208
+              ]
+            }
+          }
+        },
+        "+ hidden": {
+          "5%": {
+            "caught": 0.2673,
+            "ci95": [
+              0.2358,
+              0.2981
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0023,
+              "ci95": [
+                -0.0135,
+                0.0155
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.1033,
+            "ci95": [
+              0.0868,
+              0.1304
+            ],
+            "more_than_2.1_features": {
+              "value": -0.0018,
+              "ci95": [
+                -0.0105,
+                0.0073
+              ]
+            }
+          }
+        },
+        "+ misleading": {
+          "5%": {
+            "caught": 0.3646,
+            "ci95": [
+              0.3274,
+              0.3986
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0996,
+              "ci95": [
+                0.0734,
+                0.123
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.1333,
+            "ci95": [
+              0.1086,
+              0.1551
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0282,
+              "ci95": [
+                0.0053,
+                0.0425
+              ]
+            }
+          }
+        },
+        "+ all four groups": {
+          "5%": {
+            "caught": 0.3786,
+            "ci95": [
+              0.3491,
+              0.4083
+            ],
+            "more_than_2.1_features": {
+              "value": 0.1136,
+              "ci95": [
+                0.0895,
+                0.1372
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.1454,
+            "ci95": [
+              0.1234,
+              0.1775
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0403,
+              "ci95": [
+                0.0205,
+                0.0633
+              ]
+            }
+          }
+        },
+        "letter groups alone": {
+          "5%": {
+            "caught": 0.6546,
+            "ci95": [
+              0.6205,
+              0.6897
+            ],
+            "more_than_2.1_features": {
+              "value": 0.3895,
+              "ci95": [
+                0.3535,
+                0.4311
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.3975,
+            "ci95": [
+              0.3616,
+              0.4304
+            ],
+            "more_than_2.1_features": {
+              "value": 0.2924,
+              "ci95": [
+                0.2519,
+                0.3248
+              ]
+            }
+          }
+        },
+        "+ letter groups": {
+          "5%": {
+            "caught": 0.6469,
+            "ci95": [
+              0.6163,
+              0.6837
+            ],
+            "more_than_2.1_features": {
+              "value": 0.3819,
+              "ci95": [
+                0.3485,
+                0.425
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.403,
+            "ci95": [
+              0.3733,
+              0.4472
+            ],
+            "more_than_2.1_features": {
+              "value": 0.2979,
+              "ci95": [
+                0.266,
+                0.3345
+              ]
+            }
+          }
+        },
+        "+ all four groups + letter groups": {
+          "5%": {
+            "caught": 0.6663,
+            "ci95": [
+              0.6358,
+              0.6986
+            ],
+            "more_than_2.1_features": {
+              "value": 0.4013,
+              "ci95": [
+                0.3679,
+                0.4407
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.4187,
+            "ci95": [
+              0.3865,
+              0.4673
+            ],
+            "more_than_2.1_features": {
+              "value": 0.3136,
+              "ci95": [
+                0.2785,
+                0.3512
+              ]
+            }
+          }
+        }
+      }
+    },
+    "PhreshPhish": {
+      "phishing": 12670,
+      "genuine": 33045,
+      "models": {
+        "2.1 features": {
+          "5%": {
+            "caught": 0.4683,
+            "ci95": [
+              0.4315,
+              0.5013
+            ]
+          },
+          "1%": {
+            "caught": 0.2588,
+            "ci95": [
+              0.215,
+              0.2949
+            ]
+          }
+        },
+        "2.1 itself": {
+          "5%": {
+            "caught": 0.5148,
+            "ci95": [
+              0.4702,
+              0.5439
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0465,
+              "ci95": [
+                0.023,
+                0.0639
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.3095,
+            "ci95": [
+              0.2768,
+              0.3403
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0508,
+              "ci95": [
+                0.0266,
+                0.0825
+              ]
+            }
+          }
+        },
+        "+ lookalike": {
+          "5%": {
+            "caught": 0.4966,
+            "ci95": [
+              0.4611,
+              0.5276
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0283,
+              "ci95": [
+                0.0147,
+                0.043
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.287,
+            "ci95": [
+              0.2515,
+              0.327
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0282,
+              "ci95": [
+                0.0165,
+                0.0551
+              ]
+            }
+          }
+        },
+        "+ platform": {
+          "5%": {
+            "caught": 0.4932,
+            "ci95": [
+              0.457,
+              0.5239
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0248,
+              "ci95": [
+                0.002,
+                0.0483
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.2811,
+            "ci95": [
+              0.225,
+              0.328
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0223,
+              "ci95": [
+                -0.0169,
+                0.0612
+              ]
+            }
+          }
+        },
+        "+ hidden": {
+          "5%": {
+            "caught": 0.4668,
+            "ci95": [
+              0.428,
+              0.5041
+            ],
+            "more_than_2.1_features": {
+              "value": -0.0015,
+              "ci95": [
+                -0.0089,
+                0.0102
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.247,
+            "ci95": [
+              0.2104,
+              0.2954
+            ],
+            "more_than_2.1_features": {
+              "value": -0.0118,
+              "ci95": [
+                -0.0194,
+                0.0064
+              ]
+            }
+          }
+        },
+        "+ misleading": {
+          "5%": {
+            "caught": 0.5211,
+            "ci95": [
+              0.483,
+              0.5519
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0527,
+              "ci95": [
+                0.0296,
+                0.0747
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.2822,
+            "ci95": [
+              0.2482,
+              0.3225
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0235,
+              "ci95": [
+                0.0053,
+                0.0532
+              ]
+            }
+          }
+        },
+        "+ all four groups": {
+          "5%": {
+            "caught": 0.5647,
+            "ci95": [
+              0.5299,
+              0.6005
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0964,
+              "ci95": [
+                0.0712,
+                0.1273
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.323,
+            "ci95": [
+              0.2785,
+              0.3702
+            ],
+            "more_than_2.1_features": {
+              "value": 0.0643,
+              "ci95": [
+                0.0373,
+                0.1055
+              ]
+            }
+          }
+        },
+        "letter groups alone": {
+          "5%": {
+            "caught": 0.81,
+            "ci95": [
+              0.7807,
+              0.8328
+            ],
+            "more_than_2.1_features": {
+              "value": 0.3417,
+              "ci95": [
+                0.305,
+                0.3771
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.612,
+            "ci95": [
+              0.5545,
+              0.6684
+            ],
+            "more_than_2.1_features": {
+              "value": 0.3532,
+              "ci95": [
+                0.2992,
+                0.4218
+              ]
+            }
+          }
+        },
+        "+ letter groups": {
+          "5%": {
+            "caught": 0.8176,
+            "ci95": [
+              0.7895,
+              0.8413
+            ],
+            "more_than_2.1_features": {
+              "value": 0.3492,
+              "ci95": [
+                0.3203,
+                0.3824
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.6045,
+            "ci95": [
+              0.5605,
+              0.6565
+            ],
+            "more_than_2.1_features": {
+              "value": 0.3457,
+              "ci95": [
+                0.3103,
+                0.4025
+              ]
+            }
+          }
+        },
+        "+ all four groups + letter groups": {
+          "5%": {
+            "caught": 0.8299,
+            "ci95": [
+              0.8064,
+              0.8503
+            ],
+            "more_than_2.1_features": {
+              "value": 0.3616,
+              "ci95": [
+                0.3341,
+                0.3944
+              ]
+            }
+          },
+          "1%": {
+            "caught": 0.6223,
+            "ci95": [
+              0.5689,
+              0.6756
+            ],
+            "more_than_2.1_features": {
+              "value": 0.3636,
+              "ci95": [
+                0.3216,
+                0.4239
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

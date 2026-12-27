@@ -1,19 +1,22 @@
 """
 scripts/measure_link_signals.py
 ===============================
-Measures every signal of backend/url_extractor/link_signals.py alone.
+Measures every group of signals of backend/url_extractor/link_signals.py alone, and the
+model that reads the characters of a link.
 
-    python scripts/measure_link_signals.py --data FILE --output FILE
+    python scripts/measure_link_signals.py
 
-For each signal: how often it is there on phishing and on genuine links of the
-validation set.  For each group: how much more phishing is caught at 5% and at 1%
-false alarms when the group is added to the features of version 2.1.  The model
-that reads characters is measured the same way.
+Each group is added to the features of version 2.1.  That base is trained again here on
+the training data of version 3, so nothing but the added columns differs.  Version 2.1
+itself is measured too.  All models get the limit that gives 5% (and 1%) false alarms by
+the plan's rate, see scripts/url_plan_v3.py.  Intervals are 95%, by registered domain; a
+difference compares two models on the same drawn domains.
 
-The base is trained again here on the same features, with the settings of 2.1 and a
-fixed number of trees, so that nothing but the added columns differs.  Intervals are
-95%, by registered domain; the one of a difference compares both models on the same
-drawn domains.
+Parts of the validation data that are measured apart:
+  new period    September and October 2026.  False alarms on the random pool of the crawl.
+  ... no company names  The same without phishing links that name a listed company: one
+                campaign has 668 of them, and it decides how good a lookalike signal looks.
+  PhreshPhish   2024 and 2025, the source that version 2.1 was trained on.
 
 Reads training and validation rows only.
 """
@@ -27,6 +30,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import xgboost as xgb
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -36,117 +40,73 @@ from backend.url_extractor.feature_extractor import FEATURE_NAMES
 from backend.url_extractor.link_signals import QUERY_SIGNALS, SIGNAL_GROUPS, SIGNAL_NAMES, signal_features
 from backend.url_extractor.link_text_model import LetterGroups, link_text
 from scripts.train_url_model_v3 import (
-    DEFAULT_DATA, HASH_BITS, PROCESSED, TREE_PARAMS, at_fixed_alarms, cutoff_for, fit_letter_groups,
-    fit_trees, load, path_weights, periods, short, tree_margin,
+    HASH_BITS, PENALTY, PROCESSED, SOURCE_POWER, TREE_PARAMS, V2_1, fit_letter_groups, fit_trees, load_rows,
+    row_weights, tree_margin, validation_parts,
 )
 from scripts.url_metrics import feature_frame
+from scripts.url_plan_v3 import at_fixed_alarms
 
-PARAMS = {**TREE_PARAMS, "max_depth": 8}        # as in version 2.1
-REPEATS = 300
+BASE = "2.1 features"
 # A number counts as "there" from this value on
 THERE_FROM = {"hyphens_in_name": 2, "names_in_front": 3, "longest_name": 20}
 
 
-def how_often(signals: pd.DataFrame, rows: pd.DataFrame, valid: np.ndarray) -> dict:
-    """Share of phishing and of genuine links with each signal, on the validation set."""
-    labels, report = rows["label"].to_numpy(), {}
+def how_often(signals: pd.DataFrame, rows: pd.DataFrame, parts: dict) -> dict:
+    """On how many phishing and genuine links a signal is there."""
+    report = {}
     for name in signals:
         there = signals[name].to_numpy() >= THERE_FROM.get(name, 1)
-        counts = {word: int((there & valid & (labels == value)).sum())
-                  for word, value in (("phishing", 1), ("genuine", 0))}
-        report[name] = {
-            **{f"{word}_links": count for word, count in counts.items()},
-            "phishing_share": round(counts["phishing"] / int((valid & (labels == 1)).sum()), 5),
-            "genuine_share": round(counts["genuine"] / int((valid & (labels == 0)).sum()), 5),
-            "sites": int(rows["domain"][there & valid].nunique())}
-        if name in THERE_FROM:
-            report[name]["counted_from"] = THERE_FROM[name]
-        if name in QUERY_SIGNALS:
-            report[name]["note"] = "Not a fair comparison if the genuine links lost their queries."
+        report[name] = {} if name not in THERE_FROM else {"counted_from": THERE_FROM[name]}
+        for part, (phishing, genuine) in parts.items():
+            report[name][part] = {
+                word: {"links": int((there & mask).sum()), "share": round(float(there[mask].mean()), 5),
+                       "sites": int(rows["domain"][there & mask].nunique())}
+                for word, mask in (("phishing", phishing), ("genuine", genuine))}
     return report
-
-
-def gain(labels, base, new, domains, share: float) -> dict:
-    """How much more phishing ``new`` catches than ``base`` at the same share of false alarms."""
-    groups = pd.factorize(np.asarray(domains))[0]
-    phishing, count = labels == 1, groups.max() + 1
-
-    def caught(scores, weights) -> float:
-        order = np.argsort(-scores[~phishing], kind="stable")
-        alarms = np.cumsum(weights[~phishing][order])
-        limit = scores[~phishing][order][np.searchsorted(alarms, share * alarms[-1])]
-        return weights[phishing][scores[phishing] > limit].sum() / weights[phishing].sum()
-
-    chance = np.random.default_rng(42)
-    drawn = [chance.multinomial(count, np.full(count, 1 / count))[groups] for _ in range(REPEATS)]
-    changes = [caught(new, weights) - caught(base, weights) for weights in drawn]
-    one = np.ones(len(labels))
-    return {"value": round(float(caught(new, one) - caught(base, one)), 4),
-            "ci95": [round(float(value), 4) for value in np.percentile(changes, [2.5, 97.5])]}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Measure each link signal alone.")
-    parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
-    parser.add_argument("--output", type=Path, default=PROCESSED / "url_signals_provisional.json")
+    parser.add_argument("--output", type=Path, default=PROCESSED / "url_signals_v3.json")
     chosen = parser.parse_args()
 
-    rows = load(chosen.data)
-    labels = rows["label"].to_numpy()
+    rows = load_rows()
+    labels, homepage = rows["label"].to_numpy(), (rows["kind"] == "homepage").to_numpy()
+    train = (rows["set"] == "train").to_numpy()
+    parts = {name: (part["phishing"], part["genuine"]) for name, part in validation_parts(rows).items()}
     base = feature_frame(rows["clean"])
     signals = pd.DataFrame([signal_features(url) for url in rows["clean"]], index=rows.index)
-    texts = [link_text(url) for url in rows["clean"]]
-    letters = LetterGroups.columns(texts, HASH_BITS)
-    has_path = np.array([bool(text[2]) for text in texts])
+    weights = row_weights(rows[train], SOURCE_POWER)
+
+    def trees(columns: pd.DataFrame) -> np.ndarray:
+        table = columns.to_numpy(np.float32)
+        return tree_margin(fit_trees(table[train], labels[train], weights, list(columns), TREE_PARAMS), table)
 
     fair = [name for name in SIGNAL_NAMES if name not in QUERY_SIGNALS]
-    sets = {group: [name for name in names if name in fair] for group, names in SIGNAL_GROUPS.items()}
-    added = {**sets, "all four groups": fair}
-    report = {"rows": len(rows), "how_often": how_often(signals, rows, (rows["set"] == "validation").to_numpy()),
-              "periods": {}}
-    for period, (train, valid) in periods(rows).items():
-        weights, truth = path_weights(has_path[train], labels[train]), labels[valid]
-        domains = rows["domain"][valid]
+    scores = {BASE: trees(base),
+              "2.1 itself": xgb.Booster(model_file=str(V2_1)).predict(xgb.DMatrix(base, feature_names=FEATURE_NAMES))}
+    for name, columns in SIGNAL_GROUPS.items():
+        scores[f"+ {name}"] = trees(base.join(signals[[one for one in columns if one in fair]]))
+    scores["+ all four groups"] = trees(base.join(signals[fair]))
+    letters = LetterGroups.columns([link_text(url) for url in rows["clean"]], HASH_BITS)
+    text = fit_letter_groups(letters[train], labels[train], weights, PENALTY)
+    reading = letters @ text.weights + text.bias
+    scores["letter groups alone"] = reading
+    scores["+ letter groups"] = scores[BASE] + 2 * reading
+    scores["+ all four groups + letter groups"] = scores["+ all four groups"] + 2 * reading
 
-        def fitted(columns: pd.DataFrame) -> np.ndarray:
-            table = columns.to_numpy(np.float32)
-            model = fit_trees(table[train], labels[train], weights, list(columns), PARAMS)
-            return tree_margin(model, table[valid])
-
-        old = fitted(base)
-        scores = {"features of 2.1": old,
-                  "features of 2.1 without http and https": fitted(base.drop(columns=["has_http", "has_https"]))}
-        for name, columns in added.items():
-            scores[f"+ {name}"] = fitted(base.join(signals[columns]))
-        text = fit_letter_groups(letters[train], labels[train], weights, 16.0)
-        reading = letters[valid] @ text.weights + text.bias
-        scores["letter groups alone"] = reading
-        scores["+ letter groups"] = old + reading
-        scores["+ all four groups + letter groups"] = scores["+ all four groups"] + reading
-
-        found = report["periods"][period] = {}
-        print(period)
-        for name, value in scores.items():
-            found[name] = at_fixed_alarms(truth, value, domains, REPEATS)
-            if name != "features of 2.1":
-                found[name]["more_caught_than_2.1_features"] = {
-                    f"{share:.0%}": gain(truth, old, value, domains, share) for share in (0.05, 0.01)}
-            more = found[name].get("more_caught_than_2.1_features", {})
-            print(f"  {name:42} {short({k: found[name][k] for k in ('5%', '1%')})}   "
-                  + "  ".join(f"{v['value']:+.1%} {v['ci95']}" for v in more.values()), flush=True)
-        # The two kinds of link that the skew of the data hides
-        genuine, http = truth == 0, rows["clean"][valid].str.startswith("http://").to_numpy()
-        found["genuine http links flagged at 5% false alarms"] = {
-            "links": int((genuine & http).sum()),
-            **{name: round(float((value[genuine & http] >= cutoff_for(value[genuine], 0.05)).mean()), 4)
-               for name, value in scores.items()}} if (genuine & http).any() else None
-        found["phishing https links caught at 5% false alarms"] = {
-            "links": int((~genuine & ~http).sum()),
-            **{name: round(float((value[~genuine & ~http] >= cutoff_for(value[genuine], 0.05)).mean()), 4)
-               for name, value in scores.items()}}
-        print(json.dumps({key: value for key, value in found.items() if "links" in key}, indent=1))
-    for name, value in report["how_often"].items():
-        print(f"  {name:28} {value['phishing_share']:>8.2%} {value['genuine_share']:>8.3%}")
+    report = {"training_rows": int(train.sum()),
+              "measure": "caught by the plan's rate at 5% and at 1% false alarms",
+              "how_often": how_often(signals[fair], rows, parts), "parts": {}}
+    for name, (phishing, genuine) in parts.items():
+        found = at_fixed_alarms(scores, phishing, genuine, homepage, rows["domain"], BASE)
+        report["parts"][name] = {"phishing": int(phishing.sum()), "genuine": int(genuine.sum()), "models": found}
+        print(name)
+        for model, levels in found.items():
+            print(f"  {model:36}" + "  ".join(
+                f"{level}: {value['caught']:.1%} {value['ci95']} "
+                + " ".join(f"{more['value']:+.1%} {more['ci95']}" for key, more in value.items() if key.startswith("more"))
+                for level, value in levels.items()), flush=True)
     chosen.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 

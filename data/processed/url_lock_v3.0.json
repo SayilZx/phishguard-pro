@@ -1,0 +1,41 @@
+{
+  "locked": "2026-12-27T15:13:06+00:00",
+  "details": "url_model_v3.details.json",
+  "version": "3.0",
+  "plan_sha256": "ca1f28f53a338c80de1df22cbcb19c6e2f52b66ec12d04c09f5bf2415acbff39",
+  "test_file_sha256": "df7bb442c0eb1ed9185160656c28637b5c46597ac7c64b97191008bd5f0777fa",
+  "models_sha256": {
+    "xgboost_url_classifier.json": "7512ceb781988466c11e6e06691d425a7b302980a40458454bce1ac1627c5bde",
+    "xgboost_url_classifier.details.json": "b971609c504cef744e4456274e487876ee0226b0bb00a7b6db6964838b82c091",
+    "url_model_v3.details.json": "6f1c02a1f69f40f677b7ab17ae7666eb14d903615a34f104903ac505ec198cd6",
+    "url_model_v3_trees.json": "52370ba2410dcca951a73dca025d1df5fdb1e75b0e6e5d2b913308176c9712d4",
+    "url_model_v3_text.safetensors": "3ff95e83838d56d11da04fe463b24f79883a681ea42961d8b74b078e3e1cdb33"
+  },
+  "scoring_code_sha256": {
+    "backend/message_checks/companies.json": "6a9a45d30f4765ea94862a9bfdc7c5145b0d041549d268e8591513f33d21c726",
+    "backend/message_checks/user_pages.json": "f1a273fa68cf6283ba53efe55bd074fb1f7608b8e179da61cbc04c2619ef2367",
+    "backend/message_checks/user_pages.py": "8a494eaf34530145addd6ed5bbe7ba76d0dd331ca30cd19d082be2c0bda14678",
+    "backend/url_extractor/feature_extractor.py": "6d5e1842cc8ef6f96d165d98199e5c0946c10129a81dd0d41e5229564c173f2f",
+    "backend/url_extractor/link_model.py": "455c132a8c88f38f213b5b22c55718c52e632c0956e337698a27c0880704e225",
+    "backend/url_extractor/link_signals.py": "0d6b1555b0c57c7cac2626d1e071e98dca2391c25296e6b5065bc63373becf51",
+    "backend/url_extractor/link_text_model.py": "0b15366b321279d39046bef4d927bf5c3c14680566f1d2976f538cab826d431a",
+    "backend/url_extractor/url_risk.py": "bf8d37cee51ece1736b070499db14a210d965a25ae68b1488fa96980a5962bd3",
+    "backend/utils/helpers.py": "f4ff7fe5b54e54240d923ef307c80bf75f862eaf120dcd1557bb5ea8b2ca3e99"
+  },
+  "measuring_code_sha256": {
+    "scripts/evaluate_url_model_v3.py": "7d8e4127f810e12ec1db76a7b72e264ee1712bd69070525aa2e9d9b6685d7618",
+    "scripts/url_plan_v3.py": "864347f83d56256e2e3bca4084d07ffcad915aa899b89b5adae9228cd8fbc949",
+    "scripts/train_url_model_v3.py": "9177835cfe76faff6e991b2e86b329ed5b75dafb731e3b823f519a07acc6b6fa",
+    "scripts/url_metrics.py": "6792356d09f04fd70165d4c8f08590e0f44b0c783bd259ad94453d974c54fc08",
+    "scripts/train_xgboost.py": "5c2595044e9ba818b2cf982194309d3e4f7a878d2d930b727dba2bafb633254b",
+    "scripts/build_url_dataset_v3.py": "9a44bc25726b5abef0abb2fede5981daf5b2448175a7b1ec63db0d59e4f2e294"
+  },
+  "package_versions": {
+    "python": "3.10.22",
+    "idna": "3.22",
+    "numpy": "1.26.4",
+    "scikit-learn": "1.5.1",
+    "tldextract": "5.4.0",
+    "xgboost": "2.1.1"
+  }
+}
