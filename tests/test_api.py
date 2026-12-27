@@ -1,4 +1,4 @@
-"""R7: /scan and /report fail safely.  Also score fusion and verdicts."""
+"""R7: /scan and /report fail safely.  Also verdicts."""
 
 import json
 
@@ -174,7 +174,7 @@ def test_r7_whois_and_dns_failures_do_not_fail_the_url_check(user, lookups):
 @pytest.mark.parametrize("classifier", [None, FakeClassifier(0.1, mode="keyword_baseline")],
                          ids=["missing", "keywords_only"])
 def test_r7_similarity_is_not_used_when_the_message_check_failed(app, user, classifier):
-    """Mixed in, a low similarity would turn 0.45 into LOW_RISK."""
+    """It is a supporting signal, not a check of its own."""
     store_known_threat(user)
     attach_models(app, FakeUrlModel(0.45), classifier, FakeEncoder(0.05))
     body = user.scan(url=URL, message=TEXT).get_json()
@@ -326,26 +326,7 @@ def test_r7_error_response_does_not_repeat_the_input(client, user, body):
     assert MARKER.lower() not in response.get_data(as_text=True).lower()
 
 
-# --- Score fusion and verdicts (weights: URL 0.5, text 0.4, similarity 0.1) ----
-
-@pytest.mark.parametrize("scores, expected", [
-    ((0.8, 0.6, 0.9), 0.73),        # 0.4 + 0.24 + 0.09
-    ((1.0, 1.0, 1.0), 1.0),
-    ((0.0, 0.0, 0.0), 0.0),
-    ((0.9, None, None), 0.9),
-    ((None, 0.3, None), 0.3),
-    ((1.0, 0.1, None), 0.6),        # (0.5 + 0.04) / 0.9
-    ((None, 0.5, 1.0), 0.6),        # (0.2 + 0.1) / 0.5
-    ((None, 0.42, 0.10), 0.42),     # weighted it would be 0.356
-    ((0.8, 0.6, 0.4), 0.7111),      # (0.4 + 0.24) / 0.9; weighted it would be 0.68
-    ((0.5, 0.5, 0.5), 0.5),
-    ((0.4, None, 1.0), 0.5),        # (0.2 + 0.1) / 0.6
-])
-def test_fused_score(database_schema, scores, expected):
-    from backend.api.routes import _fuse_scores
-
-    assert _fuse_scores(*scores) == pytest.approx(expected, abs=1e-4)
-
+# --- Verdicts and similarity (more in tests/test_combined_scan.py) -------------
 
 @pytest.mark.parametrize("score, verdict", [
     (0.0, "LOW_RISK"), (0.39, "LOW_RISK"), (0.40, "MEDIUM_RISK"),
@@ -358,11 +339,11 @@ def test_verdict_of_a_scan(app, user, score, verdict):
     assert body["verdict"] == verdict
 
 
-def test_scan_uses_all_three_scores(app, user):
+def test_highest_score_counts(app, user):
     store_known_threat(user)
     attach_models(app, FakeUrlModel(0.8), FakeClassifier(0.6), FakeEncoder(0.9))
     body = user.scan(url=URL, message=TEXT).get_json()
-    assert body["combined_score"] == pytest.approx(0.73)    # 0.4 + 0.24 + 0.09
+    assert body["combined_score"] == pytest.approx(0.8)
     assert body["verdict"] == "HIGH_RISK"
 
 
@@ -381,19 +362,8 @@ def test_strong_similarity_raises_the_score(app, user):
     store_known_threat(user)
     attach_models(app, message=FakeClassifier(0.38), encoder=FakeEncoder(0.95))
     body = user.scan(message=TEXT).get_json()
-    assert body["combined_score"] == pytest.approx(0.494)   # (0.152 + 0.095) / 0.5
+    assert body["combined_score"] == pytest.approx(0.40)    # lifted to the floor, not to 0.95
     assert body["verdict"] == "MEDIUM_RISK"                 # 0.38 alone is LOW_RISK
-
-
-def test_similarity_never_lowers_any_score(database_schema):
-    from backend.api.routes import _fuse_scores
-
-    steps = [step / 10 for step in range(11)]
-    for url in [None, *steps]:
-        for nlp in steps:
-            alone = _fuse_scores(url, nlp, None)
-            for similarity in steps:
-                assert _fuse_scores(url, nlp, similarity) >= alone
 
 
 def test_report_responses(user):

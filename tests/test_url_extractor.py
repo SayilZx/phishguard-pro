@@ -398,8 +398,8 @@ def test_feature_extraction_logs_no_url_details(logs, monkeypatch):
     features(url)
     with pytest.raises(ValueError):
         features("http://name:Pa55word@[SecretHost/SecretPath")
-    assert "shop.example" in logs.text and "broken" in logs.text
-    for private in ("Pa55word", "name:", "SecretPath", "SecretToken", "SecretHost"):
+    assert "broken" in logs.text
+    for private in ("shop.example", "Pa55word", "name:", "SecretPath", "SecretToken", "SecretHost"):
         assert private not in logs.text
 
 

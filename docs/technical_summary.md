@@ -22,53 +22,37 @@
 
 ## 1. System Architecture Overview
 
-PhishGuard Pro is a three-pipeline phishing detection system. Each incoming scan passes through up to three analysis stages, whose scores are fused into a single risk score and mapped to a risk verdict.
+PhishGuard Pro checks links and messages for signs of phishing. Each scan passes through the checks that fit its input. The highest score of the completed checks becomes the risk score, and warning rules can only raise it.
 
-A verdict is only given when a trained model analysed the input. If neither requested check could run, the API answers `503` and saves nothing. The similarity score alone never produces a verdict: a message is compared with known threats only after the message check has completed.
+A verdict is only given when a trained model analysed the input. If neither requested check could run, the API answers `503` and saves nothing. Rules and similarity alone never produce a verdict.
+
+**The message model and the Sentence Transformer are off at the moment**, because no committed record approves them (section 5).
 
 ```
 User Input (URL and/or message text)
           │
           ▼
-┌─────────────────────────────────────────────────────────┐
-│                    Flask REST API                        │
-│              POST /api/v1/scan                           │
-│   (token check → rate limit → Pydantic validation)       │
-└───────────────────────┬─────────────────────────────────┘
-                        │
-          ┌─────────────┼──────────────┐
-          ▼             ▼              ▼
-   ┌─────────────┐ ┌──────────┐ ┌──────────────────┐
-   │ URL Pipeline│ │   NLP    │ │  Similarity      │
-   │             │ │ Pipeline │ │  Pipeline        │
-   │ Feature     │ │          │ │                  │
-   │ Extractor   │ │DistilBERT│ │ Sentence         │
-   │ (23 feats)  │ │ Classifier│ │ Transformer      │
-   │     +       │ │          │ │ (cosine vs DB)   │
-   │ XGBoost     │ │          │ │                  │
-   │ Classifier  │ │          │ │                  │
-   └──────┬──────┘ └────┬─────┘ └────────┬─────────┘
-          │  url_score  │ nlp_score       │ similarity_score
-          │  (weight:   │ (weight: 0.4)   │ (weight: 0.1)
-          │   0.5)      │                 │
-          └─────────────┴─────────────────┘
-                        │
-                        ▼
-              Weighted Score Fusion
-          combined = Σ(score × weight) / Σ(active_weights)
-          (similarity can raise this score, never lower it)
-                        │
-                        ▼
-              Verdict Mapping
-          < 0.40  → LOW_RISK
-          0.40–0.70 → MEDIUM_RISK
-          > 0.70  → HIGH_RISK
-                        │
-                        ▼
-              Save ScanRecord to PostgreSQL
-                        │
-                        ▼
-              Return ScanResponse (JSON)
+POST /api/v1/scan   (token check → rate limit → Pydantic validation)
+          │
+          ├─ URL ──────► 23 features → XGBoost → url_score
+          │              (WHOIS and DNS details are shown, not scored)
+          │
+          └─ Message ──► DistilBERT, if approved → nlp_score
+                    ├──► its links, up to 300 → XGBoost → a score for each link
+                    │    (from the text alone: not opened, no WHOIS, no DNS)
+                    ├──► rules: misleading link, claimed company, job message
+                    └──► Sentence Transformer, if approved:
+                         confirmed reports and attack stories
+          │
+          ▼
+combined_score = highest of all these scores,
+                 lifted to at least 0.40 if a rule or a comparison found something
+          │
+          ▼
+< 0.40 → LOW_RISK     0.40–0.70 → MEDIUM_RISK     > 0.70 → HIGH_RISK
+          │
+          ▼
+Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 ```
 
 ---
@@ -106,8 +90,20 @@ User Input (URL and/or message text)
 | File | Purpose |
 |------|---------|
 | `backend/nlp_engine/preprocessor.py` | `clean_text()`: HTML unescape → strip HTML → Unicode NFC → remove control characters → collapse whitespace (lowercase only on request). `extract_urls_from_text()` finds URLs in message bodies. |
-| `backend/nlp_engine/distilbert_classifier.py` | DistilBERT phishing classifier. Loads the fine-tuned checkpoint at `DISTILBERT_MODEL_PATH`. Without one it uses a keyword score and reports `mode: "keyword_baseline"`, which the API does not accept as an analysis. The untrained base model is never used for scores. `predict_with_cues()` also reports the cues found (URGENCY, IMPERSONATION, FEAR, REWARD_BAITING). |
-| `backend/nlp_engine/sentence_encoder.py` | Sentence Transformer wrapper (`all-MiniLM-L6-v2`, 384 dimensions). Uses `models/sentence_transformer/` if present, otherwise loads the model by name from the Hugging Face Hub. `is_known_threat()` gives the closest stored threat by cosine similarity. Threshold: `SIMILARITY_THRESHOLD` (default 0.80). |
+| `backend/nlp_engine/distilbert_classifier.py` | DistilBERT phishing classifier. Loads the model at `DISTILBERT_MODEL_PATH` if the committed record approves it. Otherwise it uses a keyword score and reports `mode: "keyword_baseline"`, which the API does not accept as an analysis. The untrained base model is never used for scores. `predict_with_cues()` also reports the cues found (URGENCY, IMPERSONATION, FEAR, REWARD_BAITING). |
+| `backend/nlp_engine/sentence_encoder.py` | Sentence Transformer wrapper (`all-MiniLM-L6-v2`, 384 dimensions). Loads `models/base/all-MiniLM-L6-v2/` if the committed record turns it on. Never downloads anything. `is_known_threat()` gives the closest stored threat by cosine similarity. Threshold: `SIMILARITY_THRESHOLD` (default 0.80). |
+| `backend/nlp_engine/approval.py` | Reads the approval records and compares the checksum of every model file. Its docstring describes both formats. |
+| `backend/nlp_engine/attack_stories.py` | Compares a message with invented attack stories and genuine lookalikes. |
+
+### Message Checks
+
+| File | Purpose |
+|------|---------|
+| `backend/message_checks/links.py` | Finds the links of a message in plain text, HTML and Markdown, also when written like `hxxp` or `[.]`, and unpacks known mail wrappers. No network request. |
+| `backend/message_checks/companies.py`, `companies.json` | Compares the words of a link with its address, and each company a message claims to come from with the links. For every domain the list gives the kind of evidence and the date it was checked. It is not complete. |
+| `backend/message_checks/user_pages.py`, `user_pages.json` | Tells whether an address is in a place where anyone can make a page, such as `sites.google.com` or a Facebook page. |
+| `backend/message_checks/job_requests.py` | Notices job messages that ask to download, install, open or run something. |
+| `backend/message_checks/run.py` | Runs these checks, has up to 300 links scored in one batch and words the results. |
 
 ### Community Database
 
@@ -122,7 +118,8 @@ User Input (URL and/or message text)
 | File | Purpose |
 |------|---------|
 | `backend/api/schemas.py` | Pydantic v2 request and response models. Unknown fields are rejected, and so are URLs without a usable host. |
-| `backend/api/routes.py` | The five API routes and their rate limits. `_check_url()` and `_check_message()` return a result only when a trained model ran. `_fuse_scores()` re-weights the scores that exist. |
+| `backend/api/routes.py` | The five API routes and their rate limits. `_check_url()` and `_check_message()` return a result only when a trained model ran. A link inside a message is scored from its text only. |
+| `backend/api/combine.py` | The combined score and the floors of the warning rules, with their reasons. |
 | `backend/api/auth.py` | Token check that runs before the rate limiter and before the body is read. Every API route is protected unless listed as public; only `/health` is. |
 | `backend/extensions.py` | The shared rate limiter. Counts per token owner on protected routes and per IP address on public ones. |
 | `backend/app.py` | Application factory `create_app()`: checks the settings, then sets up CORS, the proxy setting, authentication, rate limiting, security headers, database, models, routes and error handlers. |
@@ -137,8 +134,10 @@ User Input (URL and/or message text)
 | `scripts/evaluate_url_model_v2_1.py` | The one fresh test of version 2.1. Refuses to run again once a result is recorded. |
 | `scripts/fresh_test_sites.py` | The ordinary sites of the fresh test, fixed before the test. |
 | `scripts/url_metrics.py` | Measurements and confidence intervals shared by the URL training and evaluation scripts. |
-| `scripts/train_distilbert.py` | Fine-tunes DistilBERT. Tries to download two email datasets; if both fail it uses a built-in set of 10 sentences repeated 50 times (500 rows). Saves to `models/distilbert_phishing/`. |
+| `scripts/train_message_model.py` | Trains the message model that could be approved. Does not train while the shortcut check of the data has failed. |
+| `scripts/train_distilbert.py` | The first training script, kept as a record and replaced by `train_message_model.py`. Its data falls back to 10 sentences repeated 50 times. Saves to `models/distilbert_phishing/` and stops if that folder already holds anything. Its output is never approved for the app. |
 | `scripts/seed_database.py` | Inserts 20 sample `PhishingReport` rows (URGENCY × 10, FEAR × 9, IMPERSONATION × 8, REWARD_BAITING × 6; a row can have several). Creates one development consumer with a random token, printed once. Safe to run again; a later run adds missing embeddings for the sample URLs, even if a user reported the URL first, if the Sentence Transformer is available. |
+| `scripts/measure_checks.py` | Prints the time per check and the memory used. |
 | `scripts/create_token.py` | Issues an API token (`--org`, optional `--email` and `--rpm`) and prints it once. |
 | `scripts/migrate_database.py` | Updates a database made by an older version (see section 9). |
 | `scripts/evaluate_models.py` | Writes the Chapter 4 evaluation report to `data/processed/evaluation_results.txt`, replacing the file. For the URL model it repeats the recorded test results. Also prints how many test emails repeat training emails. |
@@ -149,7 +148,7 @@ User Input (URL and/or message text)
 |------|---------|
 | `frontend/templates/base.html` | Header, footer and head shared by all pages. |
 | `frontend/templates/index.html` | Landing page (`/`): link reader, examples, test results and what is kept. |
-| `frontend/templates/check.html` | Scan page (`/check`): scan form, result and recent scans. "Message" and "Both" say "Coming soon" unless `/health` reports that DistilBERT is loaded. |
+| `frontend/templates/check.html` | Scan page (`/check`): scan form, result and recent scans. "Message" and "Both" say "Coming soon" unless `/health` reports that an approved DistilBERT is loaded. |
 | `frontend/templates/history.html` | The caller's own scans (`/history`), with a filter by risk level. `/dashboard` redirects here. |
 | `frontend/templates/result.html` | Every check of the last result in this tab (`/result`). |
 | `frontend/templates/privacy.html` | What is stored and what is looked up outside the app (`/privacy`). |
@@ -169,7 +168,8 @@ User Input (URL and/or message text)
 | `models/xgboost_url_classifier.json` | Trained XGBoost model, version 2.1. |
 | `models/xgboost_url_classifier.details.json` | Its checksum, features and risk cut-offs. The app needs this file. |
 | `models/distilbert_base/` | Optional local copy of `distilbert-base-uncased`, the starting point for fine-tuning. |
-| `models/distilbert_phishing/` | Fine-tuned DistilBERT checkpoint. Saved by `train_distilbert.py`. |
+| `models/message_model_v1/` | Default place of the message model (`DISTILBERT_MODEL_PATH`). Loaded only with an approval record. |
+| `models/distilbert_phishing/` | Output of the old `scripts/train_distilbert.py`. Never approved and not used by the app. |
 | `data/raw/` | Raw downloaded datasets. `url_v2/` holds the URL dataset and the lists of mistakes. |
 | `data/processed/url_dataset_v2.json` | Sources, dates, checksums and counts of the URL dataset. No URLs. |
 | `data/processed/url_shortcut_check.json` | Differences between the classes and the score of every feature alone. |
@@ -301,9 +301,35 @@ Checks a URL, a message, or both.
     "similarity_score": 0.9201,
     "is_known_threat": true,
     "best_match_text": null
-  }
+  },
+  "checks": {
+    "url": {"status": "completed", "score": 0.9993, "verdict": "HIGH_RISK",
+            "reasons": ["The link model found strong warning signs in the address."]},
+    "message_links": {"status": "not_run", "score": null, "verdict": null,
+                      "reasons": ["No links were found in the message."]}
+  },
+  "reasons": ["The link model found strong warning signs in the address."],
+  "warnings": [],
+  "message_links": {"found": 0, "checked": 0, "not_checked": 0, "limit": 300, "links": []},
+  "notices": ["Links behind words or buttons are lost when a message is copied as plain text. ..."],
+  "model_versions": {"url": "2.1", "message": "1.0", "attack_stories": null}
 }
 ```
+
+The example shows how an answer looks with an approved message model, and leaves out some entries of `checks`. While the model is off, `nlp_result` and `similarity_result` are `null`.
+
+**Fields added for the message checks.** Every earlier field keeps its name, type and place. `combined_score` is no longer a weighted average (section 6).
+
+| Field | Meaning |
+|-------|---------|
+| `checks` | Result of each check: `url`, `message`, `message_links`, `link_text`, `claimed_company`, `run_request`, `community_reports`, `attack_stories`. Each has `status` (`completed`, `failed` or `not_run`), `score`, `verdict` and `reasons`. Without a result, `verdict` is `null` and `reasons` says why. Rules have no score, and never say `LOW_RISK`. |
+| `reasons` | Reasons of the checks that say `MEDIUM_RISK` or `HIGH_RISK`, and a sentence if the result is `MEDIUM_RISK` with links that were not checked. |
+| `warnings` | Rules that found something: `LINK_TEXT_MISMATCH`, `COMPANY_MISMATCH` or `RUN_REQUEST`, with a text. |
+| `message_links` | Links found in the message, how many were checked and not checked, the limit (300), and the result of each chosen link. `null` without a message. |
+| `notices` | What was not checked, and what the result does not mean. |
+| `model_versions` | Version of each model, `null` when it is off. |
+
+`checks_requested`, `checks_completed` and `checks_failed` still describe only the two main checks. `partial` is also `true` when a link in the message was not checked, because it was above the limit or could not be scored. The result is then at least `MEDIUM_RISK`, and `message_links.not_checked` gives the number. The history does not keep this number: there, `partial` covers only the two main checks.
 
 **Verdict tiers**
 
@@ -315,9 +341,9 @@ Checks a URL, a message, or both.
 
 **When a check cannot run**
 
-Only trained models count: XGBoost for the URL, and the fine-tuned DistilBERT for the message. Keyword scores and similarity alone do not count.
+Only trained models count: XGBoost for the URL, and an approved DistilBERT for the message. Keyword scores, rules, similarity and the links inside a message do not count, so a message sent alone gets `503` while the message model is off.
 
-- One of two checks ran: `200`, with `partial: true` and the missing check in `checks_failed`. The verdict covers only the part that was checked.
+- One of two checks ran: `200`, with `partial: true` and the missing check in `checks_failed`. The verdict covers only the part that was checked. If the message model is off, the links and rules of the message are still checked and can raise the result.
 - No requested check ran: `503`. No verdict is given and no scan is saved.
 
 A model score outside 0 to 1 also counts as a failed check. `similarity_result` is `null` when the message check did not complete.
@@ -355,9 +381,13 @@ Records your answer on one of your own scans. `confirmed: true` adds the threat 
 
 `confirmed: false` returns `200` and adds nothing to the community store.
 
+If a confirmed scan has nothing to share (no link that may be shared, and no message embedding), the answer is also `200`, with `"success": true` and `"report_id": null`. The scan is marked as confirmed, but no row is added and `total_confirmed_threats` does not change.
+
 Each scan can be answered once, whichever answer was given; a second attempt returns `409`. An unknown scan and another user's scan both return `404`.
 
-A confirmed report stores the URL, the scores, the cue labels and the message embedding in the community store. The embedding is included only if the message check completed for that scan. The message text is not included.
+A confirmed report stores the URL, the scores, the cue labels and the message embedding in the community store. The embedding is included only if the message check completed for that scan. The message text is not included, and neither are the links found in it.
+
+When the scan had a URL and a message, the URL is shared only if its own score was at least 0.40, and with that score as its confidence. Otherwise a harmless link sent with a dangerous message would be listed as phishing.
 
 If the URL is already stored, the existing report is updated and its `report_id` is returned. `report_count` goes up only the first time a token owner confirms that URL. A stored embedding is never replaced; only a missing one is filled in.
 
@@ -464,8 +494,8 @@ Confirmed phishing threats reported by users or inserted by `scripts/seed_databa
 | `message_embedding` | JSON | Yes | 384-dim float list from Sentence Transformer. |
 | `attack_types` | JSON | No | List of cue labels e.g. `["URGENCY", "FEAR"]`. |
 | `url_score` | FLOAT | Yes | Risk score of the URL, 0–1. |
-| `nlp_score` | FLOAT | Yes | DistilBERT P(phishing) 0–1. |
-| `combined_score` | FLOAT | Yes | Weighted fusion 0–1. |
+| `nlp_score` | FLOAT | Yes | Risk score of the message text, 0–1. |
+| `combined_score` | FLOAT | Yes | Combined score of the scan, 0–1. |
 | `confidence` | FLOAT | No | Overall phishing confidence. |
 | `report_count` | INTEGER | No | Number of different token owners who confirmed this URL, plus 1 for a seeded row. Counts carried over from older versions may be higher, because repeated reports were counted. A report without a URL always gets its own row. |
 | `source` | VARCHAR(32) | No | `"scan"` \| `"community"` \| `"seed"`. |
@@ -486,9 +516,9 @@ Every completed scan. The owner can read it through `/history`. Rows are not del
 | `url_scanned` | VARCHAR(2048) | Yes | Submitted URL (null if text-only scan). |
 | `message_scanned` | VARCHAR(1000) | Yes | First 1000 chars of submitted message. |
 | `url_score` | FLOAT | Yes | Risk score of the URL, converted from the XGBoost output (null if the URL check did not run). |
-| `nlp_score` | FLOAT | Yes | DistilBERT probability (null if the message check did not run). |
+| `nlp_score` | FLOAT | Yes | Risk score of the message text, converted from the DistilBERT output (null if the message check did not run). |
 | `similarity_score` | FLOAT | Yes | Cosine similarity to nearest known threat (null if there was no result or the message check did not run). |
-| `combined_score` | FLOAT | No | Weighted fusion (always present). |
+| `combined_score` | FLOAT | No | Highest score of the completed checks, raised by warnings (always present). It can be above both other scores: which link or rule raised it is not stored. Older rows hold a weighted average. |
 | `verdict` | VARCHAR(16) | No | `"phishing"` when `combined_score` is above 0.70 (HIGH_RISK), otherwise `"legitimate"`. |
 | `cues_detected` | JSON | No | List of active cue labels. |
 | `scan_type` | VARCHAR(16) | No | `"url"` \| `"text"` \| `"combined"`. |
@@ -594,7 +624,7 @@ The registered domain comes from the Public Suffix List packaged with `tldextrac
 | Property | Value |
 |----------|-------|
 | Base model | `distilbert-base-uncased` (66M parameters, 6 layers) |
-| Fine-tuned model | `models/distilbert_phishing/` |
+| Fine-tuned model | None is approved. The values below describe the old model of `scripts/train_distilbert.py` in `models/distilbert_phishing/`, which the app does not use |
 | Task | Binary sequence classification (`legitimate` / `phishing`) |
 | Max token length | 512 tokens |
 | Dataset | 500 synthetic rows (250 phishing, 250 legitimate) made of 10 different sentences, split 80/20 into training and test |
@@ -614,8 +644,11 @@ The registered domain comes from the Public Suffix List packaged with `tldextrac
 | `REWARD_BAITING` | "you've won", "gift card", "congratulations", "claim your" |
 
 **Model loading**
-1. Fine-tuned checkpoint at `DISTILBERT_MODEL_PATH`. Only this counts as an analysis.
-2. Without it, a keyword score. The API does not accept that score, so the message check is reported as failed.
+1. The committed record `data/processed/message_model_v1.json` must exist, say `"approved": true`, and hold the version, the cut-offs, the text preparation and the SHA-256 checksum of every file in the model folder.
+2. The folder must hold exactly these files. Only safetensors weights are accepted, because other formats can run code when loaded. Files are read locally, and code from a model folder is never run.
+3. Otherwise the model stays off. The keyword score that remains is not accepted by the API.
+
+The raw output is converted to the app's risk scale with the cut-offs in the record, as for the URL model. **There is no approval record, so "Message" and "Both" are off in the pages.** The email data collected for a new model failed its shortcut check: phishing and ordinary mail could be told apart by shape and source alone, without understanding the text (`data/processed/message_shortcut_check_v1.json`).
 
 `DISTILBERT_BASE_MODEL` is used only as the starting point for training.
 
@@ -631,6 +664,85 @@ The registered domain comes from the Public Suffix List packaged with `tldextrac
 | Threat threshold | 0.80 (configurable via `SIMILARITY_THRESHOLD` in `.env`) |
 | Embedding store | Loaded from `phishing_reports.message_embedding` at scan time |
 | Seeded threats | 20 sample phishing messages (covering all 4 cue types) |
+| Attack stories | `data/attack_stories_v1.json`, invented examples of 8 kinds of attack and of genuine messages that resemble them |
+
+The encoder and the stories load only if `data/processed/attack_stories_v1.json` says `"enabled": true`, its checksums match, and it holds a cut-off measured on real mail. **It says `false` at the moment**, so neither comparison runs.
+
+**What the attack stories showed.** They were tried on invented messages only, never on real mail:
+
+| | Attacks caught (of 64) | False alarms (of 80) |
+|---|---|---|
+| Stories, at the cut-off that was chosen beforehand | 10 | 6 |
+| Keywords, at their own cut-off | 2 | 1 |
+| Keywords, allowed the same 6 false alarms | 9 | 6 |
+
+The stories have some ability to rank these messages, but no useful gain over keywords was shown. They stay off.
+
+### 5.4 Rules for messages
+
+| Rule | Warns when | Known gaps |
+|------|------------|------------|
+| Misleading link | The words of a link name one site and its address belongs to another. Links of known mail services do not warn; the answer says that their end is unknown. | Needs HTML, Markdown or a similar form. Text copied from a mail program usually has lost it, and the answer says so. |
+| Claimed company | The message claims to come from a company on our list, or speaks of your account with it, and a link does not belong to that company. Details below. | English wording and listed companies only. |
+| Job message | A message about a job asks to download, install, clone, open or run something, to paste a line into a terminal or the Windows Run box, or to get a linked repository working on your own computer. "Install" counts only with a word for software. | English wording. Needs words about a job. Genuine coding tests ask for the same. **PhishGuard does not scan the code or files.** |
+
+An address such as `https://paypal.com@evil.example/login` also counts as a misleading link: it goes to `evil.example`.
+
+**How the claimed company is compared.** Each claimed company is judged on its own, so a Google footer says nothing about a PayPal claim. For one company, a link
+
+- *belongs* if it is on a domain of the company for which we have evidence;
+- is *unclear* if it is on a domain that is probably the company's but unproven, on the site of another listed company, or on a mail service that counts clicks. It neither vouches nor warns. The site of a public authority (such as `actionfraud.police.uk`) is also unclear, but only beside a genuine link of the company, if the message reports no trouble with your account, because such sites get broken into;
+- is *foreign* otherwise. Short links and pages that anyone can make are always foreign, also on the company's own site (`sites.google.com`, `*.sharepoint.com`, `t.me`, a Facebook page). The warning says that anyone can make a page there.
+
+A foreign link causes a warning if no link belongs to the claimed company. (A company named only as "your X card" is excused if the sender's own link is there: a PayPal receipt names your Visa card.) If one does, the foreign link causes a warning only when the message asks you to act on it. That is:
+
+- a request about something of value in the words around it ("Release the funds", "Submit your ID"), or words such as verify, sign in or "or lose access";
+- a word such as `login` in its address;
+- any foreign link in a message that reports trouble with your account ("your account is suspended"), unless the link is there to be read ("Read our tips") or only names someone ("Corner Books").
+
+A link you cannot see in the text, such as a picture without words, a form or a wrapped address, is judged by the whole message. The same rules hold for social pages, and for documents or repositories on the company's own site. They keep most newsletters and receipts, which link to partners and social pages, free of warnings.
+
+An invoice page on paypal.com is a real PayPal page, but anyone can write the request on it. It is not counted as proof. If the message also asks for something, such as paying it, a warning says so, for genuine invoices too. **Calm wording gives no warning**, for example "You have a new invoice from Shop. View it", although this is a known scam.
+
+Without a warning, the answer still names the foreign sites, and never says that the links fit.
+
+**Evidence for a domain.** `companies.json` was checked on 2026-12-27 without opening a site, except for its public certificate. The kinds are: the certificate names the company; Wikidata gives it as the official website; one certificate covers it and a confirmed domain; it runs on the company's own name servers; the ending belongs to the company. Domains without such evidence are listed as unconfirmed. Names are sold and lapse, so the list has to be checked again from time to time.
+
+**What these rules still miss**
+
+- Messages in other languages. The answer says that the checks are made for English.
+- Company names written with lookalike letters, and companies that are not on the list.
+- A foreign link beside a genuine one, when the message reports no trouble and the request is general ("Fix the problem", "Contact our agent"), or when it reports trouble but the link looks like something to read or a plain name. It is named, but does not raise the result.
+- Pages of other listed companies that pass the reader on, such as a Bing or Google Translate address.
+- Links whose target is decided by a script. The answer says that the target could not be read.
+- Links and words in pictures and attachments.
+- A hacked site of a public authority, beside a genuine link in a message that reports no trouble, even if it says "Verify your account". Warning there would also flag a bank's genuine fraud advice.
+- A scam link beside a genuine one that is labelled as something to read ("Learn how to fix this") or like an office we do not know ("Dispute Office").
+- Job messages that call a program a document ("Download the app guide. Then run it").
+
+Wrongly flagged: a shop that writes about a failed payment of another company, a GitHub message whose issue title says "verify", and "Read why tokens expire" beside a genuine link, because of the word "expire". Also a bank that blocked your card and links to a police site, and a job message that says "download the application guide and run through it".
+
+How this was measured, on invented messages. Every scam message also had a genuine link of the claimed company; the ordinary ones did not always have one. A reviewer who did not write the rules made 30 new requests and tried each in five forms (plain text, HTML link, picture, form, wrapped address):
+
+| Group, reviewer's messages | Result |
+|---|---|
+| Scam request in a message about a limited account | 148 of 150 caught |
+| The same requests in a message that reports no trouble | **20 of 150 caught (13%)** |
+| Ordinary newsletters, receipts, HR, recruiter and bank mail | 0 of 33 wrongly flagged |
+
+So beside a genuine link, these rules are of little use unless the message reports trouble. The author's own phrases gave better results, which shows how much the figures depend on who writes the messages:
+
+| Group, author's messages | Result |
+|---|---|
+| Scam request in a message about a suspended account | 25 of 25 caught |
+| The same requests in a message that reports no trouble | 14 of 25 caught |
+| Request after the link | 4 of 4 caught |
+| Picture, form, link words and Safe Links | 3 of 4 caught |
+| Ordinary newsletters, receipts and notices | 1 of 25 wrongly flagged |
+
+These counts are small and say little about real mail.
+
+The rules were tried on invented messages only. Their hit rate and false alarm rate on real mail are unknown.
 
 ---
 
@@ -680,17 +792,18 @@ The registered domain comes from the Public Suffix List packaged with `tldextrac
              static/            scripts)
 ```
 
-### Score Fusion Formula
+### Combined Score
 
 ```
-combined = (url_score × 0.5 + nlp_score × 0.4 + similarity_score × 0.1)
-           ─────────────────────────────────────────────────────────────
-                   sum of weights for pipelines that ran
+combined = max(url_score, nlp_score, score of every checked link in the message)
+combined = max(combined, 0.40)   if a rule or a comparison found something
 ```
 
-When only one pipeline runs, its score becomes the combined score. When two run, their weights are scaled up in proportion. Similarity is added only when the message check completed, so a scan where only the URL check ran uses the URL score alone.
+An average would hide danger: a link at 0.90 and a message at 0.10 gave about 0.54. Now they give 0.90, whichever part is the dangerous one.
 
-Similarity can raise the combined score but never lower it, because a message that does not resemble a known threat is not proof of safety. The score is calculated with and without similarity, and the higher one is used. For example, a message score of 0.42 with a similarity of 0.10 stays at 0.42 (`MEDIUM_RISK`), while 0.38 with a similarity of 0.95 rises to 0.494. A similarity of exactly 0 means "no result" and is not shown or saved.
+The rules, the community reports and the attack stories lift the score to the start of `MEDIUM_RISK` and no further, also when several of them agree. All of them also occur in genuine messages, and anyone with a token can add a report. The floors are in `backend/api/combine.py`.
+
+A similarity below the threshold has no effect. A similarity of exactly 0 means "no result" and is not shown or saved.
 
 ### Startup Sequence (create_app)
 
@@ -698,7 +811,7 @@ Similarity can raise the combined score but never lower it, because a message th
 2. Check the settings; stop if they are unsafe (see section 9)
 3. Set up CORS, the proxy setting, the token check, rate limiting and security headers
 4. Create missing database tables, and check whether the schema needs migrating
-5. Load the XGBoost model, the fine-tuned DistilBERT and the Sentence Transformer
+5. Load the XGBoost model, and the DistilBERT, Sentence Transformer and attack stories that a committed record approves
 6. Register the API routes at `/api/v1`, the pages and the error handlers
 
 The app also starts when the database or a model is missing. Requests that need the missing part then get `503`, or a partial result, instead of a guessed verdict.
@@ -967,14 +1080,14 @@ The recorded result should not be compared with published models such as Atawneh
 
 **Observed:** The cut-offs were set for at most 10% (MEDIUM_RISK) and 2% (HIGH_RISK) false alarms. The fresh test gave 12.5% and 2.7%.  
 **Cause:** Not established. The legitimate URLs of the fresh test are newer, from other domains, and include more homepages than those of the validation set.  
-**Also:** The cut-offs apply to the URL score alone, not to a combined score with a message.  
+**Also:** The rates are for one link. The highest score counts, so a message with several links has more chances of a false alarm.  
 **Next step:** Check the false alarm rate on real use and set the cut-offs again when the model is retrained.
 
-### L4 — The email model has not been tested on real emails
+### L4 — No message model is approved
 
-**Cause:** See section 7: the training and test emails are the same 10 synthetic sentences.  
-**Effect:** Its accuracy on real, varied or non-English email is unknown.  
-**Next step:** Retrain and test with a real email collection, keeping test emails out of the training set.
+**Cause:** The email data failed the shortcut check, which had to be passed before training. Phishing and ordinary mail in it could be told apart by shape (punctuation, length, word shape) or by source alone, above the limit of 0.90 AUC. A model would learn these differences instead of phishing. Nine preparations were tried. Six stayed above the limit. Three went below it (0.87, 0.85 and 0.69), but only after made-up phishing was added and the text was cut to 60 plain words. They were not counted as a pass, because the training data has no real ordinary email, so for real mail the source and the label are the same thing, and because only one unseen real source holds both phishing and ordinary email, where two are needed (`data/processed/message_shortcut_check_v1.json`).  
+**Effect:** No model was trained on this data for the app, and none is approved. The wording of messages is not checked; only their links and a few English rules are.  
+**Next step:** Find real ordinary email with a clear licence that resembles the phishing in shape, repeat the shortcut check, and only then train and test.
 
 ### L5 — WHOIS and DNS slow down a URL scan
 
@@ -985,13 +1098,13 @@ WHOIS and DNS results are shown to the user but do not change the score.
 
 ### L6 — Community reports are trusted
 
-Any token owner can confirm their own scan as phishing, and nobody reviews it. A false report can raise the similarity score of other users' messages, and with it their combined score. Similarity has a weight of 0.1 in the combined score.
+Any token owner can confirm their own scan as phishing, and nobody reviews it. A false report can lift similar messages of other users to `MEDIUM_RISK`, but not to `HIGH_RISK`. This needs the Sentence Transformer, which is off at the moment.
 
 A report cannot replace the message embedding another user stored for the same URL, and one token owner cannot raise the count of a URL more than once. The first stored embedding for a URL is kept. If it came from a misleading message, a later genuine message for that URL is not stored, although the later user's report still counts.
 
-### L7 — Weak similarity can raise a score
+### L7 — Links in a message are judged by their text only
 
-A similarity below the threshold is not reported as a known threat, but it still raises the combined score when it is higher than the model score. For example, a message score of 0.30 with a similarity of 0.50 gives 0.34. Similarity never lowers a score.
+They get no WHOIS or DNS lookup and are not opened. Links in pictures and attachments are not seen. At most 300 links are scored. If any link has no score, the result is partial and at least `MEDIUM_RISK`.
 
 ### L8 — Statistics cover all users
 
@@ -1044,7 +1157,7 @@ The script hashes existing tokens, so they keep working, with one exception: tok
 
 ### What is stored and logged
 
-Scans are stored with the URL, the first 1,000 characters of the message and the client's IP address. Only the token owner can read them through the API; anyone with database access can read them all. Message text is not written to the log. URLs are logged as a hostname only. An unhandled error is logged by type and place only, but `FLASK_DEBUG` is for local use only: with it on, Flask shows or prints full error details, which can include submitted text.
+Scans are stored with the URL, the first 1,000 characters of the message and the client's IP address. Only the token owner can read them through the API; anyone with database access can read them all. Message text is not written to the log. A submitted URL is logged as a hostname only, and links found in a message are not logged at all. An unhandled error is logged by type and place only, but `FLASK_DEBUG` is for local use only: with it on, Flask shows or prints full error details, which can include submitted text.
 
 ---
 

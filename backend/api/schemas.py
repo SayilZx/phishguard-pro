@@ -31,6 +31,11 @@ Schema index
     StatsResponse    Response for GET /api/v1/stats
     HistoryResponse  Response for GET /api/v1/history
     HealthResponse   Response for GET /api/v1/health
+
+  Parts of ScanResponse added later (older clients can ignore them)
+    CheckResult      Status, score and reasons of one check
+    MessageLinks     The links found in the message, and how many were checked
+    MessageWarning   One warning about the message
 """
 
 from __future__ import annotations
@@ -53,7 +58,7 @@ class ScanRequest(BaseModel):
 
     At least one of ``url`` or ``message`` must be provided.  Both can be
     provided simultaneously — the scan pipeline will run the URL extractor
-    on the URL and the NLP engine on the message, then fuse their scores.
+    on the URL and the message checks on the message.  The highest score counts.
 
     Fields
     ------
@@ -201,11 +206,11 @@ class NLPResult(BaseModel):
     nlp_score: float = Field(
         ...,
         ge=0.0, le=1.0,
-        description="DistilBERT phishing probability for the text (0–1).",
+        description="Risk score of the text (0–1), converted from the DistilBERT output. Not a probability.",
     )
     nlp_label: str = Field(
         ...,
-        description='"phishing" or "legitimate".',
+        description='"phishing" when nlp_score is 0.40 or more, otherwise "legitimate".',
     )
     mode: str = Field(
         ...,
@@ -221,7 +226,8 @@ class NLPResult(BaseModel):
     )
     embedded_urls: Optional[list[str]] = Field(
         default=None,
-        description="URLs found embedded in the message text.",
+        description="http, https, ftp and www. addresses in the message text. "
+                    "message_links has every link and its result.",
     )
 
 
@@ -245,6 +251,56 @@ class SimilarityResult(BaseModel):
     )
 
 
+class CheckResult(BaseModel):
+    """
+    Result of one check.
+
+    Only a completed check says anything.  "failed" and "not_run" mean that this
+    part was not checked, and ``reasons`` says why.  Rules have a verdict only
+    when they found something: they never say LOW_RISK.
+    """
+
+    status: str = Field(..., description='"completed" | "failed" | "not_run".')
+    score: Optional[float] = Field(
+        default=None, ge=0.0, le=1.0,
+        description="Risk score (0–1). Null for rules and for checks without a result.",
+    )
+    verdict: Optional[str] = Field(
+        default=None, description='"LOW_RISK" | "MEDIUM_RISK" | "HIGH_RISK" | null.',
+    )
+    reasons: list[str] = Field(default_factory=list, description="The result in plain words.")
+
+
+class MessageLink(CheckResult):
+    """One link of the message.  Only its text was looked at; it was not opened."""
+
+    url: str = Field(..., description="Where the link goes.")
+    site: str = Field(..., description="Registered domain or IP address. Empty if unreadable.")
+    text: Optional[str] = Field(
+        default=None, description="The words shown instead of the address, if there are any.",
+    )
+
+
+class MessageLinks(BaseModel):
+    """Links found in the message."""
+
+    found: int = Field(..., description="Number of different links.")
+    checked: int = Field(..., description="Links that got a score.")
+    not_checked: int = Field(..., description="Links without a score. Nothing is known about them.")
+    limit: int = Field(..., description="Most links checked in one message.")
+    links: list[MessageLink] = Field(
+        default_factory=list, description="The links that were chosen for checking.",
+    )
+
+
+class MessageWarning(BaseModel):
+    """A rule that found something in the message."""
+
+    code: str = Field(
+        ..., description='"LINK_TEXT_MISMATCH" | "COMPANY_MISMATCH" | "RUN_REQUEST".')
+    text: str
+
+
 # ============================================================================
 # Primary Response Schemas
 # ============================================================================
@@ -263,7 +319,7 @@ class ScanResponse(BaseModel):
     ``checks_failed`` and ``partial``.
     """
 
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(extra="ignore", protected_namespaces=())
 
     scan_id: int = Field(..., description="Primary key of the saved ScanRecord.")
     verdict: str = Field(
@@ -273,7 +329,8 @@ class ScanResponse(BaseModel):
     combined_score: float = Field(
         ...,
         ge=0.0, le=1.0,
-        description="Weighted fusion of url_score and nlp_score; similarity can only raise it.",
+        description="Highest score of the completed checks. Warnings and likeness to known "
+                    "attacks can lift it to 0.40, and nothing lowers it.",
     )
     url_result: Optional[URLResult] = Field(
         default=None,
@@ -313,7 +370,30 @@ class ScanResponse(BaseModel):
     )
     partial: bool = Field(
         default=False,
-        description="True when the verdict rests on only some requested checks.",
+        description="True when a requested check or a link in the message has no result.",
+    )
+    checks: dict[str, CheckResult] = Field(
+        default_factory=dict,
+        description="Result of each check by name: url, message, message_links, link_text, "
+                    "claimed_company, run_request, community_reports, attack_stories. "
+                    "Checks that do not apply to the input are left out.",
+    )
+    reasons: list[str] = Field(
+        default_factory=list,
+        description="Why the verdict is MEDIUM_RISK or HIGH_RISK. Empty for LOW_RISK.",
+    )
+    warnings: list[MessageWarning] = Field(
+        default_factory=list, description="Rules that found something in the message.",
+    )
+    message_links: Optional[MessageLinks] = Field(
+        default=None, description="Links in the message (None if no message was submitted).",
+    )
+    notices: list[str] = Field(
+        default_factory=list, description="What was not checked, and what the result does not mean.",
+    )
+    model_versions: dict[str, Optional[str]] = Field(
+        default_factory=dict,
+        description='Version of each model: "url", "message", "attack_stories". Null when off.',
     )
 
 
@@ -326,7 +406,7 @@ class ReportResponse(BaseModel):
     message: str
     report_id: Optional[int] = Field(
         default=None,
-        description="ID of the PhishingReport row created/updated.",
+        description="ID of the PhishingReport row created/updated, None if none was.",
     )
 
 

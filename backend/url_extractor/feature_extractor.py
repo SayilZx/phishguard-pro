@@ -22,7 +22,7 @@ Design principles
 - Host features describe the host a browser would connect to, so credentials
   such as "http://google.com:80@evil.com" cannot hide it.
 - No network I/O happens here.  WHOIS / DNS checks live in their own modules.
-- Log messages name only the host: a URL can contain passwords.
+- Log messages do not name the URL or its host: it may come from a private message.
 
 Feature index (order matters — matches the column order used during training)
 ---------------------------------------------------------------------------
@@ -378,14 +378,13 @@ def extract_features(url: str) -> dict[str, int | float]:
             features[name] = extractor(clean_url, parsed, host)
         except Exception as exc:  # noqa: BLE001
             log.warning(
-                "Feature '%s' extraction failed for host %s: %s — defaulting to 0",
-                name, host, describe_exception(exc),
+                "Feature '%s' extraction failed: %s — defaulting to 0",
+                name, describe_exception(exc),
             )
             features[name] = 0
 
     log.debug(
-        "extract_features: host %s → %d features extracted (entropy=%.3f, subdomains=%d)",
-        host,
+        "extract_features: %d features extracted (entropy=%.3f, subdomains=%d)",
         len(features),
         features.get("url_entropy", 0.0),
         features.get("num_subdomains", 0),

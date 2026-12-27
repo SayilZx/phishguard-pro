@@ -14,8 +14,8 @@ Start-up sequence inside create_app()
   2. Enable CORS for configured origins, then authentication, then rate limiting
   3. Initialise database — create tables if they don't exist
   4. Load XGBoost model from models/ folder (graceful fallback if missing)
-  5. Initialise DistilBERT classifier singleton
-  6. Initialise SentenceEncoder singleton
+  5. Load the DistilBERT classifier, if a committed record approves it
+  6. Load the sentence encoder and the attack stories, on the same condition
   7. Register API blueprint  (/api/v1/*)
   8. Register frontend template routes  (/, /check, /history, /result, /privacy)
   9. Register global 404 / 500 error handlers
@@ -30,6 +30,7 @@ Running the server
   FLASK_APP=backend/app.py flask run --port 5000
 """
 
+import json
 import math
 import re
 import sys
@@ -110,7 +111,10 @@ def create_app() -> Flask:
     app.config["XGB_MODEL"]        = None
     app.config["URL_CUTOFFS"]      = None
     app.config["NLP_CLASSIFIER"]   = None
+    app.config["MESSAGE_CUTOFFS"]  = None
     app.config["SENTENCE_ENCODER"] = None
+    app.config["ATTACK_STORIES"]   = None
+    app.config["MODEL_VERSIONS"]   = {"url": None, "message": None, "attack_stories": None}
 
     # ── CORS ────────────────────────────────────────────────────────────────
     _configure_cors(app)
@@ -170,6 +174,7 @@ def create_app() -> Flask:
     _load_xgboost(app)
     _load_distilbert(app)
     _load_sentence_encoder(app)
+    _load_attack_stories(app)
 
     # ── Blueprint registration ───────────────────────────────────────────────
     from backend.api.routes import api_bp
@@ -264,13 +269,15 @@ def _load_xgboost(app: Flask) -> None:
 
     try:
         import xgboost as xgb
-        from backend.url_extractor.url_risk import load_cutoffs
+        from backend.url_extractor.url_risk import details_path, load_cutoffs
 
         cutoffs = load_cutoffs(model_path)
         model = xgb.Booster()
         model.load_model(str(model_path))
         app.config["URL_CUTOFFS"] = cutoffs
         app.config["XGB_MODEL"] = model
+        details = json.loads(details_path(model_path).read_text(encoding="utf-8"))
+        app.config["MODEL_VERSIONS"]["url"] = details.get("version")
         log.info("XGBoost model loaded from %s", model_path)
     except ImportError:
         log.error("xgboost package not installed — URL model unavailable.")
@@ -284,12 +291,14 @@ def _load_distilbert(app: Flask) -> None:
 
     The singleton is imported from distilbert_classifier.py.  If that module
     already instantiated the singleton at import time, this just retrieves it.
-    Without a fine-tuned model ``classifier`` is in keyword_baseline mode,
+    Without an approved model ``classifier`` is in keyword_baseline mode,
     which the API does not accept as a completed message check.
     """
     try:
         from backend.nlp_engine.distilbert_classifier import classifier
         app.config["NLP_CLASSIFIER"] = classifier
+        app.config["MESSAGE_CUTOFFS"] = classifier.cutoffs
+        app.config["MODEL_VERSIONS"]["message"] = classifier.version
         log.info(
             "DistilBERT classifier attached — mode=%r loaded=%s",
             classifier.mode, classifier.is_loaded,
@@ -306,8 +315,7 @@ def _load_sentence_encoder(app: Flask) -> None:
     """
     Initialise the SentenceEncoder singleton and attach it to the app.
 
-    Falls back gracefully if sentence-transformers is not installed or
-    the model cannot be downloaded.
+    Without an approved local copy the encoder stays off.  Nothing is downloaded.
     """
     try:
         from backend.nlp_engine.sentence_encoder import encoder
@@ -322,6 +330,22 @@ def _load_sentence_encoder(app: Flask) -> None:
             "Similarity matching will be unavailable.",
             exc,
         )
+
+
+def _load_attack_stories(app: Flask) -> None:
+    """Attach the attack stories if a committed record turns them on."""
+    from backend.nlp_engine.approval import NotApproved
+
+    try:
+        from backend.nlp_engine.attack_stories import AttackStories
+        stories = AttackStories(app.config["SENTENCE_ENCODER"])
+        app.config["ATTACK_STORIES"] = stories
+        app.config["MODEL_VERSIONS"]["attack_stories"] = stories.version
+        log.info("Attack stories %s loaded.", stories.version)
+    except NotApproved as exc:
+        log.info("Attack stories stay off. %s", exc)
+    except Exception as exc:  # noqa: BLE001
+        log.error("Attack stories could not be loaded: %s", describe_exception(exc))
 
 
 def _register_frontend_routes(app: Flask) -> None:

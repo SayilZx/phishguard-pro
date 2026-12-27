@@ -64,7 +64,6 @@ TEST_ENV = {
     "XGBOOST_MODEL_PATH": "tests/no-such-model.json",
     "DISTILBERT_MODEL_PATH": "tests/no-such-model",
     "DISTILBERT_BASE_MODEL": "no-such-model",
-    "SENTENCE_MODEL_NAME": "no-such-model",
     "SIMILARITY_THRESHOLD": "0.8",
     "MAX_TOKEN_LENGTH": "512",
     "MAX_URL_LENGTH": "2000",
@@ -254,7 +253,7 @@ class FakeUrlModel:
         self.calls += 1
         if isinstance(self.score, Exception):
             raise self.score
-        return [self.score]
+        return [self.score] * len(rows)
 
 
 class FakeClassifier:
@@ -321,7 +320,9 @@ def attach_models(application, url=None, message=None, encoder=None):
     # At the app's own limits, so a fake score of 0.9 stays 0.9
     application.config["URL_CUTOFFS"] = RiskCutoffs(0.40, 0.70)
     application.config["NLP_CLASSIFIER"] = message
+    application.config["MESSAGE_CUTOFFS"] = RiskCutoffs(0.40, 0.70)
     application.config["SENTENCE_ENCODER"] = encoder
+    application.config["ATTACK_STORIES"] = None
 
 
 # ---------------------------------------------------------------------------

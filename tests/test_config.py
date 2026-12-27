@@ -449,7 +449,7 @@ def test_r8_model_exceptions_log_no_message(app, user, logs, capfd):
     attach_models(app, FakeUrlModel(), FakeClassifier(), FakeEncoder(error))
     scan = user.scan(message=MESSAGE)
     assert scan.status_code == 200
-    assert user.report(scan.get_json()["scan_id"]).status_code == 201
+    assert user.report(scan.get_json()["scan_id"]).status_code == 200      # no vector, so nothing to share
     assert_private(logs, capfd)
 
 

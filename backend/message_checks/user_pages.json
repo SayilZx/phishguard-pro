@@ -1,0 +1,57 @@
+{
+  "about": "Places on well-known sites where anyone can put up a page, a file or a link. They never count as a page of the company that runs the site. Hosting services that let customers pick a name are covered by the private part of the Public Suffix List as well, so they need no entry here. Last looked through on 2026-12-27.",
+  "hosts": [
+    "sites.google.com", "docs.google.com", "forms.google.com", "drive.google.com", "script.google.com",
+    "groups.google.com", "lookerstudio.google.com", "storage.cloud.google.com", "forms.gle", "youtube.com", "youtu.be",
+    "sharepoint.com", "1drv.ms", "onedrive.live.com", "forms.office.com", "forms.cloud.microsoft", "customervoice.microsoft.com",
+    "sway.office.com", "sway.cloud.microsoft", "cloudapp.azure.com", "cloudapp.net", "powerappsportals.com",
+    "t.me", "telegram.me", "telegra.ph", "wa.me", "chat.whatsapp.com",
+    "force.com", "my.salesforce.com", "site.com", "salesforce-sites.com",
+    "paypal.me", "revolut.me", "cash.app",
+    "buy.stripe.com", "checkout.stripe.com", "donate.stripe.com", "book.stripe.com",
+    "acrobat.adobe.com", "express.adobe.com", "indd.adobe.com",
+    "gist.github.com", "connect.intuit.com",
+    "wordpress.com", "weebly.com", "blogger.com", "tumblr.com", "medium.com", "godaddysites.com",
+    "notion.so", "canva.com", "jotform.com", "typeform.com", "surveymonkey.com", "airtable.com",
+    "trello.com", "atlassian.net", "zendesk.com", "freshdesk.com", "linktr.ee", "docsend.com",
+    "wetransfer.com", "mediafire.com", "mega.nz", "box.com", "discord.gg"
+  ],
+  "user_paths": {
+    "paypal.com": ["paypalme"],
+    "google.com": ["maps/d"],
+    "ebay.com": ["usr"],
+    "ebay.co.uk": ["usr"],
+    "ebay.de": ["usr"],
+    "ebay.fr": ["usr"],
+    "ebay.it": ["usr"],
+    "ebay.es": ["usr"],
+    "ebay.ca": ["usr"],
+    "ebay.com.au": ["usr"],
+    "ebay.ie": ["usr"],
+    "dropbox.com": ["s", "sh", "scl", "l", "t", "transfer"],
+    "icloud.com": ["iclouddrive", "sharedalbum", "photos", "pages", "numbers", "keynote", "notes", "invites"],
+    "linkedin.com": ["in", "company", "pulse", "posts", "groups", "events", "redir", "safety"]
+  },
+  "request_paths": {
+    "paypal.com": ["invoice"]
+  },
+  "official_paths": {
+    "facebook.com": ["login", "login.php", "help", "settings", "security", "hacked", "recover", "checkpoint",
+      "n", "nd", "privacy", "policies", "policies_center", "legal", "terms", "terms.php", "email", "o.php",
+      "confirmemail.php", "business", "ads", "notifications"],
+    "instagram.com": ["accounts", "about", "legal", "privacy", "help"],
+    "twitter.com": ["login", "settings", "i", "account", "tos", "privacy", "home", "notifications"],
+    "x.com": ["login", "settings", "i", "account", "tos", "privacy", "home", "notifications"],
+    "tiktok.com": ["login", "legal", "about", "setting", "safety"],
+    "github.com": ["login", "settings", "security", "features", "about", "pricing", "site", "notifications",
+      "account", "sessions", "password_reset", "enterprise", "contact", "marketplace", "organizations"],
+    "steamcommunity.com": ["login", "market"]
+  },
+  "official_names": {
+    "slack.com": ["app", "api", "status", "my", "join", "slack-status", "email"],
+    "okta.com": ["login", "help", "support", "developer", "trust", "accounts"],
+    "okta-emea.com": [],
+    "oktapreview.com": [],
+    "secureserver.net": ["sso", "account", "email", "img", "img1", "img6", "login"]
+  }
+}

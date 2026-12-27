@@ -75,7 +75,7 @@ def save_scan_record(
         url_score:        Converted URL risk score (None if URL not analysed).
         nlp_score:        DistilBERT phishing probability (None if text not analysed).
         similarity_score: Cosine similarity to nearest known threat (None if store empty).
-        combined_score:   Weighted final risk score in [0, 1].
+        combined_score:   Combined score in [0, 1], see api/combine.py.
         verdict:          "phishing" | "legitimate"
         cues_detected:    List of cue labels from predict_with_cues().
         scan_type:        "url" | "text" | "combined"
@@ -181,7 +181,7 @@ def save_phishing_report(
         attack_types:      Cue labels detected, e.g. ["URGENCY", "IMPERSONATION"].
         url_score:         Converted URL risk score.
         nlp_score:         DistilBERT phishing probability.
-        combined_score:    Weighted fusion score.
+        combined_score:    Combined score of the scan.
         confidence:        Overall system confidence (0–1).
         source:            "scan" | "community" | "seed"
         consumer_id:       Token owner making the report, if any.

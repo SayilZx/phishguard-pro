@@ -116,13 +116,7 @@ class Settings:
     )
     DISTILBERT_MODEL_PATH: Path = field(
         default_factory=lambda: PROJECT_ROOT
-        / os.getenv("DISTILBERT_MODEL_PATH", "models/distilbert_phishing")
-    )
-    # HuggingFace model name (downloaded on first use if not cached locally)
-    SENTENCE_MODEL_NAME: str = field(
-        default_factory=lambda: os.getenv(
-            "SENTENCE_MODEL_NAME", "all-MiniLM-L6-v2"
-        )
+        / os.getenv("DISTILBERT_MODEL_PATH", "models/message_model_v1")
     )
     DISTILBERT_BASE_MODEL: str = field(
         default_factory=lambda: str(

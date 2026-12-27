@@ -77,7 +77,7 @@ class PhishingReport(Base):
                         ["URGENCY", "IMPERSONATION"].
     url_score           Converted risk score of the URL (0–1).
     nlp_score           DistilBERT phishing probability for the text (0–1).
-    combined_score      Weighted fusion of url_score and nlp_score (0–1).
+    combined_score      Combined score of the scan (0–1), see api/combine.py.
     confidence          Overall system confidence in the phishing verdict (0–1).
     report_count        Number of different token owners who confirmed this URL,
                         plus 1 if the row was seeded.
@@ -180,7 +180,7 @@ class ScanRecord(Base):
     similarity_score
                     Cosine similarity to the closest known threat in the
                     embedding store (nullable — 0.0 if store is empty).
-    combined_score  Weighted final risk score (0–1).
+    combined_score  Combined score (0–1), see api/combine.py.
     verdict         Final human-readable verdict: "phishing" | "legitimate".
     cues_detected   JSON list of cue labels found by predict_with_cues().
     scan_type       "url" | "text" | "combined" — which pipeline ran.

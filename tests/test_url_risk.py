@@ -18,9 +18,9 @@ CUTOFFS = [RiskCutoffs(0.52, 0.83), RiskCutoffs(0.40, 0.70), RiskCutoffs(0.05, 0
 
 
 def verdict(score):
-    from backend.api.routes import _map_verdict
+    from backend.url_extractor.url_risk import verdict_of
 
-    return _map_verdict(score)
+    return verdict_of(score)
 
 
 @pytest.mark.parametrize("cutoffs", CUTOFFS)
@@ -70,7 +70,7 @@ def test_converted_score_is_shown_combined_and_saved(app, user):
     assert alone["url_result"]["url_score"] == alone["combined_score"] == 0.70
     assert alone["verdict"] == "MEDIUM_RISK"
     both = user.scan(url="https://example.com/a", message="Hello there, see you").get_json()
-    assert both["combined_score"] == pytest.approx((0.70 * 0.5 + 0.2 * 0.4) / 0.9, abs=1e-4)
+    assert both["combined_score"] == 0.70       # the higher one, no average
     saved = user.client.get("/api/v1/history", headers=user.headers).get_json()["scans"]
     assert {scan["url_score"] for scan in saved} == {0.70}
     # Exactly 0.70 is still MEDIUM_RISK, so it is not saved as phishing either

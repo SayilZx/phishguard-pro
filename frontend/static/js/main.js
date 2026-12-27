@@ -7,7 +7,8 @@
  *
  * Fields used
  *   scan answer:  verdict, combined_score, url_result, nlp_result,
- *                 similarity_result, cues_detected, scan_id, partial, checks_failed
+ *                 similarity_result, cues_detected, scan_id, partial, checks_failed,
+ *                 checks, warnings, message_links, notices
  *   history row:  id, url_scanned, message_scanned, url_score, nlp_score,
  *                 similarity_score, combined_score, cues_detected, scanned_at,
  *                 partial, checks_failed
@@ -189,6 +190,11 @@ function normaliseScan(data) {
     isNew: Boolean(data.url_result || data.nlp_result),
     partial: Boolean(data.partial),
     failed: data.checks_failed || [],
+    // Only a new scan has these: they are not saved
+    checks: data.checks || {},
+    warnings: data.warnings || [],
+    links: data.message_links || null,
+    limits: data.notices || [],
     when: data.scanned_at || data.timestamp || '',
   };
 }
@@ -198,6 +204,9 @@ function basisOf(scan) {
   if (scan.urlScore === null) return 'message';
   return scan.messageScore === null ? 'address' : 'address and the message';
 }
+
+/** True when some part of what was entered has no result. */
+const isIncomplete = scan => scan.partial || Boolean(scan.links?.not_checked);
 
 const isBaited = link => Boolean(link?.bait && link.baitIsName && !link.isEmail);
 
@@ -209,15 +218,20 @@ function titleOf(scan) {
     return `This ${scan.url ? 'link' : 'message'} has strong warning signs`;
   }
   if (scan.level === 'medium') return 'Be careful with this one';
-  if (scan.partial) return 'No strong warning signs in the part we checked';
+  if (isIncomplete(scan)) return 'No strong warning signs in the part we checked';
   return 'No strong warning signs';
 }
 
 function adviceOf(scan) {
-  if (scan.partial && scan.level === 'low') {
+  if (isIncomplete(scan) && scan.level === 'low') {
     return "Not everything was checked, so don't rely on this result. Take care before you sign in or pay.";
   }
   if (scan.level === 'low') return "That doesn't prove it's safe. Take care before you sign in or pay.";
+  if (scan.url && scan.hasMessage) {
+    return scan.level === 'medium'
+      ? 'Contact the sender another way before you use a link, reply or pay.'
+      : "Don't open any of the links, reply or share any details.";
+  }
   if (scan.level === 'medium') {
     return scan.url
       ? "Go to the company's own website or app instead of using this link."
@@ -229,6 +243,11 @@ function adviceOf(scan) {
 /** Sentence naming the checks that did not run, or '' for a full scan. */
 function partialNotice(scan) {
   if (!scan.partial) return '';
+  if (!scan.failed.length) {
+    return scan.links?.not_checked
+      ? `This result covers only part of what you entered. We checked ${scan.links.checked} of ${countOf(scan.links.found, 'link')} in the message.`
+      : 'This result covers only part of what you entered.';
+  }
   const names = scan.failed.map(name => CHECK_NAMES[name] || name).join(' and the ');
   return `Partial result: the ${names || 'other check'} couldn't be finished, so the score covers only part of what you entered.`;
 }
@@ -260,6 +279,11 @@ function noticesOf(scan) {
   if (scan.similarity !== null && scan.similarity >= 0.8) {
     notes.push('The message is similar to one that was confirmed as phishing.');
   }
+  scan.warnings.forEach(warning => notes.push(warning.text));
+  ['message_links', 'attack_stories'].forEach(name => {
+    const check = scan.checks[name];
+    if (['MEDIUM_RISK', 'HIGH_RISK'].includes(check?.verdict)) notes.push(...check.reasons);
+  });
   if (scan.whois?.is_recently_registered === 1) {
     notes.push(`The site was registered only ${countOf(scan.whois.domain_age_days, 'day')} ago.`);
   } else if (scan.whois && !(scan.whois.domain_age_days >= 0) && !PhishLink.readLink(scan.url)?.isIp) {
@@ -271,6 +295,13 @@ function noticesOf(scan) {
       : `The score comes from the ${basisOf(scan)} as a whole. No single part stood out.`);
   }
   return notes;
+}
+
+/** What was not checked.  A scan of only a link has its advice for that. */
+function limitsOf(scan) {
+  const show = scan.limits.length && (scan.hasMessage || scan.partial);
+  return show ? [make('h2', '', 'What this result leaves out'),
+    make('ul', '', ...scan.limits.map(text => make('li', '', text)))] : [];
 }
 
 function countOf(number, word) {
@@ -311,10 +342,12 @@ async function handleReport(scanId, button, status) {
   const stopWaiting = startWaiting(button, 'Sending', 'Sending your report. Please wait.');
   status.textContent = '';
   try {
-    await PhishAPI.report(scanId, true);
+    const answer = await PhishAPI.report(scanId, true);
     reportedScans.add(scanId);
     stopWaiting('Confirmed as phishing');
-    status.textContent = 'Thank you. Your report was saved.';
+    status.textContent = answer.report_id
+      ? 'Thank you. Your report was saved.'
+      : 'Thank you. We noted your answer. The scan has no link that we can share, so nothing was added to the community list.';
   } catch (err) {
     if (err.status === 409) {
       reportedScans.add(scanId);
@@ -356,6 +389,7 @@ function showProblem(err) {
     ? 'Enter your token, then try again.' : problemText(err);
   byId('summary').hidden = true;
   byId('noticed').hidden = true;
+  byId('limits').hidden = true;
   shownScanId = null;
   document.querySelectorAll('.recent__row').forEach(row => row.setAttribute('aria-pressed', 'false'));
 }
@@ -477,6 +511,8 @@ function renderResultCard(data) {
   summary.hidden = false;
   byId('noticed-list').replaceChildren(...noticesOf(scan).map(text => make('p', '', text)));
   byId('noticed').hidden = false;
+  byId('limits').replaceChildren(...limitsOf(scan));
+  byId('limits').hidden = !byId('limits').children.length;
 }
 
 /** Load the short list.  Returns true when the server accepted the token. */
@@ -694,9 +730,61 @@ function scoreRows(scan) {
   return [
     line('Link check', scan.urlScore, 'url'),
     line('Message check', scan.messageScore, 'message'),
+    typeof scan.checks.message_links?.score === 'number'
+      ? ['Riskiest link in the message', scoreText(scan.checks.message_links.score)] : null,
     scan.similarity ? ['Likeness to confirmed phishing', scoreText(scan.similarity)] : null,
     ['Overall', scoreText(scan.score)],
   ].filter(Boolean);
+}
+
+const CHECK_TITLES = {
+  url: 'The link you entered',
+  message: 'Wording of the message',
+  message_links: 'Links in the message',
+  link_text: 'Links that say one site and open another',
+  claimed_company: 'Company named in the message',
+  run_request: 'Job messages that ask you to run something',
+  community_reports: 'Confirmed phishing messages',
+  attack_stories: 'Known attack stories',
+};
+
+/** What a check came to.  Without a result it must not look like a good one. */
+function outcomeOf(check) {
+  if (check.status === 'failed') return "Couldn't be finished";
+  if (check.status !== 'completed') return 'Not checked';
+  return VERDICT_LEVELS[check.verdict] ? LEVELS[VERDICT_LEVELS[check.verdict]].name : 'Nothing noticed';
+}
+
+function checkPanel(scan) {
+  const rows = Object.entries(CHECK_TITLES).filter(([name]) => scan.checks[name]).map(([name, title]) => {
+    const check = scan.checks[name];
+    return make('li', '', make('div', 'outcome', make('strong', '', title), make('span', '', outcomeOf(check))),
+      ...(check.reasons || []).map(text => make('p', 'quiet', text)));
+  });
+  const section = panel('Which checks ran', make('ul', 'outcomes', ...rows));
+  section.className = 'wide';
+  return section;
+}
+
+/** The links of the message as text, each with its result. */
+const LINKS_SHOWN = 20;
+
+function linksPanel(scan) {
+  const riskiestFirst = [...scan.links.links].sort((a, b) => (b.score ?? 2) - (a.score ?? 2));
+  const items = riskiestFirst.slice(0, LINKS_SHOWN).map(link => {
+    const words = (link.text || '').replace(/\p{C}/gu, '').trim();
+    return make('li', '', make('span', 'link-text', ...PhishLink.linkNodes(link.url)),
+      words ? make('p', 'quiet', `Shown as “${shorten(words, 120)}”`) : null,
+      make('p', 'quiet', typeof link.score === 'number' ? `${outcomeOf(link)}, ${scoreText(link.score)}` : outcomeOf(link)));
+  });
+  const { checked, found } = scan.links;
+  const hidden = found - items.length;
+  const section = panel('Links in the message', make('p', '', `We checked ${checked} of ${countOf(found, 'link')}.`),
+    make('ul', 'outcomes', ...items),
+    hidden > 0 ? make('p', 'quiet', `${countOf(hidden, 'more link')} not shown here. Links we couldn't check and those with the highest scores come first.`) : null,
+    make('p', 'quiet', "We only read the addresses. We didn't open them or look up their sites."));
+  section.className = 'wide';
+  return section;
 }
 
 function recordRows(scan) {
@@ -734,7 +822,12 @@ function renderResultPage(scan) {
     make('p', 'quiet', 'Below 0.40 is low risk, 0.40 to 0.70 is medium risk and above 0.70 is high risk.'))];
   panels.push(panel('What we noticed', ...noticesOf(scan).map(text => make('p', '', text))));
 
-  if (scan.foundLinks.length) {
+  if (limitsOf(scan).length) panels.push(make('section', '', ...limitsOf(scan)));
+  if (Object.keys(scan.checks).length) panels.push(checkPanel(scan));
+
+  if (scan.links) {
+    if (scan.links.found) panels.push(linksPanel(scan));
+  } else if (scan.foundLinks.length) {
     const items = scan.foundLinks.map(link => make('li', 'link-text', ...PhishLink.linkNodes(link)));
     panels.push(panel('Links in the message', make('ul', '', ...items),
       make('p', 'quiet', "These links weren't checked. Check each one on its own.")));
@@ -753,6 +846,9 @@ function renderResultPage(scan) {
     panels.push(details);
   }
   if (!scan.isNew) {
+    if (scan.hasMessage && scan.score > Math.max(scan.urlScore ?? 0, scan.messageScore ?? 0)) {
+      panels.push(make('p', 'quiet wide', 'The overall score also counts links or warnings we found in the message. We keep the score, but not which ones they were.'));
+    }
     panels.push(make('p', 'quiet wide', 'This is a saved scan. We keep its scores, but not the public records or the measurements.'));
   }
   byId('result-content').replaceChildren(...panels);

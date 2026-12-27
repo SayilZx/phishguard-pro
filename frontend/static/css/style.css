@@ -574,9 +574,13 @@ h2 + .trick { border-top: 2px solid var(--navy); }
   border-bottom: 1px solid var(--line);
 }
 .checks dt { min-width: 0; }
-.checks dd { flex: 0 1 auto; min-width: 0; margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.checks dd { flex: none; max-width: 60%; margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 .columns ul { margin: 0; padding-left: 20px; }
 .columns li { overflow-wrap: anywhere; }
+.outcomes { padding: 0 !important; list-style: none; }
+.outcomes li { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.outcomes .quiet { margin-top: 4px; }
+.outcome { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px; }
 .wide { grid-column: 1 / -1; }
 .wide .checks { columns: 2 320px; column-gap: 64px; }
 .wide .checks > div { break-inside: avoid; }

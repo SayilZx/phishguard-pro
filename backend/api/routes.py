@@ -21,20 +21,23 @@ Scan pipeline (POST /api/v1/scan)
   1. Validate input with ScanRequest (Pydantic).
   2. If URL provided → feature_extractor + trained XGBoost model, WHOIS, DNS.
      The model's output is converted to the app's risk scale (url_risk.py).
-  3. If message provided → fine-tuned DistilBERT classifier.
+  3. If message provided → approved DistilBERT classifier, on the same scale.
   4. If neither check was completed by a trained model → 503, nothing saved.
-  5. If the message check completed → compare with community reports
-     (supporting signal only).
-  6. Fuse scores:
-       combined = (url_score × 0.5) + (nlp_score × 0.4) + (similarity_score × 0.1)
-     Weights are redistributed when a pipeline did not run.
-     Similarity can raise this score but never lower it.
-  7. Map combined score → verdict tier:
+  5. If message provided → its links get the link model from their text alone (no
+     WHOIS, no DNS, never opened), and the rules in backend/message_checks run.
+     These also run when the message model is off.
+  6. Compare the message with community reports, if the message check completed,
+     and with the attack stories, if they are turned on.
+  7. The highest score counts.  Rules and likeness can only raise it, to the
+     floors in combine.py.
        < 0.40  → LOW_RISK
        0.40–0.70 → MEDIUM_RISK
        > 0.70  → HIGH_RISK
-  8. Save ScanRecord for the token owner.
-  9. Return ScanResponse, naming the checks that failed.
+  8. Save ScanRecord for the token owner.  url_score is the submitted URL and
+     nlp_score the text model only.  What the links and rules of the message
+     added shows only in combined_score.
+  9. Return ScanResponse, naming the checks that failed.  A link in the message
+     that was not checked makes the answer partial and at least MEDIUM_RISK.
 
 Error handling
 --------------
@@ -46,12 +49,13 @@ describe exceptions by type and location because messages can quote user input.
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
 from flask import Blueprint, request, jsonify, current_app, g
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.api.combine import combine_scores
 from backend.api.schemas import (
     ScanRequest, ReportRequest,
     ScanResponse, URLResult, NLPResult, SimilarityResult,
@@ -68,7 +72,10 @@ from backend.community_db.queries import (
     save_scan_record,
 )
 from backend.extensions import client_ip, limiter
-from backend.url_extractor.url_risk import HIGH_ABOVE, MEDIUM_FROM
+from backend.message_checks.run import (
+    check_contents, check_result, describe_link, rule_result,
+)
+from backend.url_extractor.url_risk import HIGH_ABOVE, MEDIUM_FROM, verdict_of
 from backend.utils.helpers import extract_hostname, loggable_host
 from backend.utils.logger import describe_exception, get_logger
 from config.settings import settings
@@ -157,53 +164,6 @@ def _parse_body(schema: type[BaseModel]) -> tuple[Optional[BaseModel], Optional[
         return None, _error("Invalid request body.", 422, details)
 
 
-def _map_verdict(combined_score: float) -> str:
-    """Map a combined risk score to a three-tier risk label."""
-    if combined_score < MEDIUM_FROM:
-        return "LOW_RISK"
-    if combined_score <= HIGH_ABOVE:
-        return "MEDIUM_RISK"
-    return "HIGH_RISK"
-
-
-def _fuse_scores(
-    url_score: Optional[float],
-    nlp_score: Optional[float],
-    similarity_score: Optional[float],
-) -> float:
-    """
-    Weighted score fusion.
-
-    Weights: URL=0.5, NLP=0.4, Similarity=0.1
-    When a pipeline did not run its weight is redistributed proportionally
-    among the pipelines that did run, so the result always sums to 1.0.
-
-    Similarity may raise the score but never lower it: not resembling a known
-    threat is no evidence of safety.
-
-    Returns:
-        Combined risk score in [0.0, 1.0].
-    """
-    models = [(url_score, 0.5), (nlp_score, 0.4)]
-
-    return max(
-        _weighted_average(models),
-        _weighted_average(models + [(similarity_score, 0.1)]),
-    )
-
-
-def _weighted_average(scores: list[tuple[Optional[float], float]]) -> float:
-    """Weighted average of the (score, weight) pairs that have a score."""
-    active = [(score, weight) for score, weight in scores if score is not None]
-    if not active:
-        return 0.0
-
-    total_weight = sum(weight for _, weight in active)
-    combined = sum(score * weight for score, weight in active) / total_weight
-
-    return round(min(max(combined, 0.0), 1.0), 4)
-
-
 def _probability(value: Any) -> float:
     """A model output as a probability with four decimals."""
     return round(_model_output(value), 4)
@@ -231,28 +191,71 @@ def _lookup(name: str, func, host: str) -> Optional[dict]:
         return None
 
 
+def _url_model_is_loaded() -> bool:
+    return (current_app.config.get("XGB_MODEL") is not None
+            and current_app.config.get("URL_CUTOFFS") is not None)
+
+
+def _score_rows(rows: list) -> list[float]:
+    """The app's risk scores for rows from extract_model_features()."""
+    import pandas as pd
+    import xgboost as xgb
+    from backend.url_extractor.feature_extractor import FEATURE_NAMES
+
+    outputs = current_app.config["XGB_MODEL"].predict(
+        xgb.DMatrix(pd.DataFrame(rows, columns=FEATURE_NAMES)))
+    if len(outputs) != len(rows):
+        raise ValueError("The link model did not answer for every address.")
+    # Only the converted scores are used, saved and shown
+    convert = current_app.config["URL_CUTOFFS"].convert
+    return [convert(_model_output(output)) for output in outputs]
+
+
+def _score_url(url: str) -> float:
+    """The app's risk score of an address, from its text alone."""
+    from backend.url_extractor.feature_extractor import extract_model_features
+
+    return _score_rows([extract_model_features(url)])[0]
+
+
+def _score_message_links(urls: Sequence[str]) -> list[Optional[float]]:
+    """
+    Scores of the links inside a message, None for a link that could not be scored.
+
+    This must cause no network request at all.
+    """
+    from backend.url_extractor.feature_extractor import extract_model_features
+
+    rows = {}
+    for position, url in enumerate(urls):
+        try:
+            rows[position] = extract_model_features(url)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("A link in a message could not be read: %s", describe_exception(exc))
+    scores: list[Optional[float]] = [None] * len(urls)
+    try:
+        if rows:
+            for position, score in zip(rows, _score_rows(list(rows.values()))):
+                scores[position] = score
+    except Exception as exc:  # noqa: BLE001
+        log.warning("The links in a message could not be scored: %s", describe_exception(exc))
+    return scores
+
+
 def _check_url(url: str, include_features: bool) -> Optional[dict]:
     """Score a URL with the trained XGBoost model, or None if that is impossible."""
-    model = current_app.config.get("XGB_MODEL")
-    cutoffs = current_app.config.get("URL_CUTOFFS")
-    if model is None or cutoffs is None:
+    if not _url_model_is_loaded():
         log.warning("URL check unavailable: no trained XGBoost model with its details is loaded.")
         return None
 
     try:
-        import pandas as pd
-        import xgboost as xgb
         from backend.url_extractor.dns_checker import check_dns
-        from backend.url_extractor.feature_extractor import (
-            FEATURE_NAMES, extract_features, extract_model_features,
-        )
+        from backend.url_extractor.feature_extractor import extract_features
         from backend.url_extractor.whois_lookup import lookup_whois
 
         host = extract_hostname(url)
         features = extract_features(url)            # shown to the user
-        row = pd.DataFrame([extract_model_features(url)], columns=FEATURE_NAMES)
-        # From here on only the converted score is used, saved and shown
-        url_score = cutoffs.convert(_model_output(model.predict(xgb.DMatrix(row))[0]))
+        url_score = _score_url(url)
     except Exception as exc:  # noqa: BLE001
         log.error("URL check failed: %s", describe_exception(exc))
         return None
@@ -265,11 +268,18 @@ def _check_url(url: str, include_features: bool) -> Optional[dict]:
     }
 
 
-def _check_message(message: str) -> Optional[dict]:
-    """Score text with the fine-tuned classifier, or None if that is impossible."""
+def _message_model_is_loaded() -> bool:
     classifier = current_app.config.get("NLP_CLASSIFIER")
-    if classifier is None:
-        log.warning("Message check unavailable: no classifier is loaded.")
+    return bool(classifier and classifier.is_loaded
+                and current_app.config.get("MESSAGE_CUTOFFS"))
+
+
+def _check_message(message: str) -> Optional[dict]:
+    """Score text with the approved classifier, or None if that is impossible."""
+    classifier = current_app.config.get("NLP_CLASSIFIER")
+    cutoffs = current_app.config.get("MESSAGE_CUTOFFS")
+    if not _message_model_is_loaded():
+        log.warning("Message check unavailable: no approved message model is loaded.")
         return None
 
     try:
@@ -285,47 +295,109 @@ def _check_message(message: str) -> Optional[dict]:
             log.warning("Message check unavailable: the trained model did not run.")
             return None
 
+        score = cutoffs.convert(_model_output(output["probability"]))
         return {
-            "nlp_score":          _probability(output["probability"]),
-            "nlp_label":          output["label"],
+            "nlp_score":          score,
+            "nlp_label":          "phishing" if score >= MEDIUM_FROM else "legitimate",
             "mode":               output["mode"],
             "cues":               output.get("cues"),
             "cue_keywords_found": output.get("cue_keywords_found"),
             "embedded_urls":      extract_urls_from_text(message),
+            "shortened":          bool(output.get("shortened")),
         }
     except Exception as exc:  # noqa: BLE001
         log.error("Message check failed: %s", describe_exception(exc))
         return None
 
 
-def _check_similarity(message: str) -> Optional[dict]:
-    """Compare a message with community reports, or None without a result."""
+def _check_similarity(message: str) -> tuple[Optional[dict], dict]:
+    """
+    Compare a message with community reports.
+
+    Returns:
+        (similarity_result or None, CheckResult)
+    """
     encoder = current_app.config.get("SENTENCE_ENCODER")
     if not encoder or not encoder.is_loaded:
-        return None
+        return None, check_result("not_run", ["This comparison is not turned on."])
 
     with get_db() as session:
         store = get_all_embeddings(session)
     if not store:
-        return None
+        return None, check_result("not_run", ["There are no confirmed messages to compare with."])
 
+    failed = check_result("failed", ["The comparison could not be finished."])
     try:
         match = encoder.is_known_threat(message, store)
         score = _probability(match["similarity"])
     except Exception as exc:  # noqa: BLE001
         log.warning("Similarity check failed: %s", describe_exception(exc))
-        return None
+        return None, failed
 
     # The encoder answers 0.0 when it could not encode the text, so this is
     # not a result that should be shown or saved.
     if score == 0.0:
-        return None
+        return None, failed
 
+    is_known = bool(match["is_threat"])
     return {
         "similarity_score": score,
-        "is_known_threat":  bool(match["is_threat"]),
+        "is_known_threat":  is_known,
         "best_match_text":  None,   # could be another user's message
-    }
+    }, rule_result(is_known, [
+        "The message is similar to one that was confirmed as phishing." if is_known
+        else "The message is not similar to one that was confirmed as phishing."])
+
+
+def _check_stories(message: str) -> dict:
+    """Compare a message with the attack stories.  Returns a CheckResult."""
+    stories = current_app.config.get("ATTACK_STORIES")
+    if stories is None:
+        return check_result("not_run", ["This comparison is not turned on."])
+    try:
+        from backend.nlp_engine.attack_stories import FAMILIES
+
+        match = stories.compare(message)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Attack story check failed: %s", describe_exception(exc))
+        match = None
+    if match is None:
+        return check_result("failed", ["The comparison could not be finished."])
+    return rule_result(match.is_match, [
+        f"The message reads like {FAMILIES[match.family]}." if match.is_match
+        else "The message is not close to an attack story we know."])
+
+
+def _describe_message(nlp_data: Optional[dict]) -> dict:
+    """CheckResult of the message model."""
+    if nlp_data is None:
+        if not _message_model_is_loaded():
+            return check_result("not_run", ["The message model is not turned on, so the wording "
+                                            "of the message was not checked."])
+        return check_result("failed", ["The wording of the message could not be checked."])
+    score = nlp_data["nlp_score"]
+    return check_result("completed", [{
+        "LOW_RISK": "The message model found no strong warning signs in the wording.",
+        "MEDIUM_RISK": "The message model found some warning signs in the wording.",
+        "HIGH_RISK": "The message model found strong warning signs in the wording.",
+    }[verdict_of(score)]], score)
+
+
+def _overall_reasons(checks: dict[str, dict]) -> list[str]:
+    """Reasons of every check that says MEDIUM_RISK or HIGH_RISK, without repeats."""
+    return list(dict.fromkeys(
+        reason for check in checks.values()
+        if check["verdict"] in ("MEDIUM_RISK", "HIGH_RISK") for reason in check["reasons"]))
+
+
+def _describe_url(url: str, url_data: Optional[dict]) -> dict:
+    """CheckResult of the submitted URL."""
+    if url_data is None:
+        if not _url_model_is_loaded():
+            return check_result("not_run", ["The link model is not available."])
+        return check_result("failed", ["The link could not be checked."])
+    score = url_data["url_score"]
+    return check_result("completed", describe_link(url, extract_hostname(url), score), score)
 
 
 # ---------------------------------------------------------------------------
@@ -342,7 +414,7 @@ def scan():
     Main phishing scan endpoint.
 
     Accepts JSON body matching ScanRequest schema.  Runs the checks the input
-    asks for, fuses the scores, saves a ScanRecord for the token owner and
+    asks for, combines the scores, saves a ScanRecord for the token owner and
     returns a ScanResponse.
     """
     scan_req, error = _parse_body(ScanRequest)
@@ -378,15 +450,51 @@ def scan():
                 {"checks_requested": requested, "checks_failed": failed},
             )
 
-        # Supporting signal only: it needs a completed message check.
-        similarity_data = _check_similarity(scan_req.message) if nlp_data else None
+        url_score = url_data["url_score"] if url_data else None
+        nlp_score = nlp_data["nlp_score"] if nlp_data else None
 
-        url_score        = url_data["url_score"] if url_data else None
-        nlp_score        = nlp_data["nlp_score"] if nlp_data else None
+        checks: dict[str, dict] = {}
+        notices: list[str] = []
+        raised_by: list[str] = []
+        findings = similarity_data = None
+        if scan_req.url:
+            checks["url"] = _describe_url(scan_req.url, url_data)
+        if scan_req.message:
+            checks["message"] = _describe_message(nlp_data)
+            findings = check_contents(
+                scan_req.message, _score_message_links if _url_model_is_loaded() else None)
+            checks.update(findings.checks)
+            raised_by += findings.raised_by
+            if nlp_data:
+                similarity_data, checks["community_reports"] = _check_similarity(scan_req.message)
+            else:
+                # Supporting signal only: it needs a completed message check
+                checks["community_reports"] = check_result(
+                    "not_run", ["This comparison needs the message model."])
+            checks["attack_stories"] = _check_stories(scan_req.message)
+            raised_by += [name for name in ("community_reports", "attack_stories")
+                          if checks[name]["verdict"]]
         similarity_score = similarity_data["similarity_score"] if similarity_data else None
 
-        combined_score = _fuse_scores(url_score, nlp_score, similarity_score)
-        verdict        = _map_verdict(combined_score)
+        combined_score = combine_scores(
+            [url_score, nlp_score, findings.links_score if findings else None], raised_by)
+        verdict = verdict_of(combined_score)
+        reasons = _overall_reasons(checks)
+        links_missed = findings.links["not_checked"] if findings else 0
+        if links_missed and verdict == "MEDIUM_RISK":
+            reasons.append("Not every link in the message was checked, so we do not call it low risk.")
+
+        if CHECK_URL in failed:
+            notices.append("The link you entered was not checked.")
+        if CHECK_MESSAGE in failed:
+            notices.append(
+                "The wording of the message was not checked. Only its links and a few warning "
+                "rules were.")
+        elif nlp_data and nlp_data["shortened"]:
+            notices.append("The message is long. The message model read only the first part of it.")
+        notices += findings.notices if findings else []
+        if verdict == "LOW_RISK":
+            notices.append("Low risk does not prove that something is safe.")
         cues_detected  = [
             cue for cue, active in ((nlp_data or {}).get("cues") or {}).items() if active
         ]
@@ -424,7 +532,13 @@ def scan():
                 checks_requested  = requested,
                 checks_completed  = completed,
                 checks_failed     = failed,
-                partial           = bool(failed),
+                partial           = bool(failed or links_missed),
+                checks            = checks,
+                reasons           = reasons,
+                warnings          = findings.warnings if findings else [],
+                message_links     = findings.links if findings else None,
+                notices           = notices,
+                model_versions    = current_app.config["MODEL_VERSIONS"],
             )
         return jsonify(response_data.model_dump(mode="json")), 200
 
@@ -449,7 +563,8 @@ def report():
 
     ``confirmed=True`` adds the threat to ``PhishingReport`` (or increments the
     count if the URL was already reported).  ``confirmed=False`` records a false
-    positive.  Unknown scans and other users' scans both answer 404.
+    positive.  A confirmed scan without anything to share is only marked as reported:
+    an empty row would count as a threat that nobody can recognise.  Unknown scans and other users' scans both answer 404.
     """
     report_req, error = _parse_body(ReportRequest)
     if error:
@@ -481,16 +596,25 @@ def report():
                     message="Thank you for your feedback. No action taken.",
                 ).model_dump()), 200
 
+            url = _url_to_share(scan_row)
+            if not url and embedding is None:
+                return jsonify(ReportResponse(
+                    success=True,
+                    message="We noted your answer for this scan. Nothing was added to the "
+                            "community list, because the scan has no link that we can share.",
+                ).model_dump()), 200
+
             phishing_report = save_phishing_report(
                 session,
-                url               = scan_row.url_scanned,
+                url               = url,
                 message_text      = None,   # the text stays private to its owner
                 message_embedding = embedding,
                 attack_types      = scan_row.cues_detected or [],
-                url_score         = scan_row.url_score,
+                url_score         = scan_row.url_score if url else None,
                 nlp_score         = scan_row.nlp_score,
                 combined_score    = scan_row.combined_score,
-                confidence        = scan_row.combined_score or 0.0,
+                confidence        = (scan_row.url_score if url and scan_row.message_scanned
+                                     else scan_row.combined_score) or 0.0,
                 source            = "community",
                 consumer_id       = consumer_id,
                 scan_id           = scan_row.id,
@@ -510,6 +634,19 @@ def report():
     except Exception as exc:
         log.error("Unhandled exception in /report: %s", describe_exception(exc))
         return _error("Internal server error while saving report.", 500)
+
+
+def _url_to_share(scan_row) -> Optional[str]:
+    """
+    The submitted URL, unless the danger came from the message beside it.
+
+    When a scan had both, the URL is added to the community list only if its own
+    score was at least MEDIUM_RISK.  Otherwise a harmless link that was sent with a
+    dangerous message would be listed as phishing for everyone.
+    """
+    if scan_row.message_scanned and (scan_row.url_score or 0.0) < MEDIUM_FROM:
+        return None
+    return scan_row.url_scanned
 
 
 def _encode_for_report(message: Optional[str]) -> Optional[list[float]]:

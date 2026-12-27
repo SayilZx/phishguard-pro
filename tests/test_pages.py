@@ -238,6 +238,95 @@ def test_message_only(app, user, open_page):
     assert page.locator("a[href*='evil']").count() == 0
 
 
+def scan_message(page, message, url=None):
+    page.click(f"[data-kind={'both' if url else 'message'}]")
+    if url:
+        page.fill("#url-input", url)
+    page.fill("#message-input", message)
+    page.click("#scan-submit")
+    page.wait_for_selector("#summary:not([hidden])")
+
+
+RISKY_MESSAGE = ('PayPal: your account is limited. <a href="https://evil.example/pay">www.paypal.com</a> '
+                 "Coding test for the job: git clone the repo and run it.")
+
+
+@pytest.mark.parametrize("width", [375, 1440])
+def test_warnings_about_a_message(app, user, open_page, width):
+    models(app, 0.1, message=0.1)
+    page = open_page("/check", token=user.token, width=width)
+    scan_message(page, RISKY_MESSAGE)
+    assert page.inner_text("h1") == "Be careful with this one"
+    noticed = page.inner_text("#noticed")
+    assert "paypal.com" in noticed and "evil.example" in noticed
+    assert "PhishGuard does not scan the code or files" in noticed
+    assert page.evaluate(LAYOUT) == []
+    page.click("text=See every check")
+    page.wait_for_selector(".outcomes")
+    text = page.inner_text("#result-content")
+    for part in ("Which checks ran", "Links in the message", "We checked 1 of 1 link.", "https://evil.example/pay",
+                 "We didn't open them or look up their sites."):
+        assert part in text, part
+    assert page.locator("#result-content a[href*='evil'], #result-content a[href*='paypal']").count() == 0
+    assert page.evaluate(LAYOUT) == []
+
+
+@pytest.mark.parametrize("width", [375, 1440])
+def test_unchecked_links_are_not_passed_over(app, user, open_page, width):
+    models(app, 0.1, message=0.1)
+    page = open_page("/check", token=user.token, width=width)
+    scan_message(page, " ".join(f"https://site{n}.example/{'x' * 8}" for n in range(303)))
+    assert page.inner_text("h1") == "Be careful with this one"
+    assert "3 of the 303 links in the message were not checked" in page.inner_text("#limits")
+    page.click("text=See every check")
+    page.wait_for_selector(".outcomes")
+    assert "We checked 300 of 303 links." in page.inner_text("#result-content")
+    assert "283 more links not shown here" in page.inner_text("#result-content")
+    assert page.locator("section", has_text="Links in the message").locator(".outcomes li").count() >= 20
+    assert page.evaluate(LAYOUT) == []
+
+
+def test_short_values_stay_on_one_line(app, user, open_page):
+    models(app, 0.1)
+    page = open_page("/check", token=user.token, width=375)
+    scan_link(page)
+    page.click("text=See every check")
+    page.wait_for_selector(".wide .checks")
+    lines = page.evaluate("""[...document.querySelectorAll('.checks dd')]
+        .filter(cell => ['Yes', 'No'].includes(cell.textContent)).map(cell => {
+          const words = document.createRange();
+          words.selectNodeContents(cell);
+          return words.getClientRects().length;
+        })""")
+    assert len(lines) > 5 and set(lines) == {1}
+    assert page.evaluate(LAYOUT) == []
+
+
+def test_parts_that_did_not_run_say_so(app, user, open_page):
+    """The buttons are off without the message model, so this answer comes from the API."""
+    models(app, 0.1, message=None)
+    app.config["NLP_CLASSIFIER"] = None
+    answer = user.scan(url="https://news.example/", message="Hello there").get_json()
+    page = open_page("/check", token=user.token)
+    page.evaluate("saved => sessionStorage.setItem('phishguard_last_result', JSON.stringify(saved))",
+                  {**answer, "has_message": True})
+    page.goto(page.url.replace("/check", "/result"))
+    page.wait_for_selector(".outcomes")
+    row = page.locator(".outcomes li", has_text="Wording of the message").inner_text()
+    assert "Not checked" in row and "not turned on" in row and "Low risk" not in row
+    assert "What this result leaves out" in page.inner_text("#result-content")
+
+
+def test_saved_scan_says_that_its_warnings_are_not_kept(app, user, open_page):
+    models(app, 0.1, message=0.1)
+    user.scan(message=RISKY_MESSAGE)
+    page = open_page("/history", token=user.token)
+    page.click(".row >> nth=0")
+    page.click("text=See every check")
+    page.wait_for_selector(".checks")
+    assert "but not which ones they were" in page.inner_text("#result-content")
+
+
 @pytest.mark.parametrize("loaded", [False, True])
 def test_message_checks_wait_for_the_model(app, client, open_page, loaded):
     """/health answers 503 in both cases, because the encoder is missing."""
@@ -264,6 +353,16 @@ def test_reports(app, user, open_page):
     page.wait_for_selector("text=You confirmed this scan before.")
     assert page.inner_text("#report-button") == "Already confirmed"
     assert len(run_sql("SELECT id FROM phishing_reports")) == 1
+
+
+def test_report_without_anything_to_share_is_told_as_it_is(app, user, open_page):
+    attach_models(app, FakeUrlModel(0.1), FakeClassifier(0.9))
+    page = open_page("/check", token=user.token)
+    scan_message(page, "Hello, please answer today.")
+    page.click("#report-button")
+    page.wait_for_selector("text=nothing was added to the community list")
+    assert "Your report was saved" not in page.inner_text("main")
+    assert run_sql("SELECT id FROM phishing_reports") == []
 
 
 def test_past_scan_can_be_opened_again(app, user, open_page):
@@ -459,6 +558,11 @@ def test_every_field_of_an_answer_is_treated_as_text(user, open_page):
                                  "days_until_expiry": 5},
                        "dns": {"ip_address": evil, "ip_country_code": evil}},
         "nlp_result": {"nlp_score": 0.9, "cue_keywords_found": {evil: [evil]}, "embedded_urls": [evil]},
+        "checks": {name: {"status": evil, "score": evil, "verdict": evil, "reasons": [evil]}
+                   for name in ("message", "message_links", evil)},
+        "warnings": [{"code": evil, "text": evil}], "notices": [evil],
+        "message_links": {"found": 1, "checked": 1, "not_checked": 0, "limit": 20, "links": [
+            {"url": evil, "site": evil, "text": evil, "status": evil, "verdict": evil, "reasons": [evil]}]},
     }
     page.evaluate("saved => sessionStorage.setItem('phishguard_last_result', JSON.stringify(saved))", saved)
     page.goto(page.url.replace("/check", "/result"))

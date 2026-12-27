@@ -78,13 +78,13 @@ Open http://127.0.0.1:5000. On a Mac, AirPlay often uses port 5000 already; star
 | `/result` | Every check behind the last result in that tab. |
 | `/privacy` | What is stored and what is looked up outside the app. |
 
-Checking messages is shown as "Coming soon" until the email model is loaded.
+Checking messages is shown as "Coming soon" while no approved message model is loaded. **There is no approved message model, so "Message" and "Both" are off.** In the email data collected so far, phishing and ordinary mail can be told apart by shape and source alone, so a model trained on it could not be trusted (`data/processed/message_shortcut_check_v1.json`). Through the API, a message that is sent together with a link still gets its links and a few warning rules checked; the answer is marked as partial.
 
 `.env.example` sets `FLASK_ENV=development`, so the copied `.env` works on your own computer. Keep that line: if `FLASK_ENV` is missing or empty, the app treats the machine as a production server and refuses to start with unsafe settings.
 
 The PostgreSQL database named in `.env` must already exist. The tables are created for you.
 
-The trained models are not in the repository. Create the URL model with the commands below and the email model with `scripts/train_distilbert.py`. Without a trained model, the check that needs it is reported as failed. If only one of two checks can run, the result is marked as partial. If no check can run, the scan answers `503` instead of guessing.
+The trained models are not in the repository. Create the URL model with the commands below. A message model is loaded only if the committed record `data/processed/message_model_v1.json` approves it and lists the checksum of every file; there is no such record now, and `scripts/train_message_model.py`, which would make the model, does not train while the data fails its shortcut check. It replaces the old `scripts/train_distilbert.py`, whose output is never approved for the app. Without a trained model, the check that needs it is reported as failed. If only one of two checks can run, the result is marked as partial. If no check can run, the scan answers `503` instead of guessing.
 
 ```bash
 python scripts/build_url_dataset.py download   # public sources, about 350 MB on disk
@@ -93,6 +93,8 @@ python scripts/build_url_dataset.py build
 python scripts/train_xgboost.py check
 python scripts/train_xgboost.py train
 ```
+
+The app looks for the message model in `models/message_model_v1`. If your `.env` already has a line `DISTILBERT_MODEL_PATH`, that line overrides the default: remove or change it.
 
 Training also writes `models/xgboost_url_classifier.details.json`. Keep it beside the model: without it the URL check is unavailable.
 
@@ -168,7 +170,13 @@ Do not rely on this project as your only protection against phishing.
 Extracts 23 features from the text of a URL for the XGBoost classifier and converts its output to the app's risk levels. WHOIS and DNS details are looked up and shown, but do not change the score. Internal names and addresses are not looked up.
 
 ### NLP Engine
-Fine-tuned DistilBERT model that classifies message text as phishing or legitimate. Sentence Transformers compare a message with known phishing messages, but only when the DistilBERT check has completed.
+DistilBERT classifies message text as phishing or legitimate, and Sentence Transformers compare a message with confirmed reports and with invented attack stories. Both load only with a committed approval record, and both are off at the moment. Nothing is downloaded when the app starts.
+
+### Message checks
+Rules that need no model: they find the links in a message (up to 300 are scored, from their text alone; they are never opened or looked up), compare what a link says with where it goes, compare each well-known company the message claims to come from with the links, and notice job messages that ask to download, install, paste or run something. Pages that anyone can make, such as Google Sites, never count as proof of a company. If a link could not be checked, the result is partial and at least `MEDIUM_RISK`. PhishGuard does not scan code or files. The rules are made for English, are not measured on real mail, and miss cases.
+
+### Combined result
+The highest score of the completed checks counts, so one dangerous result is never averaged away. Warnings can lift the result to `MEDIUM_RISK`, and nothing lowers it. A message with many links has more chances of a false alarm. "Low risk" does not prove that something is harmless.
 
 ### Community DB
 PostgreSQL store for reported phishing URLs, each user's scan history and token hashes. The text of a reported message is not shared with other users.

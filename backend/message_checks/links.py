@@ -1,0 +1,435 @@
+"""
+backend/message_checks/links.py
+===============================
+Finds the links in a message.  Works on text only and never opens one.
+
+Found are http, https and ftp addresses, www. addresses, bare domains with a real
+public suffix, HTML links and form targets, markdown links, the "words<address>"
+form that some mail programs write when text is copied, and addresses made
+harmless for sharing (hxxp, [.]).
+
+Not found: addresses of pictures, links that a script would build, and
+addresses inside pictures or attachments.
+
+Every pattern below either starts only at the beginning of a word or has a fixed
+maximum length, so that a hostile message cannot make the search slow.
+"""
+
+from __future__ import annotations
+
+import html
+import re
+import unicodedata
+from functools import lru_cache
+from html.parser import HTMLParser
+from typing import NamedTuple, Optional
+from urllib.parse import parse_qs, unquote, urljoin, urlsplit
+
+from backend.url_extractor.feature_extractor import _SUFFIXES, _is_ip_address
+from backend.utils.helpers import extract_hostname
+
+
+class Link(NamedTuple):
+    """
+    ``url`` is where the link goes.  ``text`` holds the words the reader sees
+    instead of the address, or None when the address itself is what they see.
+    ``shown`` is the address as written, which differs for a link in a wrapper.
+    """
+
+    url: str
+    host: str                    # "" when the address has no usable host
+    text: Optional[str] = None
+    shown: Optional[str] = None
+
+    @property
+    def site(self) -> str:
+        return site_of(self.host)
+
+
+class Message(NamedTuple):
+    text: str                    # what a reader sees, with line breaks
+    links: list[Link]
+    shows_targets: bool          # it had links with words of their own
+    has_unread_target: bool      # a script decides where a link or button goes
+
+
+# ---------------------------------------------------------------------------
+# Hosts
+# ---------------------------------------------------------------------------
+
+@lru_cache(maxsize=4096)
+def site_of(host: str) -> str:
+    """
+    The part of a host that one owner controls: ``a.bank.com`` -> ``bank.com``.
+
+    Private suffixes count here, so two names on github.io are two sites.
+    """
+    if not host or _is_ip_address(host):
+        return host
+    found = _SUFFIXES.extract_str(host, include_psl_private_domains=True)
+    return f"{found.domain}.{found.suffix}" if found.domain and found.suffix else host
+
+
+def has_real_suffix(host: str) -> bool:
+    found = _SUFFIXES.extract_str(host)
+    return bool(found.domain and found.suffix)
+
+
+def is_under(host: str, domain: str) -> bool:
+    """True for the domain itself and for every name in front of it."""
+    return host == domain or host.endswith("." + domain)
+
+
+def _host_of(url: str) -> str:
+    try:
+        return extract_hostname(url)
+    except ValueError:
+        return ""
+
+
+# Services that wrap every link in a mail.  The real address is inside.
+_WRAPPERS = {
+    "safelinks.protection.outlook.com": ("url",),
+    "l.facebook.com": ("u",),
+    "lm.facebook.com": ("u",),
+    "l.instagram.com": ("u",),
+}
+_URLDEFENSE_RE = re.compile(r"/v3/__(.+?)__;")
+
+
+def _unwrap(url: str) -> str:
+    """The address inside a known wrapper, or the same address."""
+    for _ in range(3):
+        host = _host_of(url)
+        try:
+            parts = urlsplit(url)
+        except ValueError:
+            return url
+        inner = None
+        names = next((names for name, names in _WRAPPERS.items() if is_under(host, name)), None)
+        if is_under(host, "google.com") and parts.path == "/url":
+            names = ("q", "url")
+        if names:
+            query = parse_qs(parts.query)
+            inner = next((query[name][0] for name in names if name in query), None)
+        elif is_under(host, "google.com") and parts.path.startswith("/amp/"):
+            inner = re.sub(r"^/amp/(s/)?", lambda found: "https://" if found[1] else "http://", parts.path)
+        elif host == "urldefense.proofpoint.com":
+            coded = parse_qs(parts.query).get("u", [None])[0]
+            inner = unquote(coded.replace("-", "%").replace("_", "/")) if coded else None
+        elif host == "urldefense.com":
+            found = _URLDEFENSE_RE.search(url)
+            inner = found.group(1) if found else None
+        if not inner or not re.match(r"https?:/", inner, re.I) or not _host_of(inner):
+            return url
+        url = inner
+    return url
+
+
+# ---------------------------------------------------------------------------
+# HTML
+# ---------------------------------------------------------------------------
+
+_BLOCK_TAGS = frozenset(
+    "address article blockquote body br center div dd dl dt footer form h1 h2 h3 h4 h5 h6 "
+    "head header hr html li main ol p pre section table tbody td tfoot th thead title tr ul"
+    .split())
+_INLINE_TAGS = frozenset(
+    "a abbr area b base big button caption code col colgroup del em fieldset font i img input "
+    "ins label legend link mark meta noscript option s script select small span strike strong "
+    "style sub sup svg textarea tt u video "
+    "circle defs ellipse g image path polygon rect text textpath tspan use".split())
+_UNSEEN_TAGS = ("script", "style")
+
+# Longer "link words" are treated as message text, so that one stray <a> cannot
+# hide the addresses behind it
+_LINK_TEXT_LIMIT = 200
+
+_NAMESPACE_HOSTS = ("w3.org", "schemas.microsoft.com", "schemas.openxmlformats.org")
+
+
+class _HtmlReader(HTMLParser):
+    """Splits a message into the text a reader sees and its links."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.seen: list[str] = []       # visible text
+        self.scan: list[str] = []       # the part of it that may hold addresses
+        self.unseen: list[str] = []     # comments, scripts and styles
+        self.links: list[tuple[str, Optional[str]]] = []
+        self.has_unread_target = False
+        self._base = ""
+        self._target: Optional[str] = None
+        self._words: list[str] = []
+        self._skip = False
+
+    def handle_starttag(self, tag, attrs):
+        # "<https://a.example>" and "<b https://a.example>" are text, not markup
+        if (tag not in _BLOCK_TAGS and tag not in _INLINE_TAGS) or any(
+                name.startswith(("http:", "https:", "ftp:", "hxxp", "www.")) for name, _ in attrs):
+            self._add(self.get_starttag_text() or "")
+            return
+        values = dict(attrs)
+        if tag in _BLOCK_TAGS:
+            self._add("\n")
+        if tag == "base":
+            self._base = values.get("href") or ""
+        elif tag == "a":
+            self._leave_link(closed=False)
+            self._target = self._web_address(values.get("href") or values.get("xlink:href"))
+        elif tag in _UNSEEN_TAGS:
+            self._skip = True
+        elif tag == "img" and self._target is not None:
+            self._add(f" {values.get('alt') or ''} ")      # what the button says
+        self._read_script(tag, values)
+        for name in ("action", "formaction") + (("href",) if tag == "area" else ()):
+            address = self._web_address(values.get(name))
+            if address:
+                self.links.append((address, None))
+
+    def _read_script(self, tag: str, values: dict) -> None:
+        """Look for an address in the script of a link or button, or note that there is none."""
+        scripts = [value for name in ("href", "xlink:href", "action", "formaction", "onclick")
+                   if (value := values.get(name)) and (
+                       name == "onclick" or re.match(r"\s*javascript:", value, re.I))]
+        self.unseen += scripts
+        target = self._web_address(
+            values.get("href") or values.get("xlink:href") or values.get("formaction"))
+        if scripts and not target and not any(_ADDRESS_RE.search(script) for script in scripts):
+            self.has_unread_target = True
+
+    def handle_endtag(self, tag):
+        if tag == "a":
+            self._leave_link(closed=True)
+        elif tag in _UNSEEN_TAGS:
+            self._skip = False
+        elif tag in _BLOCK_TAGS:
+            self._add("\n")
+
+    def handle_data(self, data):
+        (self.unseen.append if self._skip else self._add)(data)
+
+    def handle_comment(self, data):
+        self.unseen.append(data)
+
+    handle_decl = handle_pi = unknown_decl = handle_comment
+
+    def _add(self, text: str) -> None:
+        self.seen.append(text)
+        (self.scan if self._target is None else self._words).append(text)
+
+    def _leave_link(self, closed: bool) -> None:
+        if self._target is None:
+            return
+        words = "".join(self._words)
+        if closed and len(words) <= _LINK_TEXT_LIMIT:
+            self.links.append((self._target, " ".join(words.split())))
+        else:
+            self.links.append((self._target, None))
+            self.scan.append(words)
+        self._target, self._words = None, []
+
+    def _web_address(self, value: Optional[str]) -> Optional[str]:
+        """The address of an attribute, or None for mail, phone and page links."""
+        address = re.sub(r"[\t\r\n]", "", value or "").strip()
+        if not address:
+            return None
+        if re.match(r"(?:http|ftp)s?:", address, re.I):
+            return address
+        if re.match(r"[/\\]{2}[^/\\]", address):
+            return "https:" + address
+        if re.match(r"[a-z][a-z0-9+-]*:", address, re.I) or address.startswith("#"):
+            return None
+        if self._base.lower().startswith("http"):
+            try:
+                return urljoin(self._base, address)
+            except ValueError:
+                return None
+        first = re.split(r"[/\\?#]", address, maxsplit=1)[0]
+        return address if has_real_suffix(_host_of(first)) and "." in first else None
+
+    def finish(self) -> None:
+        self.close()
+        self._leave_link(closed=False)
+
+
+# ---------------------------------------------------------------------------
+# Plain text
+# ---------------------------------------------------------------------------
+
+_HXXP_RE = re.compile(r"\bh(?:xx|\*\*)p(s?)(?=\s?[:\[(])", re.I)
+_DEFANGED_DOT_RE = re.compile(r"[ ]?[\[({][ ]?(?:\.|dot)[ ]?[\])}][ ]?", re.I)
+_DEFANGED_COLON_RE = re.compile(r"\[(:(?://)?)\]")
+_DEFANGED_SLASH_RE = re.compile(r"(?<=:)\[//\]|(?<=\w)\[/\]")
+# The full stop of Chinese and Japanese is a dot in a host name
+_WIDE_DOT_RE = re.compile(r"(?<=[A-Za-z0-9])[\u3002\uff0e\uff61](?=[A-Za-z0-9])")
+
+_MARKDOWN_RE = re.compile(
+    r"(?<!!)\[([^\[\]]{1,%d})\]\(\s?<?([^\s()<>]+(?:\([^\s()<>]*\)[^\s()<>]*)*)>?"
+    r"(?:\s[\"'][^\"'()]{0,200}[\"'])?\s?\)" % _LINK_TEXT_LIMIT)
+_WORDS_THEN_ADDRESS_RE = re.compile(
+    r"(?<![^\s<>])([^\s<>]{4,%d}) ?<(https?://[^\s<>]+)>" % _LINK_TEXT_LIMIT, re.I)
+
+_ENDS_ADDRESS = "\\s<>\"`\u00ab\u00bb\u2018\u2019\u201c\u201d\u3001\u3002\uff0c\uff01\uff1f\uff1b\uff1a\uff08\uff09\u3010\u3011\u300c\u300d\u300e\u300f\u300a\u300b"
+_ADDRESS_RE = re.compile(rf"(?:https?|ftps?):[/\\]{{2,}}[^{_ENDS_ADDRESS}]+", re.I)
+_BARE_RE = re.compile(
+    rf"(?<![\w.\-/\\=&%+])[^\W_][\w-]*(?:\.[\w-]+)+(?::\d{{1,5}}(?!\d))?(?:[/?#][^{_ENDS_ADDRESS}]*)?")
+_NEXT_ADDRESS_RE = re.compile(r"[,;|](?=(?:https?|ftps?)://)", re.I)
+_LOCAL_PART_RE = re.compile(r"[\w.+%-]{0,64}@")
+
+# Words in Chinese, Japanese or Korean run on into the address without a space
+_RUN_ON_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+(?=[A-Za-z0-9])")
+
+# "report.zip" is far more often a file than a site, unless a path follows
+_FILE_ENDINGS = frozenset("zip mov md py sh rs pl ps cc so".split())
+# "Pay today.It is late": a missing space, not a site
+_WORDS_AFTER_STOP = frozenset("In It Is To No So My Me Be At As Am Us Do".split())
+
+
+def refang(text: str) -> str:
+    """Turn addresses that were made harmless for sharing back into addresses."""
+    text = _HXXP_RE.sub(r"http\1", text)
+    text = _DEFANGED_DOT_RE.sub(".", text)
+    text = _DEFANGED_COLON_RE.sub(r"\1", text)
+    text = _DEFANGED_SLASH_RE.sub(lambda found: found.group(0).strip("[]"), text)
+    return _WIDE_DOT_RE.sub(".", text)
+
+
+def _trim(address: str) -> str:
+    """Without the punctuation of the sentence around it."""
+    spare = {")": address.count(")") - address.count("("),
+             "]": address.count("]") - address.count("["),
+             "}": address.count("}") - address.count("{")}
+    end = len(address)
+    while end:
+        last = address[end - 1]
+        if last in ".,;:!?'*\u2026":
+            pass
+        elif spare.get(last, 0) > 0:
+            spare[last] -= 1
+        else:
+            break
+        end -= 1
+    return address[:end]
+
+
+def _addresses_in(text: str) -> list[str]:
+    """Addresses that can be read in plain text, in order, repeats included."""
+    found: list[tuple[int, str]] = []
+
+    def keep_address(match: re.Match) -> str:
+        start = match.start()
+        for piece in _NEXT_ADDRESS_RE.split(match.group(0)):
+            address = _usable(_trim(piece))
+            if address:
+                found.append((start, address))
+        return " " * len(match.group(0))
+
+    rest = _ADDRESS_RE.sub(keep_address, text)
+    for match in _BARE_RE.finditer(rest):
+        address = _trim(match.group(0))
+        run_on = _RUN_ON_RE.match(address)
+        address = address[run_on.end():] if run_on else address
+        host = re.split(r"[:/?#]", address, maxsplit=1)[0]
+        has_path = len(address) > len(host) + 1
+        before = rest[match.start() - 1:match.start()]
+        # An email address, unless a path follows: a.example@b.example/login
+        if before == "@" and not has_path:
+            continue
+        if rest[match.end():match.end() + 1] in ("@", "+", "%") and _LOCAL_PART_RE.match(
+                rest, match.end()):
+            continue
+        labels = host.split(".")
+        if host.lower().startswith("www.") and len(labels) > 2:
+            found.append((match.start(), address))
+            continue
+        if not has_path and len(labels) == 2 and (
+                labels[-1].lower() in _FILE_ENDINGS or labels[-1] in _WORDS_AFTER_STOP):
+            continue
+        real = _host_of(host)
+        if real and (has_real_suffix(real) or (
+                _is_ip_address(real) and re.search(r"[/?#][^\W\d]", address))):
+            found.append((match.start(), address))
+    return [address for _, address in sorted(found, key=lambda item: item[0])]
+
+
+def _usable(address: str) -> str:
+    """Cut words that follow the address without a space, as in Chinese text."""
+    scheme, slashes, rest = re.match(r"((?:http|ftp)s?:)([/\\]*)(.*)", address, re.I | re.S).groups()
+    if not re.search(r"\w", rest):
+        return ""
+    authority = re.split(r"[/\\?#]", rest, maxsplit=1)[0]
+    if not authority.isascii() and not has_real_suffix(_host_of(authority)):
+        ascii_part = re.match(r"[\x21-\x7e]*", authority).group(0)
+        if has_real_suffix(_host_of(ascii_part)):
+            return scheme + slashes + ascii_part
+    return address
+
+
+# ---------------------------------------------------------------------------
+# Public API
+# ---------------------------------------------------------------------------
+
+def addresses_in_words(words: str) -> list[str]:
+    """Addresses that the visible words of a link name."""
+    return _addresses_in(refang(words))
+
+
+def read_message(raw: str) -> Message:
+    """Split a message into its visible text and its links, without repeats."""
+    raw = "".join(ch for ch in raw if unicodedata.category(ch) != "Cf")    # invisible
+    reader = _HtmlReader()
+    try:
+        reader.feed(raw)
+        reader.finish()
+        text, scan = "".join(reader.seen), "".join(reader.scan)
+        # A tag that never ends is not markup
+        tail = raw[raw.rfind("<"):] if "<" in raw else ""
+        if ">" not in tail:
+            scan += "\n" + html.unescape(tail)
+    except Exception:  # noqa: BLE001 — markup the parser refuses is read as plain text
+        reader = _HtmlReader()
+        text = scan = html.unescape(raw)
+
+    named = list(reader.links)
+
+    def keep_named(match: re.Match) -> str:
+        words, address = match.group(1), _trim(match.group(2))
+        if not _addresses_in(address):
+            return match.group(0)
+        named.append((address, words))
+        return " "
+
+    def keep_copied(match: re.Match) -> str:
+        words, address = match.groups()
+        if not _addresses_in(words):
+            return match.group(0)        # ordinary words: the address is found below
+        named.append((address, words))
+        return " "
+
+    scan = _WORDS_THEN_ADDRESS_RE.sub(keep_copied, _MARKDOWN_RE.sub(keep_named, refang(scan)))
+    found = named + [(address, None) for address in _addresses_in(scan)]
+    for address in _addresses_in(refang("\n".join(reader.unseen))):
+        if not any(is_under(_host_of(address), name) for name in _NAMESPACE_HOSTS):
+            found.append((address, None))
+
+    links: dict[tuple, Link] = {}
+    for address, words in found:
+        url = _unwrap(address)
+        host = _host_of(url)
+        rest = re.sub(r"^(?:http|ftp)s?:", "", url, flags=re.I).lstrip("/\\")
+        after_host = re.search(r"[/\\?#].*", rest, re.S)
+        scheme = url.split(":", 1)[0].lower() if re.match(r"(?:http|ftp)s?:", url, re.I) else ""
+        key = (host or url, (after_host.group(0) if after_host else "").rstrip("/"), scheme, words)
+        links.setdefault(key, Link(url, host, words, address))
+
+    # An address is not repeated for a spelling that says less about it
+    with_words = {key[:3] for key in links if key[3] is not None}
+    with_scheme = {key[:2] for key in links if key[2]}
+    unique = [
+        link for key, link in links.items()
+        if key[3] is not None or not (
+            key[:3] in with_words or (not key[2] and key[:2] in with_scheme))
+    ]
+    return Message(text, unique, any(words is not None for _, words in named),
+                   reader.has_unread_target)
