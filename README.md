@@ -181,7 +181,7 @@ Please read these results with care. The original figures for the email model an
 
   What to know before you rely on it:
 
-  - **It misses about a third of phishing links. "Low risk" never means safe.**
+  - **It misses more than a third of phishing links** (by plain count 1,719 of 4,455, or 39%). **"Low risk" never means safe.**
   - **Genuine sites on endings that phishing often uses, such as `.shop`, are often flagged.** At MEDIUM_RISK version 3.1 is worse here than version 2.1: 29.3% against 26.2%, and for homepages 43.1% against 28.2%. At HIGH_RISK it is 7.9% against 9.3%.
   - **A warning says little about some kinds of links**, because genuine ones get it too:
 
@@ -206,7 +206,7 @@ Do not rely on this project as your only protection against phishing.
 ### URL Extractor
 Scores the text of a URL with a trained link model and converts its output to the app's risk levels. Version 3.1 adds up two models: XGBoost on numbers about the link, and a model that reads groups of characters. Version 2.1 uses only XGBoost, on 23 features.
 
-WHOIS and DNS details are looked up and shown, but do not change the score. The age of a website and its certificate history are not in the score either; section 7 of the technical summary says why. Both lookups together get 4 seconds. One that is too slow, is refused or finds no record is shown as "Couldn't be checked", never as a good sign. Internal names and addresses are not looked up.
+WHOIS and DNS details are looked up and shown, but do not change the score. The age of a website and its certificate history are not in the score either; section 7 of the technical summary says why. Both lookups together get 4 seconds. One that is too slow, is refused or finds no registration record is shown as "Couldn't be checked", never as a good sign. A missing mail or name server is shown as "Not found". Internal names and addresses are not looked up.
 
 The result also lists what can be seen in the address in plain words, for example that a name looks like a known company's or that anyone can make a page there. These are facts and not proof: the model does not tell which of them mattered for the score. For short links, shared hosting and shared files the app adds that genuine ones often get a warning too.
 

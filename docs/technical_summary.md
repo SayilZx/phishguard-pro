@@ -625,7 +625,7 @@ Two models score the text of a link, and their results are added up:
 - Trained on 192,889 phishing and 237,081 genuine links (`url_dataset_v3.1.json`).
 - Both cut-offs were chosen on validation links of September and October 2026, for at most 4% (MEDIUM_RISK) and 0.75% (HIGH_RISK) false alarms: 0.7853 and 0.9413. They are converted to 0.40 and 0.70 in the app, as described for version 2.1.
 
-**What helped, each measured alone** on the validation links of the new period, as phishing caught at 5% false alarms (`url_signals_v3.json`):
+**What helped, each measured alone** on the validation links of the new period, as phishing caught at 5% false alarms (`url_signals_v3.json`). This was measured on the training data of version 3.0, before the choice of training links was corrected for version 3.1:
 
 | Added to the features of version 2.1 (25.5% caught) | Change | Without phishing that uses company names |
 |--|--|--|
@@ -906,7 +906,7 @@ The link model in use is version 3.1, tested once on 2026-12-27 together with ve
 
 ### Link model, version 3.1
 
-**Version 3.1 is better than version 2.1, but it is still one weak signal. At MEDIUM_RISK it misses about a third of phishing links, so LOW_RISK never means safe.**
+**Version 3.1 is better than version 2.1, but it is still one weak signal. At MEDIUM_RISK it misses more than a third of phishing links (by plain count 1,719 of 4,455, or 39%), so LOW_RISK never means safe.**
 
 Measured once by `scripts/evaluate_url_model_v3.py`, by a plan written before the training. Version 3.1 was locked and reviewed before the test. Neither model had seen the 4,455 phishing and 5,600 genuine links or their registered domains. Each rate is the mean of the rate for homepages and the rate for pages with a path; 95% intervals are in brackets, in percent. All numbers are in `data/processed/url_evaluation_v3.json`.
 
@@ -947,7 +947,7 @@ These genuine links are not in the headline numbers.
 
 **Other parts**
 
-- **`http` pages:** of 1,312 genuine pages scored as collected, with `http`, version 3.1 warned about 20.0% and version 2.1 about 95.0%. Version 3.1 gives the same answer for `http` and `https`.
+- **`http` pages:** of 1,312 genuine pages scored as collected, with `http`, version 3.1 warned about 20.0% and version 2.1 about 95.0%. Version 3.1 gives the same answer for `http` and `https`. With the same pages written with `https`, as in the headline, version 2.1 warned about 28.0%.
 - **Lookalikes and company names:** version 3.1 caught 57 of 64, version 2.1 caught 39. This is a small and rough count.
 - **Login pages:** too few for a rate. Of 32 phishing links version 3.1 caught 28 and version 2.1 caught 21; of 26 genuine ones they flagged 6 and 15.
 
@@ -1224,7 +1224,7 @@ The recorded result should not be compared with published models such as Atawneh
 
 ### L1 — The link model is only a weak signal
 
-**Observed:** On new domains version 3.1 misses about a third of phishing links at MEDIUM_RISK (it caught 65.6%) and more than half at HIGH_RISK (it caught 40.6%). The target of 75% was not met (section 7).  
+**Observed:** On new domains version 3.1 misses more than a third of phishing links at MEDIUM_RISK (it caught 65.6%, or 61.4% by plain count) and more than half at HIGH_RISK (it caught 40.6%). The target of 75% was not met (section 7).  
 **Cause:** The model sees only the text of the link. It does not see the page or the age of the site, and phishing addresses change over time.  
 **Next step:** Record website age and certificates on the day a link is collected, so that they can be tested fairly, and retrain regularly.
 

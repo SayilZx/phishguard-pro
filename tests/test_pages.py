@@ -123,14 +123,21 @@ def test_nothing_is_called_safe():
 
 
 def test_landing_figures_are_the_recorded_ones(client):
-    """The page may show only the headline figures of the one test of version 3.1."""
+    """
+    The page may show only the one test of version 3.1.  It says "in 100", so it needs the
+    share of all links, not the headline rate, which is the mean of two rates.
+    """
     html = client.get("/").get_data(as_text=True)
     result = json.loads((PROJECT_ROOT / "data/processed/url_evaluation_v3.json").read_text())
     links = result["rows"]["phishing"] + result["rows"]["genuine, random"]
-    caught, wrong = (round(100 * result["headline"][kind]["medium"]["v3"]["rate"])
-                     for kind in ("phishing caught", "false alarms"))
+
+    def share(kind):
+        parts = [result["headline"][kind]["medium"]["v3"][name] for name in ("homepages", "with_path")]
+        return round(100 * sum(part["warned"] for part in parts) / sum(part["links"] for part in parts))
+
+    caught, wrong = share("phishing caught"), share("false alarms")
     assert f"version 3.1 of that score once, on {links:,} links" in html
-    assert f"{caught} in 100 phishing" in html and f"{wrong} in 100 genuine" in html
+    assert f"{caught} in 100 of the phishing links" in html and f"{wrong} in 100 genuine" in html
     assert html.count('<span class="on">') == caught + wrong
 
 
