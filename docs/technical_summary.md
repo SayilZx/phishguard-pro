@@ -639,7 +639,7 @@ Token owners. The tokens themselves are not stored.
 
 #### Rules for everyday links
 
-**Not in use yet.** They change scores only after `data/processed/link_rules_approval.json` approves them, and only together with the link model it names. They have to pass test 1 of `data/processed/url_test_plan_everyday_2.json` first (see "The two tests" below). The facts they find are shown already.
+**Not in use yet.** They change scores only after `data/processed/link_rules_approval.json` approves them, and only together with the link model it names. They have passed test 1 of `data/processed/url_test_plan_everyday_2.json` (see "The two tests" below), but there is no approval record yet. The facts they find are shown already.
 
 They work on the app's scale, in this order:
 
@@ -652,7 +652,7 @@ They work on the app's scale, in this order:
 
 **Lookalikes that are still missed.** Names that are also ordinary words or short codes (Chase, Visa, Wise, Target) are kept strict, because many genuine firms use such words. They count beside words that ask for a sign-in, such as `login`, but not beside `support` or, mostly, `payment`: of 368 such names, `NAME-support.com` is raised for 77, `NAME-payment.com` for 139, `NAME-login.com` for 366 and `NAME.secure-login.xyz` for 323. An address in front written with hyphens (`chase-com.example.xyz`) is missed for most of them, an accent (`visà`) for many, and `NAMEsupport.com` in one word for all. A whole address with its dots in front of another site is raised for practically every listed company. Some short names with a letter left out (`reddt`, `fibit`) and names one letter away that could be a firm of their own (`coincase`) are missed too. Also missed are names of ordinary-word brands with one more ordinary word, such as `zoom-meeting-login.com` or `dhl-parcel-fee.com`. `limited` at the end of a name counts as part of a company's full name, so `login.paypal-limited.com` does not trigger the rule either; the link model still scores it.
 
-**The two tests.** `data/processed/url_test_plan_everyday_2.json` replaced the first plan (`url_test_plan_everyday.json`, kept unchanged) before any test was run. The first plan judged the rules and version 3.2 as one. The new one was written with the validation results in view. Neither test has been run.
+**The two tests.** `data/processed/url_test_plan_everyday_2.json` replaced the first plan (`url_test_plan_everyday.json`, kept unchanged) before any test was run. The first plan judged the rules and version 3.2 as one. The new one was written with the validation results in view. Test 1 was run on 2026-12-27. Test 2 has not been run.
 
 | | Test 1: the link rules | Test 2: link model 3.2 |
 |--|--|--|
@@ -663,6 +663,20 @@ They work on the app's scale, in this order:
 | When | After its lock and a review | After test 1, a lock of its own and 3 to 5 weeks of collecting |
 
 `scripts/everyday_split.py` divides the sealed links with a fixed seed when test 1 is locked. Each test runs once, and counts as used from the moment it starts.
+
+**Result of test 1** (`data/processed/url_evaluation_link_rules.json`). All five points hold, so the rules may be approved:
+
+| Point | Limit | Version 3.1 alone | With the rules |
+|--|--|--|--|
+| 1. Genuine short links rated HIGH | at most 1% | 1,353 of 1,500 | 0 of 1,500 |
+| 2. Clear lookalikes at MEDIUM or HIGH | at least 95% | 665 of 1,020 | 1,020 of 1,020 |
+| 3. Genuine similar names raised by the lookalike rule | at most 1% | – | 13 of 2,000 (0.65%; 95% interval 0.35–1.05) |
+| 4. Random genuine pages raised by the lookalike rule | at most 0.1% | – | 0 of 2,000 |
+| 5. Random genuine pages rated HIGH | not one more | 13 of 2,000 | 13 of 2,000 |
+
+**Do not read point 2 as "catches every lookalike".** The lookalike rule itself noticed 1,017 of the 1,020; version 3.1 already warned about the other three. On practice names from the same program, but of other companies, the rule noticed 470 of 480, a larger difference than chance alone would easily give. A check of the work on the rule found no sign that its author had seen the sealed names. Lists that a reviewer wrote separately gave 173 of 180 for distinctive names and 65 of 78 for well-known names that are also words, which is a better guide.
+
+All warnings on the genuine similar names together went from 52 to 65 of 2,000. The rule for shared places and the one for company sites changed no link in this test.
 
 **What test 1 does not show.** The clear lookalikes were made from distinctive names only, so passing says nothing about names that are also words. The sealed short links were found with the project's own list of short-link services, so the test cannot show how many services are missing from that list. It has too few pages on companies' own sites to judge that rule, and no new phishing links.
 

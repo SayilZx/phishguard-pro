@@ -121,7 +121,7 @@ The scripts treat every URL in the data as text and never open one. The list of 
 
 ### Rules for everyday links
 
-Rules on top of the link model are ready for four kinds of links. **They change no score yet**: they first have to pass a test on links that nothing has scored. Its conditions are fixed in `data/processed/url_test_plan_everyday_2.json`, which has two separate tests: test 1 for these rules together with link model 3.1, and test 2 for link model 3.2. Neither has been run. Until then link model 3.1 decides alone.
+Rules on top of the link model are ready for four kinds of links. **They change no score yet.** They passed their one test, on links that nothing had scored before, together with link model 3.1 (`data/processed/url_evaluation_link_rules.json`), but they have not been switched on: link model 3.1 still decides alone. The conditions were fixed beforehand in `data/processed/url_test_plan_everyday_2.json`. That plan has a second test, for link model 3.2, which has not been run.
 
 | Kind of link | What the rules will do |
 |--|--|
