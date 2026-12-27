@@ -1,0 +1,112 @@
+{
+  "test": "1, link rules",
+  "locked": "2026-12-27T22:11:44+00:00",
+  "plans_sha256": {
+    "url_test_plan_everyday_2.json": "e2510ad2e3a8df5f4ca2268975ba3b4784a5958b9d63701c0d83d113e1c6156a",
+    "url_test_plan_everyday.json": "9d966f410f2b222ee7c5a7a298825fc2ba6a72b6cc4f8c4016f26838530e26ba"
+  },
+  "rules_version": "1.0",
+  "link_model": "3.1",
+  "link_model_files_sha256": {
+    "url_model_v3.1.details.json": "41aa9e1af9c05514da02b73924402093eca83f00ee590522a07c4063f83ab9f1",
+    "url_model_v3.1_trees.json": "53480c6eac6dab4d5190b015430941103e005055a97ee19028d4b18e52de1e35",
+    "url_model_v3.1_text.safetensors": "b11100db43ae19534af171cfc7538999f7c5ed5b9435f9027d0886ce45605b9f"
+  },
+  "link_model_approval_sha256": "72d4314cfd5ac9c3c46b495af61688f1afaa63352057d600e0d76c72c1d09212",
+  "code_sha256": {
+    "backend/link_rules/companies_more.json": "43015dcad4b26b35f105a35cdf127cc49700ac7a26b6e5d014344082ba50be33",
+    "backend/link_rules/names.py": "64ce46a9e08015208beca3052c5d2475177f3e5abf72a6897f566aeccb0692ba",
+    "backend/link_rules/places.py": "7f4c2bf7d48cb0f7ebf3e58b6f1441d90ed4137f306c2088d087f56c3bbe66a5",
+    "backend/link_rules/rules.py": "460276bf6c3c0e3076ae0f2095c74b33f414c2f748481009f7069b571b66cfdc",
+    "backend/link_rules/settings.json": "ebd6bbb4a79149d5b32f6e2c286fc2b27c8e5786ab366805882338ab0ac700b6",
+    "backend/link_rules/shared_places.json": "0d66a659c155fd8ed3f93f65af75a391b39d54bb8c0ea12228df4ae40ead4c49",
+    "backend/message_checks/companies.json": "6a9a45d30f4765ea94862a9bfdc7c5145b0d041549d268e8591513f33d21c726",
+    "backend/message_checks/user_pages.json": "f1a273fa68cf6283ba53efe55bd074fb1f7608b8e179da61cbc04c2619ef2367",
+    "backend/message_checks/user_pages.py": "8a494eaf34530145addd6ed5bbe7ba76d0dd331ca30cd19d082be2c0bda14678",
+    "backend/url_extractor/feature_extractor.py": "6d5e1842cc8ef6f96d165d98199e5c0946c10129a81dd0d41e5229564c173f2f",
+    "backend/url_extractor/link_model.py": "455c132a8c88f38f213b5b22c55718c52e632c0956e337698a27c0880704e225",
+    "backend/url_extractor/link_signals.py": "6c71d118f02f1a502b8ab184efa2f445eb95379ee5f247d4d6cd1a403704e17d",
+    "backend/url_extractor/link_text_model.py": "0b15366b321279d39046bef4d927bf5c3c14680566f1d2976f538cab826d431a",
+    "backend/url_extractor/url_risk.py": "bf8d37cee51ece1736b070499db14a210d965a25ae68b1488fa96980a5962bd3",
+    "backend/utils/helpers.py": "f4ff7fe5b54e54240d923ef307c80bf75f862eaf120dcd1557bb5ea8b2ca3e99"
+  },
+  "measuring_code_sha256": {
+    "scripts/evaluate_link_rules.py": "c645bd39ad6c8836573c8254997ff4c59c90a5b1849875ee2de5c7ab9c0d33aa",
+    "scripts/evaluate_everyday_links.py": "2cf4311f6bcab60a2867d1ff9b32e048e133bc5fd2d035e77bbb14397e40207f",
+    "scripts/everyday_split.py": "3b3362f4d2ee26da08902250bc22c3a397c0678c1db8578cd753840ea8c2398a",
+    "scripts/evaluate_url_model_v3.py": "05c5d088fcde8ffe699dd94512f38e10368d75089b8e5a085505d72e2108830c",
+    "scripts/url_plan_v3.py": "864347f83d56256e2e3bca4084d07ffcad915aa899b89b5adae9228cd8fbc949",
+    "scripts/train_url_model_v3_2.py": "60c2042f15b43edbec3a2a0df990a030095e34033671b78c6fb327826ba373f0",
+    "scripts/train_url_model_v3.py": "5537a5a394e447e865077d6b727135f28ee630b23bed16dff57d44cd94ab57f4",
+    "scripts/url_metrics.py": "6792356d09f04fd70165d4c8f08590e0f44b0c783bd259ad94453d974c54fc08",
+    "scripts/train_xgboost.py": "5c2595044e9ba818b2cf982194309d3e4f7a878d2d930b727dba2bafb633254b",
+    "scripts/build_everyday_data.py": "edac8dd43f0f6eddc21636e634fcf84c0c5e88225deefb83ab23e94c4f40345d",
+    "scripts/build_url_dataset_v3.py": "39b7daede6207e92e50ae17456e231562551e44b0b6b58f44cc9423fcdee0ec6",
+    "scripts/build_url_dataset.py": "635ab9835a412c0cc72237cdd3b99d4d3d58e9cb83ac2da3fa73fe97c484d51c",
+    "scripts/fresh_test_sites.py": "e06ff525cda640094cb1a6bffeff34c851739a09a6695b2cf440589f29f65f43",
+    "backend/link_rules/approval.py": "83da1da6ac70bbc5450c0584d5cb4bc39ec1b0408b4af301825cb34990bd66d2",
+    "backend/url_extractor/approved_link_model.py": "c4274d9a29d4cc7ed72eb76d0aabd99c741b5a87e22243fc385fe49364a596be",
+    "backend/utils/logger.py": "9f8118542f00f3a58ca3fa426a007adfb1016b6a3ae98391a4c8b17e56df7371",
+    "config/settings.py": "f869edb9090c7145f609a6495b26d2bf0b02b857f48a8431650aad353c67f56d",
+    "backend/__init__.py": "23a54b1a4085ea1b7735cb6af00d3bb0e82ba74b63d1f603a962170d87ebeeae",
+    "backend/link_rules/__init__.py": "9c225bceb50dea74a41e0c15c75fb27ca99b43741880c8885d445c3d5346853a",
+    "backend/message_checks/__init__.py": "338ee1b60ff7bde18601d918c75fb2d782b5b25178c8dc692ffd0bdcd2640d3c",
+    "backend/url_extractor/__init__.py": "94b12db2dea67370024cb00337b5e428c9a8ea750b3e5f724bdbc5e1f49b28e0",
+    "backend/utils/__init__.py": "77f2b7f7c55def309f610062688913b9abe0da90547d37ab5bab3b5280a6a855",
+    "config/__init__.py": "f3f11b6f2cd44027d38460f57240fe85ffd6b3b6ec26cb15927f0d77563eec52"
+  },
+  "sets_sha256": {
+    "SEALED_genuine": "a7a64143c15942b0aace16175a14733a1f8b687063254eec7ae646443d26143d",
+    "SEALED_lookalikes": "4bf719ed030efa969d237e3a7fcd3eeb65a4665dd7256654ee4ee150aa81e77f",
+    "SEALED_similar_names": "1354d898959b97d5cce3d279d7a2f2548d46d0046a74e6d6e773bf66737365d4"
+  },
+  "package_versions": {
+    "python": "3.10.22",
+    "idna": "3.22",
+    "numpy": "1.26.4",
+    "scikit-learn": "1.5.1",
+    "tldextract": "5.4.0",
+    "xgboost": "2.1.1"
+  },
+  "split": {
+    "seed": 20261227,
+    "rows": {
+      "test 1": {
+        "random": {
+          "homepages": 990,
+          "with_a_path": 1010
+        },
+        "random, known sites": {
+          "homepages": 234,
+          "with_a_path": 177
+        },
+        "short links": {
+          "homepages": 0,
+          "with_a_path": 1500
+        }
+      },
+      "test 2": {
+        "favoured endings": {
+          "homepages": 1250,
+          "with_a_path": 1250
+        },
+        "random": {
+          "homepages": 1980,
+          "with_a_path": 2020
+        },
+        "random, known sites": {
+          "homepages": 468,
+          "with_a_path": 353
+        },
+        "shared hosting": {
+          "homepages": 1500,
+          "with_a_path": 0
+        }
+      }
+    },
+    "sha256": {
+      "SEALED_part_test_1": "72a75614bc36f5f3d0b70f6619e725759b8f42a35476f51ce3d26f6776617925",
+      "SEALED_part_test_2": "eb8d143e369285e86d9c18419b38dfa7c8f38f9fb6d7acd732407a42261d1d2d"
+    }
+  }
+}
