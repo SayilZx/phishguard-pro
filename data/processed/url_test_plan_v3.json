@@ -1,0 +1,32 @@
+{
+  "written": "2026-12-27, before v3 was trained and before any model scored a row of the new test",
+  "test_file": "SEALED_new_test_v3.parquet",
+  "test_file_sha256": "df7bb442c0eb1ed9185160656c28637b5c46597ac7c64b97191008bd5f0777fa",
+  "used": "once, for v2.1 and v3 in the same run, after an independent review of the locked v3",
+  "headline": {
+    "phishing": "all 4,455 rows of the group 'headline' (4,106 homepages, 349 with a path)",
+    "genuine": "the 5,600 rows of the group 'headline' from the pool 'random' (2,362 homepages, 3,238 with a path)",
+    "why_random_only": "A random sample of the crawl shows how often real pages are flagged. The other 2,400 genuine rows were picked from the endings that phishing prefers. They are measured by the same run and reported beside the headline, for both models.",
+    "rate": "The mean of the rate among homepages and the rate among links with a path, for phishing caught and for false alarms",
+    "text": "Both models get the column 'clean': https, without www, last slash, query and fragment. The phishing lists do not record http reliably, so http must not count for or against a model.",
+    "intervals": "95%, bootstrap over registered domains"
+  },
+  "limits_on_validation": {"medium": 0.04, "high": 0.0075},
+  "target": {
+    "medium": {"caught_at_least": 0.75, "false_alarms_at_most": 0.05},
+    "high": {"false_alarms_at_most": 0.01}
+  },
+  "v3_replaces_v2.1_only_if": "At Medium and at High, on the headline rows, v3 catches at least as many and has fewer false alarms. Point values decide; the intervals are reported. A tie in false alarms is not fewer.",
+  "reported_separately": {
+    "genuine from endings phishing prefers": "false alarms",
+    "homepages and links with a path": "caught and false alarms",
+    "each source": "caught or false alarms",
+    "shared hosting": "homepages only; each customer site counts as a site",
+    "short links": "false alarms only, one phishing row",
+    "shared files": "false alarms only, one phishing row",
+    "http pages": "false alarms only, with the link as it was collected",
+    "lookalikes and company names": "caught, about 64 rows, rough",
+    "login pages": "too few rows for a rate; counts only"
+  },
+  "after_the_test": "No change to the model, the cut-offs, the rows or these rules."
+}

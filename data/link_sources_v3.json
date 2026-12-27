@@ -1,0 +1,461 @@
+{
+  "note": "Every source looked at for link model v3, and the proposal. Site names and counts only. Snapshots of licence pages and samples are in data/raw/url_v3, which git ignores.",
+  "checked_on": "2026-12-27",
+  "meaning": "'yes' only when the page itself plainly allows it; anything else is 'unclear' and is not used unless the owner decides (owner_decision).",
+  "sources": [
+    {
+      "name": "PhreshPhish",
+      "page": "https://huggingface.co/datasets/phreshphish/phreshphish",
+      "licence_page": "same page, 'License & Terms of Use'",
+      "licence_quote": "The dataset is released under Creative Commons Attribution 4.0 International license and should only be used for anti-phishing research.",
+      "training": "unclear",
+      "commercial_use": "unclear",
+      "label": "phishing and genuine",
+      "contains": "Page links with label, brand, language and collection date",
+      "full_links": "yes, as reached by a crawler",
+      "dates": "2024-07-02 to 2025-12-16; newest revision eca603e0 (2026-10-24) is the one we already have, and adds no newer data",
+      "size": "666,315 rows",
+      "independence": "Phishing from PhishTank, APWG and Netcraft; genuine from Webroot browsing records and search results",
+      "download_without_account": "yes",
+      "decision": "use for training and validation",
+      "reason": "CC BY 4.0 allows commercial use, but the added sentence limits the purpose to research. v2.1 was trained on it, so the answer matters for v2.1 too.",
+      "licence_snapshot": {
+        "file": "licences/pp_card.md",
+        "sha256": "ec3ac7b4e3a3b331dbb7be8719b2875e2cc2708656bb30a6750a188796ea2fc0"
+      },
+      "owner_decision": {
+        "date": "2026-12-27",
+        "words": "Allowed for training and validation of v3. The grey area stays: the licence is CC BY 4.0, but the authors add that the data 'should only be used for anti-phishing research'."
+      }
+    },
+    {
+      "name": "TweetFeed",
+      "page": "https://github.com/0xDanielLopez/TweetFeed",
+      "licence_page": "README, 'License'",
+      "licence_quote": "The data feeds (CSV, JSON, RSS, MISP, STIX) and the public API responses are released under CC0 1.0 Universal - no rights reserved, reuse freely, no attribution required.",
+      "training": "yes",
+      "commercial_use": "yes",
+      "label": "phishing (rows tagged #phishing)",
+      "contains": "Links posted on X by security people, with the time of the post",
+      "full_links": "yes, but 73% of the phishing links are only a host name",
+      "dates": "2025-12-28 to 2026-12-27 in the yearly file; folders per month since 2021",
+      "size": "43,835 links in a year, 15,238 tagged phishing; 10,810 domains, 2,759 domains with a path; with the folders since August 2021 there are 74,668 different phishing links with a path",
+      "independence": "275 of its 10,810 domains are in Phishing.Database and 177 in the CERT Polska list",
+      "download_without_account": "yes, one CSV file",
+      "decision": "use",
+      "reason": "The only source found that has clear terms, full links and dates. The collector gives CC0, not the people who posted. Use the link and date only, never the user name or the post. http or https follows the habit of the person who posted it (one reporter with 38% of the rows writes http 98% of the time), so the scheme is not evidence.",
+      "licence_snapshot": {
+        "file": "licences/tweet.md",
+        "sha256": "15e90e5227989315505bbdab0fbe6b9d63b2ce8f48c1bee7f3a80783339657dc"
+      },
+      "sample": [
+        {
+          "file": "samples/tweetfeed_year.csv",
+          "sha256": "f51e5205da8e9cf5e42a3d8376dcb3cc414ea5711d527bfd6cffba25c5d1fa7a"
+        }
+      ]
+    },
+    {
+      "name": "CERT Polska Warning List",
+      "page": "https://cert.pl/en/warning-list/",
+      "licence_page": "same page, 'Data usage policy'",
+      "licence_quote": "The Warning List may be used by any user for any purpose, including commercial purposes, without any representation or warranty as to its completeness, accuracy or the malicious nature of the domains included in the List.",
+      "training": "yes",
+      "commercial_use": "yes",
+      "label": "phishing",
+      "contains": "Host names with the time of listing and removal",
+      "full_links": "no, host names only",
+      "dates": "entries stay 6 months: 2026-06 to 2026-12-27; actions log for 2026",
+      "size": "129,684 hosts, 102,122 registered domains, about 15,000 new domains a month",
+      "independence": "National response team; 190 of its domains are in Phishing.Database",
+      "download_without_account": "yes, one file",
+      "decision": "use",
+      "reason": "Dated and fresh. Can stand for homepages only and says nothing about paths, http or www. Aimed at Polish users. Many entries are series of similar names, so near copies must be capped.",
+      "licence_snapshot": {
+        "file": "licences/cert.html",
+        "sha256": "ae170d093bd31b5f579ae0ee9c09ee3af28e6da64031c383c9b24a0e1e6cb951"
+      },
+      "sample": [
+        {
+          "file": "samples/certpl.csv",
+          "sha256": "4562e60d349e40563be7e0a320ee62e2b66a64ea6ddc9879bb0ef389898e33ab"
+        },
+        {
+          "file": "samples/certpl_actions.log",
+          "sha256": "4747a64d5d3246709bdfa1a4b96cd021ddee0bd550944afede792f5ec7a3850d"
+        }
+      ]
+    },
+    {
+      "name": "Phishing.Database",
+      "page": "https://github.com/Phishing-Database/Phishing.Database",
+      "licence_page": "README, 'License' and the note under it",
+      "licence_quote": "MIT License ... We don't keep origin records for every entry, so we can't guarantee that none of them are subject to third-party terms.",
+      "training": "unclear",
+      "commercial_use": "unclear",
+      "label": "phishing",
+      "contains": "Phishing links gathered from many reports",
+      "full_links": "yes, but www, the last slash and capital letters in the host look normalised, and 72% are http",
+      "dates": "no dates; files updated daily to 2026-12-27",
+      "size": "785,725 links, 227,211 domains; 124,680 domains with a path that are new to our data",
+      "independence": "Large and mostly separate from PhreshPhish by domain; its own origins are not recorded",
+      "download_without_account": "yes, about 6 requests a minute",
+      "decision": "use for training only",
+      "reason": "The licence is MIT, but the maintainers do not vouch for the origin of entries. Undated, so it cannot support a split by time.",
+      "licence_snapshot": {
+        "file": "licences/pd_readme.md",
+        "sha256": "bfaf2fa0163544edb9aa666a1a0786551457052a4ac318a64530c27eaf6fdb3a"
+      },
+      "owner_decision": {
+        "date": "2026-12-27",
+        "words": "Allowed for training only, never in the fair test. Kept out of validation too, because it is undated."
+      }
+    },
+    {
+      "name": "PhishTank",
+      "page": "https://phishtank.org/developer_info.php",
+      "licence_page": "https://phishtank.org/terms.php and faq.php",
+      "licence_quote": "\"Data\" ... from the Site and the Service are available for commercial use without charge. (FAQ: 'Is it OK to use the API for both commercial and non-commercial uses? Yes, it is OK.')",
+      "training": "unclear",
+      "commercial_use": "unclear",
+      "label": "phishing, checked by volunteers",
+      "contains": "Full links with time sent and time verified",
+      "full_links": "yes",
+      "dates": "hourly file of verified phishing that is still online",
+      "size": "not downloaded",
+      "independence": "Feeds PhreshPhish, so not independent of it by origin; new 2026 links would be new",
+      "download_without_account": "yes, 'a few downloads per day' without a key",
+      "decision": "do not use",
+      "reason": "The words above are kind to commercial use, but the page is headed 'Archived Terms of Use' and points to the Cisco End User License Agreement for the current terms. The current Cisco text could not be read (access refused), so it is not known whether it changes this. Training is not mentioned.",
+      "licence_snapshot": {
+        "file": "licences/ptterms.html",
+        "sha256": "29a9eea6f345f466b7b8f2b5fc345125c650230b9c45c4685283d4c3036b90cc"
+      },
+      "owner_decision": {
+        "date": "2026-12-27",
+        "words": "Not allowed."
+      }
+    },
+    {
+      "name": "OpenPhish community feed",
+      "page": "https://openphish.com/phishing_feeds.html",
+      "licence_page": "https://openphish.com/terms.html",
+      "licence_quote": "You agree not to use any part of the Services for any commercial purposes",
+      "training": "no",
+      "commercial_use": "no",
+      "label": "phishing",
+      "contains": "Full links, no dates",
+      "full_links": "yes",
+      "dates": "current",
+      "size": "not downloaded",
+      "independence": "-",
+      "download_without_account": "yes",
+      "decision": "reject",
+      "reason": "Terms forbid it.",
+      "licence_snapshot": {
+        "file": "licences/op.html",
+        "sha256": "696f5331650e361b7fd45550be3554ba08356d4d1e2033f6437895c9f731f9f5"
+      }
+    },
+    {
+      "name": "phishunt.io",
+      "page": "https://phishunt.io/feed/",
+      "licence_page": "https://phishunt.io/tos/, section 7",
+      "licence_quote": "is released into the public domain under Creative Commons CC0 1.0",
+      "training": "unclear",
+      "commercial_use": "unclear",
+      "label": "suspected phishing",
+      "contains": "Mostly domains, with details",
+      "full_links": "mostly no",
+      "dates": "current",
+      "size": "not downloaded",
+      "independence": "Takes from OpenPhish, PhishTank, urlscan.io, Google Safe Browsing and TweetFeed",
+      "download_without_account": "yes",
+      "decision": "reject",
+      "reason": "CC0 is given on data that partly comes from OpenPhish, whose terms forbid commercial use. The site calls the entries 'suspicion, not verdict'.",
+      "licence_snapshot": {
+        "file": "licences/phunt_tos.html",
+        "sha256": "aa81c706f650b1d600b657a4f7c9742ec6e3631fd09da5bfd2050e0795026b76"
+      }
+    },
+    {
+      "name": "PhishDestroy",
+      "page": "https://huggingface.co/datasets/phishdestroy/destroylist",
+      "licence_page": "dataset card; https://phishdestroy.io/dataset",
+      "licence_quote": "MIT License - Free for commercial and non-commercial use. (the project's own site says: 'The data release is CC0 1.0; repository code is MIT')",
+      "training": "unclear",
+      "commercial_use": "unclear",
+      "label": "phishing, mostly crypto",
+      "contains": "Domains; urls.txt only adds the scheme by its description",
+      "full_links": "no",
+      "dates": "first-seen field is empty for many rows by its own card",
+      "size": "245,689 domains",
+      "independence": "Origins of the entries not checked",
+      "download_without_account": "yes",
+      "decision": "not needed",
+      "reason": "Two different licence statements for the data, though both are generous. No paths, and CERT Polska has clearer terms and dates.",
+      "licence_snapshot": {
+        "file": "licences/pdestroy.md",
+        "sha256": "4cb8bf58f39a93f4e29212bf5439be102587a43023755af1f20cc92687ada607"
+      }
+    },
+    {
+      "name": "JPCERT/CC phishurl-list",
+      "page": "https://github.com/JPCERTCC/phishurl-list",
+      "licence_page": "none found in the README or repository",
+      "licence_quote": "(no licence stated)",
+      "training": "unclear",
+      "commercial_use": "unclear",
+      "label": "phishing",
+      "contains": "Full links with date and brand",
+      "full_links": "yes",
+      "dates": "2019 to 2026-09",
+      "size": "2026 files: about 2.5 MB",
+      "independence": "Reports to Japan's response team; independent",
+      "download_without_account": "yes",
+      "decision": "do not use",
+      "reason": "Would be the best second source: official, dated, full links. Without a licence it cannot be used. JPCERT/CC could be asked for permission. Not downloaded.",
+      "licence_snapshot": {
+        "file": "licences/jp.md",
+        "sha256": "5a688615d9f0fa1502ba2c2ac6777e6333cd6c78b6198bdb42ab6a22e773ae6a"
+      },
+      "owner_decision": {
+        "date": "2026-12-27",
+        "words": "Not allowed."
+      }
+    },
+    {
+      "name": "Taiwan 165 anti-fraud line",
+      "page": "https://data.gov.tw/dataset/176455",
+      "licence_page": "https://data.gov.tw/license",
+      "licence_quote": "授權使用者不限目的、時間及地域、非專屬、不可撤回、免授權金進行利用 (use for any purpose, time and place, free of charge; the source must be named)",
+      "training": "yes",
+      "commercial_use": "yes",
+      "label": "fraud sites, not phishing",
+      "contains": "Domains blocked under Taiwan's fraud prevention act, by month",
+      "full_links": "no",
+      "dates": "2025-12 to 2026-11",
+      "size": "113,991 rows, 54,568 domains; only 602 rows are labelled phishing",
+      "independence": "36 domains in common with CERT Polska",
+      "download_without_account": "yes, one file",
+      "decision": "use to exclude",
+      "reason": "Fake investment and shopping sites are a different label. Use the names only to keep bad domains out of the genuine rows.",
+      "licence_snapshot": {
+        "file": "licences/twlic.html",
+        "sha256": "259095150ce8b039aad07f3d8ddefc3833dd020d45410236313f530c4d535635"
+      },
+      "sample": [
+        {
+          "file": "samples/tw165_a.csv",
+          "sha256": "955bafad240b50a57a67699cf02b0470ca2f0236c4c9c53538106e3d1f8cf746"
+        },
+        {
+          "file": "samples/tw165_b.csv",
+          "sha256": "e2dc3430bad98389ef56d247f9710c2339f307878f03f0cfc9bea13e3182e745"
+        }
+      ]
+    },
+    {
+      "name": "URLhaus and other abuse.ch data",
+      "page": "https://urlhaus.abuse.ch/api/",
+      "licence_page": "https://abuse.ch/terms-of-use/",
+      "licence_quote": "Use of the Platforms listed below by companies, networks, or individuals with commercial or for-profit needs may require a paid subscription",
+      "training": "no",
+      "commercial_use": "no",
+      "label": "malware, not phishing",
+      "contains": "Malware links",
+      "full_links": "yes",
+      "dates": "current",
+      "size": "not downloaded",
+      "independence": "-",
+      "download_without_account": "no, needs a key",
+      "decision": "reject",
+      "reason": "Wrong label, needs an account, commercial use may cost money.",
+      "licence_snapshot": {
+        "file": "licences/abuse.html",
+        "sha256": "f3c10a6705da439ff9d63bf6df74f4ce4fc2b6af62faa8aad981830a243365f1"
+      }
+    },
+    {
+      "name": "Repackaged sets on Hugging Face, Zenodo, Mendeley and Kaggle",
+      "page": "https://zenodo.org/records/22704433 , https://huggingface.co/datasets/saidutta69/PhishTrap , https://zenodo.org/records/23477065 and similar",
+      "licence_page": "each record",
+      "licence_quote": "CC BY 4.0 or MIT, given by the person who repackaged",
+      "training": "unclear",
+      "commercial_use": "unclear",
+      "label": "both",
+      "contains": "Links from OpenPhish, PhishTank, PhishStats, Phishing.Database and Tranco",
+      "full_links": "some",
+      "dates": "up to 2026-12",
+      "size": "small",
+      "independence": "None: they copy the feeds above",
+      "download_without_account": "mostly",
+      "decision": "reject",
+      "reason": "A new licence on copied data does not remove the terms of the feed. OCODATA's November 2026 set (CC BY 4.0) hides part of each host name. Kaggle and IEEE DataPort were not opened because they usually need an account."
+    },
+    {
+      "name": "Common Crawl",
+      "page": "https://commoncrawl.org",
+      "licence_page": "https://commoncrawl.org/terms-of-use (last updated March 7, 2024)",
+      "licence_quote": "CC grants you a limited, non-assignable, non-transferable, non-sublicensable, non-exclusive, limited license to access and use the Service ... CC strongly recommends that you obtain the advice of legal counsel before making any use, including commercial use, of the Service and/or the Crawled Content.",
+      "training": "unclear",
+      "commercial_use": "unclear",
+      "label": "genuine (assumed)",
+      "contains": "URL index: link, crawl date, status, language, target of redirects",
+      "full_links": "yes",
+      "dates": "monthly crawls; newest CC-MAIN-2026-51, 1 to 14 December 2026",
+      "size": "958,928 index blocks of 3,000 captures in the newest crawl",
+      "independence": "Independent of every phishing list; no human checked the label",
+      "download_without_account": "yes, range reads of the index",
+      "decision": "use for training, validation and the new test",
+      "reason": "Nothing forbids training or commercial use, and commercial use is mentioned as something people do, but no sentence plainly allows it. Only links from the index would be used, no page text. Best supply of deep pages, http pages, new domain endings, short links with their target, and shared files.",
+      "licence_snapshot": {
+        "file": "licences/cc.html",
+        "sha256": "a0db73dfd416051630e5ea415e2502c0d1ff410a445bf6da0a7aa3400d8aef8d"
+      },
+      "owner_decision": {
+        "date": "2026-12-27",
+        "words": "Allowed. Addresses from the index only, never page contents."
+      }
+    },
+    {
+      "name": "Wikipedia external links",
+      "page": "https://dumps.wikimedia.org",
+      "licence_page": "https://dumps.wikimedia.org/legal.html",
+      "licence_quote": "all information on Wikimedia projects may be freely shared, copied, remixed, and used for any purpose (including commercial purposes!)",
+      "training": "yes",
+      "commercial_use": "yes",
+      "label": "genuine, cited by an article",
+      "contains": "Full links with http or https, www, query and capitals as written by the editor",
+      "full_links": "yes",
+      "dates": "dump of 1 December 2026; dates of single links not in the file",
+      "size": "Simple English 2,196,341 links on 160,367 domains; Igbo 70,582, Swahili 57,361 and Yoruba 17,081 domains. Used: Simple English, Yoruba, Igbo, Swahili, Hausa, Hindi, Indonesian, Portuguese and Arabic. English (5 GB), French and Spanish were left out for size",
+      "independence": "Independent",
+      "download_without_account": "yes, one file per language",
+      "decision": "use",
+      "reason": "Text is CC BY-SA 4.0, so name the source. 21% to 40% http. Old links can point to domains that changed hands. Skewed to references: archives, databases, news. Short links are nearly absent (14 in four languages); Google Docs, Drive, Sites and Dropbox a few hundred.",
+      "licence_snapshot": {
+        "file": "licences/dumps.html",
+        "sha256": "3c0d0485455a489af64983a5c13349970718a8f12e056479d40a15311ca7653e"
+      }
+    },
+    {
+      "name": "Wikidata, official website (P856)",
+      "page": "https://www.wikidata.org/wiki/Property:P856",
+      "licence_page": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+      "licence_quote": "All structured data (i.e. the main, Property, Lexeme, and EntitySchema namespaces) is released into the public domain under Creative Commons Zero",
+      "training": "yes",
+      "commercial_use": "yes",
+      "label": "genuine, official site of a known body",
+      "contains": "Mostly homepages, with country and type",
+      "full_links": "yes",
+      "dates": "live",
+      "size": "2,527,938 statements; the query service stopped after about a minute, so 2,311,421 were received",
+      "independence": "Overlaps Wikipedia in part",
+      "download_without_account": "yes, query service in small parts",
+      "decision": "use",
+      "reason": "Best clear source of genuine homepages by country and type. Some sites are dead or taken over.",
+      "licence_snapshot": {
+        "file": "licences/wd.html",
+        "sha256": "09d2ece8f5fb7498ce27089e18472744a0552e1bae0774ffcef2ab19d0169ba1"
+      }
+    },
+    {
+      "name": "OpenStreetMap website tags",
+      "page": "https://www.openstreetmap.org",
+      "licence_page": "https://www.openstreetmap.org/copyright",
+      "licence_quote": "If you alter or build upon our data, you may distribute the result only under the same license.",
+      "training": "yes, with share-alike",
+      "commercial_use": "yes, with share-alike",
+      "label": "genuine, small businesses",
+      "contains": "Homepages of shops, hotels and offices",
+      "full_links": "yes, mostly homepages",
+      "dates": "live",
+      "size": "not measured",
+      "independence": "Independent",
+      "download_without_account": "yes",
+      "decision": "not used",
+      "reason": "ODbL allows commercial use. Whether a list of site names, or a model, falls under share-alike is a legal question. Wikidata and Common Crawl cover part of the need. Not downloaded. Share-alike needs a decision of its own.",
+      "licence_snapshot": {
+        "file": "licences/osm.html",
+        "sha256": "c3a8d6b8f8091d17d76e29e653f0ce955370d39334cd0f25139e142011f866ac"
+      }
+    },
+    {
+      "name": "Tranco",
+      "page": "https://tranco-list.eu",
+      "licence_page": "same page, list of providers",
+      "licence_quote": "Cloudflare Radar ... CC BY-NC 4.0 license",
+      "training": "unclear",
+      "commercial_use": "no for the default list",
+      "label": "popular sites",
+      "contains": "Domain names only",
+      "full_links": "no",
+      "dates": "daily",
+      "size": "1 million domains",
+      "independence": "-",
+      "download_without_account": "yes",
+      "decision": "reject",
+      "reason": "The default list contains a non-commercial part. Names only.",
+      "licence_snapshot": {
+        "file": "licences/tranco.html",
+        "sha256": "61fb57c3e6f65979f941bb4c580c31f5f8b313c80115ade7767a06f19a2935a5"
+      }
+    },
+    {
+      "name": "Majestic Million",
+      "page": "https://majestic.com/reports/majestic-million",
+      "licence_page": "same page",
+      "licence_quote": "Licensed under a Creative Commons Attribution 3.0 Unported License",
+      "training": "yes",
+      "commercial_use": "yes",
+      "label": "popular sites",
+      "contains": "Domain names with rank",
+      "full_links": "no",
+      "dates": "daily",
+      "size": "1 million domains",
+      "independence": "Independent",
+      "download_without_account": "yes, one file of about 80 MB",
+      "decision": "use as a check",
+      "reason": "Only to help spot well-known hosts listed as phishing. No links. Name the source.",
+      "licence_snapshot": {
+        "file": "licences/maj.html",
+        "sha256": "4184cbcc354e57a1b57bf02eeeb3fbd070dd72a8eb3b73a1181442c4a6f34917"
+      }
+    },
+    {
+      "name": "Cisco Umbrella list",
+      "page": "https://s3-us-west-1.amazonaws.com/umbrella-static/index.html",
+      "licence_page": "none found",
+      "licence_quote": "(no licence stated; Tranco calls it 'available free of charge')",
+      "training": "unclear",
+      "commercial_use": "unclear",
+      "label": "popular hosts",
+      "contains": "Host names only",
+      "full_links": "no",
+      "dates": "daily",
+      "size": "1 million hosts",
+      "independence": "-",
+      "download_without_account": "yes",
+      "decision": "not needed",
+      "reason": "No licence and no links."
+    },
+    {
+      "name": "Curlie",
+      "page": "https://curlie.org",
+      "licence_page": "https://curlie.org/docs/en/license.html",
+      "licence_quote": "(page not reachable on 2026-12-27, error 502)",
+      "training": "unclear",
+      "commercial_use": "unclear",
+      "label": "genuine, listed by editors",
+      "contains": "Homepages",
+      "full_links": "-",
+      "dates": "-",
+      "size": "-",
+      "independence": "-",
+      "download_without_account": "-",
+      "decision": "not checked",
+      "reason": "The licence page could not be read."
+    }
+  ]
+}

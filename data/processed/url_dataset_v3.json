@@ -1,0 +1,551 @@
+{
+  "built": "2026-12-27",
+  "sources": "data/link_sources_v3.json",
+  "switches": {
+    "phreshphish": {
+      "on": true,
+      "sets": [
+        "train",
+        "validation"
+      ],
+      "decided": "2026-12-27"
+    },
+    "common_crawl": {
+      "on": true,
+      "sets": [
+        "train",
+        "validation",
+        "test"
+      ],
+      "decided": "2026-12-27"
+    },
+    "phishing_database": {
+      "on": true,
+      "sets": [
+        "train"
+      ],
+      "decided": "2026-12-27"
+    }
+  },
+  "crawls": {
+    "train": "CC-MAIN-2026-34",
+    "validation": "CC-MAIN-2026-43",
+    "test": "CC-MAIN-2026-51"
+  },
+  "periods": {
+    "validation_from": "2026-09-01",
+    "test_from": "2026-11-01"
+  },
+  "settings": {
+    "seed": 42,
+    "phishing_cap": 3,
+    "family_cap": 3,
+    "targets": {
+      "cert_polska": {
+        "train": 15000,
+        "validation": 3500,
+        "test": 3000
+      },
+      "phishing_database": {
+        "path": 45000,
+        "homepage": 10000
+      },
+      "crawl": {
+        "train": 60000,
+        "validation": 14000,
+        "test": 8000
+      },
+      "wiki": {
+        "path": 25000,
+        "homepage": 40000
+      },
+      "tweetfeed_homepage": 15000,
+      "login": 6000,
+      "group": 1500
+    },
+    "random_blocks": {
+      "train": 1000,
+      "validation": 300,
+      "test": 700
+    },
+    "blocks_for_each_ending": {
+      "train": 8,
+      "validation": 3,
+      "test": 5
+    },
+    "endings": [
+      "shop",
+      "sbs",
+      "cfd",
+      "store",
+      "top",
+      "digital",
+      "casa",
+      "pro",
+      "cyou",
+      "click",
+      "cc",
+      "lat",
+      "live",
+      "online",
+      "bond",
+      "lol",
+      "info",
+      "icu",
+      "rest",
+      "site",
+      "pics",
+      "space",
+      "xyz",
+      "vip",
+      "club",
+      "buzz",
+      "help",
+      "life",
+      "tech",
+      "cloud",
+      "app",
+      "dev"
+    ]
+  },
+  "files": {
+    "certpl_1.csv": {
+      "bytes": 7270048,
+      "sha256": "567814a50d11e8d50aa4d52328048dcda6d69f06ac8045a281775578ef67412e"
+    },
+    "certpl_actions_2026.log": {
+      "bytes": 35334614,
+      "sha256": "3adde8412c6a21e2a6a8109e27ba123d8ffea8d022afa11fcfe42744f89b5c2d"
+    },
+    "cluster-2026-34.idx": {
+      "bytes": 103401192,
+      "sha256": "f8652b677da7acc50aed750aebac3388310382240bd604799db520390932d00b"
+    },
+    "cluster-2026-43.idx": {
+      "bytes": 104520381,
+      "sha256": "5be2d43599aa978d252433007bf7843aae4d241584500e7d1cd1ccff71fe33fb"
+    },
+    "majestic_million.csv": {
+      "bytes": 80192415,
+      "sha256": "e6374463a18112649a52f252504c12390268162494bfb217d8b202d9d06051d3"
+    },
+    "tw165_a.csv": {
+      "bytes": 2360737,
+      "sha256": "955bafad240b50a57a67699cf02b0470ca2f0236c4c9c53538106e3d1f8cf746"
+    },
+    "tw165_b.csv": {
+      "bytes": 12378450,
+      "sha256": "e2dc3430bad98389ef56d247f9710c2339f307878f03f0cfc9bea13e3182e745"
+    },
+    "tweetfeed_master.tar.gz": {
+      "bytes": 64860548,
+      "sha256": "37902724b488d7c5b56e9d55844a9dafde4abc12f41ac7512ef9d746430a19d8"
+    },
+    "tweetfeed_month_1.csv": {
+      "bytes": 1247623,
+      "sha256": "b9789f4479c2bd5a2704302991b04866f476a8061e19703e16086a237e536b0a"
+    },
+    "tweetfeed_year.csv": {
+      "bytes": 12174206,
+      "sha256": "7183e0a98d6443c41baedf5f7245edb90e286d4e68c9260b25aec67fa169c347"
+    },
+    "wikidata_p856.tsv": {
+      "bytes": 193069056,
+      "sha256": "282821d6656f0c03abc4e2e842961eba0db1223f1ca1ea47910c7978dba4695f"
+    },
+    "wikipedia_ar.sql.gz": {
+      "bytes": 623378808,
+      "sha256": "536d3f66edc01fe02a390095bfb81d7886ec3adf0d82ce9bf4de78576e72945f"
+    },
+    "wikipedia_ha.sql.gz": {
+      "bytes": 28155934,
+      "sha256": "344f20c5ef58dd04fe4e8b9bf280d70ec58fbaab6fd4f65d949b91da35f219a6"
+    },
+    "wikipedia_hi.sql.gz": {
+      "bytes": 33514338,
+      "sha256": "bf10826f0b04fe2dad55db8ed5782b5ec97770329daceffbcdf3f3516b7d7112"
+    },
+    "wikipedia_id.sql.gz": {
+      "bytes": 314514159,
+      "sha256": "571329959fb3de1bbc0f8b67a2289f96423cdb76fb0fd3798ffa85df6ad33066"
+    },
+    "wikipedia_ig.sql.gz": {
+      "bytes": 17088904,
+      "sha256": "5fa62c5b608f1b6771aec5162cb6596b3444145919714460c38cddf8cb8f16ee"
+    },
+    "wikipedia_pt.sql.gz": {
+      "bytes": 520954726,
+      "sha256": "37118a55864436f376cd56d3b0515ea4ec94f038cb9963fe5a09a89f0fcd7ffb"
+    },
+    "wikipedia_simple.sql.gz": {
+      "bytes": 57916962,
+      "sha256": "123fee0699fe52fb22b53abfa4d68a872ef6bb98b11c45f187feace7ba401b4c"
+    },
+    "wikipedia_sw.sql.gz": {
+      "bytes": 11785432,
+      "sha256": "71c6a16bfae885d383edf26bdad4b19ab95700c44228258998a226bf62127fe0"
+    },
+    "wikipedia_yo.sql.gz": {
+      "bytes": 3724649,
+      "sha256": "cc38558c9c05279f14cde0e0f8edd9beaef433a3528be811831309640ca5f76c"
+    }
+  },
+  "crawl_files": {
+    "train": "a86300e326ab61ef4698a5b66b3dc1196cda2a5920c1d1be4f83acf52bc7254f",
+    "validation": "e48dc9d98c5808326be04d49d05e302d83720ea8a9c86b4ba92e8a7c640b51d1",
+    "test": "158b704e53d44f7d9bf402eff1e711fc7f72a9aca55e42bbf1e3a42c0954e3e5"
+  },
+  "crawl_blocks_read": {
+    "train": 643,
+    "validation": 396,
+    "test": 934
+  },
+  "dataset": {
+    "file": "dataset_v3.parquet",
+    "sha256": "be9fb04b5c2048abde166f9f7dfb63b1b99c3fb92cb8f76a6c29e9a282ba6e17"
+  },
+  "test": {
+    "file": "SEALED_new_test_v3.parquet",
+    "sha256": "df7bb442c0eb1ed9185160656c28637b5c46597ac7c64b97191008bd5f0777fa",
+    "headline": "homepages and pages with a path count half each, for both classes (column weight)"
+  },
+  "counts": {
+    "test": {
+      "headline": {
+        "phishing": {
+          "links": 4455,
+          "domains": 3976,
+          "homepages": 4106,
+          "with_path": 349,
+          "dates": "2026-11-01 to 2026-12-27"
+        },
+        "genuine": {
+          "links": 8000,
+          "domains": 8000,
+          "homepages": 3967,
+          "with_path": 4033,
+          "dates": "2026-12-01 to 2026-12-14"
+        }
+      },
+      "groups": {
+        "shared files": {
+          "phishing": {
+            "links": 1,
+            "domains": 1,
+            "homepages": 0,
+            "with_path": 1,
+            "dates": "2026-12-04 to 2026-12-04"
+          },
+          "genuine": {
+            "links": 664,
+            "domains": 7,
+            "homepages": 0,
+            "with_path": 664,
+            "dates": "not dated"
+          }
+        },
+        "shared hosting": {
+          "phishing": {
+            "links": 1500,
+            "domains": 1470,
+            "homepages": 1480,
+            "with_path": 20,
+            "dates": "2026-11-01 to 2026-12-27"
+          },
+          "genuine": {
+            "links": 1489,
+            "domains": 1406,
+            "homepages": 372,
+            "with_path": 1117,
+            "dates": "2026-12-01 to 2026-12-14"
+          }
+        },
+        "short links": {
+          "phishing": {
+            "links": 1,
+            "domains": 1,
+            "homepages": 0,
+            "with_path": 1,
+            "dates": "2026-12-10 to 2026-12-10"
+          },
+          "genuine": {
+            "links": 1490,
+            "domains": 6,
+            "homepages": 0,
+            "with_path": 1490,
+            "dates": "2026-12-01 to 2026-12-14"
+          }
+        }
+      }
+    },
+    "dropped_conflicting_label": 4,
+    "train": {
+      "phishing": {
+        "links": 192889,
+        "domains": 147262,
+        "homepages": 64823,
+        "with_path": 128066,
+        "dates": "2021-08-09 to 2026-08-31"
+      },
+      "genuine": {
+        "links": 237389,
+        "domains": 146278,
+        "homepages": 67101,
+        "with_path": 170288,
+        "dates": "2024-07-31 to 2026-08-20"
+      },
+      "by_source": {
+        "cert_polska": {
+          "phishing": {
+            "links": 14957,
+            "domains": 14653,
+            "homepages": 14957,
+            "with_path": 0,
+            "dates": "2026-01-01 to 2026-08-31"
+          },
+          "genuine": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          }
+        },
+        "common_crawl": {
+          "phishing": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          },
+          "genuine": {
+            "links": 45223,
+            "domains": 27061,
+            "homepages": 16234,
+            "with_path": 28989,
+            "dates": "2026-08-07 to 2026-08-20"
+          }
+        },
+        "phishing_database": {
+          "phishing": {
+            "links": 52503,
+            "domains": 45290,
+            "homepages": 9461,
+            "with_path": 43042,
+            "dates": "not dated"
+          },
+          "genuine": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          }
+        },
+        "phreshphish": {
+          "phishing": {
+            "links": 49650,
+            "domains": 24694,
+            "homepages": 25495,
+            "with_path": 24155,
+            "dates": "2024-07-03 to 2025-09-08"
+          },
+          "genuine": {
+            "links": 127025,
+            "domains": 57227,
+            "homepages": 11208,
+            "with_path": 115817,
+            "dates": "2024-07-31 to 2025-09-08"
+          }
+        },
+        "tweetfeed": {
+          "phishing": {
+            "links": 75779,
+            "domains": 64068,
+            "homepages": 14910,
+            "with_path": 60869,
+            "dates": "2021-08-09 to 2026-08-31"
+          },
+          "genuine": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          }
+        },
+        "wikidata": {
+          "phishing": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          },
+          "genuine": {
+            "links": 39659,
+            "domains": 39659,
+            "homepages": 39659,
+            "with_path": 0,
+            "dates": "not dated"
+          }
+        },
+        "wikipedia": {
+          "phishing": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          },
+          "genuine": {
+            "links": 25482,
+            "domains": 25255,
+            "homepages": 0,
+            "with_path": 25482,
+            "dates": "not dated"
+          }
+        }
+      }
+    },
+    "validation": {
+      "phishing": {
+        "links": 18300,
+        "domains": 11661,
+        "homepages": 12056,
+        "with_path": 6244,
+        "dates": "2024-07-03 to 2026-10-31"
+      },
+      "genuine": {
+        "links": 47045,
+        "domains": 28351,
+        "homepages": 11119,
+        "with_path": 35926,
+        "dates": "2024-07-31 to 2026-10-18"
+      },
+      "by_source": {
+        "cert_polska": {
+          "phishing": {
+            "links": 3494,
+            "domains": 3325,
+            "homepages": 3494,
+            "with_path": 0,
+            "dates": "2026-09-01 to 2026-10-31"
+          },
+          "genuine": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          }
+        },
+        "common_crawl": {
+          "phishing": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          },
+          "genuine": {
+            "links": 14000,
+            "domains": 14000,
+            "homepages": 8373,
+            "with_path": 5627,
+            "dates": "2026-10-05 to 2026-10-18"
+          }
+        },
+        "phreshphish": {
+          "phishing": {
+            "links": 12670,
+            "domains": 6555,
+            "homepages": 6749,
+            "with_path": 5921,
+            "dates": "2024-07-03 to 2025-09-08"
+          },
+          "genuine": {
+            "links": 33045,
+            "domains": 14351,
+            "homepages": 2746,
+            "with_path": 30299,
+            "dates": "2024-07-31 to 2025-09-08"
+          }
+        },
+        "tweetfeed": {
+          "phishing": {
+            "links": 2136,
+            "domains": 1789,
+            "homepages": 1813,
+            "with_path": 323,
+            "dates": "2026-09-01 to 2026-10-31"
+          },
+          "genuine": {
+            "links": 0,
+            "domains": 0,
+            "homepages": 0,
+            "with_path": 0,
+            "dates": "not dated"
+          }
+        }
+      }
+    },
+    "tags": {
+      "train": {
+        "http_page": {
+          "phishing": 12229,
+          "genuine": 7912
+        },
+        "login_page": {
+          "phishing": 16177,
+          "genuine": 4850
+        },
+        "company_name": {
+          "phishing": 6186,
+          "genuine": 618
+        },
+        "country_ending": {
+          "phishing": 36803,
+          "genuine": 67207
+        }
+      },
+      "validation": {
+        "http_page": {
+          "phishing": 3005,
+          "genuine": 2347
+        },
+        "login_page": {
+          "phishing": 468,
+          "genuine": 1078
+        },
+        "company_name": {
+          "phishing": 1317,
+          "genuine": 69
+        },
+        "country_ending": {
+          "phishing": 2645,
+          "genuine": 9264
+        }
+      },
+      "headline test": {
+        "http_page": {
+          "phishing": 0,
+          "genuine": 1312
+        },
+        "login_page": {
+          "phishing": 32,
+          "genuine": 49
+        },
+        "company_name": {
+          "phishing": 64,
+          "genuine": 8
+        },
+        "country_ending": {
+          "phishing": 272,
+          "genuine": 2286
+        }
+      }
+    }
+  }
+}

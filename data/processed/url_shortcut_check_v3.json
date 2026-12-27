@@ -1,0 +1,132 @@
+{
+  "limit": 0.9,
+  "traits_alone_auc": {
+    "https + www + path together, as the source gave them": {
+      "validation": 0.7139,
+      "new sources only": 0.6578,
+      "model sees it": false
+    },
+    "source link: www": {
+      "validation": 0.7017,
+      "new sources only": 0.6507,
+      "model sees it": false
+    },
+    "ending of the site name": {
+      "validation": 0.6887,
+      "new sources only": 0.64,
+      "model sees it": true
+    },
+    "source link: ends with a slash": {
+      "validation": 0.6731,
+      "new sources only": 0.747,
+      "model sees it": false
+    },
+    "length of the site name": {
+      "validation": 0.6689,
+      "new sources only": 0.5646,
+      "model sees it": true
+    },
+    "dots in the site name": {
+      "validation": 0.6155,
+      "new sources only": 0.5593,
+      "model sees it": true
+    },
+    "hyphens in the site name": {
+      "validation": 0.6141,
+      "new sources only": 0.5511,
+      "model sees it": true
+    },
+    "digits in the site name": {
+      "validation": 0.5681,
+      "new sources only": 0.5135,
+      "model sees it": true
+    },
+    "source link: https": {
+      "validation": 0.5642,
+      "new sources only": 0.5166,
+      "model sees it": false
+    },
+    "capital letters in the path": {
+      "validation": 0.5532,
+      "new sources only": 0.5594,
+      "model sees it": true
+    },
+    "length of the path": {
+      "validation": 0.5503,
+      "new sources only": 0.5464,
+      "model sees it": true
+    },
+    "shared hosting": {
+      "validation": 0.5318,
+      "new sources only": 0.5021,
+      "model sees it": true
+    },
+    "source link: has a query": {
+      "validation": 0.523,
+      "new sources only": 0.51,
+      "model sees it": false
+    },
+    "length": {
+      "validation": 0.5108,
+      "new sources only": 0.5101,
+      "model sees it": true
+    },
+    "codes such as %20": {
+      "validation": 0.5073,
+      "new sources only": 0.5062,
+      "model sees it": true
+    },
+    "source link: has a fragment": {
+      "validation": 0.505,
+      "new sources only": 0.5271,
+      "model sees it": false
+    },
+    "is a homepage": {
+      "validation": 0.5,
+      "new sources only": 0.5,
+      "model sees it": true
+    }
+  },
+  "telling_the_sources_apart_auc": {
+    "phishing, homepage": {
+      "cert_polska": 0.8563,
+      "phishing_database": 0.7955,
+      "phreshphish": 0.792,
+      "tweetfeed": 0.795
+    },
+    "phishing, path": {
+      "phishing_database": 0.8219,
+      "phreshphish": 0.8264,
+      "tweetfeed": 0.8484
+    },
+    "genuine, homepage": {
+      "common_crawl": 0.8491,
+      "phreshphish": 0.7965,
+      "wikidata": 0.7725
+    },
+    "genuine, path": {
+      "common_crawl": 0.8786,
+      "phreshphish": 0.8429,
+      "wikipedia": 0.8487
+    }
+  },
+  "leakage": {
+    "domains in training and validation": 0,
+    "domains in training and the headline test": 0,
+    "domains in validation and the headline test": 0,
+    "headline test domains in any earlier data": 0,
+    "headline test domains on both sides": 0,
+    "names in the registration study and any set": 0,
+    "domains that trained version 2.1 in validation": 0,
+    "same link in the test and in training or validation": 0,
+    "customer sites of the shared hosting group in training or validation": 0,
+    "links with both labels": 0,
+    "repeated links": 0,
+    "phishing families in training and validation": 0,
+    "phishing families in training and the test": 0,
+    "phishing families in validation and the test": 0,
+    "test rows from Phishing.Database or PhreshPhish": 0
+  },
+  "problems": [],
+  "traits_over_the_limit": []
+}
