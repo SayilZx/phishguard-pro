@@ -1,0 +1,55 @@
+{
+  "written": "2026-12-27, before any training for v3.2, before the new link rules were scored on any data set, and before any row of the new test was scored",
+  "compares": {
+    "old": "v3.1 exactly as approved on main (6952562): the link model alone",
+    "new": "The locked new version: a link model (v3.2 if it was locked, otherwise v3.1) with the new link rules, through the same function that the app uses"
+  },
+  "used": "Once, for both versions in the same run, after an independent review of the locked version",
+  "phishing": {
+    "sources": "TweetFeed (rows tagged phishing) and the CERT Polska warning list. No other source.",
+    "period": "First listed from 00:00 UTC on the day after the lock is committed, up to and including the first whole day on which every minimum below is met. The day follows from the dates in the lists, so nobody chooses when to stop. No score is looked at before.",
+    "minimum": {"links": 1000, "with_a_path": 150},
+    "if_too_slow": "If the minimum is not met 60 days after the lock, the test runs with what was listed in those 60 days if that is at least 1,000 links and 100 with a path. Otherwise it does not run, and that is reported.",
+    "not_in_earlier_data": "The registered domain is in no earlier data: no training, validation, test, study or download made before the lock. For shared hosting and shared files the customer site or the exact link counts instead of the domain. The family of the name (family_of) was not listed before the lock either.",
+    "caps": "At most 3 links for each registered domain and 3 for each family of names. From CERT Polska a random 3,000 if there are more. From TweetFeed all.",
+    "short_links": "Left out of rules a and b. Counted separately."
+  },
+  "genuine": {
+    "source": "Index of Common Crawl's crawl of December 2026 (CC-MAIN-2026-51), from blocks that were never read before. Reserved and sealed before any new training row was chosen.",
+    "random": "A random sample of pages, with the shared hosting and shared files that occur in it, without short links. For rule b.",
+    "shared hosting": "Homepages of customer sites on shared hosting. For rule d.",
+    "favoured endings": "Sites on the endings that phishing used most before September 2026 (training_endings). For rule d.",
+    "short links": "Short links whose recorded target is the official site of a body in Wikidata. The target is read from the index and never opened. For rule c.",
+    "not_in_earlier_data": "As for phishing. For short links the exact link counts."
+  },
+  "names": {
+    "clear lookalikes": "About 1,000 made by a fixed program from distinctive names of listed companies, balanced over the kinds of imitation. Names that exist in Wikidata, Wikipedia, Majestic or the crawl are left out. For rule e.",
+    "genuine similar names": "At least 1,000 official sites from Wikidata whose name contains a company name or is at most two letters away from one, and that belong to somebody else. For rule e.",
+    "hidden_from": "Whoever writes the lookalike rule does not see either set, nor how it was made."
+  },
+  "how_it_is_measured": {
+    "text": "Both versions get the column 'clean': https, without www, last slash, query and fragment, as in the test of v3.1.",
+    "medium": "MEDIUM_RISK or HIGH_RISK, as the app would answer",
+    "high": "HIGH_RISK, as the app would answer",
+    "rate_a_b_and_endings": "The mean of the rate among homepages and the rate among links with a path",
+    "rate_of_the_other_groups": "Plain share of links",
+    "intervals": "95%, bootstrap over registered domains. They are reported. The point values decide."
+  },
+  "new_replaces_old_only_if_all_are_true": {
+    "a": "On the new phishing links without short links, the new version catches at least as much as v3.1 at Medium, and at least as much at High.",
+    "b": "On the random genuine links without short links, the new version has no more false alarms than v3.1 at Medium, and no more at High.",
+    "c": "The new version rates at most 1% of the genuine short links High.",
+    "d": "At Medium, the new version has at most half the false alarm rate of v3.1 on genuine shared hosting, and at most half on genuine sites with favoured endings. Each of the two must hold.",
+    "e": "At least 95% of the clear lookalikes are Medium or higher, and the lookalike rule raises at most 1% of the genuine similar names."
+  },
+  "about_rule_e": "Decided by the owner on 2026-12-27: the 1% counts the genuine similar names that are Medium or higher because of the lookalike rule, that is, those that would be Low without it. All warnings on these names, whatever the cause, are reported beside it.",
+  "reported_separately": [
+    "homepages and links with a path", "each source", "shared hosting and shared files, phishing and genuine",
+    "short links: share that is Low, Medium and High, phishing and genuine", "each kind of lookalike",
+    "all warnings on genuine similar names", "genuine links on the proven sites of listed companies",
+    "how much each rule changed", "the new version with its link model alone"
+  ],
+  "if_only_some_are_true": "v3.1 stays in use and the report names the rules that failed.",
+  "not_allowed": "Reusing the test of v3.1 (SEALED_new_test_v3.parquet). Unused links that were downloaded before the lock are not used either: nearly all are homepages from one list, and they come from the period of the old test.",
+  "after_this_was_committed": "No change to these rules. After the test, no change to the model, the link rules, the limits or the rows because of its result."
+}
