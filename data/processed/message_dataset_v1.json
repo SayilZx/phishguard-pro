@@ -1,0 +1,740 @@
+{
+  "sources": {
+    "nazario": {
+      "licence": "CC BY 4.0",
+      "page": "https://monkey.org/~jose/phishing/",
+      "revision": "files as listed on 27 December 2026",
+      "files": {
+        "README.txt": {
+          "sha256": "4589b63a4149bff0b65e82c2110baaebee36e5d9219009a31cc78bb6ab597fab",
+          "bytes": 961
+        },
+        "LICENSE.txt": {
+          "sha256": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411",
+          "bytes": 18657
+        },
+        "20051114.mbox": {
+          "sha256": "928cbf1c394d01d0b398ded8dc7cbd94dd4ce9cb0d4efdecd12696338c247926",
+          "bytes": 4071556
+        },
+        "phishing0.mbox": {
+          "sha256": "6184b0a34ed8cbbb252676e21c1eab9eac5fa4be89c61e30cc9954ebbb25d848",
+          "bytes": 3119972
+        },
+        "phishing1.mbox": {
+          "sha256": "99f02474a11086408a5ce6d11ef38823f003c6611a4312c31fbee96773eeba28",
+          "bytes": 4191770
+        },
+        "phishing2.mbox": {
+          "sha256": "5113277984eae759a5ff958ccf408b542441ce033a49b923ab3b0f324075e6bd",
+          "bytes": 10420294
+        },
+        "phishing3.mbox": {
+          "sha256": "b29336d2e31c2dff19639415e98ed2aced5b4d63675ea5e29bea1a7d4e452841",
+          "bytes": 20067215
+        },
+        "private-phishing4.mbox": {
+          "sha256": "2f246d27b9838a4eff1df46cd271d2a968453b1352e97dfd239a5ce135dd88ce",
+          "bytes": 32736139
+        },
+        "phishing-2015": {
+          "sha256": "7523e62a5e6e4ee8134ab8b1a628e423097a7779e1003b28422864aa34f1c319",
+          "bytes": 8815568
+        },
+        "phishing-2016": {
+          "sha256": "42393e4d686193bfb879d1608c23fd4d3b698ccd4d73f0e1d2276ba709718483",
+          "bytes": 12578274
+        },
+        "phishing-2017": {
+          "sha256": "110fba876b38b44035bf065788952674bc68a7b6879c345a515a9ac844b1d704",
+          "bytes": 11352450
+        },
+        "phishing-2018": {
+          "sha256": "83f49cf2a76c7b29b205d22d8778e46848e36af0f15ee1df126a543696acd48d",
+          "bytes": 8775701
+        },
+        "phishing-2019": {
+          "sha256": "cab39d6fcb38cf80cdaabb3e6ffd1222777e2fcaac7e8480321b7f729c2e3c0e",
+          "bytes": 5211476
+        },
+        "phishing-2020": {
+          "sha256": "99e20bf25f5e8556d37103f2c8140cd75181a62d3df91df8acf9d9aece9f08bb",
+          "bytes": 5826445
+        },
+        "phishing-2021": {
+          "sha256": "636707cff42245d1482e4ae8a2c03369717a5e06bf9d1a0f4ec5dcd846661cee",
+          "bytes": 2719946
+        },
+        "phishing-2022": {
+          "sha256": "a6291e2cb990204766fce425423949b403cce4ae6a660fc8d08812e40a063fa7",
+          "bytes": 4775954
+        },
+        "phishing-2023": {
+          "sha256": "5007f1c1dc91b15e93e988afa3a1cf402e15c88f765d3057be8bfec50dae1fe8",
+          "bytes": 7763704
+        },
+        "phishing-2024": {
+          "sha256": "60afa40a2757170093a2bde31ec9cda4e54d33992203ce04bfbbc86d2e5e5b99",
+          "bytes": 15457816
+        },
+        "phishing-2025": {
+          "sha256": "f1fa7e0fe35c9a16f36d9aa20ade7e1d3908d1d0c1d917b8c53c8aa799ec1c8f",
+          "bytes": 18769863
+        }
+      }
+    },
+    "ephishgen": {
+      "licence": "CC BY 4.0",
+      "page": "https://github.com/pajola/e-phishGen",
+      "revision": "ce620041d56b164d0152c8723ac6d77c5d1f0a94",
+      "files": {
+        "ephishLLM.json": {
+          "sha256": "56420b143e30343f6db723c3716e10abec9f72a67ba99ae2cc7c3a87b547f51f",
+          "bytes": 12275474
+        }
+      }
+    },
+    "phishplens": {
+      "licence": "CC BY 4.0",
+      "page": "https://zenodo.org/records/23579138",
+      "revision": "version 1.0",
+      "files": {
+        "PhishPLENS.zip": {
+          "sha256": "0074fea6e653a280ba826e4a1b635687b96ec3bfd0d9294fe60e20a0d6e9f83e",
+          "bytes": 13148767
+        }
+      }
+    },
+    "aigped": {
+      "licence": "CC BY 4.0",
+      "page": "https://zenodo.org/records/25526721",
+      "revision": "record 25526721",
+      "files": {
+        "generated_1.csv": {
+          "sha256": "b8479b51a4d851b8b283e7726637d9b797fd089a5240cae261a6642a3d46b922",
+          "bytes": 463554
+        },
+        "generated_2.csv": {
+          "sha256": "15d6e841b426ca1291971fb570e33a36d4df60089907664e441857d571f065fe",
+          "bytes": 324889
+        },
+        "generated_3.csv": {
+          "sha256": "244c1dcfc3bec831bbcc86e35e681f3e6807aa963995f39741be1e3ebb51aca3",
+          "bytes": 427668
+        },
+        "readme.txt": {
+          "sha256": "b2b973a3292bd04afde3f268ec1b4a21f6f4b785986d767dd03e6bd9953f0577",
+          "bytes": 4365
+        }
+      }
+    }
+  },
+  "settings": {
+    "seed": 42,
+    "similar": 0.8,
+    "min_words": 5,
+    "kept_characters": 4000,
+    "masking_sha256": "48c4d6fbf4a5d0f4c3cbb09f453fab957f8fff3e2f8ab372641b81d99e9a0b22",
+    "phishing_from_here_is_test_only": 2025,
+    "kinds": {
+      "invoice or payment": "\\b(?:invoices?|receipt|purchase order|payment due|remittance|billing)\\b",
+      "meeting": "\\b(?:meeting|agenda|calendar|conference call|schedule a call|reschedul\\w+)\\b",
+      "HR or payroll": "\\b(?:human resources|\\bhr\\b|payroll|benefits enrol\\w+|annual leave|onboarding|performance review)\\b",
+      "recruiter or job": "\\b(?:recruiter|recruitment|job offer|interview|your application|vacancy|candidates?|resume|hiring)\\b",
+      "account alert": "\\b(?:new sign-?in|log-?in attempt|password (?:reset|change|expir\\w+)|account (?:alert|suspen\\w+|locked|activity)|security alert)\\b",
+      "code": "\\b(?:verification code|one-time (?:code|password|passcode)|otp|security code)\\b",
+      "notice": "\\b(?:notice|notification|announcement|maintenance|reminder|policy update)\\b"
+    }
+  },
+  "counts": {
+    "emails_read": {
+      "aigped / 1": 3003,
+      "ephishgen / 0": 8398,
+      "ephishgen / 1": 8218,
+      "nazario / 1": 11997,
+      "phishplens / -1": 132,
+      "phishplens / 0": 246,
+      "phishplens / 1": 377
+    },
+    "english_with_enough_words": {
+      "aigped / 1": 3003,
+      "ephishgen / 0": 5506,
+      "ephishgen / 1": 5996,
+      "nazario / 1": 10743,
+      "phishplens / -1": 131,
+      "phishplens / 0": 245,
+      "phishplens / 1": 371
+    },
+    "exact_copies_removed": {
+      "aigped / 1": 2618,
+      "ephishgen / 0": 5506,
+      "ephishgen / 1": 5996,
+      "nazario / 1": 7756,
+      "phishplens / -1": 128,
+      "phishplens / 0": 245,
+      "phishplens / 1": 348
+    },
+    "groups_with_both_labels_removed": 0,
+    "groups_also_in_a_held_out_source_removed_from_training": 4,
+    "one_per_group": {
+      "aigped / 1": 1940,
+      "ephishgen / 0": 5506,
+      "ephishgen / 1": 5988,
+      "nazario / 1": 4621,
+      "phishplens / -1": 124,
+      "phishplens / 0": 215,
+      "phishplens / 1": 313
+    },
+    "sets": {
+      "aigped": {
+        "aigped / made up / ai-written phishing / en": 1940
+      },
+      "phishplens": {
+        "phishplens / made up / ordinary / pl": 86,
+        "phishplens / real / ordinary / en": 66,
+        "phishplens / real / ordinary / other": 9,
+        "phishplens / real / ordinary / pl": 54,
+        "phishplens / real / phishing / en": 109,
+        "phishplens / real / phishing / other": 4,
+        "phishplens / real / phishing / pl": 200,
+        "phishplens / real / spam / en": 75,
+        "phishplens / real / spam / other": 5,
+        "phishplens / real / spam / pl": 44
+      },
+      "test": {
+        "ephishgen / made up / ordinary / en": 1096,
+        "ephishgen / made up / phishing / en": 1192,
+        "nazario / real / phishing / en": 1136
+      },
+      "train": {
+        "ephishgen / made up / ordinary / en": 3270,
+        "ephishgen / made up / phishing / en": 3573,
+        "nazario / real / phishing / en": 2637
+      },
+      "tune": {
+        "ephishgen / made up / ordinary / en": 571,
+        "ephishgen / made up / phishing / en": 605,
+        "nazario / real / phishing / en": 429
+      },
+      "validation": {
+        "ephishgen / made up / ordinary / en": 569,
+        "ephishgen / made up / phishing / en": 618,
+        "nazario / real / phishing / en": 419
+      }
+    },
+    "ordinary_email_by_kind": {
+      "ephishgen / made up": {
+        "emails": 5506,
+        "invoice or payment": 4,
+        "meeting": 1525,
+        "HR or payroll": 238,
+        "recruiter or job": 23,
+        "account alert": 0,
+        "code": 0,
+        "notice": 336
+      },
+      "phishplens / made up": {
+        "emails": 86,
+        "invoice or payment": 0,
+        "meeting": 0,
+        "HR or payroll": 2,
+        "recruiter or job": 0,
+        "account alert": 0,
+        "code": 0,
+        "notice": 0
+      },
+      "phishplens / real": {
+        "emails": 129,
+        "invoice or payment": 3,
+        "meeting": 2,
+        "HR or payroll": 0,
+        "recruiter or job": 2,
+        "account alert": 2,
+        "code": 0,
+        "notice": 15
+      }
+    },
+    "phishing_by_kind": {
+      "aigped": {
+        "emails": 1940,
+        "invoice or payment": 261,
+        "meeting": 48,
+        "HR or payroll": 294,
+        "recruiter or job": 0,
+        "account alert": 104,
+        "code": 90,
+        "notice": 1626
+      },
+      "ephishgen": {
+        "emails": 5988,
+        "invoice or payment": 592,
+        "meeting": 262,
+        "HR or payroll": 44,
+        "recruiter or job": 2,
+        "account alert": 552,
+        "code": 0,
+        "notice": 456
+      },
+      "nazario": {
+        "emails": 4621,
+        "invoice or payment": 390,
+        "meeting": 31,
+        "HR or payroll": 38,
+        "recruiter or job": 11,
+        "account alert": 326,
+        "code": 21,
+        "notice": 1455
+      },
+      "phishplens": {
+        "emails": 313,
+        "invoice or payment": 20,
+        "meeting": 2,
+        "HR or payroll": 1,
+        "recruiter or job": 3,
+        "account alert": 4,
+        "code": 1,
+        "notice": 31
+      }
+    }
+  },
+  "prepared_files_sha256": {
+    "train": "0bc93dc1322931dbdbaf28be09718e4759a4c59664e78b8136fdeb6639c8429b",
+    "tune": "41746d693d2e0bc50ae46eb0082a579c3b725f431baab18bb821db55db48fd3e",
+    "validation": "b16acd8fe44d6f156606e7fe47cd5592130f516c989e59e70086271c1fac3227",
+    "test": "f345ee948978c68b7701a223f76f1884a461f23b74fdf4abb1c266ee2d203a28",
+    "phishplens": "1e10d6953bdec5423543472aa8016143270a9f39dc40d4227c6299548e3af986",
+    "aigped": "c4a0505d20e41238e49e1836369727ffa383f5359063860749734c2e5453cb5c"
+  },
+  "licences_checked_on": "2026-12-27",
+  "licences": [
+    {
+      "name": "nazario",
+      "page": "https://monkey.org/~jose/phishing/",
+      "licence_stated": "CC BY 4.0; the README adds 'enabling derivative works and commercial use'",
+      "original_sources": "The author's own inbox, sorted by hand",
+      "commercial_training": "yes",
+      "content": "real phishing",
+      "languages": "mostly English",
+      "emails": "11,997 read",
+      "dates": "2005 to 2025",
+      "decision": "use",
+      "reason": "The collector licenses it himself. Phishing only, no ordinary email. The licence covers the collection; the senders' own rights stay open, as with every email collection."
+    },
+    {
+      "name": "phishplens",
+      "page": "https://zenodo.org/records/23579138",
+      "licence_stated": "CC BY 4.0",
+      "original_sources": "The authors' university reports and student mailboxes; 111 ordinary emails written for the study",
+      "commercial_training": "yes",
+      "content": "real phishing, spam and ordinary email; 111 ordinary emails are made up",
+      "languages": "Polish and English",
+      "emails": "755 read",
+      "dates": "2022 to 2026",
+      "decision": "use",
+      "reason": "Collected by the authors themselves. Held out whole. Consent and ethics approval are not described in the record or the files. The page says 787 emails (386 phishing, 142 spam, 259 ordinary), but the published file and its own label tables hold 755 (377, 132, 246). The 32 missing ones are all in the private mailbox part, 149 instead of 181; the record does not say why."
+    },
+    {
+      "name": "ephishgen",
+      "page": "https://github.com/pajola/e-phishGen",
+      "licence_stated": "CC BY 4.0 for the data (LICENSE-DATA), MIT for the code",
+      "original_sources": "Made by a language model, run by the authors",
+      "commercial_training": "yes",
+      "content": "made up, both classes",
+      "languages": "English, German, Italian and a few others",
+      "emails": "16,616",
+      "dates": "2025",
+      "decision": "use",
+      "reason": "Never counted as real. The terms of the tool that wrote the text were not checked."
+    },
+    {
+      "name": "aigped",
+      "page": "https://zenodo.org/records/25526721",
+      "licence_stated": "CC BY 4.0",
+      "original_sources": "Generated by the author with three chat tools",
+      "commercial_training": "yes",
+      "content": "AI-written phishing",
+      "languages": "English",
+      "emails": "3,003 (raw files only)",
+      "dates": "November 2026",
+      "decision": "use",
+      "reason": "Held out. The merged file of the same record was not downloaded, because its other parts come from older collections. The terms of the three tools were not checked; the emails are for testing only."
+    },
+    {
+      "name": "cw-l/message-corpus",
+      "page": "https://github.com/cw-l/message-corpus",
+      "licence_stated": "MIT licence file, but the README says the samples are 'for research and educational purposes only'",
+      "original_sources": "Contributors' own inboxes",
+      "commercial_training": "unclear",
+      "content": "real unwanted email, not sorted into spam or phishing",
+      "languages": "mostly English",
+      "emails": "1,565",
+      "dates": "up to 2026",
+      "decision": "ask owner",
+      "reason": "The licence file and the README disagree, so commercial use is unclear. Downloaded at first and used in no result; now taken out. It has no label that separates spam from phishing."
+    },
+    {
+      "name": "SpaPhish",
+      "page": "https://data.mendeley.com/datasets/hz2d6gz7pc/5",
+      "licence_stated": "CC BY 4.0",
+      "original_sources": "The contributors' own inboxes",
+      "commercial_training": "yes",
+      "content": "real phishing and ordinary email",
+      "languages": "Spanish",
+      "emails": "1,395 (731 phishing, 664 ordinary)",
+      "dates": "2014 to 2025",
+      "decision": "ask owner",
+      "reason": "The licence is clear, but the download is behind a check for automated visitors, which was not bypassed. Someone has to download it in a browser. The language is Spanish."
+    },
+    {
+      "name": "Enron, EDRM edition",
+      "page": "https://huggingface.co/datasets/intellekthq/enron-ferc-pst",
+      "licence_stated": "CC BY 3.0 US, given by ZL Technologies and EDRM for their edition; EDRM's site said the same of its content",
+      "original_sources": "Released by the US energy regulator FERC with no licence",
+      "commercial_training": "unclear",
+      "content": "real ordinary business email",
+      "languages": "English",
+      "emails": "about 1.2 million with copies",
+      "dates": "about 1998 to 2002",
+      "decision": "ask owner",
+      "reason": "The licence comes from a company that did not write the emails, and the original release has none. EDRM withdrew the first two editions because of personal details. The cleaned copy cannot say which edition it started from. Not downloaded."
+    },
+    {
+      "name": "Enron, CMU edition",
+      "page": "https://www.cs.cmu.edu/~enron/",
+      "licence_stated": "none; 'a resource for researchers'",
+      "original_sources": "FERC release",
+      "commercial_training": "unclear",
+      "content": "real ordinary business email",
+      "languages": "English",
+      "emails": "about 500,000",
+      "dates": "about 1998 to 2002",
+      "decision": "reject",
+      "reason": "No licence."
+    },
+    {
+      "name": "CLAIR collection of fraud email",
+      "page": "https://aclweb.org/aclwiki/CLAIR_collection_of_fraud_email_(Repository)",
+      "licence_stated": "CC BY-SA 3.0 US, given by the collector",
+      "original_sources": "Fraud letters gathered by the collector",
+      "commercial_training": "yes, with share-alike",
+      "content": "real advance-fee fraud",
+      "languages": "English",
+      "emails": "more than 2,500",
+      "dates": "1998 to 2007",
+      "decision": "ask owner",
+      "reason": "Share-alike could be read as covering a model trained on it. It adds fraud only, not ordinary email, so it does not help the gate. Not downloaded."
+    },
+    {
+      "name": "Untroubled spam archive",
+      "page": "http://untroubled.org/spam/",
+      "licence_stated": "'Permission is hereby granted to use this archive without restriction', for spam research and new spam tools",
+      "original_sources": "The collector's bait addresses",
+      "commercial_training": "yes",
+      "content": "real spam, phishing not marked",
+      "languages": "many",
+      "emails": "very large",
+      "dates": "1998 to today",
+      "decision": "not needed",
+      "reason": "No label separates phishing from spam. Not downloaded."
+    },
+    {
+      "name": "SpamAssassin public corpus",
+      "page": "https://spamassassin.apache.org/old/publiccorpus/readme.html",
+      "licence_stated": "none; 'Copyright for the text in the messages remains with the original senders'",
+      "original_sources": "Public lists, newsletters and the maintainers' mail",
+      "commercial_training": "unclear",
+      "content": "real spam and ordinary email",
+      "languages": "English",
+      "emails": "6,047",
+      "dates": "2002 to 2005",
+      "decision": "ask owner",
+      "reason": "No licence for commercial training. Its spam is not marked as phishing."
+    },
+    {
+      "name": "TREC 2005",
+      "page": "https://trec.nist.gov/data/spam.html",
+      "licence_stated": "download terms; the agreement could not be read today",
+      "original_sources": "Enron and other mailboxes",
+      "commercial_training": "unclear",
+      "content": "real spam and ordinary email",
+      "languages": "English",
+      "emails": "about 92,000",
+      "dates": "to 2005",
+      "decision": "reject",
+      "reason": "A sister corpus from the same group allows research and development only. Phishing is not marked."
+    },
+    {
+      "name": "TREC 2006 and 2007",
+      "page": "https://trec.nist.gov/data/spam.html",
+      "licence_stated": "withdrawn: 'no longer being distributed due to PII concerns'",
+      "original_sources": "Private mailboxes and bait addresses",
+      "commercial_training": "no",
+      "content": "real spam and ordinary email",
+      "languages": "English, Chinese",
+      "emails": "-",
+      "dates": "to 2007",
+      "decision": "reject",
+      "reason": "Withdrawn by the publisher because of personal details."
+    },
+    {
+      "name": "CEAS 2008",
+      "page": "http://plg.uwaterloo.ca/~gvcormac/ceascorpus/ (archived)",
+      "licence_stated": "click-through agreement: 'may only be used for research and development' of email and language systems; copyright holders reserve all rights",
+      "original_sources": "Private mailboxes and bait addresses",
+      "commercial_training": "no",
+      "content": "real spam and ordinary email",
+      "languages": "English",
+      "emails": "about 137,000",
+      "dates": "2008",
+      "decision": "reject",
+      "reason": "Agreement needed, rights reserved, no redistribution."
+    },
+    {
+      "name": "Ling-Spam",
+      "page": "http://www.aueb.gr/users/ion/ (readme, archived)",
+      "licence_stated": "no licence; asks for acknowledgement and a note to the author",
+      "original_sources": "The Linguist mailing list and the author's spam",
+      "commercial_training": "unclear",
+      "content": "real list posts and spam",
+      "languages": "English",
+      "emails": "2,893",
+      "dates": "2000",
+      "decision": "reject",
+      "reason": "No licence, and not business email."
+    },
+    {
+      "name": "Phishing Email Curated Datasets (Zenodo, Figshare, Kaggle and all copies)",
+      "page": "https://zenodo.org/records/8339691",
+      "licence_stated": "CC BY 4.0 on the merge",
+      "original_sources": "CEAS 2008, Enron, Ling-Spam, SpamAssassin, TREC 2005 to 2007, Nazario, fraud letters",
+      "commercial_training": "no",
+      "content": "real",
+      "languages": "English",
+      "emails": "about 200,000",
+      "dates": "1995 to 2022",
+      "decision": "reject",
+      "reason": "The merge licence does not cure its sources (see each). It also labels plain spam as phishing."
+    },
+    {
+      "name": "Phishing-Email-Detection-Dataset, MeAJOR, Email Spam and Phishing Datasets, PhishRewrite, Cross-model evaluation",
+      "page": "https://zenodo.org/records/17314806, 18471483, 18616814, 21018700, 20250116",
+      "licence_stated": "CC BY 4.0 on the merge",
+      "original_sources": "TREC, CEAS, SpamAssassin, Enron, Ling-Spam, Nazario, fraud letters",
+      "commercial_training": "no",
+      "content": "real, partly rewritten by machine",
+      "languages": "English",
+      "emails": "varies",
+      "dates": "1995 to 2026",
+      "decision": "reject",
+      "reason": "Same uncleared sources."
+    },
+    {
+      "name": "Dataset for email phishing detection",
+      "page": "https://zenodo.org/records/19976864",
+      "licence_stated": "CC BY 4.0",
+      "original_sources": "not described",
+      "commercial_training": "unclear",
+      "content": "unknown",
+      "languages": "unknown",
+      "emails": "190 MB",
+      "dates": "2026",
+      "decision": "reject",
+      "reason": "No statement of where the emails come from."
+    },
+    {
+      "name": "Kaggle 'Phishing Email Detection' and copies",
+      "page": "https://huggingface.co/datasets/zefang-liu/phishing-email-dataset",
+      "licence_stated": "LGPL 3.0 by the uploader",
+      "original_sources": "Enron and others, not stated in full",
+      "commercial_training": "unclear",
+      "content": "real",
+      "languages": "English",
+      "emails": "about 18,000",
+      "dates": "-",
+      "decision": "reject",
+      "reason": "The uploader's licence does not cure unlicensed sources."
+    },
+    {
+      "name": "phishing_pot",
+      "page": "https://github.com/rf-peixoto/phishing_pot",
+      "licence_stated": "CC BY-NC 4.0",
+      "original_sources": "Bait addresses",
+      "commercial_training": "no",
+      "content": "real phishing",
+      "languages": "many",
+      "emails": "more than 12,000",
+      "dates": "2022 to 2026",
+      "decision": "ask owner",
+      "reason": "Not for commercial use. The author could be asked for a commercial licence."
+    },
+    {
+      "name": "Phishing validation emails, versions 1 to 3",
+      "page": "https://zenodo.org/records/13474746",
+      "licence_stated": "CC BY 4.0",
+      "original_sources": "'a mix of real-world samples and artificially generated emails'",
+      "commercial_training": "unclear",
+      "content": "mixed",
+      "languages": "English",
+      "emails": "2,000",
+      "dates": "2024",
+      "decision": "reject",
+      "reason": "The authors later removed 100 emails because 'their origin cannot be verified'."
+    },
+    {
+      "name": "Phishing validation emails, version 4",
+      "page": "https://zenodo.org/records/25444729",
+      "licence_stated": "CC BY 4.0",
+      "original_sources": "Template generator",
+      "commercial_training": "yes",
+      "content": "made up, both classes",
+      "languages": "English",
+      "emails": "2,000",
+      "dates": "December 2026",
+      "decision": "not needed",
+      "reason": "The authors say it is not a training corpus."
+    },
+    {
+      "name": "FERB, DaveyD347, OLTA-TR, TurkPhish, LLM-PHISH-900 and other made-up sets",
+      "page": "https://zenodo.org/records/20055767 and others",
+      "licence_stated": "CC BY 4.0 or Apache 2.0",
+      "original_sources": "Generated",
+      "commercial_training": "yes",
+      "content": "made up",
+      "languages": "English, Turkish",
+      "emails": "600 to 23,200 each",
+      "dates": "2025 to 2026",
+      "decision": "not needed",
+      "reason": "More made-up email does not replace real ordinary email."
+    },
+    {
+      "name": "PhishingSpamDataSet (Oslo)",
+      "page": "https://github.com/DataPhish/PhishingSpamDataSet",
+      "licence_stated": "none found; the repository is gone",
+      "original_sources": "Participants' mailboxes, a Kaggle merge and a spam archive",
+      "commercial_training": "unclear",
+      "content": "real and rewritten",
+      "languages": "English",
+      "emails": "about 9,000",
+      "dates": "2025",
+      "decision": "reject",
+      "reason": "Not available, and partly from uncleared sources."
+    },
+    {
+      "name": "Tri-Class Multilingual Phishing Email Dataset",
+      "page": "https://data.mendeley.com/datasets/6yv6nhk92n",
+      "licence_stated": "CC BY 4.0",
+      "original_sources": "'a cleaned English-language anchor dataset', not named",
+      "commercial_training": "unclear",
+      "content": "unknown, translated",
+      "languages": "English, Norwegian, Arabic",
+      "emails": "-",
+      "dates": "2026",
+      "decision": "reject",
+      "reason": "The English source is not named."
+    },
+    {
+      "name": "Corpus 200 Emails",
+      "page": "https://doi.org/10.6084/m9.figshare.1326657",
+      "licence_stated": "CC BY 4.0 in the DOI record; the site returned none",
+      "original_sources": "not described",
+      "commercial_training": "unclear",
+      "content": "100 ordinary, 100 spam",
+      "languages": "Spanish, English, Portuguese",
+      "emails": "200",
+      "dates": "2015",
+      "decision": "ask owner",
+      "reason": "No statement of whose mailboxes these are. Its spam is not marked as phishing."
+    },
+    {
+      "name": "Webis Gmane Email Corpus",
+      "page": "https://zenodo.org/records/3766985",
+      "licence_stated": "restricted access",
+      "original_sources": "Public mailing lists",
+      "commercial_training": "no",
+      "content": "real list posts",
+      "languages": "many",
+      "emails": "153 million",
+      "dates": "to 2019",
+      "decision": "reject",
+      "reason": "Needs an access request; no open licence."
+    },
+    {
+      "name": "US State Department reading room",
+      "page": "https://foia.state.gov/",
+      "licence_stated": "none stated; works of US officials have no US copyright",
+      "original_sources": "Officials' mailboxes, with letters from others mixed in",
+      "commercial_training": "unclear",
+      "content": "real government email as scanned pages",
+      "languages": "English",
+      "emails": "-",
+      "dates": "2009 to 2013",
+      "decision": "reject",
+      "reason": "Letters from outsiders keep their copyright, the pages are scans, and it holds no phishing."
+    },
+    {
+      "name": "EMSCAD job adverts",
+      "page": "http://emscad.samos.aegean.gr/ (archived)",
+      "licence_stated": "'publicly available'; no licence found",
+      "original_sources": "A recruitment software company",
+      "commercial_training": "unclear",
+      "content": "real job adverts, 866 fake",
+      "languages": "English",
+      "emails": "17,880",
+      "dates": "2012 to 2014",
+      "decision": "reject",
+      "reason": "Job adverts, not emails, and no licence found. The site did not answer."
+    },
+    {
+      "name": "Job scam sets (sohaibdevv, NexVision)",
+      "page": "https://huggingface.co/datasets/sohaibdevv/Tech-Job-Scams-and-Predatory-Recruitment",
+      "licence_stated": "CC BY 4.0 and others",
+      "original_sources": "Written or generated by the authors",
+      "commercial_training": "yes",
+      "content": "made up",
+      "languages": "English and others",
+      "emails": "1,000 and 64,000",
+      "dates": "2026",
+      "decision": "not needed",
+      "reason": "No real recruiter email, so they cannot show how real ones are treated."
+    },
+    {
+      "name": "Textual Data of Phishing Scams Targeting Academia",
+      "page": "https://doi.org/10.3886/e201721",
+      "licence_stated": "could not be read: the page blocks automated visitors",
+      "original_sources": "unknown",
+      "commercial_training": "unclear",
+      "content": "phishing texts",
+      "languages": "English",
+      "emails": "-",
+      "dates": "-",
+      "decision": "ask owner",
+      "reason": "Someone has to read the licence in a browser."
+    },
+    {
+      "name": "IEEE DataPort multi-source set",
+      "page": "https://doi.org/10.21227/zfgn-8h52",
+      "licence_stated": "CC BY 4.0 on the merge",
+      "original_sources": "MeAJOR, Enron, phishing_pot, Nazario",
+      "commercial_training": "no",
+      "content": "real",
+      "languages": "English",
+      "emails": "-",
+      "dates": "2026",
+      "decision": "reject",
+      "reason": "Contains phishing_pot, which is not for commercial use."
+    },
+    {
+      "name": "Phishing and legitimate emails with human judgments (Desolda, Esposito, Greco, Tucci)",
+      "page": "https://doi.org/10.5281/zenodo.24687526 (paper: https://arxiv.org/abs/2612.13187)",
+      "licence_stated": "CC BY 4.0 on the Zenodo record",
+      "original_sources": "'simulated email messages' made for a study with 541 participants",
+      "commercial_training": "yes, as stated on the record",
+      "content": "made up: 18 phishing, 18 legitimate",
+      "languages": "English",
+      "emails": "36",
+      "dates": "2026",
+      "decision": "not needed",
+      "reason": "The paper calls the emails simulated, and 36 are too few to train or test on. The code repository shows no licence, and the raw files sit on a separate host whose terms were not checked. Not downloaded. Earlier work by the same group, with emails written by people and by machine, was not found with a licence."
+    }
+  ]
+}

@@ -1,0 +1,791 @@
+{
+  "dataset_files_sha256": {
+    "train": "0bc93dc1322931dbdbaf28be09718e4759a4c59664e78b8136fdeb6639c8429b",
+    "tune": "41746d693d2e0bc50ae46eb0082a579c3b725f431baab18bb821db55db48fd3e",
+    "validation": "b16acd8fe44d6f156606e7fe47cd5592130f516c989e59e70086271c1fac3227"
+  },
+  "settings": {
+    "seed": 42,
+    "plain_words": 60,
+    "bootstrap_repeats": 1000,
+    "trained_on": "train",
+    "measured_on": "tune"
+  },
+  "attempts": {
+    "1 real phishing against made-up ordinary": {
+      "rows": {
+        "train": {
+          "ephishgen / 0": 3270,
+          "nazario / 1": 2637
+        },
+        "tune": {
+          "ephishgen / 0": 571,
+          "nazario / 1": 429
+        }
+      },
+      "auc_on_tune": {
+        "length / logistic": {
+          "auc": 0.7199,
+          "low": 0.689,
+          "high": 0.7516
+        },
+        "length / small_trees": {
+          "auc": 0.8178,
+          "low": 0.79,
+          "high": 0.8449
+        },
+        "punctuation / logistic": {
+          "auc": 0.8567,
+          "low": 0.8302,
+          "high": 0.8818
+        },
+        "punctuation / small_trees": {
+          "auc": 0.9648,
+          "low": 0.9535,
+          "high": 0.9743
+        },
+        "word_shape / logistic": {
+          "auc": 0.917,
+          "low": 0.8966,
+          "high": 0.9347
+        },
+        "word_shape / small_trees": {
+          "auc": 0.9578,
+          "low": 0.9452,
+          "high": 0.9683
+        },
+        "masks / logistic": {
+          "auc": 0.7658,
+          "low": 0.7375,
+          "high": 0.7936
+        },
+        "masks / small_trees": {
+          "auc": 0.8984,
+          "low": 0.8778,
+          "high": 0.9182
+        },
+        "all_shape / logistic": {
+          "auc": 0.9732,
+          "low": 0.9639,
+          "high": 0.9814
+        },
+        "all_shape / small_trees": {
+          "auc": 0.9928,
+          "low": 0.9886,
+          "high": 0.9962
+        },
+        "source": {
+          "auc": 1.0,
+          "low": 1.0,
+          "high": 1.0
+        }
+      },
+      "highest": 1.0,
+      "stopped_by": [
+        "punctuation / small_trees",
+        "word_shape / logistic",
+        "word_shape / small_trees",
+        "all_shape / logistic",
+        "all_shape / small_trees",
+        "source"
+      ],
+      "result": "stopped"
+    },
+    "2 as 1, letters only and cut to 60 words": {
+      "rows": {
+        "train": {
+          "ephishgen / 0": 3270,
+          "nazario / 1": 2616
+        },
+        "tune": {
+          "ephishgen / 0": 571,
+          "nazario / 1": 427
+        }
+      },
+      "auc_on_tune": {
+        "length / logistic": {
+          "auc": 0.7533,
+          "low": 0.7228,
+          "high": 0.7817
+        },
+        "length / small_trees": {
+          "auc": 0.7476,
+          "low": 0.716,
+          "high": 0.7765
+        },
+        "punctuation / logistic": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "punctuation / small_trees": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "word_shape / logistic": {
+          "auc": 0.8339,
+          "low": 0.8077,
+          "high": 0.8588
+        },
+        "word_shape / small_trees": {
+          "auc": 0.8934,
+          "low": 0.8738,
+          "high": 0.9121
+        },
+        "masks / logistic": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "masks / small_trees": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "all_shape / logistic": {
+          "auc": 0.8721,
+          "low": 0.8475,
+          "high": 0.8914
+        },
+        "all_shape / small_trees": {
+          "auc": 0.9133,
+          "low": 0.8955,
+          "high": 0.9307
+        },
+        "source": {
+          "auc": 1.0,
+          "low": 1.0,
+          "high": 1.0
+        }
+      },
+      "highest": 1.0,
+      "stopped_by": [
+        "all_shape / small_trees",
+        "source"
+      ],
+      "result": "stopped"
+    },
+    "3 as 2, matched on length": {
+      "rows": {
+        "train": {
+          "ephishgen / 0": 1916,
+          "nazario / 1": 1916
+        },
+        "tune": {
+          "ephishgen / 0": 324,
+          "nazario / 1": 324
+        }
+      },
+      "auc_on_tune": {
+        "length / logistic": {
+          "auc": 0.6731,
+          "low": 0.6324,
+          "high": 0.7118
+        },
+        "length / small_trees": {
+          "auc": 0.6711,
+          "low": 0.6291,
+          "high": 0.7103
+        },
+        "punctuation / logistic": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "punctuation / small_trees": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "word_shape / logistic": {
+          "auc": 0.8179,
+          "low": 0.7841,
+          "high": 0.8498
+        },
+        "word_shape / small_trees": {
+          "auc": 0.8771,
+          "low": 0.8506,
+          "high": 0.9029
+        },
+        "masks / logistic": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "masks / small_trees": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "all_shape / logistic": {
+          "auc": 0.8313,
+          "low": 0.7997,
+          "high": 0.8617
+        },
+        "all_shape / small_trees": {
+          "auc": 0.876,
+          "low": 0.8495,
+          "high": 0.9021
+        },
+        "source": {
+          "auc": 1.0,
+          "low": 1.0,
+          "high": 1.0
+        }
+      },
+      "highest": 1.0,
+      "stopped_by": [
+        "source"
+      ],
+      "result": "stopped"
+    },
+    "4 as 2, matched on all shape features": {
+      "rows": {
+        "train": {
+          "ephishgen / 0": 989,
+          "nazario / 1": 989
+        },
+        "tune": {
+          "ephishgen / 0": 152,
+          "nazario / 1": 152
+        }
+      },
+      "auc_on_tune": {
+        "length / logistic": {
+          "auc": 0.5293,
+          "low": 0.4681,
+          "high": 0.591
+        },
+        "length / small_trees": {
+          "auc": 0.4914,
+          "low": 0.4277,
+          "high": 0.552
+        },
+        "punctuation / logistic": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "punctuation / small_trees": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "word_shape / logistic": {
+          "auc": 0.4122,
+          "low": 0.3502,
+          "high": 0.4779
+        },
+        "word_shape / small_trees": {
+          "auc": 0.5191,
+          "low": 0.4501,
+          "high": 0.5822
+        },
+        "masks / logistic": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "masks / small_trees": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "all_shape / logistic": {
+          "auc": 0.4186,
+          "low": 0.3547,
+          "high": 0.4849
+        },
+        "all_shape / small_trees": {
+          "auc": 0.5345,
+          "low": 0.4628,
+          "high": 0.5957
+        },
+        "source": {
+          "auc": 1.0,
+          "low": 1.0,
+          "high": 1.0
+        }
+      },
+      "highest": 1.0,
+      "stopped_by": [
+        "source"
+      ],
+      "result": "stopped"
+    },
+    "5 made-up phishing added": {
+      "rows": {
+        "train": {
+          "ephishgen / 0": 3270,
+          "ephishgen / 1": 2637,
+          "nazario / 1": 2637
+        },
+        "tune": {
+          "ephishgen / 0": 571,
+          "ephishgen / 1": 429,
+          "nazario / 1": 429
+        }
+      },
+      "auc_on_tune": {
+        "length / logistic": {
+          "auc": 0.7091,
+          "low": 0.6833,
+          "high": 0.7363
+        },
+        "length / small_trees": {
+          "auc": 0.7848,
+          "low": 0.7606,
+          "high": 0.8071
+        },
+        "punctuation / logistic": {
+          "auc": 0.8371,
+          "low": 0.8173,
+          "high": 0.8574
+        },
+        "punctuation / small_trees": {
+          "auc": 0.9453,
+          "low": 0.934,
+          "high": 0.9555
+        },
+        "word_shape / logistic": {
+          "auc": 0.8463,
+          "low": 0.8254,
+          "high": 0.866
+        },
+        "word_shape / small_trees": {
+          "auc": 0.8827,
+          "low": 0.8649,
+          "high": 0.8996
+        },
+        "masks / logistic": {
+          "auc": 0.7205,
+          "low": 0.6958,
+          "high": 0.7472
+        },
+        "masks / small_trees": {
+          "auc": 0.858,
+          "low": 0.8381,
+          "high": 0.8776
+        },
+        "all_shape / logistic": {
+          "auc": 0.9225,
+          "low": 0.9089,
+          "high": 0.935
+        },
+        "all_shape / small_trees": {
+          "auc": 0.969,
+          "low": 0.961,
+          "high": 0.9761
+        },
+        "source": {
+          "auc": 0.75,
+          "low": 0.7337,
+          "high": 0.7669
+        }
+      },
+      "highest": 0.969,
+      "stopped_by": [
+        "punctuation / small_trees",
+        "all_shape / logistic",
+        "all_shape / small_trees"
+      ],
+      "result": "stopped"
+    },
+    "6 as 5, letters only and cut to 60 words": {
+      "rows": {
+        "train": {
+          "ephishgen / 0": 3270,
+          "ephishgen / 1": 2637,
+          "nazario / 1": 2616
+        },
+        "tune": {
+          "ephishgen / 0": 571,
+          "ephishgen / 1": 429,
+          "nazario / 1": 427
+        }
+      },
+      "auc_on_tune": {
+        "length / logistic": {
+          "auc": 0.6708,
+          "low": 0.6445,
+          "high": 0.6969
+        },
+        "length / small_trees": {
+          "auc": 0.6751,
+          "low": 0.6486,
+          "high": 0.7012
+        },
+        "punctuation / logistic": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "punctuation / small_trees": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "word_shape / logistic": {
+          "auc": 0.8223,
+          "low": 0.8011,
+          "high": 0.8422
+        },
+        "word_shape / small_trees": {
+          "auc": 0.8569,
+          "low": 0.8373,
+          "high": 0.8753
+        },
+        "masks / logistic": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "masks / small_trees": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "all_shape / logistic": {
+          "auc": 0.8438,
+          "low": 0.8247,
+          "high": 0.8626
+        },
+        "all_shape / small_trees": {
+          "auc": 0.8724,
+          "low": 0.8548,
+          "high": 0.8904
+        },
+        "source": {
+          "auc": 0.7494,
+          "low": 0.7331,
+          "high": 0.7652
+        }
+      },
+      "highest": 0.8724,
+      "stopped_by": [],
+      "result": "below the limit"
+    },
+    "7 as 6, matched on length": {
+      "rows": {
+        "train": {
+          "ephishgen / 0": 3270,
+          "ephishgen / 1": 1732,
+          "nazario / 1": 1538
+        },
+        "tune": {
+          "ephishgen / 0": 571,
+          "ephishgen / 1": 300,
+          "nazario / 1": 271
+        }
+      },
+      "auc_on_tune": {
+        "length / logistic": {
+          "auc": 0.5894,
+          "low": 0.5551,
+          "high": 0.6203
+        },
+        "length / small_trees": {
+          "auc": 0.5954,
+          "low": 0.562,
+          "high": 0.6298
+        },
+        "punctuation / logistic": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "punctuation / small_trees": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "word_shape / logistic": {
+          "auc": 0.8043,
+          "low": 0.7802,
+          "high": 0.8291
+        },
+        "word_shape / small_trees": {
+          "auc": 0.847,
+          "low": 0.8243,
+          "high": 0.867
+        },
+        "masks / logistic": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "masks / small_trees": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "all_shape / logistic": {
+          "auc": 0.8105,
+          "low": 0.7851,
+          "high": 0.8344
+        },
+        "all_shape / small_trees": {
+          "auc": 0.8472,
+          "low": 0.8241,
+          "high": 0.8675
+        },
+        "source": {
+          "auc": 0.7373,
+          "low": 0.7163,
+          "high": 0.7583
+        }
+      },
+      "highest": 0.8472,
+      "stopped_by": [],
+      "result": "below the limit"
+    },
+    "8 as 6, matched on all shape features": {
+      "rows": {
+        "train": {
+          "ephishgen / 0": 1887,
+          "ephishgen / 1": 1137,
+          "nazario / 1": 750
+        },
+        "tune": {
+          "ephishgen / 0": 294,
+          "ephishgen / 1": 181,
+          "nazario / 1": 113
+        }
+      },
+      "auc_on_tune": {
+        "length / logistic": {
+          "auc": 0.491,
+          "low": 0.4444,
+          "high": 0.5395
+        },
+        "length / small_trees": {
+          "auc": 0.5387,
+          "low": 0.4945,
+          "high": 0.5846
+        },
+        "punctuation / logistic": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "punctuation / small_trees": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "word_shape / logistic": {
+          "auc": 0.4935,
+          "low": 0.4463,
+          "high": 0.5405
+        },
+        "word_shape / small_trees": {
+          "auc": 0.5036,
+          "low": 0.4596,
+          "high": 0.552
+        },
+        "masks / logistic": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "masks / small_trees": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        },
+        "all_shape / logistic": {
+          "auc": 0.4909,
+          "low": 0.4429,
+          "high": 0.538
+        },
+        "all_shape / small_trees": {
+          "auc": 0.5312,
+          "low": 0.4861,
+          "high": 0.58
+        },
+        "source": {
+          "auc": 0.6922,
+          "low": 0.6667,
+          "high": 0.7228
+        }
+      },
+      "highest": 0.6922,
+      "stopped_by": [],
+      "result": "below the limit"
+    },
+    "9 made-up only, for comparison": {
+      "rows": {
+        "train": {
+          "ephishgen / 0": 3270,
+          "ephishgen / 1": 3573
+        },
+        "tune": {
+          "ephishgen / 0": 571,
+          "ephishgen / 1": 605
+        }
+      },
+      "auc_on_tune": {
+        "length / logistic": {
+          "auc": 0.8131,
+          "low": 0.7888,
+          "high": 0.8357
+        },
+        "length / small_trees": {
+          "auc": 0.815,
+          "low": 0.7905,
+          "high": 0.8366
+        },
+        "punctuation / logistic": {
+          "auc": 0.8944,
+          "low": 0.8747,
+          "high": 0.9122
+        },
+        "punctuation / small_trees": {
+          "auc": 0.9373,
+          "low": 0.9246,
+          "high": 0.9488
+        },
+        "word_shape / logistic": {
+          "auc": 0.8393,
+          "low": 0.8156,
+          "high": 0.8619
+        },
+        "word_shape / small_trees": {
+          "auc": 0.8453,
+          "low": 0.8225,
+          "high": 0.8671
+        },
+        "masks / logistic": {
+          "auc": 0.8245,
+          "low": 0.8012,
+          "high": 0.8472
+        },
+        "masks / small_trees": {
+          "auc": 0.8913,
+          "low": 0.8744,
+          "high": 0.9083
+        },
+        "all_shape / logistic": {
+          "auc": 0.9417,
+          "low": 0.9291,
+          "high": 0.9545
+        },
+        "all_shape / small_trees": {
+          "auc": 0.9635,
+          "low": 0.9529,
+          "high": 0.9728
+        },
+        "source": {
+          "auc": 0.5,
+          "low": 0.5,
+          "high": 0.5
+        }
+      },
+      "highest": 0.9635,
+      "stopped_by": [
+        "punctuation / small_trees",
+        "all_shape / logistic",
+        "all_shape / small_trees"
+      ],
+      "result": "stopped"
+    }
+  },
+  "sources": {
+    "real or made-up phishing, from words, as_prepared": {
+      "auc": 0.9998,
+      "low": 0.9992,
+      "high": 1.0
+    },
+    "real or made-up phishing, from words, plain": {
+      "auc": 0.9996,
+      "low": 0.9988,
+      "high": 1.0
+    },
+    "real or made-up phishing, from shape": {
+      "auc": 0.9872,
+      "low": 0.9815,
+      "high": 0.9924
+    },
+    "words: trained on real phishing, measured on real phishing": {
+      "auc": 1.0,
+      "low": 1.0,
+      "high": 1.0
+    },
+    "words: trained on real phishing, measured on made-up phishing": {
+      "auc": 0.9528,
+      "low": 0.9412,
+      "high": 0.9636
+    },
+    "shape: trained on real phishing, measured on real phishing": {
+      "auc": 0.9928,
+      "low": 0.9886,
+      "high": 0.9962
+    },
+    "shape: trained on real phishing, measured on made-up phishing": {
+      "auc": 0.8409,
+      "low": 0.8193,
+      "high": 0.8628
+    },
+    "words: trained on made-up phishing, measured on made-up phishing": {
+      "auc": 0.999,
+      "low": 0.9982,
+      "high": 0.9995
+    },
+    "words: trained on made-up phishing, measured on real phishing": {
+      "auc": 0.9941,
+      "low": 0.991,
+      "high": 0.9968
+    },
+    "shape: trained on made-up phishing, measured on made-up phishing": {
+      "auc": 0.9635,
+      "low": 0.9529,
+      "high": 0.9728
+    },
+    "shape: trained on made-up phishing, measured on real phishing": {
+      "auc": 0.8267,
+      "low": 0.8008,
+      "high": 0.8527
+    }
+  },
+  "gate": {
+    "limit": 0.9,
+    "passed": false,
+    "reasons": [
+      "The data as collected is stopped by: punctuation / small_trees, word_shape / logistic, word_shape / small_trees, all_shape / logistic, all_shape / small_trees, source",
+      "Training has no real ordinary email, so for real email the source and the label are the same thing",
+      "Only 1 unseen real source holds both phishing and ordinary email; two are needed"
+    ],
+    "attempts_below_the_limit": [
+      "6 as 5, letters only and cut to 60 words",
+      "7 as 6, matched on length",
+      "8 as 6, matched on all shape features"
+    ],
+    "real_emails": {
+      "aigped": {
+        "ordinary": 0,
+        "phishing": 0
+      },
+      "phishplens": {
+        "ordinary": 129,
+        "phishing": 313
+      },
+      "test": {
+        "ordinary": 0,
+        "phishing": 1136
+      },
+      "train": {
+        "ordinary": 0,
+        "phishing": 2637
+      },
+      "tune": {
+        "ordinary": 0,
+        "phishing": 429
+      },
+      "validation": {
+        "ordinary": 0,
+        "phishing": 419
+      }
+    }
+  }
+}
