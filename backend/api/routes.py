@@ -211,12 +211,13 @@ def _link_scorers() -> list[LinkScorer]:
 
 def _score_rows(rows: list) -> list[float]:
     """Version 2.1: the app's risk scores for rows from extract_model_features()."""
-    import pandas as pd
+    import numpy as np
     import xgboost as xgb
     from backend.url_extractor.feature_extractor import FEATURE_NAMES
 
     outputs = current_app.config["XGB_MODEL"].predict(
-        xgb.DMatrix(pd.DataFrame(rows, columns=FEATURE_NAMES)))
+        xgb.DMatrix(np.array([[row[name] for name in FEATURE_NAMES] for row in rows], dtype=float),
+                    feature_names=FEATURE_NAMES))
     if len(outputs) != len(rows):
         raise ValueError("The link model did not answer for every address.")
     # Only the converted scores are used, saved and shown

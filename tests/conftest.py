@@ -143,13 +143,20 @@ class _NoGrad:
         return False
 
 
+def _table(data, *args, feature_names=None, **kwargs):
+    """Stand-in for xgboost.DMatrix that the fake models can read: columns with names, if there are any."""
+    import pandas as pd
+
+    return data if feature_names is None else pd.DataFrame(data, columns=feature_names)
+
+
 def _install_fake_ml_packages():
     torch = types.ModuleType("torch")
     torch.no_grad = _NoGrad
     torch.nn = types.ModuleType("torch.nn")
     torch.nn.functional = types.ModuleType("torch.nn.functional")
     xgboost = types.ModuleType("xgboost")
-    xgboost.DMatrix = lambda data, *args, **kwargs: data
+    xgboost.DMatrix = _table
     sys.modules.update({
         "torch": torch,
         "torch.nn": torch.nn,
