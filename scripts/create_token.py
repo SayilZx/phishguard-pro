@@ -1,7 +1,7 @@
 """
 scripts/create_token.py
 ========================
-Issue an API token for PhishGuard Pro.
+Issue an API token for Tabbas.
 
     python scripts/create_token.py --org "Example Ltd" [--email a@b.c] [--rpm 60]
 

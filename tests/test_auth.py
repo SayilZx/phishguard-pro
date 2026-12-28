@@ -2,6 +2,7 @@
 
 import pytest
 
+from config.product import PRODUCT_NAME
 from tests.conftest import FakeUrlModel, count_rows, insert_ownerless_scan, run_sql
 
 ROUTES = ["scan", "report", "history", "stats"]
@@ -22,7 +23,7 @@ def send(client, route, headers=None, **options):
 
 def assert_unauthorised(response):
     assert response.status_code == 401
-    assert response.headers["WWW-Authenticate"].startswith("Bearer")
+    assert response.headers["WWW-Authenticate"] == f'Bearer realm="{PRODUCT_NAME}"'
     assert response.get_json()["error"]
 
 

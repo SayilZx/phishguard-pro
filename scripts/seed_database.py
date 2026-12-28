@@ -1,7 +1,7 @@
 """
 scripts/seed_database.py
 =========================
-Database initialisation and seed data script for PhishGuard Pro.
+Database initialisation and seed data script for Tabbas.
 
 Run from the project root AFTER setting up your .env file:
     source .venv311/bin/activate
@@ -41,6 +41,7 @@ from backend.community_db.queries import create_api_consumer, save_phishing_repo
 from backend.community_db.models import APIConsumer, PhishingReport
 from backend.nlp_engine.sentence_encoder import SentenceEncoder
 from backend.utils.logger import describe_exception, get_logger
+from config.product import PRODUCT_NAME
 
 log = get_logger(__name__)
 
@@ -217,7 +218,7 @@ def seed(verbose: bool = True) -> None:
             print(msg)
 
     _print("\n" + "━"*62)
-    _print("  PhishGuard Pro — Database Seed Script")
+    _print(f"  {PRODUCT_NAME} — Database Seed Script")
     _print("━"*62)
 
     # ── Step 1: Initialise schema ────────────────────────────────────────────

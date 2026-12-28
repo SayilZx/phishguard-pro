@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}PhishGuard: see where a link really goes{% endblock %}
+{% block title %}{{ product_name }}: see where a link really goes{% endblock %}
 {% block description %}Paste a link to see the real site it goes to, before you open it.{% endblock %}
 {% block body_class %}landing{% endblock %}
 {% block page %}landing{% endblock %}
@@ -37,7 +37,7 @@
       </form>
     </div>
     <div class="deck">
-      <div class="deck__stage" id="deck" role="img" aria-label="Example messages passing through PhishGuard. The real site in each link is highlighted, then the message gets a result.">
+      <div class="deck__stage" id="deck" role="img" aria-label="Example messages passing through {{ product_name }}. The real site in each link is highlighted, then the message gets a result.">
         <div class="phone"><div class="phone__speaker"></div><div class="phone__title">Messages</div></div>
         {{ card(0, "Parcel service", "We couldn't deliver your parcel. Pay the fee here:", "parcel.example.", "pay-now.example", "High risk", "high") }}
         {{ card(1, "Your bank", "New sign-in on your account. Was this you?", "bank.example@", "verify-account.example", "High risk", "high", true) }}
@@ -80,19 +80,20 @@
   <img class="friend__photo" src="/static/img/second-look-720.webp" srcset="/static/img/second-look-720.webp 720w, /static/img/second-look-1440.webp 1440w" sizes="(max-width: 900px) 90vw, 50vw" width="1440" height="960" loading="lazy" decoding="async" alt="A woman looks over a man's shoulder at the phone in his hand.">
   <div class="friend__text">
     <h2>Every link deserves a second look</h2>
-    <p>Scam messages rush you on purpose. PhishGuard helps you slow down and check the address, like a friend looking over your shoulder.</p>
+    <p>Scam messages rush you on purpose. {{ product_name }} helps you slow down and check the address, like a friend looking over your shoulder.</p>
   </div>
 </section>
 
 <section class="limits" id="limits">
   <div class="limits__intro">
     <h2>It won't catch everything, and we'll tell you so</h2>
+    <p class="limits__name">Tabbas is Hausa for "certainly".</p>
     {% if tested %}
-    <p>PhishGuard also scores each link's risk. We tested version {{ score_version }} of that score once, on {{ tested.links }} links from websites it had never seen.</p>
+    <p>{{ product_name }} also scores each link's risk. We tested version {{ score_version }} of that score once, on {{ tested.links }} links from websites it had never seen.</p>
     {% elif has_score %}
-    <p>PhishGuard also scores each link's risk. We don't have test results for the version that is running now, so we show no figures here.</p>
+    <p>{{ product_name }} also scores each link's risk. We don't have test results for the version that is running now, so we show no figures here.</p>
     {% else %}
-    <p>PhishGuard can also score a link's risk, but the score is switched off at the moment. You can still read an address at the top of this page.</p>
+    <p>{{ product_name }} can also score a link's risk, but the score is switched off at the moment. You can still read an address at the top of this page.</p>
     {% endif %}
   </div>
   {% if tested %}
@@ -115,7 +116,7 @@
   <h2>What happens to your links</h2>
   <div class="promises__list">
     <p><strong>We never open them.</strong> We read the address and look up public records about the site.</p>
-    <p><strong>Your history is yours.</strong> Other people using PhishGuard can't see your scans.</p>
+    <p><strong>Your history is yours.</strong> Other people using {{ product_name }} can't see your scans.</p>
     <p><strong>We say what we keep.</strong> For each saved scan, that's the link, up to 1,000 characters of any message and your IP address.</p>
   </div>
 </section>

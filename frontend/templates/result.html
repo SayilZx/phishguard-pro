@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set active = "check" %}
-{% block title %}Every check | PhishGuard{% endblock %}
+{% block title %}Every check | {{ product_name }}{% endblock %}
 {% block description %}Every check of the last scan in this browser tab.{% endblock %}
 {% block page %}result{% endblock %}
 {% block scripts %}{% include "_app_scripts.html" %}{% endblock %}

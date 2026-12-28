@@ -1,7 +1,7 @@
 """
 backend/community_db/models.py
 ================================
-SQLAlchemy ORM model definitions for the PhishGuard Pro PostgreSQL schema.
+SQLAlchemy ORM model definitions for the Tabbas PostgreSQL schema.
 
 Three tables
 ------------
@@ -290,7 +290,7 @@ class ScanRecord(Base):
 class APIConsumer(Base):
     """
     Organisations or users that have been issued an API key for programmatic
-    access to PhishGuard Pro's REST endpoints.
+    access to Tabbas's REST endpoints.
 
     Tokens are validated on every request by the ``validate_api_token()``
     query function before the route handler runs.

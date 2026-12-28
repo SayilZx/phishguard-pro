@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set active = "history" %}
-{% block title %}Your scans | PhishGuard{% endblock %}
+{% block title %}Your scans | {{ product_name }}{% endblock %}
 {% block description %}The links and messages you checked, with their risk.{% endblock %}
 {% block page %}history{% endblock %}
 {% block scripts %}{% include "_app_scripts.html" %}{% endblock %}

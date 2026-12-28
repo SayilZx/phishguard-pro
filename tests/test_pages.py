@@ -11,6 +11,7 @@ import pytest
 
 from backend.link_rules.approval import LinkRules
 from backend.url_extractor.feature_extractor import FEATURE_NAMES
+from config.product import PRODUCT_NAME
 from tests.conftest import (PROJECT_ROOT, FakeClassifier, FakeEncoder, FakeUrlModel, attach_models,
                             run_sql)
 
@@ -35,7 +36,7 @@ def test_page_is_served(client, page):
     assert "Built by Sayilnen Gerlong" in html
     assert '<html lang="en">' in html
     assert html.count("<h1") == 1
-    assert re.search(r"<title>[^<]*PhishGuard", html)
+    assert re.search(rf"<title>[^<]*{PRODUCT_NAME}", html)
 
 
 def test_dashboard_leads_to_the_scans(client):
@@ -109,8 +110,11 @@ def visible_text():
 def test_no_account_links_or_old_names():
     text = visible_text()
     for phrase in (r"sign[ -]?up", r"create an account", r"with an account", r"<(a|button)[^>]*>\s*log ?in\b", r"<(a|button)[^>]*>\s*sign in",
-                   r"PhishGuard Pro", r"chart\.js", r"/dashboard", r"\bmatric"):
+                   r"chart\.js", r"/dashboard", r"\bmatric"):
         assert not re.search(phrase, text, re.I), phrase
+    # The storage keys and the address of the source code keep the old name
+    kept = r"'phishguard_[a-z_]+'|\"https://github\.com/SayilZx/phishguard-pro\""
+    assert not re.search("phishguard", re.sub(kept, "", text), re.I)
 
 
 def test_scores_are_never_percentages():
@@ -301,7 +305,7 @@ def test_warnings_about_a_message(app, user, open_page, width):
     assert page.inner_text("h1") == "Be careful with this one"
     noticed = page.inner_text("#noticed")
     assert "paypal.com" in noticed and "evil.example" in noticed
-    assert "PhishGuard does not scan the code or files" in noticed
+    assert f"{PRODUCT_NAME} does not scan the code or files" in noticed
     assert page.evaluate(LAYOUT) == []
     page.click("text=See every check")
     page.wait_for_selector(".outcomes")
@@ -642,7 +646,7 @@ def test_server_out_of_reach(user, open_page):
     page.wait_for_load_state("networkidle")
     page.context.set_offline(True)
     scan_link(page)
-    assert "can't be reached" in page.inner_text("#verdict-text")
+    assert f"{PRODUCT_NAME} can't be reached." in page.inner_text("#verdict-text")
 
 
 @pytest.mark.parametrize("text, message", [("", "Paste a link first."), ("hello", "doesn't look like a link"),
@@ -846,7 +850,7 @@ def test_at_sign_is_noticed(app, user, open_page):
 def test_refused_link_gets_a_plain_message(user, open_page):
     page = open_page("/check", token=user.token)
     scan_link(page, "https://news.example/a\x00b")
-    assert "PhishGuard couldn't read that." in page.inner_text("#verdict-text")
+    assert f"{PRODUCT_NAME} couldn't read that." in page.inner_text("#verdict-text")
     scan_link(page, "https://news.example/" + "é" * 1100)
     assert "too long" in page.inner_text("#scan-error")
     scan_link(page, "bob.smith@mail.example")

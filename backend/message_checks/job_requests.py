@@ -15,10 +15,11 @@ from __future__ import annotations
 import re
 
 from backend.message_checks.links import Message, is_under
+from config.product import PRODUCT_NAME
 
 WARNING = (
     "A job message asks you to download, install, open or run something. Fake recruiters use this "
-    "to put harmful software on a computer. PhishGuard does not scan the code or files."
+    f"to put harmful software on a computer. {PRODUCT_NAME} does not scan the code or files."
 )
 
 _CLEAR_JOB_RE = re.compile(

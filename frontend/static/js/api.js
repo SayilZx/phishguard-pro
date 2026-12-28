@@ -1,6 +1,6 @@
 /**
- * api.js — PhishGuard API client
- * ------------------------------
+ * api.js — Tabbas API client
+ * --------------------------
  * Every function returns a Promise and throws an Error with a `status` and a
  * plain message when the request fails.
  *
@@ -12,6 +12,9 @@
 'use strict';
 
 const BASE = '/api/v1';
+
+/* The server puts the product name in every page; main.js uses this too. */
+const PRODUCT_NAME = document.querySelector('meta[name="application-name"]').content;
 
 /* The token lives in sessionStorage: it is gone when the tab is closed. */
 const TOKEN_KEY = 'phishguard_api_token';
@@ -40,7 +43,7 @@ function _errorMessage(response, data) {
       : 'Too many requests. Please wait and try again.';
   }
   if (response.status === 422) {
-    return "PhishGuard couldn't read that. Look for stray characters, such as a copied quotation mark, and try again.";
+    return `${PRODUCT_NAME} couldn't read that. Look for stray characters, such as a copied quotation mark, and try again.`;
   }
   if (response.status === 503) {
     return data?.error || 'The service is temporarily unavailable. Please try again shortly.';
@@ -67,7 +70,7 @@ async function _request(path, options = {}) {
   const headers = { 'Content-Type': 'application/json' };
   // Saved by the token box (initTokenBox in main.js)
   const token = getToken();
-  if (!token) throw _apiError(401, 'A token is needed to score a link and to see your scans. The person who runs this PhishGuard can give you one.');
+  if (!token) throw _apiError(401, `A token is needed to score a link and to see your scans. The person who runs this ${PRODUCT_NAME} can give you one.`);
   headers['Authorization'] = `Bearer ${token}`;
 
   const response = await fetch(BASE + path, { ...options, headers });
@@ -77,7 +80,7 @@ async function _request(path, options = {}) {
     data = await response.json();
   } catch {
     // Response body is not JSON (e.g. 502 from a proxy)
-    throw _apiError(response.status, 'PhishGuard gave an answer we could not read. Please try again.');
+    throw _apiError(response.status, `${PRODUCT_NAME} gave an answer we could not read. Please try again.`);
   }
 
   if (!response.ok) {

@@ -389,7 +389,7 @@ const PROBLEM_TITLES = {
 };
 
 function problemText(err) {
-  if (!err?.status) return "PhishGuard can't be reached. Check your connection and try again.";
+  if (!err?.status) return `${PRODUCT_NAME} can't be reached. Check your connection and try again.`;
   return err.message;
 }
 

@@ -1,5 +1,5 @@
 # ============================================================
-#  PhishGuard Pro: what the live app needs
+#  Tabbas: what the live app needs
 #  For Python 3.11.
 #
 #  Install:

@@ -1,7 +1,7 @@
 """
 backend/nlp_engine/distilbert_classifier.py
 ============================================
-DistilBERT-based phishing text classifier for PhishGuard Pro.
+DistilBERT-based phishing text classifier for Tabbas.
 
 The classifier is a singleton: the model is loaded once, when this module is first
 imported, and kept in memory.

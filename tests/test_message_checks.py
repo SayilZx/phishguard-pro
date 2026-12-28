@@ -16,6 +16,7 @@ from backend.message_checks.job_requests import WARNING, asks_to_run_something
 from backend.message_checks.links import has_real_suffix, read_message, site_of
 from backend.message_checks.user_pages import is_user_page
 from backend.utils.helpers import extract_hostname
+from config.product import PRODUCT_NAME
 
 
 def each(score):
@@ -567,7 +568,7 @@ def test_documents_and_denials_in_job_messages(text, asks):
 
 
 def test_run_warning_says_that_nothing_was_scanned():
-    assert "PhishGuard does not scan the code or files" in WARNING
+    assert f"{PRODUCT_NAME} does not scan the code or files" in WARNING
     findings = run.check_contents("Coding test: git clone the repo", None)
     assert findings.warnings == [{"code": "RUN_REQUEST", "text": WARNING}]
     assert findings.raised_by == ["run_request"]

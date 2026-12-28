@@ -1,4 +1,4 @@
-/* PhishGuard styles */
+/* Tabbas styles */
 
 @font-face {
   font-family: 'Schibsted Grotesk';
@@ -404,6 +404,7 @@ h2 + .trick { border-top: 2px solid var(--navy); }
 .limits__intro { grid-column: 1 / -1; }
 .limits__intro h2 { max-width: 820px; margin-bottom: 20px; }
 .limits__intro p { max-width: 620px; color: #DCE4FA; }
+.limits__intro .limits__name { margin-bottom: 16px; font-size: 16px; }
 .limits__result { font-size: 21px; line-height: 1.4; font-weight: 600; }
 .dots {
   display: grid;

@@ -1,4 +1,4 @@
-# PhishGuard Pro — Technical Documentation Summary
+# Tabbas — Technical Documentation Summary
 
 **Project:** Final Year Project — AI-Powered Phishing Detection System  
 **Generated:** 2026-06-05 · **Updated:** 2026-12-27 (link model 3.1)  
@@ -22,7 +22,7 @@
 
 ## 1. System Architecture Overview
 
-PhishGuard Pro checks links and messages for signs of phishing. Each scan passes through the checks that fit its input. The highest score of the completed checks becomes the risk score, and warning rules can only raise it.
+Tabbas checks links and messages for signs of phishing. Each scan passes through the checks that fit its input. The highest score of the completed checks becomes the risk score, and warning rules can only raise it.
 
 A verdict is only given when a trained model analysed the input. If neither requested check could run, the API answers `503` and saves nothing. Rules and similarity alone never produce a verdict.
 
@@ -64,6 +64,7 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | File | Purpose |
 |------|---------|
 | `config/settings.py` | Central `Settings` dataclass, read from environment variables and `.env`. `DATABASE_URL` is built from the `DB_*` values. `validate()` refuses unsafe settings at start-up (see section 9). |
+| `config/product.py` | The product name, `PRODUCT_NAME`. The pages, scripts, API messages and start-up log line all read it from here. |
 | `config/db_config.py` | A second SQLAlchemy engine with `get_session()`, `create_all_tables()` and `ping_database()`. No other file in the repository imports it; the application uses `backend/community_db/db_connector.py`. |
 | `.env` | Runtime environment variables (not committed to git). Contains DB credentials, Flask secret key, model paths, thresholds, rate limits. |
 | `.env.example` | Lists every variable `settings.py` reads, with placeholder values only — safe to commit. |
@@ -900,7 +901,7 @@ The stories have some ability to rank these messages, but no useful gain over ke
 |------|------------|------------|
 | Misleading link | The words of a link name one site and its address belongs to another. Links of known mail services do not warn; the answer says that their end is unknown. | Needs HTML, Markdown or a similar form. Text copied from a mail program usually has lost it, and the answer says so. |
 | Claimed company | The message claims to come from a company on our list, or speaks of your account with it, and a link does not belong to that company. Details below. | English wording and listed companies only. |
-| Job message | A message about a job asks to download, install, clone, open or run something, to paste a line into a terminal or the Windows Run box, or to get a linked repository working on your own computer. "Install" counts only with a word for software. | English wording. Needs words about a job. Genuine coding tests ask for the same. **PhishGuard does not scan the code or files.** |
+| Job message | A message about a job asks to download, install, clone, open or run something, to paste a line into a terminal or the Windows Run box, or to get a linked repository working on your own computer. "Install" counts only with a word for software. | English wording. Needs words about a job. Genuine coding tests ask for the same. **Tabbas does not scan the code or files.** |
 
 An address such as `https://paypal.com@evil.example/login` also counts as a misleading link: it goes to `evil.example`. The link rules rate it HIGH_RISK (section 5.1).
 
@@ -1473,4 +1474,4 @@ Scans are stored with the URL, the first 1,000 characters of the message and the
 
 ---
 
-*Document end — PhishGuard Pro Technical Summary v1.0*
+*Document end — Tabbas Technical Summary v1.0*

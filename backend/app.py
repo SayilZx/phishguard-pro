@@ -1,7 +1,7 @@
 """
 backend/app.py
 ===============
-Flask application factory for PhishGuard Pro.
+Flask application factory for Tabbas.
 
 Entry point for the entire application.  All initialisation happens inside
 ``create_app()`` so the app can be created multiple times with different
@@ -56,6 +56,7 @@ from limits.errors import StorageError
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+from config.product import PRODUCT_NAME
 from config.settings import settings
 from backend.api.auth import authenticate_request, service_unavailable
 from backend.extensions import limiter
@@ -101,6 +102,7 @@ def create_app() -> Flask:
         static_folder=str(PROJECT_ROOT / "frontend" / "static"),
         static_url_path="/static",
     )
+    app.jinja_env.globals["product_name"] = PRODUCT_NAME
 
     # ── Flask core config ────────────────────────────────────────────────────
     app.config["SECRET_KEY"]        = settings.FLASK_SECRET_KEY
@@ -198,8 +200,8 @@ def create_app() -> Flask:
     _register_error_handlers(app)
 
     log.info(
-        "PhishGuard Pro started — env=%s debug=%s port=%d",
-        settings.FLASK_ENV, settings.FLASK_DEBUG, settings.FLASK_PORT,
+        "%s started — env=%s debug=%s port=%d",
+        PRODUCT_NAME, settings.FLASK_ENV, settings.FLASK_DEBUG, settings.FLASK_PORT,
     )
     return app
 
@@ -551,8 +553,8 @@ def _register_error_handlers(app: Flask) -> None:
 if __name__ == "__main__":
     app = create_app()
     log.info(
-        "Starting PhishGuard Pro development server on http://127.0.0.1:%d",
-        settings.FLASK_PORT,
+        "Starting %s development server on http://127.0.0.1:%d",
+        PRODUCT_NAME, settings.FLASK_PORT,
     )
     app.run(
         host="127.0.0.1",

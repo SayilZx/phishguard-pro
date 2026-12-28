@@ -1,6 +1,6 @@
-# PhishGuard Pro
+# Tabbas
 
-An AI-powered phishing detection system built as a final year project.
+An AI-powered phishing detection system built as a final year project. The project was formerly called PhishGuard Pro.
 
 ## Stack
 
@@ -33,6 +33,7 @@ phishguard-pro/
 │   ├── processed/              # Cleaned / feature-engineered CSVs
 │   └── embeddings/             # Pre-computed sentence embeddings
 ├── config/                     # App settings and DB configuration
+│   └── product.py              # The product name, in one place
 ├── scripts/                    # Training, evaluation, token and migration scripts
 ├── tests/                      # Automated tests
 ├── .env.example                # Environment variable template
@@ -275,7 +276,7 @@ The result also lists what can be seen in the address in plain words, for exampl
 DistilBERT classifies message text as phishing or legitimate, and Sentence Transformers compare a message with confirmed reports and with invented attack stories. Both load only with a committed approval record, and both are off at the moment. Nothing is downloaded when the app starts.
 
 ### Message checks
-Rules that need no model: they find the links in a message (up to 300 are scored, from their text alone; they are never opened or looked up), compare what a link says with where it goes, compare each well-known company the message claims to come from with the links, and notice job messages that ask to download, install, paste or run something. Pages that anyone can make, such as Google Sites, never count as proof of a company. If a link could not be checked, the result is partial and at least `MEDIUM_RISK`. PhishGuard does not scan code or files. The rules are made for English, are not measured on real mail, and miss cases.
+Rules that need no model: they find the links in a message (up to 300 are scored, from their text alone; they are never opened or looked up), compare what a link says with where it goes, compare each well-known company the message claims to come from with the links, and notice job messages that ask to download, install, paste or run something. Pages that anyone can make, such as Google Sites, never count as proof of a company. If a link could not be checked, the result is partial and at least `MEDIUM_RISK`. Tabbas does not scan code or files. The rules are made for English, are not measured on real mail, and miss cases.
 
 ### Combined result
 The highest score of the completed checks counts, so one dangerous result is never averaged away. Warnings can lift the result to `MEDIUM_RISK`, and nothing lowers it. A message with many links has more chances of a false alarm. "Low risk" does not prove that something is harmless.

@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Privacy | PhishGuard{% endblock %}
-{% block description %}What PhishGuard stores, what it looks up and what stays in your browser.{% endblock %}
+{% block title %}Privacy | {{ product_name }}{% endblock %}
+{% block description %}What {{ product_name }} stores, what it looks up and what stays in your browser.{% endblock %}
 {% block page %}privacy{% endblock %}
 {% block footer_links %}{% endblock %}
 {% block main %}
 <section class="band band--history">
   <h1>What we keep, and what we look up</h1>
-  <p class="verdict__text">Plain facts about what this version of PhishGuard does with your links and messages.</p>
+  <p class="verdict__text">Plain facts about what this version of {{ product_name }} does with your links and messages.</p>
 </section>
 <div class="facts">
   <section>
@@ -29,7 +29,7 @@
       <p>Checking the wording of a message is turned off, because we have no model for it that passed our tests. If a message is sent to us together with a link, we check the links inside it, up to 300, and look for a few warning signs. We read these links on our server only. We don't open them, look up their sites or keep a list of them. Our warning rules are made for English.</p>
       <p>We don't scan code, files or attachments.</p>
       <p>If no check could be finished, we don't save the link or message.</p>
-      <p>Other people using PhishGuard can't see your scans. The person who runs the server can.</p>
+      <p>Other people using {{ product_name }} can't see your scans. The person who runs the server can.</p>
     </div>
   </section>
   <section>
@@ -40,7 +40,7 @@
     </div>
   </section>
   <section>
-    <h2>What we look up outside PhishGuard</h2>
+    <h2>What we look up outside {{ product_name }}</h2>
     <div>
       <p>We never open the link. To show public records about the site of the link you enter, we send its name to two kinds of service:</p>
       <ul>

@@ -2,7 +2,7 @@
 backend/community_db/db_connector.py
 ======================================
 SQLAlchemy engine, session factory, and lifecycle management for
-PhishGuard Pro's community PostgreSQL database.
+Tabbas's community PostgreSQL database.
 
 This module is the single source of truth for the database connection.
 All other modules (models.py, queries.py, Flask route handlers) import

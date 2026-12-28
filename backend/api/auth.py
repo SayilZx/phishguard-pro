@@ -23,6 +23,7 @@ from backend.community_db.db_connector import get_db, init_db
 from backend.community_db.queries import validate_api_token
 from backend.extensions import client_ip, limiter
 from backend.utils.logger import describe_exception, get_logger
+from config.product import PRODUCT_NAME
 from config.settings import settings
 
 log = get_logger(__name__)
@@ -67,7 +68,7 @@ def _reject():
 
     response = jsonify({"error": _UNAUTHORISED_MESSAGE})
     response.status_code = 401
-    response.headers["WWW-Authenticate"] = 'Bearer realm="PhishGuard Pro"'
+    response.headers["WWW-Authenticate"] = f'Bearer realm="{PRODUCT_NAME}"'
     return response
 
 

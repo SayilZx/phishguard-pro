@@ -1,7 +1,7 @@
 """
 config/db_config.py
 ===================
-SQLAlchemy engine, session factory, and table-creation helper for PhishGuard Pro.
+SQLAlchemy engine, session factory, and table-creation helper for Tabbas.
 
 All connection parameters are sourced from config/settings.py, which in turn
 reads them from the .env file.  No credentials appear anywhere in this file.

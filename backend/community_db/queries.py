@@ -1,7 +1,7 @@
 """
 backend/community_db/queries.py
 =================================
-All database read/write operations for PhishGuard Pro.
+All database read/write operations for Tabbas.
 
 No raw SQL lives anywhere else in the codebase — route handlers call these
 functions, which in turn call SQLAlchemy ORM methods.  This keeps database

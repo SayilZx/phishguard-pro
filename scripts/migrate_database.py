@@ -1,7 +1,7 @@
 """
 scripts/migrate_database.py
 ============================
-Bring an existing PhishGuard Pro database up to the current schema.
+Bring an existing Tabbas database up to the current schema.
 
     python scripts/migrate_database.py
 

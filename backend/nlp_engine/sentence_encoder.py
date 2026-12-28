@@ -1,7 +1,7 @@
 """
 backend/nlp_engine/sentence_encoder.py
 ========================================
-Sentence Transformer semantic similarity engine for PhishGuard Pro.
+Sentence Transformer semantic similarity engine for Tabbas.
 
 Purpose
 -------
