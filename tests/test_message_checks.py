@@ -123,6 +123,10 @@ def test_an_unknown_wrapper_is_not_trusted():
 HOSTILE = {
     "letters": "a", "angle": "<", "open tag": "<a ", "comment": "<!--", "bracket": "[",
     "markdown": "[a](", "dots": "a.", "domains": "a.co ", "schemes": "http://", "attribute": "<a href='",
+    "long name": "https://" + "a." * 4_900 + "com/x ", "long hyphens": "https://" + "a-" * 4_900 + "b.com/x ",
+    "long name behind an @": "https://paypal.com@" + "a." * 4_900 + "com/x ",
+    "long name before an @": "https://paypal.com." + "a." * 4_900 + "\\@evil.example/x ",
+    "longest names": "https://" + "a." * 124 + "com/x ",
     "commas": "http://a.com,", "entities": "&#", "section": "<![", "end tag": "</a", "hyphens": "a-",
     "process": "<?", "wide": "\u00e9.\u00e9 ", "defanged": "(.", "wide links": "http://\u00e9.com ",
     "links": "<a href=//a.com>", "script": "<script>", "at": "@a.com", "locals": "a.b+", "spaces": " ",
@@ -607,6 +611,28 @@ def test_misleading_link_is_always_among_the_checked_ones():
     text = many_links(400) + ' <a href="https://evil.example/x">www.paypal.com</a>'
     findings = run.check_contents(text, each(lambda url: 0.95 if "evil" in url else 0.05))
     assert findings.links_score == 0.95 and "link_text" in findings.raised_by
+
+
+def test_a_site_name_that_cannot_exist_is_not_scored():
+    longest = "a." * 125 + "com"                    # 253 characters
+    asked = []
+    text = f"https://{longest}/x https://b{longest}/x https://paypal.com@{'a.' * 4_000}com/x"
+    findings = run.check_contents(text, lambda urls: asked.extend(urls) or [0.1] * len(urls), True)
+    assert asked == [f"https://{longest}/x"]
+    assert findings.links["checked"] == 1 and findings.links["not_checked"] == 2
+    assert "unchecked_links" in findings.raised_by                 # at least MEDIUM_RISK
+    assert ["too long to be real" in link["reasons"][0] for link in findings.links["links"]].count(True) == 2
+
+
+@pytest.mark.parametrize("name, score", [("paypal.com." + "a." * 200 + "x1", 0.85), ("a-" * 200 + "b", 0.55)])
+def test_a_long_name_does_not_hide_the_site_behind_an_at(name, score):
+    """Browsers refuse the long name, but other programs go to evil.example."""
+    link = f"https://{name}\\@evil.example/login"
+    findings = run.check_contents(f"Please open {link} now", each(lambda url: 0.1), True)
+    assert findings.links_score == score and findings.links["not_checked"] == 0
+    assert "evil.example" in findings.links["links"][0]["reasons"][0]
+    without = run.check_contents(f"Please open {link} now", each(lambda url: 0.1), False)
+    assert without.links["not_checked"] == 1 and "unchecked_links" in without.raised_by
 
 
 def test_links_without_a_result_never_look_checked():

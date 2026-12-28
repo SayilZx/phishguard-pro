@@ -138,8 +138,24 @@ _CONFIRMED = _names_by_domain("domains")
 _UNCONFIRMED = _names_by_domain("unconfirmed")
 
 
+# No site can have a longer name (RFC 1035).  The time to look at a name grows with the square
+# of its parts, so one made-up name of 10,000 characters would keep the server busy for seconds.
+MAX_HOST_LENGTH = 253
+
+
+def is_possible_host(host: str) -> bool:
+    return 0 < len(host) <= MAX_HOST_LENGTH
+
+
+def _is_users(url: str, host: str) -> bool:
+    """is_user_page(), and False for a site that cannot exist."""
+    return is_possible_host(host) and is_user_page(url, host)
+
+
 def _owners(host: str, domains: dict[str, set[str]]) -> set[str]:
     """Names of the companies whose domain is the host or an ending of it."""
+    if not is_possible_host(host):
+        return set()
     labels = host.split(".")
     return set().union(*(domains.get(".".join(labels[start:]), ()) for start in range(len(labels))))
 
@@ -337,7 +353,7 @@ def _same_owner(first: str, link: Link) -> bool:
     """True if a host and a link belong together, as far as we can tell."""
     if first.removeprefix("www.") == link.host.removeprefix("www."):
         return True
-    if is_user_page(link.url, link.host):
+    if _is_users(link.url, link.host):
         return False
     known = [_owners(host, _CONFIRMED) | _owners(host, _UNCONFIRMED) for host in (first, link.host)]
     return site_of(first) == link.site or bool(known[0] & known[1])
@@ -422,7 +438,7 @@ def _relation(link: Link, company: Company, authority_is_unclear: bool = False) 
     if _is_short_link(host):
         return FOREIGN
     owners = _owners(host, _CONFIRMED)
-    if is_user_page(link.url, host):
+    if _is_users(link.url, host):
         is_social = any(is_under(host, name) for name in _SOCIAL_SITES)
         return FOREIGN_IF_ASKED if is_social or company.name in owners else FOREIGN
     if company.name in owners:
@@ -498,7 +514,7 @@ def _company_warning(company: Company, link: Link, start: str) -> str:
     if _is_short_link(link.host):
         return (f"{start} {company.name}, but the link is a {link.site} short link, "
                 "which hides where it ends.")
-    if is_user_page(link.url, link.host):
+    if _is_users(link.url, link.host):
         return (f"{start} {company.name}, but the link goes to {link.host}, "
                 "where anyone can make a page.")
     if is_request_page(link.url, link.host):
@@ -512,7 +528,7 @@ def _company_note(company: Company, foreign: list[Link], all_belong: bool) -> st
     """What to say without a warning.  It must not calm the reader."""
     if foreign:
         sites = list(dict.fromkeys(
-            f"{link.site} (where anyone can make a page)" if is_user_page(link.url, link.host)
+            f"{link.site} (where anyone can make a page)" if _is_users(link.url, link.host)
             else f"{link.site} (a request that anyone can write)"
             if is_request_page(link.url, link.host) else link.site for link in foreign))
         more = f" and {len(sites) - 3} more" if len(sites) > 3 else ""

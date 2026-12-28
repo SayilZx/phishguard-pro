@@ -9,8 +9,10 @@ from __future__ import annotations
 
 from typing import Callable, NamedTuple, Optional, Sequence
 
-from backend.link_rules.before_at import readable
-from backend.link_rules.rules import MODEL_SAYS as LINK_MODEL_SAYS, Judged, judge
+from backend.link_rules.before_at import find, readable
+from backend.link_rules.rules import (
+    BEFORE_AT_SCORE, MODEL_SAYS as LINK_MODEL_SAYS, NAME_BEFORE_AT_SCORE, Facts, Judged, judge,
+)
 from backend.message_checks import companies, job_requests
 from backend.message_checks.links import Link, read_message
 from backend.nlp_engine.preprocessor import is_english
@@ -51,6 +53,19 @@ def describe_link(judged: Judged) -> list[str]:
     return [*judged.why, *(sign for sign in signs if not (bait and sign in judged.why))]
 
 
+def _judge_impossible(url: str) -> Optional[Judged]:
+    """
+    For a link that no browser can open, because its site name is too long.  In
+    https://paypal.com.<long>\\@evil.example other programs still go to evil.example, so the
+    rule for text before an @ holds.  None if the link leads nowhere at all.
+    """
+    bait = find(url)
+    if bait is None or not companies.is_possible_host(bait.site):
+        return None
+    return Judged(NAME_BEFORE_AT_SCORE if bait.is_name else BEFORE_AT_SCORE, None, ("words_before_at",),
+                  (bait.reason,), Facts(has_bait=True, before_at=bait))
+
+
 def _in_checking_order(links: list[Link]) -> list[Link]:
     """
     Links with misleading words first, then one link of every site, then the rest.
@@ -69,16 +84,21 @@ def _in_checking_order(links: list[Link]) -> list[Link]:
 def _check_links(links: list[Link], score_links: Optional[ScoreLinks], has_rules: bool
                  ) -> tuple[dict, dict, list[str], Optional[float]]:
     chosen = _in_checking_order(links)[:MAX_LINKS_CHECKED]
-    usable = [link.url for link in chosen if link.host]
+    usable = [link.url for link in chosen if companies.is_possible_host(link.host)]
     scores = score_links([readable(url) for url in usable]) if score_links and usable else [None] * len(usable)
     results = dict(zip(usable, judge(usable, scores, apply=has_rules)))
+    if score_links and has_rules:
+        results.update((link.url, judged) for link in chosen
+                       if link.host and link.url not in results and (judged := _judge_impossible(link.url)))
     details, baits = [], {}
     for link in chosen:
         judged = results.get(link.url)
         facts = judged.facts if judged else None
         if judged is None or judged.score is None:
             status = "failed" if score_links else "not_run"
-            entry = check_result(status, ["This link could not be checked."])
+            entry = check_result(status, [
+                "The site name in this link is too long to be real, so this link was not checked."
+                if link.host and not companies.is_possible_host(link.host) else "This link could not be checked."])
         else:
             entry = check_result("completed", describe_link(judged), judged.score)
         if facts and facts.before_at:
