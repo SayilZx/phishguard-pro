@@ -337,7 +337,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     except getpass.GetPassWarning:
         print("Nothing was changed. Run this in Terminal, where a password can be typed unseen.", file=sys.stderr)
     except SQLAlchemyError as exc:
-        print(f"Nothing was changed. The database is not available: {describe_exception(exc)}", file=sys.stderr)
+        # Without an answer from the database the change may be saved all the same
+        result = _stopped() if Progress.is_saving else "Nothing was changed."
+        print(f"{result} The database is not available: {describe_exception(exc)}", file=sys.stderr)
     else:
         return 0
     return 1

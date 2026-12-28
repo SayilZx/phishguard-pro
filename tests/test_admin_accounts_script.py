@@ -214,6 +214,17 @@ def test_stopping_before_the_codes_are_shown_tells_the_truth(terminal, new_admin
     assert terminal.run("reset-password", Reason=KeyboardInterrupt) == 1 and "Nothing was changed" in terminal.shown
 
 
+def test_a_connection_lost_while_it_is_saved_promises_nothing(terminal, monkeypatch):
+    from sqlalchemy.exc import OperationalError
+
+    def lose(*args):
+        raise OperationalError("COMMIT", {}, Exception("gone"))
+    monkeypatch.setattr(terminal.script, "write", lose)
+    assert terminal.run("create") == 1
+    assert "was being saved" in terminal.shown and "run reset-phone" in terminal.shown
+    assert "not available" in terminal.shown and "othing was changed" not in terminal.shown
+
+
 def test_stopping_while_it_is_saved_promises_nothing(terminal, monkeypatch):
     def stop(*args):
         raise KeyboardInterrupt
