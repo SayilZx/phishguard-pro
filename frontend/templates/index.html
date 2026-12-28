@@ -24,7 +24,10 @@
 <section class="hero-band">
   <div class="hero">
     <div class="hero__lead">
-      <h1>See where a link really goes before you open it</h1>
+      <div>
+        <h1>See where a link really goes before you open it</h1>
+        <p class="hero__name">Tabbas is Hausa for "certainly".</p>
+      </div>
       <form id="reader-form" class="reader" novalidate>
         <label for="reader-input">Paste a link from a text, email or chat</label>
         <input id="reader-input" class="field" type="text" value="https://bank.example@verify-account.example/login" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false">
@@ -82,8 +85,9 @@
 <section class="limits" id="limits">
   <div class="limits__intro">
     <h2>It won't catch everything, and we'll tell you so</h2>
-    <p class="limits__name">Tabbas is Hausa for "certainly".</p>
-    {% if tested %}
+    {% if tested and rules_version %}
+    <p>{{ product_name }} also scores each link's risk, with a link model and extra rules. We tested version {{ score_version }} of the link model on its own, once, on {{ tested.links }} links from websites it had never seen. That was before we added the extra rules for short links, lookalike names and text before an @, so these figures are not a test of the whole app.</p>
+    {% elif tested %}
     <p>{{ product_name }} also scores each link's risk. We tested version {{ score_version }} of that score once, on {{ tested.links }} links from websites it had never seen.</p>
     {% elif has_score %}
     <p>{{ product_name }} also scores each link's risk. We don't have test results for the version that is running now, so we show no figures here.</p>
@@ -94,12 +98,18 @@
   {% if tested %}
   <div>
     {{ dots(tested.caught, tested.caught ~ " of 100 dots filled", "amber") }}
-    <p class="limits__result">It warned about {{ tested.caught }} in 100 of the phishing links and missed the rest. A low score doesn't prove a link is safe.</p>
+    <p class="limits__result">{% if rules_version %}On its own, the link model{% else %}It{% endif %} warned about {{ tested.caught }} in 100 of the phishing links and missed the rest. A low score doesn't prove a link is safe.</p>
   </div>
   <div>
     {{ dots(tested.false_alarms, tested.false_alarms ~ " of 100 dots filled", "white") }}
     <p class="limits__result">It also warned about {{ tested.false_alarms }} in 100 genuine links. In separate tests it warned about most genuine short links and front pages of sites on shared hosting, so treat a warning as a reason to check.</p>
   </div>
+  {# These tests were made with rules 1.1 and link model 3.1 only #}
+  {% if rules_version == "1.1" and score_version == "3.1" %}
+  <div class="limits__intro" id="rules-tests">
+    <p>The extra rules had their own tests. They warned about all 1,500 short links, and all 1,020 lookalike names and 486 @ tricks that we made up ourselves. They also wrongly warned about 13 of 2,000 genuine names that only look similar.</p>
+  </div>
+  {% endif %}
   {% elif has_score %}
   <div>
     <p class="limits__result">It misses some phishing links, and it warns about some genuine ones. A low score doesn't prove a link is safe, and a warning is a reason to check.</p>

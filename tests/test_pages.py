@@ -159,22 +159,62 @@ def landing(app, client, version_3=None, version_2="2.1", rules=None):
     return client.get("/").get_data(as_text=True)
 
 
-def assert_figures(html, version, links, caught, wrong):
+RULES = LinkRules("1.1", "3.1")
+RULES_TESTS = ("The extra rules had their own tests. They warned about all 1,500 short links, and all 1,020 "
+               "lookalike names and 486 @ tricks that we made up ourselves. They also wrongly warned "
+               "about 13 of 2,000 genuine names that only look similar.")
+
+
+def assert_figures(html, version, links, caught, wrong, rules=False):
     """The page says "in 100", so it needs the share of all links of the one test."""
-    assert f"version {version} of that score once, on {links:,} links" in html
+    what = "the link model on its own, once" if rules else "that score once"
+    assert f"version {version} of {what}, on {links:,} links" in html
+    assert ("before we added the extra rules for short links, lookalike names and text before an @" in html) is rules
+    assert ("not a test of the whole app" in html) is ("On its own, the link model warned about" in html) is rules
+    assert "A low score doesn't prove a link is safe." in html and "treat a warning as a reason to check" in html
     assert f"{caught} in 100 of the phishing links" in html and f"{wrong} in 100 genuine" in html
     assert html.count('<span class="on">') == caught + wrong
 
 
-def test_landing_figures_are_those_of_version_3_1_while_it_is_in_use(app, client):
+@pytest.mark.parametrize("rules", [None, RULES, LinkRules("1.2", "3.1")])
+def test_landing_figures_are_those_of_version_3_1_while_it_is_in_use(app, client, rules):
     result = json.loads((PROJECT_ROOT / "data/processed/url_evaluation_v3.json").read_text())
 
     def share(kind):
         parts = [result["headline"][kind]["medium"]["v3"][name] for name in ("homepages", "with_path")]
         return round(100 * sum(part["warned"] for part in parts) / sum(part["links"] for part in parts))
 
-    assert_figures(landing(app, client, "3.1"), "3.1", result["rows"]["phishing"] + result["rows"]["genuine, random"],
-                   share("phishing caught"), share("false alarms"))
+    html = landing(app, client, "3.1", rules=rules)
+    assert_figures(html, "3.1", result["rows"]["phishing"] + result["rows"]["genuine, random"],
+                   share("phishing caught"), share("false alarms"), bool(rules))
+    # Only the tests of this one version of the rules are known
+    assert (RULES_TESTS in html) is ("rules had their own tests" in html) is (rules is RULES)
+
+
+def test_sentence_about_the_rules_agrees_with_their_tests():
+    first, second = (json.loads((PROJECT_ROOT / f"data/processed/{name}.json").read_text())
+                     for name in ("url_evaluation_link_rules", "url_evaluation_link_rules_1_1"))
+    short = first["reported_beside_them"]["short links"]["new"]["medium_or_higher"]
+    copies, similar = first["points"]["2"], first["points"]["3"]
+    tricks = second["tricks"]
+    assert short["warned"] == short["links"] and copies["warned"] == copies["links"]
+    assert tricks["reached"] == tricks["tricks"]
+    for part in (f"all {short['links']:,} short links", f"all {copies['links']:,} lookalike names",
+                 f"{tricks['tricks']} @ tricks", f"about {similar['warned']} of {similar['links']:,} genuine names"):
+        assert part in RULES_TESTS, part
+
+
+@pytest.mark.parametrize("width", [375, 1280])
+def test_front_page_with_the_figures_and_the_meaning_of_the_name(app, client, open_page, width):
+    landing(app, client, "3.1", rules=RULES)
+    page = open_page("/", width=width, reduced_motion="reduce")
+    assert page.inner_text("#rules-tests") == RULES_TESTS
+    assert page.locator(".dots .on").count() == 65
+    title, name, form = (page.locator(place).bounding_box() for place in ("h1", ".hero__name", "#reader-form"))
+    assert title["y"] + title["height"] <= name["y"] <= title["y"] + title["height"] + 24
+    assert name["y"] + name["height"] <= form["y"] and name["x"] == title["x"]
+    assert page.evaluate("getComputedStyle(document.querySelector('.hero__name')).fontSize") == "16px"
+    assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
 
 
 def test_landing_figures_are_those_of_the_fallback_while_that_is_in_use(app, client):
@@ -190,12 +230,11 @@ def test_landing_figures_are_those_of_the_fallback_while_that_is_in_use(app, cli
 @pytest.mark.parametrize("state, words", [
     ({"version_3": "3.2"}, "don't have test results for the version"),
     ({"version_2": "2.0"}, "don't have test results for the version"),
-    ({"version_3": "3.1", "rules": LinkRules("1.0", None, True)}, "don't have test results for the version"),
-    ({"version_3": "3.1", "rules": LinkRules("1.0", "3.1")}, "don't have test results for the version"),
+    ({"version_3": "3.2", "rules": LinkRules("1.1", None, True)}, "don't have test results for the version"),
     ({"version_2": None}, "switched off at the moment")])
 def test_landing_page_has_no_figures_without_a_test_of_what_is_in_use(app, client, state, words):
     html = landing(app, client, **state)
-    assert words in html and "in 100" not in html and '<span class="on">' not in html
+    assert words in html and "in 100" not in html and "rules had their own tests" not in html and '<span class="on">' not in html
 
 
 def test_every_measurement_has_a_label():

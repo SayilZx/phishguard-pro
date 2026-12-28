@@ -385,8 +385,9 @@ def _score_in_use(app: Flask) -> dict:
     """
     What the landing page may say about the link score.
 
-    ``tested`` holds the results of exactly what is in use.  It is None for a version
-    without a result here, and while the link rules change scores.
+    ``tested`` holds the results of the link model alone, also while link rules are in use.
+    It is None for a version without a result here.  ``rules_version`` is the version of the
+    link rules that are used with this model, or None.  They had tests of their own.
     """
     model = app.config.get("LINK_MODEL_V3")
     if model is not None:
@@ -394,11 +395,11 @@ def _score_in_use(app: Flask) -> dict:
     elif app.config.get("XGB_MODEL") is not None and app.config.get("URL_CUTOFFS") is not None:
         version = app.config["MODEL_VERSIONS"].get("url")
     else:
-        return {"has_score": False, "score_version": None, "tested": None}
+        return {"has_score": False, "score_version": None, "tested": None, "rules_version": None}
     rules = app.config.get("LINK_RULES_IN_USE")
     has_rules = rules is not None and rules.fit(version)
-    return {"has_score": True, "score_version": version,
-            "tested": None if has_rules else _TESTED.get(version)}
+    return {"has_score": True, "score_version": version, "tested": _TESTED.get(version),
+            "rules_version": rules.version if has_rules else None}
 
 
 def _load_link_rules(app: Flask) -> None:
