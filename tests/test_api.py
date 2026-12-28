@@ -373,7 +373,7 @@ def test_report_responses(user):
     assert (confirmed.status_code, denied.status_code) == (201, 200)
     assert confirmed.get_json()["success"] is True
     [row] = run_sql("SELECT id, url FROM phishing_reports")
-    assert row == {"id": confirmed.get_json()["report_id"], "url": URL}
+    assert row == {"id": confirmed.get_json()["report_id"], "url": "example.com/"}
 
 
 def test_unknown_routes_and_methods_answer_json(client):

@@ -36,6 +36,7 @@ from sqlalchemy import and_, desc, false, func, select, update
 from sqlalchemy.orm import Session
 
 from backend.community_db.models import APIConsumer, PhishingReport, ScanRecord, User
+from backend.community_db.shared_link import shared_link
 from backend.utils.logger import describe_exception, get_logger
 from backend.utils.helpers import loggable_host
 
@@ -154,19 +155,18 @@ def save_scan_record(
 _URL_LOCK_SEED: int = 5_081
 
 
-def _has_confirmed_before(
-    session: Session, url: str, consumer_id: Optional[int], scan_id: Optional[int],
-    user_id: Optional[int] = None,
-) -> bool:
-    """True if this account or token confirmed the URL through another scan."""
-    query = session.query(ScanRecord.id).filter(
+def _confirmed_links(
+    session: Session, consumer_id: Optional[int], scan_id: Optional[int], user_id: Optional[int],
+) -> set[str]:
+    """The links, as scanned, that this account or token confirmed through other scans."""
+    query = session.query(ScanRecord.url_scanned).distinct().filter(
         _owned_by(consumer_id, user_id),
-        ScanRecord.url_scanned == url,
+        ScanRecord.url_scanned.is_not(None),
         ScanRecord.report_confirmed.is_(True),
     )
     if scan_id is not None:
         query = query.filter(ScanRecord.id != scan_id)
-    return query.first() is not None
+    return set(session.scalars(query.statement))
 
 
 def save_phishing_report(
@@ -198,7 +198,8 @@ def save_phishing_report(
 
     Args:
         session:           Active SQLAlchemy session.
-        url:               The phishing URL (nullable for text-only threats).
+        url:               Site and path of the link, see shared_link.py (nullable for
+                           text-only threats).
         message_text:      Raw phishing message body.
         message_embedding: 384-dim embedding as a Python list of floats.
                            Stored as JSON; loaded back by get_all_embeddings().
@@ -221,6 +222,9 @@ def save_phishing_report(
     existing: Optional[PhishingReport] = None
 
     if url:
+        # Before the lock: shortening many links takes time, and others may wait for the lock
+        shortened = {link: shared_link(link)
+                     for link in _confirmed_links(session, consumer_id, scan_id, user_id)}
         # One report at a time per URL, held until the transaction ends, so
         # simultaneous first reports cannot create two rows.
         session.execute(
@@ -234,7 +238,9 @@ def save_phishing_report(
 
     if existing is not None:
         # ── Update existing report ───────────────────────────────────────────
-        if not _has_confirmed_before(session, url, consumer_id, scan_id, user_id):
+        # Again, because one may have been confirmed while this waited for the lock
+        earlier = _confirmed_links(session, consumer_id, scan_id, user_id)
+        if not any((shortened[link] if link in shortened else shared_link(link)) == url for link in earlier):
             existing.report_count += 1
         existing.attack_types = list(
             set((existing.attack_types or []) + (attack_types or []))

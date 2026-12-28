@@ -79,6 +79,7 @@ from backend.community_db.queries import (
     save_phishing_report,
     save_scan_record,
 )
+from backend.community_db.shared_link import shared_link
 from backend.extensions import client_ip, limiter
 from backend.link_rules.before_at import readable
 from backend.link_rules.rules import Facts, Judged, judge
@@ -678,7 +679,7 @@ def report():
     Record the caller's answer on one of their own scans, once per scan.
 
     ``confirmed=True`` adds the threat to ``PhishingReport`` (or increments the
-    count if the URL was already reported).  ``confirmed=False`` records a false
+    count if its site and path were already reported).  ``confirmed=False`` records a false
     positive.  A confirmed scan without anything to share is only marked as reported:
     an empty row would count as a threat that nobody can recognise.  Unknown scans and other users' scans both answer 404.
     """
@@ -754,15 +755,16 @@ def report():
 
 def _url_to_share(scan_row) -> Optional[str]:
     """
-    The submitted URL, unless the danger came from the message beside it.
+    Site and path of the submitted URL, unless the danger came from the message beside it.
 
     When a scan had both, the URL is added to the community list only if its own
     score was at least MEDIUM_RISK.  Otherwise a harmless link that was sent with a
-    dangerous message would be listed as phishing for everyone.
+    dangerous message would be listed as phishing for everyone.  The scan of its owner
+    keeps the full link.
     """
     if scan_row.message_scanned and (scan_row.url_score or 0.0) < MEDIUM_FROM:
         return None
-    return scan_row.url_scanned
+    return shared_link(scan_row.url_scanned) if scan_row.url_scanned else None
 
 
 def _encode_for_report(message: Optional[str]) -> Optional[list[float]]:

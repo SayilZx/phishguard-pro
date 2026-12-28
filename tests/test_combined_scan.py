@@ -16,6 +16,7 @@ from tests.conftest import (
 from tests.test_api import store_known_threat
 
 URL = "https://news.example/today"
+STORED_URL = "news.example/today"
 TEXT = "Please read this notice about your parcel."
 EVIL_LINK = "https://evil.example/pay"
 EVIL_TEXT = f"Please pay here: {EVIL_LINK}"
@@ -384,13 +385,13 @@ def test_message_with_a_vector_is_shared_without_its_link(app, user):
 def test_risky_link_is_shared_with_its_own_score(app, user):
     attach_models(app, FakeUrlModel(0.5), FakeClassifier(0.95))
     row = report_of(user, user.scan(url=URL, message=TEXT).get_json())
-    assert (row["url"], row["url_score"], row["confidence"]) == (URL, 0.5, 0.5)
+    assert (row["url"], row["url_score"], row["confidence"]) == (STORED_URL, 0.5, 0.5)
 
 
 def test_link_scanned_alone_is_shared_as_before(app, user):
     attach_models(app, FakeUrlModel(0.1))
     row = report_of(user, user.scan(url=URL).get_json())
-    assert (row["url"], row["confidence"]) == (URL, 0.1)
+    assert (row["url"], row["confidence"]) == (STORED_URL, 0.1)
 
 
 # --- Privacy ---------------------------------------------------------------------------

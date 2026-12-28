@@ -75,7 +75,8 @@ class PhishingReport(Base):
     Columns
     -------
     id                  Auto-incrementing primary key.
-    url                 The phishing URL (nullable — report may be text-only).
+    url                 Site and path of the phishing URL, see shared_link.py (nullable —
+                        report may be text-only).  Seeded and older rows hold a full URL.
     message_text        The raw phishing message / email body (nullable).
     message_embedding   384-dim Sentence Transformer embedding stored as a
                         JSON float array.  Used for semantic similarity matching

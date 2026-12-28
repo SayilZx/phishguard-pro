@@ -188,6 +188,7 @@ def test_stats_are_totals_over_all_users(app, alice, bob):
 # --- What a report stores ----------------------------------------------------
 
 URL = "http://shared.example/"
+STORED_URL = "shared.example/"          # site and path only, see test_reports_shared_link.py
 
 
 def stored_reports():
@@ -204,7 +205,7 @@ def confirm(user, url=URL, **body):
 def insert_report(source, embedding, count=1):
     run_sql("INSERT INTO phishing_reports (url, message_embedding, attack_types, confidence,"
             " report_count, source) VALUES (:url, :vector, '[]', 0.5, :count, :source)",
-            url=URL, vector=embedding, count=count, source=source)
+            url=STORED_URL, vector=embedding, count=count, source=source)
 
 
 def test_r3_message_text_is_not_copied_to_the_community_table(alice):
@@ -335,5 +336,6 @@ def test_simultaneous_first_reports_of_one_url(app, new_user, owners):
 
         with ThreadPoolExecutor(workers) as pool:
             assert list(pool.map(send, work)) == [201] * workers
-        rows = run_sql("SELECT report_count FROM phishing_reports WHERE url = :url", url=url)
+        rows = run_sql("SELECT report_count FROM phishing_reports WHERE url = :url",
+                       url=url.removeprefix("http://"))
         assert rows == [{"report_count": owners}]
