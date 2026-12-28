@@ -5,6 +5,7 @@ venv*/
 __pycache__/
 *.pyc
 .env
+.admin_keys.json*
 models/
 data/raw/
 *.log

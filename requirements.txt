@@ -46,6 +46,13 @@ numpy==1.26.4
 # safetensors: loads the text model from checked bytes
 safetensors==0.8.0
 
+# ── Admin site ───────────────────────────────────────────────
+# cryptography: encrypts the keys of the authenticator apps in the database
+cryptography==51.0.1
+
+# segno: draws the QR code for an authenticator app in Terminal, no other packages needed
+segno==1.6.6
+
 # ── Links and lookups ────────────────────────────────────────
 # python-whois: domain registration / age lookup
 python-whois==0.9.4
@@ -87,6 +94,7 @@ annotated-types==0.8.0
 attrs==26.1.0
 blinker==1.9.0
 certifi==2026.11.20
+cffi==2.1.1
 charset-normalizer==3.5.3
 click==8.5.1
 cloudpickle==3.1.3
@@ -102,6 +110,7 @@ multidict==7.1.0
 ordered-set==4.1.0
 packaging==26.4
 propcache==0.5.4
+pycparser==3.12
 pydantic_core==2.23.4
 python-dateutil==3.0.0
 requests==2.33.1
