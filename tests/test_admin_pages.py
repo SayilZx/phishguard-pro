@@ -360,7 +360,7 @@ def test_privacy_page_says_what_admins_can_do(client):
     for fact in ("There is no list of accounts", "type the whole email address and a reason", "pause it and end the pause",
                  "sign it out on every device", "turn off one of its tokens", "You get an email about it",
                  "remove a confirmed report", "An admin can't sign in as you or set a password for you",
-                 "the number of the account, never its email address", "Nobody can change or delete these entries",
+                 "the number of the account instead of its email address", "in their own words", "Nobody can change or delete these entries",
                  "they stay after an account is deleted", "the date the pause began", "contact note",
                  "how often a limit stopped a request, for each day and kind", "don't say who it was",
                  "The person who runs the server can still read the database itself", "because the account is paused"):
@@ -397,6 +397,7 @@ def test_paused_account_is_told_so(account, open_page, width):
         assert "You can still see your scans, delete them or your account" in text
         assert "change your password and email address" in text
         assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
+    assert "Your tokens keep working" not in page.inner_text("main")
     assert page.locator("form[action='/account/tokens']").count() == 0
     assert "You can't create a token while your account is paused" in page.inner_text("#tokens")
     assert page.locator("form[action$='/turn-off']").count() == 1

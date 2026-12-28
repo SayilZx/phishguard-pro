@@ -42,6 +42,7 @@
   <section aria-labelledby="pause-title">
     <h2 id="pause-title">Pause the account</h2>
     <p>The person can't check links, report them or make tokens until you end the pause, and their tokens stop working. They can still sign in, see their scans, delete them or the account, and change the password or email address. Their pages say that the account is paused, but not why.</p>
+    <p>They can also delete the account and sign up again with the same address. The new account isn't paused.</p>
     <form method="post" action="/account/pause" class="form" novalidate>
       {{ csrf(csrf_token) }}
       <input type="hidden" name="account" value="{{ person.id }}">

@@ -27,7 +27,7 @@
   <section id="email">
     <h2>Email address</h2>
     <div>
-      <p>We send a link to the new address. Nothing changes until you open it and enter your password there. Then you're signed out on your other devices. Your tokens keep working.</p>
+      <p>We send a link to the new address. Nothing changes until you open it and enter your password there. Then you're signed out on your other devices.{% if not account.is_paused %} Your tokens keep working.{% endif %}</p>
       <form method="post" action="/account/email" class="form" novalidate>
         {{ csrf(csrf_token) }}
         {{ username(account.email, "email-username") }}
@@ -40,7 +40,7 @@
   <section id="password">
     <h2>Password</h2>
     <div>
-      <p>Changing it signs you out on your other devices. Your tokens keep working.</p>
+      <p>Changing it signs you out on your other devices.{% if not account.is_paused %} Your tokens keep working.{% endif %}</p>
       <form method="post" action="/account/password" class="form" novalidate>
         {{ csrf(csrf_token) }}
         {{ username(account.email, "password-username") }}
