@@ -123,7 +123,7 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | File | Purpose |
 |------|---------|
 | `backend/community_db/db_connector.py` | Database engine and sessions. Connects on demand with a 3 s connect timeout, so the app can start without a database and recovers when it returns. `get_db()` commits on success and rolls back on any error. `init_db()` creates missing tables, one process at a time, and reports when an older schema needs migrating. |
-| `backend/community_db/models.py` | ORM table definitions: `PhishingReport`, `ScanRecord`, `APIConsumer`. |
+| `backend/community_db/models.py` | ORM table definitions: `PhishingReport`, `ScanRecord`, `APIConsumer`, `User`, `UserSession`, `EmailLink`, `KnownBrowser`. |
 | `backend/community_db/queries.py` | Database queries. Tokens: `hash_api_token()`, `create_api_consumer()`, `validate_api_token()` (looks up the SHA-256 hash). Ownership: `get_recent_scans()` and `get_owned_scan()` return only the caller's scans; `claim_scan_report()` records the answer on a scan in one atomic update. `save_phishing_report()` adds a report. If the URL is already stored, it raises the count once per token owner and never replaces a stored embedding. |
 
 ### API Layer
@@ -134,9 +134,21 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `backend/api/routes.py` | The five API routes and their rate limits. `_check_url()` and `_check_message()` return a result only when a trained model ran. A link inside a message is scored from its text only. |
 | `backend/api/reasons.py` | Words everything that is told about a scan, for `reasons` in `/scan` and `/history`. The pages show that list as it is. |
 | `backend/api/combine.py` | The combined score and the floors of the warning rules, with their reasons. |
-| `backend/api/auth.py` | Token check that runs before the rate limiter and before the body is read. Every API route is protected unless listed as public; only `/health` is. |
-| `backend/extensions.py` | The shared rate limiter. Counts per token owner on protected routes and per IP address on public ones. |
+| `backend/api/auth.py` | Finds out who sent a request, before the rate limiter and before the body is read. A bearer token or a session is accepted. Every API route is protected unless listed as public; only `/health` is. |
+| `backend/extensions.py` | The shared rate limiter. Counts per account or token on protected routes and per IP address on public ones. |
 | `backend/app.py` | Application factory `create_app()`: checks the settings, then sets up CORS, the proxy setting, authentication, rate limiting, security headers, database, models, routes and error handlers. |
+
+### Accounts
+
+| File | Purpose |
+|------|---------|
+| `backend/accounts/pages.py` | The account pages and what their forms do. |
+| `backend/accounts/store.py` | Reads and writes accounts, email links, known browsers and account tokens. Changes to one account wait for each other. |
+| `backend/accounts/sessions.py`, `cookies.py`, `csrf.py` | Sessions, the three cookies, and the protection of forms against other websites. |
+| `backend/accounts/passwords.py` | Password rules, scrypt, and the list in `common_passwords/`. |
+| `backend/accounts/limits.py`, `keyed.py` | Limits for sign-up, sign-in, reset and emails. Addresses are counted under a keyed hash. |
+| `backend/accounts/jobs.py`, `background.py` | Work done after the answer, so that its time tells nothing about an address. |
+| `backend/accounts/mail.py` | Sends the emails, or saves them in `MAIL_FOLDER` during development. |
 
 ### Training & Setup Scripts
 
@@ -179,12 +191,15 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `frontend/templates/result.html` | Every check of the last result in this tab (`/result`). |
 | `frontend/templates/privacy.html` | What is stored and what is looked up outside the app (`/privacy`). |
 | `frontend/templates/too_many.html` | Shown with status 429 after the same page was loaded more than 60 times in a minute. The API answers in JSON. |
-| `frontend/templates/_token_box.html`, `_app_scripts.html` | The token box and the script list shared by the check, scans and result pages. |
+| `frontend/templates/_app_scripts.html` | The script list shared by the check, scans and result pages. |
+| `frontend/templates/sign_up.html`, `sign_in.html`, `account.html` and the other account pages | One template for each account page. `problem.html` shows errors that have no form. |
 | `frontend/static/css/style.css` | Styles for all pages. |
 | `frontend/static/js/link.js` | Finds the real site in a link, in the browser and without a network request. Gives the same site as the backend. |
 | `frontend/static/js/landing.js` | The link reader and the animations of the landing page. |
-| `frontend/static/js/api.js` | API client (`window.PhishAPI`). Keeps the token in `sessionStorage`, so it is gone when the tab closes, and turns 401, 429 and 503 answers into plain messages. |
-| `frontend/static/js/main.js` | Page logic of the check, scans and result pages. Adds text only as text, never as HTML. Partial scans are marked everywhere. Saving a different token reloads the page, so nothing from the previous token stays on it. |
+| `frontend/static/js/api.js` | API client (`window.PhishAPI`). Uses the session of the signed-in person with a CSRF token, and turns 401, 429 and 503 answers into plain messages. |
+| `frontend/static/js/session.js` | Runs on every page. Removes a token that an older version saved, and drops the last result when another person or nobody is signed in. |
+| `frontend/static/js/account.js` | Takes the code of an email link out of the address, and helps with the account forms. |
+| `frontend/static/js/main.js` | Page logic of the check, scans and result pages. Adds text only as text, never as HTML. Partial scans are marked everywhere. |
 | `frontend/static/vendor/tldts-icann-7.0.0/` | Public Suffix List library for `link.js`, unchanged. See `CREDITS.md` for this, the font and the photo. |
 
 ### Data & Models (`models/`, `data/raw/` and logs are not committed)
@@ -226,15 +241,17 @@ Base URL: `http://127.0.0.1:5000/api/v1`
 
 The API returns JSON, and `POST` bodies must be JSON.
 
-**Authentication.** `/scan`, `/report`, `/history` and `/stats` need an API token:
+**Authentication.** `/scan`, `/report`, `/history` and `/stats` need an API token, or the session of a signed-in person:
 
 ```
 Authorization: Bearer <token>
 ```
 
-"Bearer" may be in any letter case. The token is checked before the request body is read. Only `/health` is public. Create a token with `scripts/create_token.py`.
+"Bearer" may be in any letter case. The token is checked before the request body is read. Only `/health` is public. Create a token on the account page, or one without an account with `scripts/create_token.py`.
 
-**Rate limits** are counted per token owner:
+If a request has an `Authorization` header, its cookies are ignored. A `POST` with a session also needs the CSRF token of the page in the header `X-CSRF-Token`; without it the answer is `403`.
+
+**Rate limits** are counted per account, for the website and all of its tokens together, or per token if it has no account:
 
 | Limit | Applies to |
 |-------|------------|
@@ -249,7 +266,7 @@ Failed token checks are limited per IP address (`AUTH_FAILURE_LIMIT`, default 20
 
 | Code | Meaning |
 |------|---------|
-| `401` | Token missing, malformed, wrong or inactive. The answer has a `WWW-Authenticate` header and does not say which of these it was. |
+| `401` | Token or session missing, malformed, wrong, ended or inactive. The answer has a `WWW-Authenticate` header and does not say which of these it was. |
 | `429` | A limit was reached. |
 | `503` | The database or the rate-limit store cannot be reached. The request is not let through. |
 
@@ -599,7 +616,8 @@ Every completed scan. The owner can read it through `/history`. Rows are not del
 | `scan_type` | VARCHAR(16) | No | `"url"` \| `"text"` \| `"combined"`. |
 | `ip_address` | VARCHAR(45) | Yes | Client IP (IPv4 or IPv6). |
 | `scanned_at` | TIMESTAMPTZ | No | Set by PostgreSQL `now()`. |
-| `consumer_id` | INTEGER FK | Yes | Token owner (`api_consumers.id`). Null for scans made before owners existed. |
+| `consumer_id` | INTEGER FK | Yes | Token owner (`api_consumers.id`) if the token has no account. Null for scans made before owners existed. |
+| `user_id` | INTEGER FK | Yes | Account that made the scan (`users.id`), on the website or with a token. Deleted with the account. |
 | `reported_at` | TIMESTAMPTZ | Yes | When the owner answered the report question. Null = not yet. |
 | `report_confirmed` | BOOLEAN | Yes | The owner's answer: true = phishing, false = false alarm. Null = not answered yet. |
 
@@ -617,6 +635,7 @@ Token owners. The tokens themselves are not stored.
 | `token_hash` | VARCHAR(64) UNIQUE | No | SHA-256 hash of the token, as 64 hex characters. |
 | `org_name` | VARCHAR(256) | No | Organisation or user name. |
 | `email` | VARCHAR(256) | Yes | Contact email. |
+| `user_id` | INTEGER FK | Yes | Account that the token belongs to (`users.id`). Null for tokens without an account. Deleted with the account. |
 | `is_active` | BOOLEAN | No | Set `false` to revoke without deleting. |
 | `rate_limit_rpm` | INTEGER | Yes | Requests per minute for this owner (null = global defaults). |
 | `total_requests` | BIGINT | No | Running count, incremented on each valid request. |
@@ -625,6 +644,19 @@ Token owners. The tokens themselves are not stored.
 
 **Indexes:** `ix_api_consumers_is_active`  
 **Constraints:** `uq_api_consumers_token_hash` (unique on `token_hash`)
+
+---
+
+### Tables for accounts
+
+Rows of the last three belong to an account and are deleted with it.
+
+| Table | Holds |
+|--------|-------------|
+| `users` | Email address in lower case (unique), scrypt hash of the password, when the address was confirmed (null = not yet), when the account was made. |
+| `user_sessions` | SHA-256 hash of the session id, when it began, when it was last used and when it ends. |
+| `email_links` | SHA-256 hash of the code in the link, its purpose (`confirm` or `reset`), when it ends and when it was used. |
+| `known_browsers` | SHA-256 hash of a random id of a browser that has signed in to this account, and when it ends. |
 
 ---
 
@@ -1392,9 +1424,9 @@ WHOIS and DNS results are shown to the user but do not change the score.
 
 ### L6 — Community reports are trusted
 
-Any token owner can confirm their own scan as phishing, and nobody reviews it. A false report can lift similar messages of other users to `MEDIUM_RISK`, but not to `HIGH_RISK`. This needs the Sentence Transformer, which is off at the moment.
+Anyone can confirm their own scan as phishing, and nobody reviews it. A false report can lift similar messages of other users to `MEDIUM_RISK`, but not to `HIGH_RISK`. This needs the Sentence Transformer, which is off at the moment.
 
-A report cannot replace the message embedding another user stored for the same URL, and one token owner cannot raise the count of a URL more than once. The first stored embedding for a URL is kept. If it came from a misleading message, a later genuine message for that URL is not stored, although the later user's report still counts.
+A report cannot replace the message embedding another user stored for the same URL, and one account or token cannot raise the count of a URL more than once. Reports carry no owner, so somebody who deletes their scans and confirms the same link again is counted again. The first stored embedding for a URL is kept. If it came from a misleading message, a later genuine message for that URL is not stored, although the later user's report still counts.
 
 ### L7 — Links in a message are judged by their text only
 
@@ -1402,7 +1434,7 @@ They get no WHOIS or DNS lookup and are not opened. Links in pictures and attach
 
 ### L8 — Statistics cover all users
 
-`/stats` shows totals over all token owners. A user can see how many scans exist in total, but not whose they are or what they contain.
+`/stats` shows totals over all accounts and tokens. A user can see how many scans exist in total, but not whose they are or what they contain.
 
 ### L9 — Two copies of the Public Suffix List
 
@@ -1412,13 +1444,35 @@ The pages and the backend each have their own copy of the list, both from April 
 
 `/report` returns the existing `report_id` when the URL is already stored, so an unexpectedly low number shows that the URL was reported before. A `similarity_score` of 1.0 suggests that the same text was already reported. Neither shows who reported it.
 
+### L11 — One person can have several accounts
+
+Each address gets its own limits, and `ada+1@example.com` is another address than `ada@example.com`. Only the limits per IP address slow this down.
+
+### L12 — A waiting email is lost if the server stops
+
+Emails and sign-ups are worked on right after the answer, in the server process. If it is killed in that moment, nothing arrives and the person has to ask again.
+
 ---
 
 ## 9. Security and Operation
 
+### Accounts
+
+- **Passwords** have 12 to 1,024 characters and are stored with scrypt (N=2^15, r=8, p=3). Common ones, and ones with the address or the product name in them, are refused.
+- **Sessions** end after 7 days without use, and after 30 days in any case. The id changes at every sign-in and password change. The cookies are `HttpOnly` and `SameSite=Lax`; in production also `Secure`, with the `__Host-` prefix.
+- **Forms** and `POST` requests with a session need a CSRF token, and an `Origin` header must name this site.
+- **Email links** work once, for 1 hour, and a new one replaces the old. The code comes after a `#`, so it reaches no server log. Opening the link changes nothing; the button on the page does. Links start with `SITE_URL`, never with the `Host` header.
+- **Confirming an address needs the password as well.** Somebody else may have signed up with it. The newest sign-up counts until the address is confirmed, and "Forgot password" always works for the person who reads its mail.
+- **Answers do not tell whether an address has an account.** What differs happens after the answer.
+- **Limits:** 10 tries in 15 minutes for each address and 30 for each IP address at sign-in. A browser that has signed in to the account before has its own 10 tries, so a stranger cannot lock the owner out. Sign-up, reset and new confirmation: 10 an hour for each IP address. They are not refused by email address, because a stranger could then keep the owner out; instead, one address gets at most 3 emails an hour of each kind. IPv6 is counted by /64 network. Notices about a changed password or a deleted account are always sent.
+- **A password reset** ends every session and turns off all API tokens of the account.
+- **Deleting an account** removes its scans, tokens, sessions, links, known browsers and address. Counters in the rate-limit store stay for up to a day under a keyed hash of the address, so that deleting and signing up again does not reset the limits. Backups and log files are not changed.
+
+Accounts whose address is not confirmed within 7 days are deleted when the site is next used.
+
 ### Tokens
 
-Tokens are random (32 bytes) and shown once by `scripts/create_token.py`. Only the SHA-256 hash is stored, and tokens are not written to the log. A lost token cannot be recovered; issue a new one. To revoke a token, set `is_active` to `false` in `api_consumers`.
+Tokens are random (32 bytes) and shown once, on the account page or by `scripts/create_token.py`. Only the SHA-256 hash is stored, and tokens are not written to the log. A lost token cannot be recovered; issue a new one. Turn a token off on the account page. For one without an account, set `is_active` to `false` in `api_consumers`.
 
 ### Production start-up
 
@@ -1428,6 +1482,7 @@ Tokens are random (32 bytes) and shown once by `scripts/create_token.py`. Only t
 - `RATE_LIMIT_STORAGE_URI` is empty or in-memory (use a shared store such as Redis)
 - `FLASK_DEBUG` is on
 - `CORS_ALLOWED_ORIGINS` contains `*`
+- `SITE_URL` is not an `https://` address, or `SMTP_HOST` or `MAIL_FROM` is missing
 
 The error message names the setting but never shows the key. The app checks only the length, not whether the key is random, so create a random one.
 
@@ -1466,11 +1521,15 @@ The app does not change existing tables. With an older database, the protected r
 
 The script hashes existing tokens, so they keep working, with one exception: tokens that contain whitespace are no longer accepted. The script lists the consumer ids of these tokens; issue new ones with `scripts/create_token.py`. It also adds the new columns to `scan_records` (`consumer_id`, `reported_at` and `report_confirmed`). It switches off the fixed test token that was published in older source code; issue a new one if you used it. Older scans stay stored but have no owner, so the API does not show them. The changes are made together or not at all, and the script can be run again safely.
 
+It also adds the tables for accounts and an empty column `user_id` to `scan_records` and `api_consumers`. Existing tokens and scans belong to no account and stay as they are.
+
+**To go back to a version without accounts,** first run `python scripts/migrate_database.py --undo-accounts delete-all-accounts`. It deletes every account with its scans and tokens, and nothing else. An older version would also start without that, but it would accept the tokens of accounts as ordinary tokens.
+
 **Backups and PostgreSQL archives made before the migration still contain the old tokens in plain text.** Older log files can contain the last 8 characters of rejected tokens and the start of submitted messages. Delete or protect these files, and replace the old tokens if others could have read them.
 
 ### What is stored and logged
 
-Scans are stored with the URL, the first 1,000 characters of the message and the client's IP address. Only the token owner can read them through the API; anyone with database access can read them all. Message text is not written to the log. A submitted URL is logged as a hostname only, and links found in a message are not logged at all. An unhandled error is logged by type and place only, but `FLASK_DEBUG` is for local use only: with it on, Flask shows or prints full error details, which can include submitted text.
+Scans are stored with the URL, the first 1,000 characters of the message and the client's IP address. Only the account or token that made them can read them; anyone with database access can read them all. Message text is not written to the log. A submitted URL is logged as a hostname only, and links found in a message are not logged at all. An unhandled error is logged by type and place only, but `FLASK_DEBUG` is for local use only: with it on, Flask shows or prints full error details, which can include submitted text.
 
 ---
 

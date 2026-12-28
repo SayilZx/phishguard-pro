@@ -19,6 +19,7 @@ An AI-powered phishing detection system built as a final year project. The proje
 phishguard-pro/
 ├── backend/
 │   ├── app.py                  # Flask application factory
+│   ├── accounts/               # Sign-up, sign-in, sessions, email, account pages
 │   ├── api/                    # REST API routes and request schemas
 │   ├── url_extractor/          # URL feature extraction (WHOIS, DNS, lexical)
 │   ├── nlp_engine/             # DistilBERT classifier + sentence encoder
@@ -77,10 +78,7 @@ cp .env.example .env
 #    (the script lists the ids of token owners who need a new token)
 python scripts/migrate_database.py
 
-# 7. Create an API token (shown once, so copy it)
-python scripts/create_token.py --org "Your name"
-
-# 8. Run the app
+# 7. Run the app, then create an account at /sign-up
 python backend/app.py
 ```
 
@@ -93,10 +91,14 @@ Open http://127.0.0.1:5000. On a Mac, AirPlay often uses port 5000 already; star
 | Page | What it does |
 |---|---|
 | `/` | Landing page. Its link reader shows the real site in a link. It runs in the browser and sends nothing. |
-| `/check` | Checks a link. Paste your token into the "API token" box; the page keeps it only for that browser tab. |
+| `/sign-up`, `/sign-in` | Create an account, or sign in. |
+| `/check` | Checks a link. For signed-in people, like the next two. |
 | `/history` | Your own scans. |
 | `/result` | Every check behind the last result in that tab. |
+| `/account` | Password, API tokens, delete all scans, delete the account. |
 | `/privacy` | What is stored and what is looked up outside the app. |
+
+**During development no email is sent.** Each one is saved as a file in `dev_emails/` in the project folder, which Git ignores. Open the newest file there to find the link that confirms your address.
 
 Checking messages is shown as "Coming soon" while no approved message model is loaded. **There is no approved message model, so "Message" and "Both" are off.** In the email data collected so far, phishing and ordinary mail can be told apart by shape and source alone, so a model trained on it could not be trusted (`data/processed/message_shortcut_check_v1.json`). Through the API, a message that is sent together with a link still gets its links and a few warning rules checked; the answer is marked as partial.
 
@@ -181,7 +183,7 @@ The old environment has packages with known vulnerabilities, so use it only on y
 
 ## API
 
-All routes except `/api/v1/health` need a token:
+All routes except `/api/v1/health` need a token. Create one on your account page. `scripts/create_token.py` makes tokens without an account, and older ones keep working.
 
 ```bash
 curl -X POST http://127.0.0.1:5000/api/v1/scan \
@@ -192,11 +194,11 @@ curl -X POST http://127.0.0.1:5000/api/v1/scan \
 
 **Changed:** `reasons` in the answer used to be empty for `LOW_RISK`. It now holds everything that the pages show, also for a low score, so use `verdict` to tell the level. `link_signs` has only what we noticed in the address, and `checks` has only why each check gave its level.
 
-You can see and report only your own scans. Requests are rate limited per token. See [the technical summary](docs/technical_summary.md) for all routes, limits and error codes.
+You can see and report only your own scans. Requests are rate limited per account, for the website and all its tokens together, or per token if it has no account. See [the technical summary](docs/technical_summary.md) for all routes, limits and error codes.
 
 ## Production
 
-Set `FLASK_ENV=production`. This is also the default when `FLASK_ENV` is missing or empty; development must be chosen explicitly. In production the app refuses to start with a placeholder secret key, a key shorter than 32 characters, in-memory rate limits, debug mode or `CORS_ALLOWED_ORIGINS=*`. It cannot tell whether a long key is random, so create one with `python -c "import secrets; print(secrets.token_hex(32))"`.
+Set `FLASK_ENV=production`. This is also the default when `FLASK_ENV` is missing or empty; development must be chosen explicitly. In production the app refuses to start with a placeholder secret key, a key shorter than 32 characters, in-memory rate limits, debug mode, `CORS_ALLOWED_ORIGINS=*`, or without the https address of the site (`SITE_URL`) and a mail server (`SMTP_HOST`, `MAIL_FROM`). It cannot tell whether a long key is random, so create one with `python -c "import secrets; print(secrets.token_hex(32))"`.
 
 Production also marks session cookies as secure and sends an HSTS header on HTTPS requests, which tells browsers to use only HTTPS for this host for a year. The app does not redirect HTTP to HTTPS; your proxy should do that.
 
@@ -282,7 +284,7 @@ Rules that need no model: they find the links in a message (up to 300 are scored
 The highest score of the completed checks counts, so one dangerous result is never averaged away. Warnings can lift the result to `MEDIUM_RISK`, and nothing lowers it. A message with many links has more chances of a false alarm. "Low risk" does not prove that something is harmless.
 
 ### Community DB
-PostgreSQL store for reported phishing URLs, each user's scan history and token hashes. The text of a reported message is not shared with other users.
+PostgreSQL store for reported phishing URLs, accounts, each user's scan history, and hashes of passwords, sessions and tokens. The text of a reported message is not shared with other users.
 
 ## License
 MIT. The lists of links behind the link model have their own terms. The authors of PhreshPhish ask that it "should only be used for anti-phishing research". The terms of Common Crawl make the user cover its costs if a third party makes a claim about the use, and name training a model as such a use. See [CREDITS.md](CREDITS.md) and [`data/link_sources_v3.json`](data/link_sources_v3.json).
