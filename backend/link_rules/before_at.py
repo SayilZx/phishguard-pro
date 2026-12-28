@@ -22,14 +22,18 @@ tiktok.com\\@name is no trick either.  A mailto: link is not a web link.
 
 The link model cannot read the coded form.  readable() writes it with a plain @, so that
 it gets a score like the plain form.  For every link without the trick it changes nothing.
+
+The names of names_before_at.json count here only, beside those of the two company lists.
 """
 
 from __future__ import annotations
 
 import ipaddress
+import json
 import re
 import unicodedata
 from functools import lru_cache
+from pathlib import Path
 from typing import Iterable, NamedTuple, Optional
 from urllib.parse import quote, unquote
 
@@ -41,13 +45,14 @@ from backend.url_extractor.feature_extractor import _SUFFIXES
 from backend.url_extractor.link_signals import (
     _FOREIGN_SHAPES, _PRESSING, _WELL_KNOWN_ENDINGS, COMPANIES_PATH, _plain, _shape,
 )
-from backend.utils.helpers import extract_hostname
+from backend.utils.helpers import extract_hostname, sanitise_url
 
 PLAIN, CODED, BACKSLASH = "plain", "coded", "backslash"
+MORE_NAMES_PATH = Path(__file__).resolve().parent / "names_before_at.json"
 
 
 class BeforeAt(NamedTuple):
-    text: str                   # before the @, decoded
+    text: str                   # before the @, decoded.  "" if nobody can see it
     site: str                   # the host after the @
     form: str                   # PLAIN, CODED or BACKSLASH
     opens: Optional[str]        # the host that a browser opens, None if it refuses the address
@@ -63,8 +68,9 @@ class BeforeAt(NamedTuple):
         if self.form == CODED:
             return ("The @ in the site address is disguised as a code or a similar character. Programs that read it "
                     f"as an @ ignore everything before it and go to {self.site}.")
-        end = "The name in front of it is not the site: this" if self.is_name else "This"
-        return f"Everything before the @ is ignored. {end} link really goes to {self.site}."
+        end = (f"this link really goes to {self.site}." if self.opens else
+               f"browsers refuse this address, but other programs may go to {self.site}.")
+        return f"Everything before the @ is ignored. It is not the site: {end}"
 
 
 # ---------------------------------------------------------------------------
@@ -73,6 +79,9 @@ class BeforeAt(NamedTuple):
 
 _IGNORED_RE = re.compile(r"[\t\r\n]")
 _SCHEME_RE = re.compile(r"(?:https?|ftp):[/\\]*", re.I)
+# The same in front of invisible characters, which still count as text before an @
+_RAW_SCHEME_RE = re.compile(r"^[^@/\\]*:[/\\]*|^[/\\]+")
+_UNSEEN_CODE = "%E2%80%8B"
 _SITE_ENDS_RE = re.compile(r"[/?#]")
 _MAIL_RE = re.compile(r"mailto:", re.I)
 _ENCODED_AGAIN_RE = re.compile(r"%(?:25)+(?=[0-9a-f]{2})", re.I)
@@ -82,6 +91,10 @@ _UNSEEN = frozenset("\u034f\u115f\u1160\u17b4\u17b5\u3164\uffa0" + "".join(map(c
 _MAY_HAVE_AT_RE = re.compile(r"[@＠﹫]|%", re.I)
 
 
+_HALF_A_CHARACTER_RE = re.compile("[\ud800-\udfff]")
+_QUOTED_SAFE = "-._~!$&'()*+,;=:"
+
+
 def _seen(text: str) -> str:
     """Without invisible characters."""
     if text.isascii() and text.isprintable():
@@ -89,14 +102,24 @@ def _seen(text: str) -> str:
     return "".join(ch for ch in text if ch not in _UNSEEN and unicodedata.category(ch) not in ("Cf", "Cc"))
 
 
-def _decoded(text: str) -> str:
-    """Without codes, also if they were coded again, and with wide characters as plain ones."""
+def _without_codes(text: str) -> str:
     for _ in range(6):
         plain = unquote(_ENCODED_AGAIN_RE.sub("%", text))
         if plain == text:
             break
         text = plain
-    return unicodedata.normalize("NFKC", _seen(text))
+    return text
+
+
+def _decoded(text: str) -> str:
+    """Without codes, also if they were coded again, and with wide characters as plain ones."""
+    return unicodedata.normalize("NFKC", _seen(_without_codes(text)))
+
+
+def _starts_unseen(site_part: str) -> bool:
+    """True if there are characters before the first @, but none that anybody can see."""
+    before, at, _ = unicodedata.normalize("NFKC", _without_codes(site_part)).partition("@")
+    return bool(at and before) and not _seen(before)
 
 
 # "paypal.com:443%40evil.example" has no port that a browser accepts
@@ -106,12 +129,18 @@ _HOST_AND_PORT_RE = re.compile(r"(?:\[[^\]]*\]|[^:]*)(?::\d*)?")
 def _host(authority: str) -> str:
     """The host, "" if there is no valid one."""
     try:
-        return extract_hostname("https://" + authority)
+        return extract_hostname("https://" + authority + "/")        # a space before the slash is no part of a name
     except ValueError:
         return ""
 
 
-def _behind_hidden_at(site_part: str) -> Optional[tuple[str, str, str]]:
+def _is_port_refused(host_and_port: str) -> bool:
+    """True for a port that no browser accepts, such as 99999."""
+    port = re.search(r":(\d+)$", host_and_port)
+    return bool(port) and int(port.group(1)[-9:]) > 65535
+
+
+def _behind_hidden_at(site_part: str, starts_unseen: bool) -> Optional[tuple[str, str, str]]:
     """``(text, host with port, what follows)`` of the last @ with a usable site name behind it."""
     text = _decoded(site_part)
     if "@" not in text:
@@ -123,8 +152,8 @@ def _behind_hidden_at(site_part: str) -> Optional[tuple[str, str, str]]:
     for at in reversed(places if len(places) < 20 else places[:10] + places[-10:]):
         written = text[at + 1:].partition("\\")[0].strip()
         host = _host(written)
-        if text[:at] and ("." in host or ":" in host):
-            return text[:at], written, text[at + 1:].lstrip()[len(written):] + rest
+        if (text[:at] or starts_unseen) and ("." in host or ":" in host):
+            return text[:at], written, (text[at + 1:].lstrip()[len(written):] + rest).lstrip()
     return None
 
 
@@ -133,10 +162,11 @@ def find(url: str) -> Optional[BeforeAt]:
     """None if there is no text before an @ in the site part.  Never raises for a text."""
     if not _MAY_HAVE_AT_RE.search(url):
         return None
-    text = _seen(_IGNORED_RE.sub("", url)).strip()
+    raw = _HALF_A_CHARACTER_RE.sub("\ufffd", _IGNORED_RE.sub("", url)).strip()
+    text = _seen(raw).strip()
     start = unicodedata.normalize("NFKC", text[:12])
-    if len(start) == len(text[:12]) and _SCHEME_RE.match(start):
-        text = start + text[12:]            # wide letters or a wide colon in https://
+    if len(start) == len(text[:12]) and (wide := _SCHEME_RE.match(start)):
+        text = wide.group(0) + text[wide.end():]        # wide letters or a wide colon in https://
     if _MAIL_RE.match(text):
         return None
     match = _SCHEME_RE.match(text)
@@ -146,20 +176,22 @@ def find(url: str) -> Optional[BeforeAt]:
     site_part = _SITE_ENDS_RE.split(rest, maxsplit=1)[0]
     after_site = rest[len(site_part):]
     for_browser = site_part.partition("\\")[0]
+    starts_unseen = (len(raw) != len(text) or "%" in site_part) and _starts_unseen(_SITE_ENDS_RE.split(_RAW_SCHEME_RE.sub("", raw), maxsplit=1)[0])
 
     def write(before: str, written: str, following: str) -> str:
-        name = quote(before, safe="-._~!$&'()*+,;=:")
-        return f"{start}{name}@{written}{following}"
+        name = quote(before, safe=_QUOTED_SAFE) or _UNSEEN_CODE
+        return f"{start}{name}@{_joined(written, following)}"
 
     before, at, behind = for_browser.rpartition("@")
     is_refused = not _HOST_AND_PORT_RE.fullmatch(behind)
-    site = _host(behind) if before and at and not is_refused else ""
-    opens = site or (_host(for_browser) if not before and not is_refused else "")
+    has_text = bool(at) and (bool(before) or starts_unseen)
+    site = _host(behind) if has_text and not is_refused else ""
+    opens = site or (_host(for_browser) if not has_text and not is_refused else "")
     hidden = None
     if (site and "\\" in site_part) or (not site and (opens == "" or "\\" in site_part)):
-        hidden = _behind_hidden_at(site_part)
-    if hidden and not opens and hidden[0] == _decoded(before):
-        hidden = None                       # the @ itself is not disguised: git@github.com:name
+        hidden = _behind_hidden_at(site_part, starts_unseen)
+    if hidden and at and (site or not opens) and hidden[0] == _decoded(before):
+        hidden = None                       # the same @, and not disguised: git@github.com:name
     if hidden:
         name, written, following = hidden
         found = _host(written)
@@ -167,25 +199,46 @@ def find(url: str) -> Optional[BeforeAt]:
             # The whole link is written as codes: https%3A%2F%2F...
             inner = find(_decoded(site_part) + after_site)
             return inner and inner._replace(form=CODED, opens=None)
+        if opens and _is_port_refused(behind):
+            return BeforeAt(name, found, PLAIN, None, is_name(name),
+                            _first_readable(found, write(name, written, following + after_site)))
         if opens:
             # In front of a backslash the app reads the site as a browser does
-            return BeforeAt(name, found, BACKSLASH, opens, is_name(name), _as_written(url, opens) or text)
-        return BeforeAt(name, found, CODED, None, is_name(name), write(name, written, following + after_site))
-    if is_refused and before:
+            user = quote(before, safe=_QUOTED_SAFE + "%") + at
+            spelled = start + user + _joined(behind, site_part[len(for_browser):] + after_site)
+            return BeforeAt(name, found, BACKSLASH, opens, is_name(name), _first_readable(opens, url, text, spelled))
+        return BeforeAt(name, found, CODED, None, is_name(name),
+                        _first_readable(found, write(name, written, following + after_site)))
+    if is_refused and has_text:
         site = _host(behind)                # other programs open it
     if not site:
         return None
     name = _decoded(before)
-    return BeforeAt(name, site, PLAIN, site, is_name(name),
-                    _as_written(url, site) or write(name, behind, site_part[len(for_browser):] + after_site))
+    is_refused = is_refused or _is_port_refused(behind)
+    return BeforeAt(name, site, PLAIN, None if is_refused else site, is_name(name),
+                    _first_readable(site, url, write(name, behind, site_part[len(for_browser):] + after_site)))
 
 
-def _as_written(url: str, opens: str) -> Optional[str]:
-    """The link itself if the rest of the app finds the right host in it."""
-    try:
-        return url if opens and extract_hostname(url) == opens else None
-    except ValueError:
-        return None
+def _joined(host: str, following: str) -> str:
+    """The host and what follows, with codes for what the app cannot read there, such as brackets and wide characters."""
+    site_part = _SITE_ENDS_RE.split(following, maxsplit=1)[0]
+    safe = _QUOTED_SAFE + "@%\\"
+    if site_part and host.endswith("]"):
+        # Behind an IPv6 address only a colon can be read, not a backslash or an @
+        host, safe = host + ":", _QUOTED_SAFE + "%\\"
+    return host + quote(site_part, safe=safe) + following[len(site_part):]
+
+
+def _first_readable(opens: str, *spellings: str) -> str:
+    """The first spelling in which the rest of the app finds the right host, else the last one."""
+    for spelling in spellings:
+        try:
+            if extract_hostname(spelling) == opens and sanitise_url(spelling):
+                return spelling
+        except ValueError:
+            pass
+    # "::%40@evil.example" would be read as an IPv6 address
+    return spellings[-1] if _SCHEME_RE.match(spellings[-1]) else "http://" + spellings[-1]
 
 
 def readable(url: str) -> str:
@@ -250,8 +303,11 @@ def _is_ipv6(text: str) -> bool:
 _ADDRESSES = {found.domain for found in map(_SUFFIXES.extract_str, NAMES.listed) if len(found.domain) >= 4}
 _NAMES_TOO = ({_plain(name) for path in (COMPANIES_PATH, COMPANIES_MORE_PATH) for company in read_companies(path) for name in _spoken(company)}
               | _ADDRESSES) - set("archive bank banco bell canada cash cloud customs force free live mabanque mail post posta revenue".split())
-_EVERY_NAME = frozenset(name for name in (NAMES.strong.keys() | NAMES.ordinary.keys() | _NAMES_TOO) if len(name) > 1)
-_SHAPES = frozenset(_shape(name) for name in NAMES.strong if len(name) >= 6)
+_MORE_NAMES = frozenset(
+    name for names in json.loads(MORE_NAMES_PATH.read_text(encoding="utf-8"))["names"].values() for name in names)
+_EVERY_NAME = frozenset(
+    name for name in (NAMES.strong.keys() | NAMES.ordinary.keys() | _NAMES_TOO | _MORE_NAMES) if len(name) > 1)
+_SHAPES = frozenset(_shape(name) for name in NAMES.strong.keys() | _MORE_NAMES if len(name) >= 6)
 
 
 def _holds_name(word: str) -> bool:
@@ -260,10 +316,12 @@ def _holds_name(word: str) -> bool:
         for name, rest in ((word[:size], word[size:]), (word[-size:], word[:-size])):
             if name in NAMES.strong and size >= 5:
                 return True
-            if (name in NAMES.strong or name in NAMES.ordinary) and (rest.isdigit() or rest in _PRESSING):
+            if (name in NAMES.strong or name in NAMES.ordinary or name in _MORE_NAMES) and (rest.isdigit() or rest in _PRESSING):
                 return True
             if size >= 6 and any(ch in _DIGITS for ch in name.strip(_DIGITS)) and _shape(name) in _SHAPES:
                 return True
+    if len(word) >= 6 and any(ch in _DIGITS for ch in word.strip(_DIGITS)) and _shape(word) in _SHAPES:
+        return True
     # mypaypalinfo
     return any(word[at:at + size] in NAMES.strong for size in range(6, len(word)) for at in range(len(word) - size + 1))
 
@@ -290,17 +348,23 @@ def _has_company(text: str) -> bool:
                for label in _some([*labels, *together]) for part in {label[:_LONGEST_WORD], label[-_LONGEST_WORD:]})
 
 
+def names_website(text: str) -> bool:
+    """True if a word of the text looks like a website, as ``paypal.com`` does."""
+    return _is_ipv6(text.lower()) or any(
+        any(map(_is_website, dict.fromkeys([*re.split(r"[^\w.-]+", spelling), re.sub(r"\s+", "", spelling)])))
+        for spelling in _spellings(text))
+
+
+def names_company(text: str) -> bool:
+    """True if the name of a known company is in the text, or a clear imitation of it."""
+    return any(map(_has_company, _spellings(text)))
+
+
 def is_name(text: str) -> bool:
     """
-    True if the text before an @ looks like a website or has the name of a listed company.
+    True if the text before an @ looks like a website or has the name of a known company.
 
     Names that are also words count here.  Before an @ nobody needs them, and the link
     deserves a warning in any case.
     """
-    if _is_ipv6(text.lower()):
-        return True
-    for spelling in _spellings(text):
-        words = re.split(r"[^\w.-]+", spelling)
-        if any(map(_is_website, dict.fromkeys([*words, re.sub(r"\s+", "", spelling)]))) or _has_company(spelling):
-            return True
-    return False
+    return names_website(text) or names_company(text)

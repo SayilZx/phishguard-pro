@@ -45,6 +45,7 @@ CODE_FILES: tuple[str, ...] = (
     "backend/link_rules/before_at.py",
     "backend/link_rules/companies_more.json",
     "backend/link_rules/names.py",
+    "backend/link_rules/names_before_at.json",
     "backend/link_rules/places.py",
     "backend/link_rules/rules.py",
     "backend/link_rules/settings.json",

@@ -4,16 +4,18 @@ nothing here opens or looks up any of them.
 """
 
 import json
+import random
 import time
 
 import pytest
 
+from backend.api.schemas import ScanRequest
 from backend.link_rules import before_at
 from backend.link_rules.approval import preview_rules
 from backend.link_rules.rules import BEFORE_AT_SCORE, NAME_BEFORE_AT_SCORE, judge, read_facts
 from backend.message_checks.links import read_message
 from backend.message_checks.run import check_contents
-from backend.url_extractor.link_notes import BACKSLASH_AT, CODED_AT, NAME_BEFORE_AT, link_note
+from backend.url_extractor.link_notes import BACKSLASH_AT, CODED_AT, NAME_BEFORE_AT, REFUSED_AT, link_note
 from backend.url_extractor.url_risk import RiskCutoffs
 from backend.utils.helpers import extract_hostname
 from tests.conftest import FakeClassifier, FakeUrlModel, attach_models
@@ -83,6 +85,21 @@ NAMES = {
     "https://paypal.com\\login@example.net/": ("backslash", "example.net", "paypal.com"),
     "https://paypal.com\\%40example.net/": ("backslash", "example.net", "paypal.com"),
     "https://a@paypal.com\\@example.net/": ("backslash", "example.net", "paypal.com"),
+    # ... with characters behind it that the app cannot read in a site part
+    f"https://paypal.com\\{WIDE_AT}evil.example/x": ("backslash", "evil.example", "paypal.com"),
+    f"paypal.com\\{WIDE_AT}evil.example": ("backslash", "evil.example", "paypal.com"),
+    f"https://paypal.com\\{SMALL_AT}evil.example": ("backslash", "evil.example", "paypal.com"),
+    f"https://paypal.com\\login{WIDE_AT}evil.example/x": ("backslash", "evil.example", "paypal.com"),
+    f"https://a@paypal.com\\{WIDE_AT}evil.example/": ("backslash", "evil.example", "paypal.com"),
+    "https://paypal.com\\\uff0f@evil.example/": ("backslash", "evil.example", "paypal.com"),
+    "https://paypal.com\\\uff1ax@evil.example/": ("backslash", "evil.example", "paypal.com"),
+    "https://paypal.com\\@evil.example\uff1a443/": ("backslash", "evil.example", "paypal.com"),
+    "https://paypal.com\\[x]@evil.example/": ("backslash", "evil.example", "paypal.com"),
+    # names that only names_before_at.json has
+    "https://twitch@evil.example/": ("plain", "evil.example", "evil.example"),
+    "https://lloyds-login@evil.example/": ("plain", "evil.example", "evil.example"),
+    "https://tw1tch@evil.example/": ("plain", "evil.example", "evil.example"),
+    "https://\u5fae\u8f6f@evil.example/": ("plain", "evil.example", "evil.example"),
 }
 OTHER_TEXT = {
     "https://user:pw@example.net/": ("plain", "example.net", "example.net"),
@@ -95,6 +112,13 @@ OTHER_TEXT = {
     "bob@mail.example": ("plain", "mail.example", "mail.example"),
     "https://bob@www.paypal.com/": ("plain", "www.paypal.com", "www.paypal.com"),
     "https://bob%40evil.example/": ("coded", "evil.example", None),
+    "https://bob@evil.example\\login": ("plain", "evil.example", "evil.example"),
+    # nobody can see the text
+    f"https://{ZERO_WIDTH}@evil.example/": ("plain", "evil.example", "evil.example"),
+    "https://\u3164@evil.example/": ("plain", "evil.example", "evil.example"),
+    "https://%E2%80%8B@evil.example/": ("plain", "evil.example", "evil.example"),
+    f"https://{ZERO_WIDTH}%40evil.example/": ("coded", "evil.example", None),
+    "https://%E2%80%8B%40evil.example/": ("coded", "evil.example", None),
 }
 TRICKS = {**NAMES, **OTHER_TEXT}
 
@@ -103,7 +127,7 @@ NO_TRICK = [
     "https://tiktok.com/%40name", "https://news.example/users/bob@mail.example/edit", "https://news.example/?mail=bob@mail.example",
     "https://news.example/?mail=bob%40mail.example", "https://example.com?x=a@b.com", "https://example.com#a@b.com",
     "https://example.com?@evil.example", "https://example.com#@evil.example", "https://paypal.com/\\@evil.example",
-    "https://@example.net/", "mailto:bob@mail.example", "https://example.com/", "example.com", "https://203.0.113.7/@a",
+    "https://@example.net/", f"{ZERO_WIDTH}https://@example.net/", "mailto:bob@mail.example", "https://example.com/", "example.com", "https://203.0.113.7/@a",
     "https://tiktok.com\\@name",        # what follows is no site name
     "https://cdn.example/npm/lodash@4.17.21/lodash.js", "https://maps.example/@51.5,-0.1,12z",
 ]
@@ -117,6 +141,50 @@ def test_form_and_site_of_every_trick(link):
     # The rest of the app reads the same site
     assert extract_hostname(before_at.readable(link)) == (found.opens or found.site)
     assert before_at.find(before_at.readable(link)).is_name is found.is_name
+
+
+def test_the_app_accepts_every_trick():
+    """If a trick is found in a link that is fine otherwise, no part of the app refuses it."""
+    draw = random.Random(11)
+    pieces = ["paypal.com", "bob", "a", ":", ":443", "@", "%40", "%2540", WIDE_AT, SMALL_AT, "\\", "\uff0f", "\uff1a", "\uff1f", "[", "]",
+              "[x]", ZERO_WIDTH, "\u3164", "\u0440", "%5C", "%", " ", ".", "\u2100", "evil.example", "example.net", "203.0.113.7", "[2001:db8::7]", "x"]
+    found = 0
+    for _ in range(20_000):
+        link = draw.choice(["https://", "", "http:/"]) + "".join(draw.choices(pieces, k=draw.randint(1, 6))) + draw.choice(
+            ["evil.example/x", "evil.example", "example.net:8443/?a=b"])
+        trick = before_at.find(link)
+        if trick:
+            found += 1
+            ScanRequest(url=link)
+            assert extract_hostname(before_at.readable(link)) == (trick.opens or trick.site), ascii(link)
+    assert found > 3_000
+
+
+def test_odd_characters_never_raise():
+    for link in ("https://a\ud800@evil.example/", "https://paypal.com%40evil.example/\ud800", "\udfff@\ud800", "\ud800%40evil.example"):
+        before_at.find(link)
+        judge([link], [0.1])
+
+
+@pytest.mark.parametrize("link", ["https://bob@evil.example:99999/", "https://paypal.com@evil.example:99999/",
+                                  "https://git@github.com:name/project", "https://paypal.com:99999\\@evil.example/"])
+def test_an_address_that_browsers_refuse_leads_nowhere_in_them(link):
+    found = before_at.find(link)
+    assert found.opens is None and found.reason == (
+        "Everything before the @ is ignored. It is not the site: browsers refuse this address, but other programs may go "
+        f"to {found.site}.")
+    assert link_note(link, "HIGH_RISK", True) == REFUSED_AT.format(site=found.site)
+    assert judge([link], [0.1])[0].verdict == ("HIGH_RISK" if found.is_name else "MEDIUM_RISK")
+
+
+def test_the_longer_list_of_names_counts_before_an_at_only():
+    from backend.link_rules.names import NAMES
+
+    names = json.loads(before_at.MORE_NAMES_PATH.read_text(encoding="utf-8"))["names"]
+    for name in (name for group in names.values() for name in group):
+        assert before_at.is_name(name) and name == name.lower() and not set(" -.") & set(name), name
+    assert not {"twitch", "lloyds"} & NAMES.strong.keys()
+    assert judge(["https://lloyds-login.example/"], [0.1])[0].score == 0.1
 
 
 def test_another_program_opens_what_a_browser_refuses():
@@ -219,8 +287,8 @@ def test_each_form_has_a_sentence_that_is_true_for_it():
         "plain": "https://bob@evil.example/", "name": "https://paypal.com@evil.example/",
         "coded": "https://paypal.com%40evil.example/", "backslash": "https://paypal.com\\@evil.example/"}.items()}
     assert said == {
-        "plain": "Everything before the @ is ignored. This link really goes to evil.example.",
-        "name": "Everything before the @ is ignored. The name in front of it is not the site: this link really goes to evil.example.",
+        "plain": "Everything before the @ is ignored. It is not the site: this link really goes to evil.example.",
+        "name": "Everything before the @ is ignored. It is not the site: this link really goes to evil.example.",
         "coded": "The @ in the site address is disguised as a code or a similar character. Programs that read it as an @ "
                  "ignore everything before it and go to evil.example.",
         "backslash": "There is a backslash and an @ in the site address. Browsers open paypal.com, but other programs may "
@@ -265,6 +333,28 @@ LINK_IN_MESSAGE = {
     "[Open](https://paypal.com%40evil.example/a)": ("https://paypal.com%40evil.example/a", "HIGH_RISK"),
     "[Open](paypal.com@example.net/a)": ("paypal.com@example.net/a", "HIGH_RISK"),
     "https://l.facebook.com/l.php?u=https%3A%2F%2Fpaypal.com%2540evil.example%2Fx": ("https://paypal.com%40evil.example/x", "HIGH_RISK"),
+    # too few slashes: browsers open that too
+    "Please open https:/paypal.com@evil.com/x now": ("https:/paypal.com@evil.com/x", "HIGH_RISK"),
+    "http:/bit.ly@evil.com": ("http:/bit.ly@evil.com", "HIGH_RISK"),
+    "Link:https:paypal.com@evil.example/x": ("https:paypal.com@evil.example/x", "HIGH_RISK"),
+    "https:/bob@firm.com": ("https:/bob@firm.com", "MEDIUM_RISK"),
+    # an @ in the path does not turn it into email addresses
+    "paypal.com@evil.com/@x": ("paypal.com@evil.com/@x", "HIGH_RISK"),
+    "www.paypal.com:443@evil.com/@login": ("www.paypal.com:443@evil.com/@login", "HIGH_RISK"),
+    "paypal.com:80@evil.com/@x": ("paypal.com:80@evil.com/@x", "HIGH_RISK"),
+    "paypal.com@evil.com/login@home": ("paypal.com@evil.com/login@home", "HIGH_RISK"),
+    "paypal.com@evil.com/bob@mail.com": ("paypal.com@evil.com/bob@mail.com", "HIGH_RISK"),
+    "paypal.com%40evil.com/@x": ("paypal.com%40evil.com/@x", "HIGH_RISK"),
+    # what else an @ is used for is no way out for a website before it, or for https://
+    "paypal.com@evil.com:x/y": ("paypal.com@evil.com:x/y", "HIGH_RISK"),
+    "xmpp:paypal.com@evil.com/home": ("xmpp:paypal.com@evil.com/home", "HIGH_RISK"),
+    "paypal.com@evil.com?subject=x": ("paypal.com@evil.com?subject=x", "HIGH_RISK"),
+    "\\\\paypal.com\\login@evil.com": ("\\\\paypal.com\\login@evil.com", "HIGH_RISK"),
+    "https://bob@firm.com?subject=hello": ("https://bob@firm.com?subject=hello", "MEDIUM_RISK"),
+    "user:pw@site.com/x": ("user:pw@site.com/x", "MEDIUM_RISK"),
+    "bob@site.com:8080/x": ("bob@site.com:8080/x", "MEDIUM_RISK"),
+    f"https://paypal.com\\{WIDE_AT}evil.example/x": (f"https://paypal.com\\{WIDE_AT}evil.example/x", "HIGH_RISK"),
+    f"https://{ZERO_WIDTH}@evil.example/": ("https://%E2%80%8B@evil.example/", "MEDIUM_RISK"),
     # A wrapper does not hide the trick in its own address
     "https://paypal.com@l.facebook.com/l.php?u=https://news.example": (
         "https://paypal.com@l.facebook.com/l.php?u=https://news.example", "HIGH_RISK"),
@@ -296,6 +386,13 @@ def test_a_trick_in_a_message_is_found_whole(text):
     ('<a href="mailto:paypal.com@evil.example">Write</a>', []),
     ("info@firm.com/sales@firm.com", ["firm.com/sales@firm.com"]),       # two addresses, read as before
     ("tiktok.com/@name", ["tiktok.com/@name"]),
+    # git and scp, a shared folder, a chat address, an email with a subject: as before
+    ("git clone git@github.com:name/repo.git", []),
+    ("scp x root@203.0.113.7:/tmp", []),
+    ("\\\\server.firm.com\\share@x.com", []),
+    ("bob@firm.com\\ann@firm.com", []),
+    ("xmpp:bob@firm.com/home", ["firm.com/home"]),
+    ("bob@firm.com?subject=hello", ["firm.com?subject=hello"]),
     ("www.example.com?mail=bob%40gmail.com", ["www.example.com?mail=bob%40gmail.com"]),
 ])
 def test_email_addresses_and_other_at_signs_in_a_message(text, links):
@@ -366,7 +463,7 @@ def test_the_link_reader_finds_what_the_backend_finds(open_page):
 
 def test_the_link_reader_uses_the_same_sentences(open_page):
     page = open_page("/")
-    for form in ("coded", "backslash"):
+    for form in FORMS:
         said = page.evaluate("link => PhishLink.explainLink(PhishLink.readLink(link))", FORMS[form])
         assert said == before_at.find(FORMS[form]).reason
 

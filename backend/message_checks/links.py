@@ -23,7 +23,7 @@ import unicodedata
 from functools import lru_cache
 from html.parser import HTMLParser
 from typing import NamedTuple, Optional
-from urllib.parse import parse_qs, unquote, urljoin, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urljoin, urlsplit
 
 from backend.link_rules import before_at
 from backend.url_extractor.feature_extractor import _SUFFIXES, _is_ip_address
@@ -284,6 +284,18 @@ _AT_RE = re.compile(r"[@\uff20\ufe6b]|%(?:25)*(?:40|ef%)", re.I)
 _BEFORE_ADDRESS = "([{*'\"=~|.,;:!?-"
 _FULL_IP_RE = re.compile(r"[@\uff20\ufe6b0]\d{1,3}(?:\.\d{1,3}){3}(?![\w.])")
 _LOCAL_PART_RE = re.compile(r"[\w.+%-]{0,64}@")
+# A scheme, also with too few slashes, as in https:/paypal.com@evil.example.  Browsers open that too
+_SCHEME_IN_WORD_RE = re.compile(r"^[^/\\?#@%]*?(?<![a-z])(?=(?:https?|ftp):)", re.I)
+_SCHEME_RE = re.compile(r"(?:https?|ftp):", re.I)
+_EMAIL_RE = re.compile(r"[\w.+-]{1,64}@(?:[\w-]+\.)+[^\W\d][\w-]*")
+# With an @ in front of the first slash, but no web links: git and scp (name@host:path), addresses
+# for chat and calls, an email address with a subject
+_NO_WEB_LINK_RE = re.compile(
+    r"[\w.+-]+@[^@/?#\\:%]+:(?!\d+(?:[/?#]|$))[^@/?#\\%]*(?:[/?#]|$)"
+    r"|(?:xmpp|sips?|im|acct):[\w.+-]+@[^@/?#\\:%]+(?:[/?#]|$)"
+    r"|(?:e-?mail:)?[\w.+-]+@[^@/?#\\:%]+\?(?:subject|body|cc|bcc|to)=", re.I)
+# Invisible characters between the slashes and an @
+_BEFORE_AT_RE = re.compile(r"((?:https?|ftp):[/\\]*)([^\w\s@/\\?#]+)(?=[@\uff20\ufe6b])", re.I)
 
 # Words in Chinese, Japanese or Korean run on into the address without a space
 _RUN_ON_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+(?=[A-Za-z0-9])")
@@ -305,16 +317,28 @@ def refang(text: str) -> str:
 
 def _is_link_with_text_before_at(address: str) -> bool:
     """
-    True for an address without a scheme that is a link and no email address, such as
-    paypal.com@example.net/login.  Plain email addresses are not, also two with a slash
-    between them, or one with the wide @ that keeps programs from collecting it.
+    True for an address without a scheme, or with too few slashes behind it, that is a link
+    and no email address, such as paypal.com@example.net/login.  Plain email addresses are
+    not, also two with a slash between them, or one with the wide @ that keeps programs from
+    collecting it.  Nor are other uses of an @, unless a website stands before it.
     """
     found = before_at.find(address)
+    if found and _SCHEME_RE.match(address):
+        return True
     if not found or not (found.is_name or has_real_suffix(found.site) or _FULL_IP_RE.search(address)):
         return False
+    names_website = before_at.names_website(found.text)
+    if not names_website and _NO_WEB_LINK_RE.match(address):
+        return False
+    if re.match(r"\\\\[^\\@]+\\[^@]", address) and not before_at.names_company(found.text):
+        return False                                                # a shared folder: \\server\folder
+    pieces = re.split(r"[/\\]", address)
+    if len(pieces) > 1 and all(map(_EMAIL_RE.fullmatch, pieces)) and not any(
+            before_at.names_website(piece.partition("@")[0]) for piece in pieces[:-1]):
+        return False                                                # several email addresses
     authority = re.split(r"[/?#]", address, maxsplit=1)[0]
-    if following := address[len(authority) + 1:]:
-        return not _LOCAL_PART_RE.match(following)
+    if address[len(authority) + 1:]:
+        return True
     name = re.split(r"[:@\\]", found.text, maxsplit=1)[0]
     other = found.text[len(name):]
     return found.is_name and (
@@ -361,6 +385,8 @@ def _addresses_in(text: str) -> list[str]:
             address = _trim(piece.lstrip(_BEFORE_ADDRESS))
             run_on = _RUN_ON_RE.match(address)
             address = address[run_on.end():] if run_on else address
+            if scheme := _SCHEME_IN_WORD_RE.match(address):
+                address = _usable(address[scheme.end():])
             if address and _is_link_with_text_before_at(address):
                 found.append((start, address))
                 piece = " " * len(piece)
@@ -424,8 +450,15 @@ def addresses_in_words(words: str) -> list[str]:
     return _addresses_in(refang(words))
 
 
+def _keep_unseen(match: re.Match) -> str:
+    """Invisible text before an @ as codes, because it is text before an @ all the same."""
+    is_unseen = all(unicodedata.category(ch) == "Cf" for ch in match.group(2))
+    return match.group(1) + quote(match.group(2)) if is_unseen else match.group(0)
+
+
 def read_message(raw: str) -> Message:
     """Split a message into its visible text and its links, without repeats."""
+    raw = _BEFORE_AT_RE.sub(_keep_unseen, raw)
     raw = "".join(ch for ch in raw if unicodedata.category(ch) != "Cf")    # invisible
     reader = _HtmlReader()
     try:

@@ -31,6 +31,8 @@ IMITATION = ("The name looks like that of {company}, but we do not know this sit
              "or open its app.")
 NAME_BEFORE_AT = ("The words before the @ are not the site. The link goes to {site}. Do not sign in or pay there "
                   "unless that is the site you wanted.")
+REFUSED_AT = ("The words before the @ are not the site. Browsers refuse this address, but other programs may go to {site}. "
+              "Do not sign in or pay through this link.")
 CODED_AT = ("The @ in this address is disguised, so programs do not agree on where it goes. One that reads it as an @ goes to "
             "{site}. Do not sign in or pay through this link.")
 BACKSLASH_AT = ("Programs do not agree on where this address goes: to {opens} or to {site}. Do not sign in or pay through "
@@ -64,6 +66,8 @@ def link_note(url: str, verdict: str, has_rules: bool = False) -> Optional[str]:
     bait = facts.before_at
     if bait and bait.form != PLAIN:
         first = (BACKSLASH_AT if bait.form == BACKSLASH else CODED_AT).format(site=bait.site, opens=bait.opens)
+    elif bait and not bait.opens:
+        first = REFUSED_AT.format(site=bait.site)
     elif facts.has_bait:
         first = NAME_BEFORE_AT.format(site=parts.host)
     elif facts.lookalike and (verdict != "LOW_RISK" or facts.destination_hidden):

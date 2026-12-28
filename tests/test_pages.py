@@ -1069,6 +1069,6 @@ def test_photo_keeps_its_place_while_loading(open_page):
 
 def test_landing_page_reads_without_scripts(open_page):
     page = open_page("/", java_script_enabled=False)
-    assert "This link really goes to verify-account.example." in page.inner_text("#reading")
+    assert "this link really goes to verify-account.example." in page.inner_text("#reading")
     assert "Reading your own link needs JavaScript" in page.inner_text("main")
     assert page.locator("#deck-pause").is_hidden()

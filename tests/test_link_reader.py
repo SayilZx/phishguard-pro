@@ -139,11 +139,11 @@ def read_on_page(page, link):
 def test_reader_explains_each_kind_of_link(open_page):
     page = open_page("/")
     for link, text in {
-        "https://bank.example@verify-account.example/": "The name before the @ is bait. This link really goes to verify-account.example.",
-        "https://google.com:80@evil.com/": "The name before the @ is bait. This link really goes to evil.com.",
-        "https://bob.smith@evil.com/": "Browsers ignore everything before the @. This link really goes to evil.com.",
+        "https://bank.example@verify-account.example/": "Everything before the @ is ignored. It is not the site: this link really goes to verify-account.example.",
+        "https://google.com:80@evil.com/": "Everything before the @ is ignored. It is not the site: this link really goes to evil.com.",
+        "https://bob.smith@evil.com/": "Everything before the @ is ignored. It is not the site: this link really goes to evil.com.",
         "bob.smith@mail.example": "This looks like an email address at mail.example, not a link.",
-        "https://bob@evil.com/": "Browsers ignore everything before the @. This link really goes to evil.com.",
+        "https://bob@evil.com/": "Everything before the @ is ignored. It is not the site: this link really goes to evil.com.",
         "https://bank.example.secure-check.example/": "The real site is secure-check.example. Whoever owns it can put any words they like in front.",
         "http://203.0.113.7/": "This link goes to a number, 203.0.113.7, instead of a named site. Ordinary websites rarely do that.",
         "https://bank.github.io/": "The real site is github.io, where anyone can put up a page. The words in front were picked by whoever made it.",

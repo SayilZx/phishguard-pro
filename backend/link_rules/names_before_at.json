@@ -1,0 +1,84 @@
+{
+  "about": "Well-known names for one question only: does the text before an @ in a link hold a company's name? Beside companies.json and companies_more.json. No other rule reads this list, so a name here changes nothing for site names. Small letters, no spaces or hyphens. Names that are mostly used as ordinary words are left out. An entry is no statement about the company and no address of it.",
+  "names": {
+    "Social, video and games": [
+      "battlenet", "bilibili", "blizzard", "bluesky", "bumble", "crunchyroll", "dailymotion", "deezer",
+      "disneyplus", "douyin", "epicgames", "fansly", "fortnite", "hbo", "hbomax", "hulu", "icq", "imgur", "kakao",
+      "kakaotalk", "livejournal", "mastodon", "minecraft", "naver", "odnoklassniki", "okcupid", "onlyfans",
+      "paramountplus", "primevideo", "qq", "riotgames", "rutube", "skype", "soundcloud", "threema", "tinder",
+      "twitch", "ubisoft", "viber", "vimeo", "vk", "vkontakte", "wechat", "weibo", "weixin"
+    ],
+    "Work, web and shops for software": [
+      "1password", "airtable", "akamai", "anydesk", "appstore", "atlassian", "avast", "aws", "bigcommerce",
+      "bitbucket", "bitdefender", "bitwarden", "bluehost", "canva", "cloudflare", "confluence", "dashlane",
+      "digitalocean", "docker", "docusign", "dropbox", "evernote", "expressvpn", "figma", "gandi", "github",
+      "gitlab", "godaddy", "googleplay", "gsuite", "heroku", "hetzner", "hostgator", "hostinger", "hubspot",
+      "icloud", "intercom", "ionos", "itunes", "jetbrains", "jira", "kaspersky", "keepass", "kubernetes",
+      "lastpass", "linode", "mailchimp", "malwarebytes", "mcafee", "microsoft365", "miro", "namecheap", "netlify",
+      "nordvpn", "norton", "npmjs", "odoo", "office365", "onedrive", "ovh", "ovhcloud", "playstore", "prestashop",
+      "protonmail", "protonvpn", "pypi", "salesforce", "sendgrid", "servicenow", "sharepoint", "shopify",
+      "sourceforge", "squarespace", "stackexchange", "stackoverflow", "strato", "teamviewer", "testflight",
+      "vercel", "vultr", "webex", "wetransfer", "wikimedia", "wikipedia", "wix", "woocommerce", "wordpress",
+      "zapier", "zendesk", "zoho"
+    ],
+    "Assistants": [
+      "anthropic", "chatgpt", "claude", "copilot", "deepseek", "gemini", "huggingface", "midjourney", "openai",
+      "perplexity"
+    ],
+    "Banks and money": [
+      "abnamro", "afterpay", "alfabank", "alipay", "anz", "axisbank", "bancoposta", "bankinter", "bankofamerica",
+      "banquepopulaire", "barclays", "bbva", "belfius", "binance", "bitfinex", "bitstamp", "blik", "bnp",
+      "bnpparibas", "boursobank", "boursorama", "bradesco", "caissedepargne", "caixabank", "capitalone", "cashapp",
+      "cibc", "citi", "citibank", "coinbase", "comdirect", "commbank", "commerzbank", "creditagricole",
+      "creditlyonnais", "creditmutuel", "creditsuisse", "danskebank", "desjardins", "deutschebank", "dkb", "etrade",
+      "gazprombank", "goldmansachs", "halifaxbank", "handelsbanken", "hdfcbank", "hsbc", "icbc", "icicibank",
+      "intesasanpaolo", "jpmorgan", "kbc", "klarna", "kraken", "kucoin", "labanquepostale", "lcl", "lloyds",
+      "lloydsbank", "mbank", "mercadolibre", "mercadopago", "merrilllynch", "metamask", "mobilepay", "moneygram",
+      "monzo", "morganstanley", "natwest", "neteller", "nordea", "nubank", "opensea", "payoneer", "paytm", "pekao",
+      "phonepe", "pkobp", "pnc", "postbank", "postfinance", "rabobank", "raiffeisen", "raiffeisenbank", "rbc",
+      "revolut", "robinhood", "sabadell", "santander", "sberbank", "schwab", "scotiabank", "skrill",
+      "societegenerale", "sparkasse", "starlingbank", "swedbank", "tinkoff", "truist", "trustwallet", "twint",
+      "ubs", "unicredit", "unionpay", "uniswap", "usbank", "venmo", "vipps", "volksbank", "vtb", "wellsfargo",
+      "westernunion", "westpac", "zelle", "zkb"
+    ],
+    "Shops and things": [
+      "adidas", "aldi", "alibaba", "aliexpress", "allegro", "asos", "asus", "auchan", "bestbuy", "bmw", "bolcom",
+      "bosch", "carrefour", "cartier", "cdiscount", "chanel", "coolblue", "costco", "darty", "dell", "dior",
+      "flipkart", "fnac", "gucci", "hermes", "hewlettpackard", "homedepot", "honda", "huawei", "hyundai", "ikea",
+      "jdcom", "lacoste", "lazada", "leboncoin", "leclerc", "lenovo", "lg", "lidl", "louisvuitton", "lowes", "lvmh",
+      "mediamarkt", "mercedesbenz", "nike", "oppo", "panasonic", "philips", "porsche", "prada", "primark",
+      "rakuten", "reebok", "rolex", "sainsburys", "samsung", "shein", "shopee", "siemens", "sony", "taobao", "temu",
+      "tesco", "tesla", "tmall", "toshiba", "toyota", "uniqlo", "vinted", "volkswagen", "walmart", "wildberries",
+      "xiaomi", "zalando", "zara"
+    ],
+    "Travel": [
+      "accor", "accorhotels", "aeroflot", "airbnb", "airfrance", "amtrak", "blablacar", "britishairways", "easyjet",
+      "eurostar", "expedia", "hilton", "hostelworld", "hyatt", "klm", "lufthansa", "lyft", "marriott", "ouigo",
+      "radisson", "ryanair", "skyscanner", "sncf", "trenitalia", "tripadvisor", "trivago", "turkishairlines", "uber"
+    ],
+    "Telephone and post": [
+      "airtel", "auspost", "beeline", "bouygues", "bouyguestelecom", "bpost", "bsnl", "canadapost", "chronopost",
+      "colissimo", "comcast", "correos", "ctt", "dhl", "dpd", "etisalat", "evri", "fedex", "gls", "hermesworld",
+      "inpost", "jio", "laposte", "megafon", "mondialrelay", "movistar", "mtn", "optus", "packeta", "parcelforce",
+      "postnl", "postnord", "proximus", "rogers", "rostelecom", "royalmail", "sfr", "singpost", "swisscom",
+      "telefonica", "telekom", "telstra", "telus", "tmobile", "ups", "usps", "verizon", "vodafone", "xfinity"
+    ],
+    "Public offices": [
+      "agenciatributaria", "agenziaentrate", "ameli", "antai", "bundesfinanzamt", "centrelink", "digid", "dvla",
+      "elster", "europol", "franceconnect", "gosuslugi", "govuk", "hmrc", "impots", "inps", "interpol", "irs",
+      "medicaid", "medicare", "mygov", "nhs", "socialsecurity", "unesco", "unicef", "urssaf"
+    ],
+    "News": [
+      "aljazeera", "bbc", "bloomberg", "cnn", "foxnews", "lemonde", "msnbc", "nytimes", "reuters", "spiegel",
+      "washingtonpost"
+    ],
+    "In their own script": [
+      "εθνικήτράπεζα", "авито", "альфабанк", "вайлдберриз", "вконтакте", "газпромбанк", "госуслуги", "мегафон",
+      "новапошта", "одноклассники", "озон", "почтароссии", "приватбанк", "ростелеком", "сбер", "сбербанк",
+      "тинькофф", "яндекс", "בנקהפועלים", "اتصالات", "الراجحي", "مصرفالراجحي", "みずほ", "アマゾン", "メルカリ", "ヤマト運輸",
+      "三井住友", "三菱ufj", "中国邮政", "中国银行", "亚马逊", "京东", "佐川急便", "农业银行", "华为", "天猫", "小米", "工商银行", "建设银行", "微信", "微信支付",
+      "微博", "微软", "抖音", "招商银行", "支付宝", "楽天", "楽天市場", "淘宝", "百度", "腾讯", "苹果公司", "谷歌", "阿里巴巴", "顺丰", "국민은행", "네이버",
+      "삼성", "삼성전자", "신한은행", "우리은행", "카카오", "카카오톡", "쿠팡", "토스뱅크"
+    ]
+  }
+}
