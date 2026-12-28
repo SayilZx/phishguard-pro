@@ -79,7 +79,7 @@ def password_was_reset() -> tuple[str, str, str]:
 def password_was_changed() -> tuple[str, str, str]:
     return "notice", f"Your {PRODUCT_NAME} password was changed", (
         f"The password of your {PRODUCT_NAME} account was changed on the account page. "
-        "Your other devices were signed out. Your API tokens still work.\n\n"
+        "Your other devices were signed out. Your API tokens stay as they are.\n\n"
         "If this wasn't you, choose a new password now. That also turns off all API tokens:\n\n"
         f"{settings.site_origin}/forgot-password")
 
@@ -116,7 +116,7 @@ def address_was_changed() -> tuple[str, str, str]:
     """To the old address."""
     return "notice", f"The email address of your {PRODUCT_NAME} account was changed", (
         f"Your {PRODUCT_NAME} account has a new email address. You can't sign in with this one any "
-        "more. All other devices were signed out. Your API tokens still work.\n\n"
+        "more. All other devices were signed out. Your API tokens stay as they are.\n\n"
         "If this wasn't you, someone knows your password and has taken over the account. \"Forgot "
         "password\" no longer works with this address. Secure your mailbox, and choose a new "
         "password everywhere else you used the same one.")

@@ -218,7 +218,7 @@ def test_what_the_emails_say(app, account):
     assert "Nothing has changed yet" in asked
     account.post("/change-email", code=code_for(), password=GOOD_PASSWORD)
     done = mails_to(ADA)[-1].get_content()
-    assert "no longer works with this address" in done and "API tokens still work" in done
+    assert "no longer works with this address" in done and "API tokens stay as they are" in done
     assert NEW not in asked + done
 
 

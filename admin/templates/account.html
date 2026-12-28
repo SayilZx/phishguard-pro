@@ -67,7 +67,7 @@
 
   <section aria-labelledby="signout-title">
     <h2 id="signout-title">Sign out everywhere</h2>
-    <p>This ends every session of the person, on all devices. They can sign in again with their password. Their tokens keep working.</p>
+    <p>This ends every session of the person, on all devices. They can sign in again with their password. It doesn't turn off their tokens.</p>
     <form method="post" action="/account/sign-out-everywhere" class="form" novalidate>
       {{ csrf(csrf_token) }}
       <input type="hidden" name="account" value="{{ person.id }}">
