@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% set active = "overview" %}
+{% block title %}Overview{% endblock %}
+{% set KINDS = {
+  "checks": "Checks of links",
+  "api": "Other API requests",
+  "tokens": "Too many failed tokens or sessions",
+  "sign-in": "Sign-in",
+  "forms": "Other account forms, such as sign-up",
+  "pages": "Page loads",
+} %}
+{% set STATES = {
+  "ok": "Working",
+  "degraded": "Working, but with less than was approved",
+  "error": "Links can't be checked",
+} %}
+{% macro fact(name, value, is_bad=false) %}<div><dt>{{ name }}</dt><dd{% if is_bad %} class="bad"{% endif %}>{{ value }}</dd></div>{% endmacro %}
+{% block main %}
+<div class="page">
+  <h1>Overview</h1>
+  <section aria-labelledby="health-title">
+    <h2 id="health-title">Is the site working?</h2>
+    <dl class="facts">
+      {% if not health.reachable %}
+      {{ fact("Public site", "No usable answer", true) }}
+      {% else %}
+      {{ fact("Public site", STATES.get(health.status, "Unknown"), health.status != "ok") }}
+      {{ fact("Database, as the site sees it", "Working" if health.database else "Not reached", not health.database) }}
+      {{ fact("Link model", ("Version " ~ health.link_model_version|string|visible) if health.link_model_version else "None", not health.link_model_version) }}
+      {% if health.link_model_fallback %}{{ fact("Approved link model", "Left out, the older one is in use", true) }}{% endif %}
+      {{ fact("Link rules", ("Version " ~ health.link_rules_version|string|visible) if health.link_rules_version else "Not in use", health.link_rules_failed) }}
+      {% if health.link_rules_failed %}{{ fact("Approved link rules", "Had to be left out", true) }}{% endif %}
+      {% endif %}
+    </dl>
+    {% if not health.reachable %}<p class="hint">We asked the public site for its state and got no answer that we could read within 2 seconds. Look at its server and its log.</p>{% endif %}
+  </section>
+  <section aria-labelledby="accounts-title">
+    <h2 id="accounts-title">Accounts</h2>
+    <dl class="facts">
+      {{ fact("All accounts", accounts.total) }}
+      {{ fact("With a confirmed email address", accounts.confirmed) }}
+      {{ fact("New in the last " ~ days ~ " days", accounts.new) }}
+      {{ fact("Paused", accounts.paused) }}
+    </dl>
+  </section>
+  <section aria-labelledby="checks-title">
+    <h2 id="checks-title">Checks in the last {{ days }} days</h2>
+    <nav class="choices" aria-label="Number of days">
+      {% for number in [7, 30] %}<a href="/?days={{ number }}"{% if days == number %} aria-current="true"{% endif %}>{{ number }} days</a>{% endfor %}
+    </nav>
+    <p class="hint">Saved checks by day and risk. Deleted scans are not counted, so older numbers can go down. A day begins and ends at midnight UTC.</p>
+    <table class="numbers">
+      <caption class="visually-hidden">Checks by day and risk</caption>
+      <thead><tr><th scope="col">Day</th><th scope="col">All</th><th scope="col">Low</th><th scope="col">Medium</th><th scope="col">High</th></tr></thead>
+      <tbody>
+        <tr class="numbers__total"><th scope="row">All {{ days }} days</th><td>{{ totals.total }}</td><td>{{ totals.low }}</td><td>{{ totals.medium }}</td><td>{{ totals.high }}</td></tr>
+        {% for row in checks %}
+        <tr><th scope="row">{{ row.day|day }}</th><td>{{ row.total }}</td><td>{{ row.low }}</td><td>{{ row.medium }}</td><td>{{ row.high }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section aria-labelledby="limits-title">
+    <h2 id="limits-title">Limits hit in the last {{ days }} days</h2>
+    <p class="hint">How often the public site refused a request because of a limit. Who it was is not recorded. {% if limits_since %}Counted since {{ limits_since|day }}.{% else %}Nothing has been counted yet.{% endif %}</p>
+    <table class="numbers">
+      <caption class="visually-hidden">Refused requests by kind</caption>
+      <thead><tr><th scope="col">Kind</th><th scope="col">Refused</th></tr></thead>
+      <tbody>
+        {% for row in limits %}
+        <tr><th scope="row">{{ KINDS[row.kind] or row.kind|visible }}</th><td>{{ row.count }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

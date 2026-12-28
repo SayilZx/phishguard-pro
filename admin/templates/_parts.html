@@ -1,0 +1,60 @@
+{# Parts of the pages.  There are no scripts, so `first`, the name of the first mistake, gets the focus. #}
+
+{% macro csrf(token) %}<input type="hidden" name="csrf_token" value="{{ token }}">{% endmacro %}
+
+{# The first mistake in the order of the page: "form" or the name of a field #}
+{% macro first_of(errors, names) -%}
+{%- if errors.form %}form{% else %}{% for name in names if errors[name] %}{% if loop.first %}{{ name }}{% endif %}{% endfor %}{% endif -%}
+{%- endmacro %}
+
+{% macro form_error(errors) %}{% if errors.form %}<p class="error error--top" id="form-error" role="alert" tabindex="-1" autofocus>{{ errors.form }}</p>{% endif %}{% endmacro %}
+
+{% macro done_note(text) %}{% if text %}<p class="done" role="status" tabindex="-1" autofocus>{{ text }}</p>{% endif %}{% endmacro %}
+
+{# What stands under a field, read out together with it #}
+{% macro notes(id, error, hint) %}
+  {% if error %}<p class="error" id="{{ id }}-error">{{ error }}</p>{% endif %}
+  {% if hint %}<p class="hint" id="{{ id }}-hint">{{ hint }}</p>{% endif %}
+{% endmacro %}
+{% macro state(id, error, hint, is_first) %}
+{%- if error %} aria-invalid="true"{% endif %}
+{%- if error or hint %} aria-describedby="{{ [id ~ "-error" if error else "", id ~ "-hint" if hint else ""]|join(" ")|trim }}"{% endif %}
+{%- if is_first %} autofocus{% endif %}
+{%- endmacro %}
+
+{# `key` names the field in errors and typed, `name` is what the form sends #}
+{% macro field(key, name, label, errors, typed={}, first="", hint="", type="text", autocomplete="off", maxlength="", value="", required=true, numeric=false) %}
+{% set id = key|replace("_", "-") %}
+<div class="form-row">
+  <label for="{{ id }}">{{ label }}</label>
+  <input type="{{ type }}" id="{{ id }}" name="{{ name }}" class="field" autocomplete="{{ autocomplete }}" autocapitalize="none" spellcheck="false"
+    {%- if type != "password" %} value="{{ typed[key] if key in typed else value }}"{% endif %}
+    {%- if required %} required{% endif %}
+    {%- if numeric %} inputmode="numeric"{% endif %}
+    {%- if maxlength %} maxlength="{{ maxlength }}"{% endif %}
+    {{- state(id, errors[key], hint, first == key) }}>
+  {{ notes(id, errors[key], hint) }}
+</div>
+{% endmacro %}
+
+{% macro reason(form, errors, typed, first) %}
+{{ field(form ~ "_reason", "reason", "Reason", errors, typed, first, maxlength="200", hint="5 to 200 characters. It stays in the log for good, so don't name the person and don't write an address or a link.") }}
+{% endmacro %}
+
+{# Never filled in again: a code works once #}
+{% macro code(form, errors, first) %}
+{{ field(form ~ "_code", "code", "Fresh code from your authenticator app", errors, {}, first, autocomplete="one-time-code", numeric=true, maxlength="20", hint="Each code works once. If you just used the one you see, wait for the next one. A recovery code doesn't work here.") }}
+{% endmacro %}
+
+{# The name of a column, for phones, where every row becomes a block #}
+{% macro cell(label) %}<span class="cell-label">{{ label }}</span>{% endmacro %}
+
+{% macro pager(address, page, has_next) %}
+{% if page > 1 or has_next %}
+<nav class="pager" aria-label="Pages">
+  {% if page > 1 %}<a class="button button--line" href="{{ address }}?page={{ page - 1 }}">Previous page</a>{% endif %}
+  <span>Page {{ page }}</span>
+  {% if has_next %}<a class="button button--line" href="{{ address }}?page={{ page + 1 }}">Next page</a>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}

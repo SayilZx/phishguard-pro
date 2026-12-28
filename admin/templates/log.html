@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_parts.html" import cell, pager %}
+{% set active = "log" %}
+{% block title %}Log{% endblock %}
+{% set TARGETS = {"account": "Account", "key": "Key", "report": "Report", "admin": "Admin"} %}
+{% block main %}
+<div class="page">
+  <h1>Log</h1>
+  <p>Who did what on this site, newest first. Nobody can change or delete an entry here. Entries stay after an account is deleted. People are named by number only.</p>
+  {% if entries %}
+  <table class="list" role="table">
+    <caption class="visually-hidden">Log entries, newest first</caption>
+    <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Time</th><th scope="col" role="columnheader">Admin</th><th scope="col" role="columnheader">Action</th><th scope="col" role="columnheader">About</th><th scope="col" role="columnheader">Detail</th><th scope="col" role="columnheader">Reason</th></tr></thead>
+    <tbody role="rowgroup">
+      {% for entry in entries %}
+      <tr role="row">
+        <th scope="row" role="rowheader">{{ cell("Time") }}{{ entry.at|when }}</th>
+        <td role="cell">{{ cell("Admin") }}<bdi class="outside">{{ entry.who|visible if entry.who else "Unknown" }}</bdi></td>
+        <td role="cell">{{ cell("Action") }}{{ actions[entry.action] or entry.action|visible }}</td>
+        <td role="cell">{{ cell("About") }}{% if entry.target_type %}{{ TARGETS[entry.target_type] or entry.target_type|visible }}{% if entry.target_id is not none %} {{ entry.target_id }}{% endif %}{% else %}–{% endif %}</td>
+        <td role="cell">{{ cell("Detail") }}<bdi class="outside">{{ entry.detail|visible if entry.detail else "–" }}</bdi></td>
+        <td role="cell">{{ cell("Reason") }}<bdi class="outside">{{ entry.reason|visible if entry.reason else "–" }}</bdi></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>{{ "The log is empty." if page == 1 else "There are no more entries." }}</p>
+  {% endif %}
+  {{ pager("/log", page, has_next) }}
+</div>
+{% endblock %}

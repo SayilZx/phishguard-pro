@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_parts.html" import csrf, field, form_error, done_note %}
+{% block title %}Sign in{% endblock %}
+{% set DONE = {
+  "signed-out": "You're signed out.",
+  "session-ended": "Your session is over. Sign in again to go on.",
+} %}
+{% block main %}
+<section class="page page--narrow">
+  <h1>Admin sign-in</h1>
+  <p>This page is only for the people who run {{ product_name }}. An ordinary {{ product_name }} account doesn't work here.</p>
+  {{ done_note(DONE[done] if not errors else "") }}
+  <form method="post" action="/sign-in" class="form" novalidate>
+    {{ csrf(csrf_token) }}
+    {{ form_error(errors) }}
+    {{ field("name", "name", "Admin name", errors, typed, autocomplete="username") }}
+    {{ field("password", "password", "Password", errors, type="password", autocomplete="current-password") }}
+    {{ field("code", "code", "Code", errors, autocomplete="one-time-code", hint="The 6 digits from your authenticator app, or one of your recovery codes. Each code works once, so if you just used the one you see, wait for the next.") }}
+    <button type="submit" class="button button--main">Sign in</button>
+  </form>
+  <p class="hint">You're signed out after 30 minutes without use, and after 8 hours at most.</p>
+</section>
+{% endblock %}

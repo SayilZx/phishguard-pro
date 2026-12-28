@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_parts.html" import csrf, field, reason, form_error, done_note, first_of %}
+{% set active = "users" %}
+{% block title %}Find an account{% endblock %}
+{% set DONE = {"account-deleted": "The account was deleted. The person gets an email about it."} %}
+{% block main %}
+{% set first = first_of(errors, ["search_email", "search_reason"]) %}
+<section class="page page--narrow">
+  <h1>Find an account</h1>
+  {{ done_note(DONE[done] if not errors else "") }}
+  <p>There is no list of accounts. Type the whole email address to open one account for 10 minutes.</p>
+  <p>Each search goes into the log with your name, the reason and the number of the account. The email address is not written there.</p>
+  <form method="post" action="/users" class="form" novalidate>
+    {{ csrf(csrf_token) }}
+    {{ form_error(errors) }}
+    {{ field("search_email", "email", "Whole email address", errors, typed, first, maxlength="254") }}
+    {{ reason("search", errors, typed, first) }}
+    <button type="submit" class="button button--main">Find account</button>
+  </form>
+</section>
+{% endblock %}

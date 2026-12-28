@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+<section class="page page--narrow">
+  <h1>{{ title }}</h1>
+  <p>{{ text }}</p>
+  {% if status != 503 %}<p><a class="button button--dark" href="{{ '/' if admin else '/sign-in' }}">{{ "Go to the overview" if admin else "Go to sign in" }}</a></p>{% endif %}
+</section>
+{% endblock %}

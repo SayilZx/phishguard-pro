@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_parts.html" import csrf, reason, form_error, first_of %}
+{% set active = "reports" %}
+{% block title %}Report {{ report.id }}{% endblock %}
+{% block main %}
+{% set first = first_of(errors, ["remove_reason"]) %}
+<div class="page">
+  <h1>Report {{ report.id }}</h1>
+  {{ form_error(errors) }}
+  <dl class="facts">
+    <div class="facts__tall"><dt>Reported link, as text. Don't open it.</dt><dd class="outside address">{% if report.address %}{{ report.address|visible }}{% else %}No link that can be shown{% endif %}</dd></div>
+    <div><dt>Times reported</dt><dd>{{ report.count }}</dd></div>
+    <div><dt>First reported</dt><dd>{{ report.first|when }}</dd></div>
+    <div><dt>Last reported</dt><dd>{{ report.last|when }}</dd></div>
+  </dl>
+  <section aria-labelledby="remove-title">
+    <h2 id="remove-title">Remove the report</h2>
+    <p>This takes the link off the list of confirmed reports, for example because it is genuine. It can't be undone, but people can report the link again. Their own scans don't change.</p>
+    <p>It goes into the log with your name, the reason and the number of the report. The link is not written there.</p>
+    <form method="post" action="/reports/{{ report.id }}/remove" class="form" novalidate>
+      {{ csrf(csrf_token) }}
+      {{ reason("remove", errors, typed, first) }}
+      <button type="submit" class="button button--danger">Remove report</button>
+    </form>
+  </section>
+  <p><a href="/reports">Back to all reports</a></p>
+</div>
+{% endblock %}

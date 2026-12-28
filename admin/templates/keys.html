@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_parts.html" import csrf, field, reason, code, form_error, first_of, cell, pager %}
+{% set active = "keys" %}
+{% block title %}{{ "New key" if new_key else "Keys" }}{% endblock %}
+{% block main %}
+{% set first = first_of(errors, ["new_name", "new_contact_note", "new_limit", "new_reason", "new_code"]) %}
+<div class="page">
+  <h1>Keys for organisations</h1>
+  {{ form_error(errors) }}
+  {% if new_key %}
+  <section class="new-key" aria-labelledby="new-key-title" tabindex="-1" autofocus>
+    <h2 id="new-key-title">The new key for <bdi class="outside">{{ new_key_name|visible }}</bdi></h2>
+    <p><strong>Copy it now. It is shown only this once.</strong> We keep a scrambled form only, so nobody can look it up later. If it gets lost, turn it off and make a new one.</p>
+    <label for="new-key-value">New key</label>
+    <textarea id="new-key-value" class="field new-key__value" rows="2" readonly autocomplete="off" spellcheck="false" aria-describedby="new-key-hint">{{ new_key }}</textarea>
+    <p class="hint" id="new-key-hint">Click into the field, select everything with Ctrl+A or Command+A, and copy it. Give it only to the organisation it is for.</p>
+    <p><a href="/keys/{{ new_key_id }}">I have copied it, open key {{ new_key_id }}</a></p>
+  </section>
+  {% endif %}
+  <p>A key lets an organisation check links from its own software, without an account. Tokens that people make on their account page are not listed here.</p>
+  <section aria-labelledby="keys-title">
+    <h2 id="keys-title">All keys</h2>
+    {% if keys %}
+    <p class="hint">Saved checks are those that are still stored.</p>
+    <table class="list" role="table">
+      <caption class="visually-hidden">Keys for organisations</caption>
+      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Key</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">State</th><th scope="col" role="columnheader">Limit per minute</th><th scope="col" role="columnheader">Saved checks</th><th scope="col" role="columnheader">Last used</th></tr></thead>
+      <tbody role="rowgroup">
+        {% for key in keys %}
+        <tr role="row">
+          <th scope="row" role="rowheader">{{ cell("Key") }}<a href="/keys/{{ key.id }}">Open key {{ key.id }}</a></th>
+          <td role="cell">{{ cell("Name") }}<bdi class="outside">{{ key.name|visible }}</bdi></td>
+          <td role="cell">{{ cell("State") }}{{ "On" if key.is_active else "Off" }}</td>
+          <td role="cell">{{ cell("Limit per minute") }}{{ "Standard" if key.limit is none else key.limit }}</td>
+          <td role="cell">{{ cell("Saved checks") }}{{ key.checks }}</td>
+          <td role="cell">{{ cell("Last used") }}{% if key.last_used_at %}{{ key.last_used_at|when }}{% else %}Never{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>{{ "There are no keys yet." if page == 1 else "There are no more keys." }}</p>
+    {% endif %}
+    {{ pager("/keys", page, has_next) }}
+  </section>
+  <section aria-labelledby="new-title">
+    <h2 id="new-title">Make a new key</h2>
+    <p>The key is shown once, right after you make it. Making it goes into the log with your name, the reason and the number of the key.</p>
+    <form method="post" action="/keys" class="form" novalidate>
+      {{ csrf(csrf_token) }}
+      {{ field("new_name", "name", "Name of the organisation", errors, typed, first, maxlength="100") }}
+      {{ field("new_contact_note", "contact_note", "Contact note", errors, typed, first, required=false, maxlength="200", hint="You can leave it empty. How to reach them, for example a team and its address. It is stored with the key.") }}
+      {{ field("new_limit", "limit", "Limit per minute", errors, typed, first, required=false, numeric=true, maxlength="6", hint="1 to " ~ max_limit ~ ". Leave it empty for the standard of " ~ standard_limit ~ ". Every key stops at " ~ day_checks ~ " checks a day, whatever its limit per minute.") }}
+      {{ reason("new", errors, typed, first) }}
+      {{ code("new", errors, first) }}
+      <button type="submit" class="button button--main">Make key</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
