@@ -164,6 +164,20 @@ def get_db() -> Generator[Session, None, None]:
 # init_db() — create tables on first run
 # ---------------------------------------------------------------------------
 
+def _refuse_outdated_tables(conn) -> None:
+    """create_all() never alters existing tables, so older ones are detected here."""
+    existing = inspect(conn)
+    names = set(existing.get_table_names())
+    for table in Base.metadata.sorted_tables:
+        if table.name not in names:
+            continue
+        present = {column["name"] for column in existing.get_columns(table.name)}
+        if set(table.columns.keys()) - present:
+            raise SchemaOutdatedError(
+                f"Table {table.name} is out of date. Run scripts/migrate_database.py."
+            )
+
+
 def init_db() -> None:
     """
     Create all ORM-mapped tables in the connected PostgreSQL database.
@@ -176,7 +190,8 @@ def init_db() -> None:
     Any future model modules must also be imported here.
 
     Raises:
-        SchemaOutdatedError: If an older schema still needs the migration.
+        SchemaOutdatedError: If an older schema still needs the migration.  Nothing is
+                             changed then.
         SQLAlchemyError: If table creation fails.
     """
     # Side-effect import: registers all ORM classes on Base.metadata
@@ -190,19 +205,13 @@ def init_db() -> None:
             # Several workers may start at once; only one may create tables
             conn.execute(text("SET LOCAL lock_timeout = '10s'"))
             conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_LOCK_ID})
+            # Before anything is created: a database that needs the migration stays as it is
+            _refuse_outdated_tables(conn)
             Base.metadata.create_all(bind=conn)
     except SQLAlchemyError as exc:
         log.error("init_db() failed: %s", describe_exception(exc))
         raise
 
-    # create_all() never alters existing tables, so detect older schemas here
-    existing = inspect(engine)
-    for table in Base.metadata.sorted_tables:
-        present = {column["name"] for column in existing.get_columns(table.name)}
-        if set(table.columns.keys()) - present:
-            raise SchemaOutdatedError(
-                f"Table {table.name} is out of date. Run scripts/migrate_database.py."
-            )
     log.info("Database tables created (or already exist).")
 
 

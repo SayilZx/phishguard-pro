@@ -4,6 +4,7 @@ scripts/migrate_database.py
 Bring an existing Tabbas database up to the current schema.
 
     python scripts/migrate_database.py
+    python scripts/migrate_database.py --undo-accounts delete-all-accounts
 
 Back up the database and stop the application first.
 
@@ -16,12 +17,21 @@ What it does, in one transaction
   3. Deactivates the fixed seed token that was published in the source code.
   4. scan_records: adds consumer_id, reported_at and report_confirmed.  Older scans have no known
      owner, so they stay stored but no API caller can read them.
+  5. Accounts: adds the tables users, user_sessions, email_links and known_browsers, and an
+     empty column user_id to api_consumers and scan_records.  Existing tokens and scans keep
+     their values and belong to no account.
 
 It is safe to run again: steps that are already done are skipped.  Afterwards
 api_consumers is rewritten (VACUUM FULL) because PostgreSQL otherwise keeps
 the old plain-text values in the table file.  Existing backups and WAL archives
 still contain them.
+
+--undo-accounts takes back step 5 and nothing else.  It DELETES every account with its
+scans and API tokens, so the words "delete-all-accounts" are needed.  Tokens without an
+account, their scans and the confirmed reports stay.
 """
+
+import argparse
 
 import sys
 from pathlib import Path
@@ -100,6 +110,45 @@ def _migrate_scans(conn: Connection) -> None:
     ))
 
 
+# The account parts of the two older tables: table -> constraint and index
+_USER_COLUMNS = {
+    "api_consumers": ("fk_api_consumers_user_id", "ix_api_consumers_user_id", "user_id"),
+    "scan_records": ("fk_scan_records_user_id", "ix_scan_records_user_scanned", "user_id, scanned_at"),
+}
+_ACCOUNT_TABLES = ("known_browsers", "email_links", "user_sessions", "users")
+UNDO_WORDS = "delete-all-accounts"
+
+
+def _migrate_accounts(conn: Connection) -> None:
+    """The new tables exist already, see create_all() in migrate()."""
+    for table, (constraint, index, indexed) in _USER_COLUMNS.items():
+        conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS user_id INTEGER"))
+        if constraint not in {fk["name"] for fk in inspect(conn).get_foreign_keys(table)}:
+            conn.execute(text(
+                f"ALTER TABLE {table} ADD CONSTRAINT {constraint} "
+                "FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE"
+            ))
+        conn.execute(text(f"CREATE INDEX IF NOT EXISTS {index} ON {table} ({indexed})"))
+
+
+def undo_accounts() -> dict[str, int]:
+    """Remove all accounts and everything that step 5 added.  All of it or nothing."""
+    removed = {"accounts": 0, "scans": 0, "tokens": 0}
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_LOCK_ID})
+        if inspect(conn).has_table("users"):
+            removed["accounts"] = conn.execute(text("SELECT count(*) FROM users")).scalar_one()
+        for name, table in (("scans", "scan_records"), ("tokens", "api_consumers")):
+            if "user_id" in _columns(conn, table):
+                # Without the column these would turn into tokens that are nobody's
+                removed[name] = conn.execute(
+                    text(f"DELETE FROM {table} WHERE user_id IS NOT NULL")).rowcount
+                conn.execute(text(f"ALTER TABLE {table} DROP COLUMN user_id"))
+        for table in _ACCOUNT_TABLES:
+            conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
+    return removed
+
+
 def migrate() -> dict[str, Any]:
     """Update the schema.  Any failure rolls everything back."""
     with engine.begin() as conn:
@@ -108,13 +157,14 @@ def migrate() -> dict[str, Any]:
         plain_text = "api_token" in _columns(conn, "api_consumers")
         unusable = _migrate_tokens(conn)
         _migrate_scans(conn)
+        _migrate_accounts(conn)
         deactivated = conn.execute(
             text("UPDATE api_consumers SET is_active = FALSE "
                  "WHERE token_hash = :hash AND is_active"),
             {"hash": PUBLISHED_SEED_TOKEN_HASH},
         ).rowcount
         ownerless = conn.execute(
-            text("SELECT count(*) FROM scan_records WHERE consumer_id IS NULL")
+            text("SELECT count(*) FROM scan_records WHERE consumer_id IS NULL AND user_id IS NULL")
         ).scalar_one()
 
     return {"tokens_hashed": int(plain_text), "deactivated": deactivated, "ownerless": ownerless,
@@ -127,7 +177,24 @@ def scrub_old_tokens() -> None:
         conn.execute(text("VACUUM FULL api_consumers"))
 
 
-def main() -> int:
+def _undo() -> int:
+    try:
+        removed = undo_accounts()
+    except SQLAlchemyError as exc:
+        print(f"Undo failed, nothing was changed: {describe_exception(exc)}", file=sys.stderr)
+        return 1
+    print("The account tables and columns were removed, with {accounts} accounts, {scans} of their "
+          "scans and {tokens} of their API tokens.".format(**removed))
+    return 0
+
+
+def main(argv: tuple[str, ...] | list[str] = ()) -> int:
+    parser = argparse.ArgumentParser(description="Bring the database up to the current schema.")
+    parser.add_argument("--undo-accounts", metavar=UNDO_WORDS, choices=[UNDO_WORDS],
+                        help="remove the account tables again, WITH every account")
+    if parser.parse_args(list(argv)).undo_accounts:
+        return _undo()
+
     try:
         result = migrate()
     except SQLAlchemyError as exc:
@@ -157,4 +224,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

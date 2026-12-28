@@ -3,8 +3,8 @@ backend/community_db/models.py
 ================================
 SQLAlchemy ORM model definitions for the Tabbas PostgreSQL schema.
 
-Three tables
-------------
+Tables
+------
   PhishingReport  — confirmed phishing threats stored by the community.
                     Includes the message embedding as a JSON array so it can
                     be loaded directly into the sentence encoder's store.
@@ -15,6 +15,13 @@ Three tables
 
   APIConsumer     — organisations / users that have been issued an API token
                     for programmatic access to the scan endpoints.
+
+  User            — an account of the website: email address and password hash.
+  UserSession     — a signed-in browser.
+  EmailLink       — a link sent by email to confirm an address or reset a password.
+  KnownBrowser    — a browser that has signed in to an account before.
+
+Session ids, link codes and browser ids are random; only their SHA-256 is stored.
 
 Design conventions
 ------------------
@@ -186,8 +193,10 @@ class ScanRecord(Base):
     scan_type       "url" | "text" | "combined" — which pipeline ran.
     ip_address      Client IP for rate limiting and audit (nullable).
     scanned_at      UTC timestamp of the scan, set by PostgreSQL.
-    consumer_id     Token owner who submitted the scan.  NULL for scans made
-                    before ownership existed; those are visible to nobody.
+    consumer_id     Token without an account that submitted the scan.
+    user_id         Account that submitted the scan, on the website or with one of
+                    its tokens.  With neither, the scan is from before ownership
+                    existed and is visible to nobody.
     reported_at     When the owner answered the report prompt (NULL = not yet).
     report_confirmed
                     The owner's answer: True = phishing, False = false positive.
@@ -200,6 +209,7 @@ class ScanRecord(Base):
         Index("ix_scan_records_verdict",    "verdict"),
         Index("ix_scan_records_url",        "url_scanned"),
         Index("ix_scan_records_consumer_scanned", "consumer_id", "scanned_at"),
+        Index("ix_scan_records_user_scanned", "user_id", "scanned_at"),
     )
 
     id               = Column(Integer, primary_key=True, autoincrement=True)
@@ -240,6 +250,11 @@ class ScanRecord(Base):
         Integer,
         ForeignKey("api_consumers.id", ondelete="SET NULL",
                    name="fk_scan_records_consumer_id"),
+        nullable=True,
+    )
+    user_id          = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE", name="fk_scan_records_user_id"),
         nullable=True,
     )
     reported_at      = Column(DateTime(timezone=True), nullable=True)
@@ -308,6 +323,8 @@ class APIConsumer(Base):
     total_requests  Running count of API requests made by this consumer.
     created_at      UTC timestamp when the token was first issued.
     last_seen_at    UTC timestamp of the most recent valid request.
+    user_id         Account that made the token.  NULL for tokens from
+                    scripts/create_token.py; those have their own limits and history.
     """
 
     __tablename__ = "api_consumers"
@@ -315,6 +332,7 @@ class APIConsumer(Base):
     __table_args__ = (
         UniqueConstraint("token_hash", name="uq_api_consumers_token_hash"),
         Index("ix_api_consumers_is_active", "is_active"),
+        Index("ix_api_consumers_user_id", "user_id"),
     )
 
     id              = Column(Integer, primary_key=True, autoincrement=True)
@@ -347,6 +365,11 @@ class APIConsumer(Base):
         nullable=True,
         comment="Updated on each valid API request",
     )
+    user_id         = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE", name="fk_api_consumers_user_id"),
+        nullable=True,
+    )
 
     def to_dict(self) -> dict:
         """Serialise to a plain dict — token_hash is intentionally excluded."""
@@ -368,3 +391,98 @@ class APIConsumer(Base):
             f"active={self.is_active} "
             f"requests={self.total_requests}>"
         )
+
+
+# ---------------------------------------------------------------------------
+# Accounts
+# ---------------------------------------------------------------------------
+
+def _now_column(**options) -> Column:
+    return Column(DateTime(timezone=True), nullable=False, server_default=func.now(), **options)
+
+
+def _owner_column(table: str) -> Column:
+    return Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE", name=f"fk_{table}_user_id"),
+        nullable=False,
+    )
+
+
+class User(Base):
+    """
+    An account of the website.
+
+    email           Lower case.  See backend/accounts/addresses.py.
+    password_hash   Salted scrypt hash, see backend/accounts/passwords.py.
+    confirmed_at    When the owner of the address confirmed it.  Until then the account
+                    can do nothing, and it is deleted after a week.
+    created_at      Time of the last sign-up for an address that is not confirmed.
+    """
+
+    __tablename__ = "users"
+    __table_args__ = (UniqueConstraint("email", name="uq_users_email"),)
+
+    id            = Column(Integer, primary_key=True, autoincrement=True)
+    email         = Column(String(254), nullable=False)
+    password_hash = Column(String(255), nullable=False)
+    confirmed_at  = Column(DateTime(timezone=True), nullable=True)
+    created_at    = _now_column()
+
+    def __repr__(self) -> str:
+        return f"<User id={self.id}>"      # no address: this can end up in a log
+
+
+class UserSession(Base):
+    """A signed-in browser."""
+
+    __tablename__ = "user_sessions"
+    __table_args__ = (
+        UniqueConstraint("id_hash", name="uq_user_sessions_id_hash"),
+        Index("ix_user_sessions_user_id", "user_id"),
+    )
+
+    id           = Column(Integer, primary_key=True, autoincrement=True)
+    id_hash      = Column(String(64), nullable=False)
+    user_id      = _owner_column("user_sessions")
+    created_at   = _now_column()
+    last_used_at = _now_column()
+    expires_at   = Column(DateTime(timezone=True), nullable=False)
+
+
+class EmailLink(Base):
+    """A link sent by email.  It works once and only until it expires."""
+
+    __tablename__ = "email_links"
+    __table_args__ = (
+        UniqueConstraint("code_hash", name="uq_email_links_code_hash"),
+        Index("ix_email_links_user_id", "user_id"),
+    )
+
+    id         = Column(Integer, primary_key=True, autoincrement=True)
+    code_hash  = Column(String(64), nullable=False)
+    user_id    = _owner_column("email_links")
+    purpose    = Column(String(16), nullable=False, comment='"confirm" | "reset"')
+    created_at = _now_column()
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used_at    = Column(DateTime(timezone=True), nullable=True)
+
+
+class KnownBrowser(Base):
+    """
+    A browser that has signed in to this account before.
+
+    Its sign-in attempts are counted apart from everybody else's, so that a stranger who
+    keeps guessing cannot lock the owner out.  It gives no access by itself.
+    """
+
+    __tablename__ = "known_browsers"
+    __table_args__ = (
+        UniqueConstraint("user_id", "id_hash", name="uq_known_browsers_user_id_hash"),
+    )
+
+    id         = Column(Integer, primary_key=True, autoincrement=True)
+    user_id    = _owner_column("known_browsers")
+    id_hash    = Column(String(64), nullable=False)
+    created_at = _now_column()
+    expires_at = Column(DateTime(timezone=True), nullable=False)

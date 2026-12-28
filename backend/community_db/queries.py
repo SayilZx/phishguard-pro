@@ -17,8 +17,8 @@ Public functions
   save_scan_record()         Insert a new ScanRecord row.
   save_phishing_report()     Upsert a PhishingReport (insert or increment count).
   get_all_embeddings()       Return all stored message embeddings for similarity engine.
-  get_recent_scans()         Return a token owner's last N ScanRecord rows.
-  get_owned_scan()           Return a scan only if the token owner submitted it.
+  get_recent_scans()         Return the last N ScanRecord rows of an account or a token.
+  get_owned_scan()           Return a scan only if this account or token submitted it.
   claim_scan_report()        Atomically mark a scan as reported, once.
   get_stats()                Aggregate counts and most common attack type.
   hash_api_token()           SHA-256 digest under which a token is stored.
@@ -32,14 +32,31 @@ from datetime import datetime, timezone
 from typing import Optional, Any
 
 import numpy as np
-from sqlalchemy import func, desc, select, update
+from sqlalchemy import and_, desc, false, func, select, update
 from sqlalchemy.orm import Session
 
-from backend.community_db.models import PhishingReport, ScanRecord, APIConsumer
+from backend.community_db.models import APIConsumer, PhishingReport, ScanRecord, User
 from backend.utils.logger import describe_exception, get_logger
 from backend.utils.helpers import loggable_host
 
 log = get_logger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# Whose scan is it?
+# ---------------------------------------------------------------------------
+
+def _owned_by(consumer_id: Optional[int], user_id: Optional[int]):
+    """
+    Condition for the scans of one owner: an account, or a token without one.
+
+    A scan never has both.  Without an owner nothing matches.
+    """
+    if user_id is not None:
+        return and_(ScanRecord.user_id == user_id, ScanRecord.consumer_id.is_(None))
+    if consumer_id is not None:
+        return and_(ScanRecord.consumer_id == consumer_id, ScanRecord.user_id.is_(None))
+    return false()
 
 
 # ---------------------------------------------------------------------------
@@ -60,6 +77,7 @@ def save_scan_record(
     scan_type:        str             = "url",
     ip_address:       Optional[str]   = None,
     consumer_id:      Optional[int]   = None,
+    user_id:          Optional[int]   = None,
 ) -> ScanRecord:
     """
     Insert a new ScanRecord into the database.
@@ -80,7 +98,9 @@ def save_scan_record(
         cues_detected:    List of cue labels from predict_with_cues().
         scan_type:        "url" | "text" | "combined"
         ip_address:       Client IP for audit trail.
-        consumer_id:      Token owner; without one nobody can read the scan.
+        consumer_id:      Token without an account that submitted the scan.
+        user_id:          Account that submitted it.  Give one of the two: without an
+                          owner nobody can read the scan.
 
     Returns:
         The newly created and session-added ScanRecord instance.
@@ -89,6 +109,9 @@ def save_scan_record(
     Raises:
         sqlalchemy.exc.SQLAlchemyError: Propagated if the insert fails.
     """
+    if consumer_id is not None and user_id is not None:
+        raise ValueError("A scan belongs to an account or to a token, not to both.")
+
     # Truncate message text to the column's max length
     truncated_message: Optional[str] = None
     if message_scanned:
@@ -106,6 +129,7 @@ def save_scan_record(
         scan_type        = scan_type,
         ip_address       = ip_address,
         consumer_id      = consumer_id,
+        user_id          = user_id,
     )
 
     session.add(record)
@@ -131,13 +155,12 @@ _URL_LOCK_SEED: int = 5_081
 
 
 def _has_confirmed_before(
-    session: Session, url: str, consumer_id: Optional[int], scan_id: Optional[int]
+    session: Session, url: str, consumer_id: Optional[int], scan_id: Optional[int],
+    user_id: Optional[int] = None,
 ) -> bool:
-    """True if this token owner confirmed the URL through another scan."""
-    if consumer_id is None:
-        return False
+    """True if this account or token confirmed the URL through another scan."""
     query = session.query(ScanRecord.id).filter(
-        ScanRecord.consumer_id == consumer_id,
+        _owned_by(consumer_id, user_id),
         ScanRecord.url_scanned == url,
         ScanRecord.report_confirmed.is_(True),
     )
@@ -160,6 +183,7 @@ def save_phishing_report(
     source:            str                  = "scan",
     consumer_id:       Optional[int]        = None,
     scan_id:           Optional[int]        = None,
+    user_id:           Optional[int]        = None,
 ) -> PhishingReport:
     """
     Save a confirmed phishing threat to PhishingReport.
@@ -184,7 +208,8 @@ def save_phishing_report(
         combined_score:    Combined score of the scan.
         confidence:        Overall system confidence (0–1).
         source:            "scan" | "community" | "seed"
-        consumer_id:       Token owner making the report, if any.
+        consumer_id:       Token without an account making the report, if any.
+        user_id:           Account making the report, if any.
         scan_id:           The scan being reported, already claimed.
 
     Returns:
@@ -209,7 +234,7 @@ def save_phishing_report(
 
     if existing is not None:
         # ── Update existing report ───────────────────────────────────────────
-        if not _has_confirmed_before(session, url, consumer_id, scan_id):
+        if not _has_confirmed_before(session, url, consumer_id, scan_id, user_id):
             existing.report_count += 1
         existing.attack_types = list(
             set((existing.attack_types or []) + (attack_types or []))
@@ -348,17 +373,19 @@ def get_recent_scans(
     limit: int = 20,
     verdict_filter: Optional[str] = None,
     *,
-    consumer_id: int,
+    consumer_id: Optional[int] = None,
+    user_id: Optional[int] = None,
 ) -> list[dict]:
     """
-    Return one token owner's most recent ScanRecord rows.
+    Return the most recent ScanRecord rows of one account, or of one token without an account.
 
     Args:
         session:        Active SQLAlchemy session.
         limit:          Maximum number of records to return (default 20, max 100).
         verdict_filter: If "phishing" or "legitimate", filters by verdict.
                         None returns both.
-        consumer_id:    Token owner whose scans are returned.
+        consumer_id:    Token without an account whose scans are returned.
+        user_id:        Account whose scans are returned, from the website and its tokens.
 
     Returns:
         List of ScanRecord.to_dict() dicts, ordered newest first.
@@ -368,7 +395,7 @@ def get_recent_scans(
 
     query = (
         session.query(ScanRecord)
-        .filter(ScanRecord.consumer_id == consumer_id)
+        .filter(_owned_by(consumer_id, user_id))
         .order_by(desc(ScanRecord.scanned_at), desc(ScanRecord.id))
     )
 
@@ -389,18 +416,20 @@ def get_recent_scans(
 # ---------------------------------------------------------------------------
 
 def get_owned_scan(
-    session: Session, scan_id: int, consumer_id: int
+    session: Session, scan_id: int, consumer_id: Optional[int] = None,
+    *, user_id: Optional[int] = None,
 ) -> Optional[ScanRecord]:
-    """Return the scan if it belongs to this token owner, otherwise None."""
+    """Return the scan if it belongs to this account or token, otherwise None."""
     return (
         session.query(ScanRecord)
-        .filter(ScanRecord.id == scan_id, ScanRecord.consumer_id == consumer_id)
+        .filter(ScanRecord.id == scan_id, _owned_by(consumer_id, user_id))
         .first()
     )
 
 
 def claim_scan_report(
-    session: Session, scan_id: int, consumer_id: int, *, confirmed: bool
+    session: Session, scan_id: int, consumer_id: Optional[int] = None,
+    *, confirmed: bool, user_id: Optional[int] = None,
 ) -> bool:
     """
     Record the owner's answer on a scan, once.
@@ -413,7 +442,7 @@ def claim_scan_report(
         update(ScanRecord)
         .where(
             ScanRecord.id == scan_id,
-            ScanRecord.consumer_id == consumer_id,
+            _owned_by(consumer_id, user_id),
             ScanRecord.reported_at.is_(None),
         )
         .values(reported_at=func.now(), report_confirmed=confirmed)
@@ -526,6 +555,8 @@ def create_api_consumer(
     org_name: str,
     email: Optional[str] = None,
     rate_limit_rpm: Optional[int] = None,
+    *,
+    user_id: Optional[int] = None,
 ) -> tuple[APIConsumer, str]:
     """
     Issue a new API token.
@@ -535,6 +566,8 @@ def create_api_consumer(
         org_name:       Owner of the token.
         email:          Optional contact address.
         rate_limit_rpm: Optional requests-per-minute limit (1 or more).
+        user_id:        Account that the token belongs to.  Its limits and history are
+                        those of the account.
 
     Returns:
         (consumer, raw_token).  The raw token is not stored and must never be
@@ -553,6 +586,7 @@ def create_api_consumer(
         is_active      = True,
         rate_limit_rpm = rate_limit_rpm,
         total_requests = 0,
+        user_id        = user_id,
     )
     session.add(consumer)
     session.flush()
@@ -574,6 +608,8 @@ def validate_api_token(session: Session, token: str) -> dict[str, Any]:
           "org_name":       str | None,
           "rate_limit_rpm": int | None,   # None = use global defaults
           "consumer_id":    int | None,
+          "user_id":        int | None,   # the account that made the token
+          "user_email":     str | None,
           "reason":         str,
         }
     """
@@ -592,9 +628,13 @@ def validate_api_token(session: Session, token: str) -> dict[str, Any]:
         log.warning("API token rejected: unknown or inactive.")
         return {
             "valid": False, "org_name": None,
-            "rate_limit_rpm": None, "consumer_id": None,
+            "rate_limit_rpm": None, "consumer_id": None, "user_id": None, "user_email": None,
             "reason": "Invalid or inactive API token.",
         }
+
+    email = None
+    if consumer.user_id is not None:
+        email = session.scalar(select(User.email).where(User.id == consumer.user_id))
 
     # Increment in SQL so parallel requests do not overwrite each other
     session.execute(
@@ -612,5 +652,7 @@ def validate_api_token(session: Session, token: str) -> dict[str, Any]:
         "org_name":       consumer.org_name,
         "rate_limit_rpm": consumer.rate_limit_rpm,
         "consumer_id":    consumer.id,
+        "user_id":        consumer.user_id,
+        "user_email":     email,
         "reason":         "OK",
     }
