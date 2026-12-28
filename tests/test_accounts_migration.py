@@ -9,11 +9,21 @@ from tests.conftest import GOOD_PASSWORD, attach_models, count_rows, run_sql
 from tests.old_schema import ACCOUNTS_BEFORE_EMAIL_CHANGE, SCHEMA_BEFORE_ACCOUNTS
 from tests.test_tokens_and_migration import columns, load_script, stats_status
 
-TABLES = ("given_up_addresses, known_browsers, email_links, user_sessions, scan_records, phishing_reports,"
+ADMIN_TABLES = "admin_log, admin_sessions, admin_recovery_codes, admin_authenticators, admins"
+TABLES = ("limit_hits, given_up_addresses, known_browsers, email_links, user_sessions, scan_records, phishing_reports,"
           " api_consumers, users")
 TOKENS = {"first": "a-token-from-before-accounts-111", "second": "a-token-from-before-accounts-222",
           "off": "a-token-from-before-accounts-333"}
 NEW_TABLES = {"users", "user_sessions", "email_links", "known_browsers", "given_up_addresses"}
+
+
+def drop_everything():
+    from admin.models import drop_admin_tables
+    from backend.community_db.db_connector import engine
+
+    with engine.begin() as connection:
+        drop_admin_tables(connection)
+    run_sql(f"DROP TABLE IF EXISTS {TABLES} CASCADE")
 
 
 def table_names():
@@ -23,7 +33,7 @@ def table_names():
 
 def contents():
     """Everything in the older tables, without the new column."""
-    return {table: run_sql(f"SELECT to_jsonb(t) - 'user_id' AS row FROM {table} t ORDER BY id")
+    return {table: run_sql(f"SELECT to_jsonb(t) - 'user_id' - 'contact_note' AS row FROM {table} t ORDER BY id")
             for table in ("api_consumers", "scan_records", "phishing_reports")}
 
 
@@ -32,7 +42,7 @@ def before_accounts(app):
     """The schema of the version before accounts, with tokens, their scans and a report."""
     from backend.community_db.db_connector import engine, init_db
 
-    run_sql(f"DROP TABLE {TABLES} CASCADE")
+    drop_everything()
     with engine.begin() as connection:
         connection.exec_driver_sql(SCHEMA_BEFORE_ACCOUNTS)
     for name, token in TOKENS.items():
@@ -48,7 +58,7 @@ def before_accounts(app):
     run_sql("INSERT INTO phishing_reports (url, attack_types, confidence, report_count, source)"
             " VALUES ('http://old.example/', '[]', 0.9, 4, 'community')")
     yield
-    run_sql(f"DROP TABLE IF EXISTS {TABLES} CASCADE")
+    drop_everything()
     init_db()
 
 
@@ -155,8 +165,9 @@ def test_updated_schema_matches_a_new_one(before_accounts, script):
 
     assert script.main() == 0
     assert NEW_TABLES <= table_names()
+    run_sql(f"DROP TABLE {ADMIN_TABLES}")         # init_db() never makes these
     updated = describe()
-    run_sql(f"DROP TABLE {TABLES} CASCADE")
+    drop_everything()
     init_db()
     assert updated == describe()
 
@@ -190,8 +201,8 @@ def before_email_change(before_accounts, app):
 
 def everything():
     """All rows, without the new columns."""
-    return {table: run_sql(f"SELECT to_jsonb(t) - 'limit_key' - 'limit_key_until' - 'new_email' AS row"
-                           f" FROM {table} t ORDER BY id")
+    return {table: run_sql(f"SELECT to_jsonb(t) - 'limit_key' - 'limit_key_until' - 'new_email' - 'paused_at'"
+                           f" - 'checks_per_minute' - 'contact_note' AS row FROM {table} t ORDER BY id")
             for table in ("api_consumers", "scan_records", "phishing_reports", *ACCOUNT_TABLES)}
 
 
@@ -207,14 +218,15 @@ def test_email_change_update_forth_and_back(client, before_email_change, script,
     assert client.get("/api/v1/history").get_json()["count"] == 1
     assert history(client, "a-token-of-ada") == ["http://ada.example/"]
     rows = everything()                 # the requests were counted
+    assert script.main(["--undo-admin", "delete-admin-log"]) == 0
     for _ in range(2):
         assert script.main(["--undo-email-change"]) == 0
         assert describe() == schema and everything() == rows
     assert script.main() == 0
     assert describe() == updated and everything() == rows
-    run_sql(f"DROP TABLE {TABLES} CASCADE")
+    drop_everything()
     init_db()
-    assert describe() == updated
+    assert describe() == {table: columns for table, columns in updated.items() if table not in ADMIN_TABLES}
 
 
 def test_undo_removes_open_changes_and_nothing_else(app, account, before_email_change_is_undone):

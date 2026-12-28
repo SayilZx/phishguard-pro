@@ -22,6 +22,9 @@ Tables
                     the address.
   KnownBrowser    — a browser that has signed in to an account before.
   GivenUpAddress  — for 2 days: whose limits a given-up address counts for.
+  LimitHits       — how often a limit refused a request, by day and kind.
+
+The tables of the admin site are in admin/models.py.
 
 Session ids, link codes and browser ids are random; only their SHA-256 is stored.
 
@@ -50,6 +53,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     Column,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -329,8 +333,9 @@ class APIConsumer(Base):
     total_requests  Running count of API requests made by this consumer.
     created_at      UTC timestamp when the token was first issued.
     last_seen_at    UTC timestamp of the most recent valid request.
-    user_id         Account that made the token.  NULL for tokens from
-                    scripts/create_token.py; those have their own limits and history.
+    user_id         Account that made the token.  NULL for keys of organisations, from the admin
+                    site or scripts/create_token.py; those have their own limits and history.
+    contact_note    How to reach the organisation, as an admin wrote it (optional).
     """
 
     __tablename__ = "api_consumers"
@@ -376,6 +381,7 @@ class APIConsumer(Base):
         ForeignKey("users.id", ondelete="CASCADE", name="fk_api_consumers_user_id"),
         nullable=True,
     )
+    contact_note    = Column(String(200), nullable=True)
 
     def to_dict(self) -> dict:
         """Serialise to a plain dict — token_hash is intentionally excluded."""
@@ -427,6 +433,9 @@ class User(Base):
     limit_key       What the limits of the account are counted under, if it is not the
                     account's own number.  See backend/accounts/store.py, "Given-up addresses".
     limit_key_until When limit_key ends.  NULL = it stays.
+    paused_at       When an admin paused the account.  NULL = it is not paused.
+    checks_per_minute
+                    Set by an admin.  NULL = the standard.
     """
 
     __tablename__ = "users"
@@ -439,6 +448,8 @@ class User(Base):
     created_at    = _now_column()
     limit_key       = Column(String(64), nullable=True)
     limit_key_until = Column(DateTime(timezone=True), nullable=True)
+    paused_at         = Column(DateTime(timezone=True), nullable=True)
+    checks_per_minute = Column(Integer, nullable=True)
 
     @classmethod
     def counted_as(cls):
@@ -522,3 +533,18 @@ class GivenUpAddress(Base):
     address_hash = Column(String(64), nullable=False)
     limit_key    = Column(String(64), nullable=False)
     expires_at   = Column(DateTime(timezone=True), nullable=False)
+
+
+class LimitHits(Base):
+    """
+    How often the public app refused a request because of a limit.  Nothing about who.
+
+    kind   "checks" | "api" | "tokens" | "sign-in" | "forms" | "pages", see backend/limit_hits.py
+    day    In UTC.
+    """
+
+    __tablename__ = "limit_hits"
+
+    day   = Column(Date, primary_key=True)
+    kind  = Column(String(16), primary_key=True)
+    count = Column(BigInteger, nullable=False)

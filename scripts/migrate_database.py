@@ -4,6 +4,7 @@ scripts/migrate_database.py
 Bring an existing Tabbas database up to the current schema.
 
     python scripts/migrate_database.py
+    python scripts/migrate_database.py --undo-admin delete-admin-log
     python scripts/migrate_database.py --undo-email-change
     python scripts/migrate_database.py --undo-accounts delete-all-accounts
 
@@ -26,17 +27,26 @@ What it does, in one transaction
      the limits of an account are counted under its number and no longer under its address,
      so the counts of all accounts start anew once.  The version of the app before this
      step also works with the updated database.
+  7. The admin site: adds the empty columns users.paused_at, users.checks_per_minute and
+     api_consumers.contact_note, the table limit_hits, and the tables of admin/models.py with
+     the triggers that protect the action log.  Running this again puts the triggers back if
+     somebody changed them.
 
 It is safe to run again: steps that are already done are skipped.  Afterwards
 api_consumers is rewritten (VACUUM FULL) because PostgreSQL otherwise keeps
 the old plain-text values in the table file.  Existing backups and WAL archives
 still contain them.
 
+--undo-admin takes back step 7 and nothing else.  It DELETES every admin and the whole action
+log, so the words "delete-admin-log" are needed.  Paused accounts are active again, because
+the older app does not know what a pause is.  Accounts, scans, tokens and reports stay.
+
 --undo-email-change takes back step 6 and nothing else.  Links for a change that is still
 open stop working.  Every account, scan and API token stays.
 
---undo-accounts takes back steps 5 and 6.  It DELETES every account with its
-scans and API tokens, so the words "delete-all-accounts" are needed.  Tokens without an
+--undo-accounts takes back steps 5, 6 and 7.  It DELETES every account with its
+scans and API tokens, and the admins with their log, so the words "delete-all-accounts" are
+needed.  Tokens without an
 account, their scans and the confirmed reports stay.
 """
 
@@ -55,6 +65,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.exc import SQLAlchemyError
 
 import backend.community_db.models  # noqa: F401  (registers the tables)
+from admin.models import create_admin_tables, drop_admin_tables
 from backend.community_db.db_connector import SCHEMA_LOCK_ID, Base, engine
 from backend.utils.logger import describe_exception
 
@@ -131,7 +142,14 @@ _EMAIL_CHANGE_COLUMNS = (
     ("users", "limit_key_until", "TIMESTAMP WITH TIME ZONE"),
     ("email_links", "new_email", "VARCHAR(254)"),
 )
+# What the admin site needs in the tables of the public app
+_ADMIN_COLUMNS = (
+    ("users", "paused_at", "TIMESTAMP WITH TIME ZONE"),
+    ("users", "checks_per_minute", "INTEGER"),
+    ("api_consumers", "contact_note", "VARCHAR(200)"),
+)
 UNDO_WORDS = "delete-all-accounts"
+UNDO_ADMIN_WORDS = "delete-admin-log"
 
 
 def _migrate_accounts(conn: Connection) -> None:
@@ -152,6 +170,35 @@ def _migrate_email_change(conn: Connection) -> None:
         conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {kind}"))
 
 
+def _migrate_admin(conn: Connection) -> None:
+    """The table limit_hits exists already, see create_all() in migrate()."""
+    for table, column, kind in _ADMIN_COLUMNS:
+        conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {kind}"))
+    create_admin_tables(conn)
+
+
+def _remove_admin(conn: Connection) -> dict[str, int]:
+    """Take back step 7.  Returns how many accounts were paused and how many log entries are gone."""
+    removed, tables = {"paused": 0, "entries": 0}, set(inspect(conn).get_table_names())
+    if "users" in tables and "paused_at" in _columns(conn, "users"):
+        removed["paused"] = conn.execute(
+            text("SELECT count(*) FROM users WHERE paused_at IS NOT NULL")).scalar_one()
+    if "admin_log" in tables:
+        removed["entries"] = conn.execute(text("SELECT count(*) FROM admin_log")).scalar_one()
+    drop_admin_tables(conn)
+    for table, column, _ in _ADMIN_COLUMNS:
+        conn.execute(text(f"ALTER TABLE IF EXISTS {table} DROP COLUMN IF EXISTS {column}"))
+    conn.execute(text("DROP TABLE IF EXISTS limit_hits"))
+    return removed
+
+
+def undo_admin() -> dict[str, int]:
+    """Remove what step 7 added.  All of it or nothing."""
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_LOCK_ID})
+        return _remove_admin(conn)
+
+
 def undo_email_change() -> None:
     """Remove what step 6 added.  All of it or nothing."""
     with engine.begin() as conn:
@@ -165,12 +212,13 @@ def undo_email_change() -> None:
 
 
 def undo_accounts() -> dict[str, int]:
-    """Remove all accounts and everything that steps 5 and 6 added.  All of it or nothing."""
+    """Remove all accounts and everything that steps 5, 6 and 7 added.  All of it or nothing."""
     removed = {"accounts": 0, "scans": 0, "tokens": 0}
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_LOCK_ID})
         if inspect(conn).has_table("users"):
             removed["accounts"] = conn.execute(text("SELECT count(*) FROM users")).scalar_one()
+        entries = _remove_admin(conn)["entries"]
         for name, table in (("scans", "scan_records"), ("tokens", "api_consumers")):
             if "user_id" in _columns(conn, table):
                 # Without the column these would turn into tokens that are nobody's
@@ -179,7 +227,7 @@ def undo_accounts() -> dict[str, int]:
                 conn.execute(text(f"ALTER TABLE {table} DROP COLUMN user_id"))
         for table in _ACCOUNT_TABLES:
             conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
-    return removed
+    return removed | {"entries": entries}
 
 
 def migrate() -> dict[str, Any]:
@@ -192,6 +240,7 @@ def migrate() -> dict[str, Any]:
         _migrate_scans(conn)
         _migrate_accounts(conn)
         _migrate_email_change(conn)
+        _migrate_admin(conn)
         deactivated = conn.execute(
             text("UPDATE api_consumers SET is_active = FALSE "
                  "WHERE token_hash = :hash AND is_active"),
@@ -219,6 +268,19 @@ def _undo() -> int:
         return 1
     print("The account tables and columns were removed, with {accounts} accounts, {scans} of their "
           "scans and {tokens} of their API tokens.".format(**removed))
+    print("What the admin site needs was removed too, with {entries} entries of its log.".format(**removed))
+    return 0
+
+
+def _undo_admin() -> int:
+    try:
+        removed = undo_admin()
+    except SQLAlchemyError as exc:
+        print(f"Undo failed, nothing was changed: {describe_exception(exc)}", file=sys.stderr)
+        return 1
+    print("What the admin site needs was removed, with every admin and {entries} log entries. "
+          "{paused} paused accounts are active again.".format(**removed))
+    print("Accounts, scans, API tokens and reports are as before.")
     return 0
 
 
@@ -240,7 +302,11 @@ def main(argv: tuple[str, ...] | list[str] = ()) -> int:
                       help="remove what changing the email address needs; every account stays")
     undo.add_argument("--undo-accounts", metavar=UNDO_WORDS, choices=[UNDO_WORDS],
                       help="remove the account tables again, WITH every account")
+    undo.add_argument("--undo-admin", metavar=UNDO_ADMIN_WORDS, choices=[UNDO_ADMIN_WORDS],
+                      help="remove what the admin site needs, WITH every admin and the action log")
     chosen = parser.parse_args(list(argv))
+    if chosen.undo_admin:
+        return _undo_admin()
     if chosen.undo_accounts:
         return _undo()
     if chosen.undo_email_change:

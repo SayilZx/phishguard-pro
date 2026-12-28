@@ -179,3 +179,19 @@ ALTER TABLE scan_records ADD CONSTRAINT fk_scan_records_user_id
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;
 CREATE INDEX ix_scan_records_user_scanned ON scan_records (user_id, scanned_at);
 """
+
+# What the next version added: changing the email address.  Together with the two above this is
+# the database of commit ecb0abe, the last one before the admin site.
+EMAIL_CHANGE_BEFORE_ADMIN = """
+ALTER TABLE users ADD COLUMN limit_key VARCHAR(64);
+ALTER TABLE users ADD COLUMN limit_key_until TIMESTAMP WITH TIME ZONE;
+ALTER TABLE email_links ADD COLUMN new_email VARCHAR(254);
+CREATE TABLE given_up_addresses (
+    id SERIAL NOT NULL,
+    address_hash VARCHAR(64) NOT NULL,
+    limit_key VARCHAR(64) NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uq_given_up_addresses_address_hash UNIQUE (address_hash)
+);
+"""
