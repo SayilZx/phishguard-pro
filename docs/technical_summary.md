@@ -87,6 +87,7 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `backend/url_extractor/url_risk.py` | Converts the raw model output to the app's risk scale and checks that the details file belongs to the model file. |
 | `backend/url_extractor/link_notes.py` | One sentence on how to read the level of a short link, a site on shared hosting, a shared file or a low score with a name like a company's. Changes no score. |
 | `backend/link_rules/rules.py` | `judge(links, model_scores)`: facts about each link and, if they are approved, the rules for short links, lookalike names, company sites and shared places (section 5.1). Needs no Flask and no network. |
+| `backend/link_rules/before_at.py` | Finds text before an @ in the site part of a link, also a disguised @, and writes such a link so that the link model can read it. |
 | `backend/link_rules/names.py`, `places.py` | What the rules look for: imitated names; short links, shared places, proven company sites and tricks in links to them. |
 | `backend/link_rules/shared_places.json` | Services where anyone can make a page: who runs each, and the evidence. |
 | `backend/link_rules/approval.py` | Turns the rules on only if a committed record approves them. |
@@ -146,6 +147,7 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `scripts/url_plan_v3.py` | The measurements of the test plan, for validation and for the test. |
 | `scripts/evaluate_url_model_v3.py` | The one test of versions 2.1 and 3.1 together. Refuses to run again, or if anything in the lock file has changed. |
 | `scripts/evaluate_link_rules.py` | Test 1 of the plan for everyday links: the link rules with version 3.1. `lock` divides the sealed links and records every checksum, `test` runs once. |
+| `scripts/evaluate_link_rules_1_1.py` | The test of link rules 1.1 against 1.0, on invented tricks and on links without the trick. `lock` takes the file with the tricks and records every checksum, `test` runs once. `link_rules_answers.py` is its helper that runs one version. |
 | `scripts/evaluate_everyday_links.py` | Test 2 of the same plan: a new link model against version 3.1. Needs the result of test 1 and a lock of its own. `dry-run` uses validation links only. |
 | `scripts/everyday_split.py` | Which sealed link belongs to which of the two tests, and the checks that make each usable once. |
 | `scripts/collect_site_records.py` | Study of website age: asks the registries when a site name was registered. Not part of the score. |
@@ -372,7 +374,7 @@ The example shows how an answer looks with an approved message model, and leaves
 | `link_company` | `{name, site}` if the link is on a proven site of a listed company and has no trick in it, else `null`. Also in `/history`. |
 | `link_site_of` | `{name, site}` instead of `link_company` if the site is a proven one of a listed company, but the link has something in it that may lead elsewhere, or a user may have made the page. Then `link_note` says so for a warning. Also in `/history`. |
 | `link_model_score` | Score of the link model alone. `url_result.url_score` is the score after the link rules. |
-| `link_rules` | Link rules that changed the score: `short_link`, `shared_place`, `company_site`, `lookalike`. Empty while the rules are off. |
+| `link_rules` | Link rules that changed the score: `short_link`, `shared_place`, `company_site`, `lookalike`, `words_before_at`. Empty while the rules are off. |
 
 `checks_requested`, `checks_completed` and `checks_failed` still describe only the two main checks. `partial` is also `true` when a link in the message was not checked, because it was above the limit or could not be scored. The result is then at least `MEDIUM_RISK`, and `message_links.not_checked` gives the number. The history does not keep this number: there, `partial` covers only the two main checks.
 
@@ -639,16 +641,34 @@ Token owners. The tokens themselves are not stored.
 
 #### Rules for everyday links
 
-**In use with version 3.1.** They change scores only because `data/processed/link_rules_approval.json` approves them, and only together with the link model it names. They were approved on 2026-12-27, after they passed test 1 of `data/processed/url_test_plan_everyday_2.json` (see "The two tests" below). With `LINK_RULES=off` they change no score, but the facts they find are still shown. While they are in use the landing page quotes no figures, because the test of version 3.1 was made without them.
+**In use with version 3.1.** They change scores only because `data/processed/link_rules_approval.json` approves them, and only together with the link model it names. Version 1.0 (points 1 to 4) was approved on 2026-12-27, after it passed test 1 of `data/processed/url_test_plan_everyday_2.json` (see "The two tests" below). Version 1.1 adds point 5. Its test has a plan of its own, `data/processed/url_test_plan_link_rules_1_1.json`: every invented trick must reach its level, and no other link may get another result than with version 1.0. With `LINK_RULES=off` they change no score, but the facts they find are still shown. While they are in use the landing page quotes no figures, because the test of version 3.1 was made without them.
 
 They work on the app's scale, in this order:
 
-1. **Short link:** 0.55 (`MEDIUM_RISK`). A higher score of the model stays only if there are words before an @ or a company is imitated in a name in front, as in `paypal-login.page.link`. The service's own start page does not count.
+1. **Short link:** 0.55 (`MEDIUM_RISK`). A higher score of the model stays only if there is text before an @ or a company is imitated in a name in front, as in `paypal-login.page.link`. The service's own start page does not count.
 2. **Shared place:** the score is converted with the limits in `backend/link_rules/settings.json`. They are the usual ones at present, because validation gave no reason for others, so this step changes nothing. They never lower a link with words before an @ or an imitated name.
 3. **Proven company site:** at most 0.70. Only for ordinary pages: a path and values of short words and numbers. Anything else, such as words before an @, a dot or a code in a value, a name such as `redirect`, an unusual port or a page that users write, leaves the score as it is. The same goes for paths that count clicks (`/slink`), and for names in front and paths where others may write (`api.whatsapp.com`, `/pay/...`). Only common names in front, such as `support` or `login`, are vouched for. So 38% of the genuine links on proven sites in the training and validation data, shared places left out, do not get this limit.
 4. **Lookalike:** at least 0.40, also on a shared place. An address in the long company list counts as a name only if it agrees with the spoken name of the company, so `customs` and `postoffice` do not.
+5. **Words before an @** (new in version 1.1): in `paypal.com@example.net/login` everything before the @ is ignored, and the site is `example.net`. A link with any text before an @ in the site part is at least 0.55 (`MEDIUM_RISK`). If the text looks like a website or has the name of a listed company, also a clear imitation of it, the link is at least 0.85 (`HIGH_RISK`). This rule comes last and never lowers a score, so no other rule takes its levels away.
 
-**Genuine names that are raised.** The rule warns at MEDIUM_RISK about most names made of a well-known brand and a word such as `support` or `service`. Genuine repair shops, dealers and couriers use such names too: of 68 invented names of this kind, 46 were raised.
+**Text before an @** (`backend/link_rules/before_at.py`). The site part ends at the first slash, question mark or hash. An @ behind it changes nothing: `tiktok.com/@name`, or an email address in a path, a query or a fragment. Three forms are told apart, because they do not lead to the same place, and each has its own sentence in `reasons`:
+
+| Form | Example | Where it leads |
+|--|--|--|
+| Plain | `https://paypal.com@example.net` | To `example.net` |
+| Coded | `https://paypal.com%40example.net`, `%2540`, a wide `＠` | Browsers refuse it. Programs that read the code as an @ go to `example.net` |
+| Backslash | `https://paypal.com\@example.net` | Browsers open `paypal.com`, other programs may open `example.net` |
+
+- The coded form was refused as invalid before version 1.1. Now it is scored in the spelling with a plain @, by the link model as well, also with `LINK_RULES=off`. The address is saved as it was entered.
+- In the coded and the backslash form, a site name with a dot or an IP address must follow the @. So `tiktok.com\@name` is no trick, and `https://google.com%40/` is still refused.
+- Any text counts, also a password (`user:paypal.com@`) and several @ signs. Only `https://@example.net`, with nothing before the @, and `mailto:` links stay as they were.
+- A harmless link with a user name (`https://bob@files.example/`) is MEDIUM_RISK too. That is intended.
+- Names of companies that are also words or short codes count here (`https://line@example.net` is HIGH_RISK), and so does a name such as `maria.it`, because `.it` is a real ending.
+- An email address typed into the API as `url` counts as a link with text before an @. The page asks for a link instead, unless the part before the @ looks like a website.
+- In a message, `paypal.com@example.net/login` without a scheme is now read as one link with the text before the @. Plain email addresses are still no links.
+- Not covered: an HTML code typed into the link box (`paypal.com&#64;example.net`; in a message it is decoded), and a wide colon inside a link in a message, which ends the link there.
+
+**Genuine names that are raised.** The rule for lookalikes warns at MEDIUM_RISK about most names made of a well-known brand and a word such as `support` or `service`. Genuine repair shops, dealers and couriers use such names too: of 68 invented names of this kind, 46 were raised.
 
 **Lookalikes that are still missed.** Names that are also ordinary words or short codes (Chase, Visa, Wise, Target) are kept strict, because many genuine firms use such words. They count beside words that ask for a sign-in, such as `login`, but not beside `support` or, mostly, `payment`: of 368 such names, `NAME-support.com` is raised for 77, `NAME-payment.com` for 139, `NAME-login.com` for 366 and `NAME.secure-login.xyz` for 323. An address in front written with hyphens (`chase-com.example.xyz`) is missed for most of them, an accent (`visà`) for many, and `NAMEsupport.com` in one word for all. A whole address with its dots in front of another site is raised for practically every listed company. Some short names with a letter left out (`reddt`, `fibit`) and names one letter away that could be a firm of their own (`coincase`) are missed too. Also missed are names of ordinary-word brands with one more ordinary word, such as `zoom-meeting-login.com` or `dhl-parcel-fee.com`. `limited` at the end of a name counts as part of a company's full name, so `login.paypal-limited.com` does not trigger the rule either; the link model still scores it.
 
@@ -682,7 +702,7 @@ All warnings on the genuine similar names together went from 52 to 65 of 2,000. 
 
 **Short links that are not known.** The list of short-link services is not complete. A link of a service that is not on it is scored like any other link and is not marked as hidden. A service is added only from a source that the project has approved. Known gaps: `j.mp`, `goo.su`, `dub.co`, `bit.do`, `lihi.cc`, `tinu.be`, `urlzs.com`, `ln.run` and `qr.link`. The approved sources do not say what these are.
 
-A record that does not match the code, the lists or the link model turns all four off, with an error in the log. If version 2.1 has to step in for a link, its score stays as it is. `scripts/approve_link_rules.py` writes the record.
+A record that does not match the code, the lists or the link model turns all of them off, with an error in the log. If version 2.1 has to step in for a link, its score stays as it is. `scripts/approve_link_rules.py` writes the record.
 
 #### Version 3.2 (trained, not in use)
 
@@ -862,7 +882,7 @@ The stories have some ability to rank these messages, but no useful gain over ke
 | Claimed company | The message claims to come from a company on our list, or speaks of your account with it, and a link does not belong to that company. Details below. | English wording and listed companies only. |
 | Job message | A message about a job asks to download, install, clone, open or run something, to paste a line into a terminal or the Windows Run box, or to get a linked repository working on your own computer. "Install" counts only with a word for software. | English wording. Needs words about a job. Genuine coding tests ask for the same. **PhishGuard does not scan the code or files.** |
 
-An address such as `https://paypal.com@evil.example/login` also counts as a misleading link: it goes to `evil.example`.
+An address such as `https://paypal.com@evil.example/login` also counts as a misleading link: it goes to `evil.example`. The link rules rate it HIGH_RISK (section 5.1).
 
 **How the claimed company is compared.** Each claimed company is judged on its own, so a Google footer says nothing about a PayPal claim. For one company, a link
 

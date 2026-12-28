@@ -121,12 +121,13 @@ The scripts treat every URL in the data as text and never open one. The list of 
 
 ### Rules for everyday links
 
-Rules on top of the link model decide about four kinds of links. **They are in use with link model 3.1**, approved in `data/processed/link_rules_approval.json`. They passed their one test, on links that nothing had scored before, together with link model 3.1 (`data/processed/url_evaluation_link_rules.json`). The conditions were fixed beforehand in `data/processed/url_test_plan_everyday_2.json`. That plan has a second test, for link model 3.2, which has not been run.
+Rules on top of the link model decide about five kinds of links. **They are in use with link model 3.1**, approved in `data/processed/link_rules_approval.json`. They passed their one test, on links that nothing had scored before, together with link model 3.1 (`data/processed/url_evaluation_link_rules.json`). The conditions were fixed beforehand in `data/processed/url_test_plan_everyday_2.json`. That plan has a second test, for link model 3.2, which has not been run. That was version 1.0. Version 1.1 adds the rule for text before an @ and has a test plan of its own, `data/processed/url_test_plan_link_rules_1_1.json`.
 
 | Kind of link | What the rules do |
 |--|--|
 | Short links such as `bit.ly/x` | Always `MEDIUM_RISK`, because nobody can see where they go |
 | Clear imitations of a company we know, such as `micros0ft.com` | At least `MEDIUM_RISK` |
+| Text before an @ in the site part, as in `paypal.com@example.net`, where the real site is `example.net` | At least `MEDIUM_RISK`, and `HIGH_RISK` if the text looks like a website or a known company. Disguised forms (`%40`, a backslash) count too. An @ anywhere else, such as `tiktok.com/@name`, changes nothing |
 | A proven site of a company we know | Never `HIGH_RISK` for how the link is written, unless it has anything unusual in it, such as another address, a code or words before an @, or others may have written the page |
 | Places where anyone can make a page, such as `github.io` or Google Drive | Never vouched for. The rules can use limits of their own here, but validation gave no reason for any, so the usual ones apply |
 
