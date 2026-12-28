@@ -331,7 +331,7 @@ def test_test_2_treats_both_versions_alike(monkeypatch, with_rules):
 def test_every_project_file_that_a_test_loads_is_locked():
     code = ("import sys; from pathlib import Path; from scripts import evaluate_link_rules as t; root = Path.cwd();"
             "files = [Path(m.__file__) for m in list(sys.modules.values()) if getattr(m, '__file__', None)];"
-            "used = {f.relative_to(root).as_posix() for f in files if root in f.parents and '.venv' not in f.parts};"
+            "used = {f.relative_to(root).as_posix() for f in files if root in f.parents and Path(sys.prefix) not in f.parents};"
             "print(sorted(used - {*t.MEASURE_CODE, *t.approval.CODE_FILES}))")
     found = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True)
     assert found.stdout.strip().splitlines()[-1] == "[]"
