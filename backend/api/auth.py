@@ -96,18 +96,19 @@ def connect() -> None:
         current_app.config["DB_READY"] = True
 
 
-def _caller(consumer_id, rate_limit_rpm, user_id, email) -> dict:
+def _caller(consumer_id, rate_limit_rpm, user_id, user_key) -> dict:
     """
     What the API needs to know about the sender.
 
     ``owner`` says whose scans these are, in the words of backend/community_db/queries.py.
-    An account and all of its tokens are one owner with one allowance.
+    An account and all of its tokens are one owner with one allowance, counted under
+    ``user_key``, see User.counted_as().
     """
     if user_id is None:
         return {"consumer_id": consumer_id, "rate_limit_rpm": rate_limit_rpm,
                 "owner": {"consumer_id": consumer_id}, "limit_key": f"consumer:{consumer_id}"}
     return {"consumer_id": consumer_id, "rate_limit_rpm": None,
-            "owner": {"user_id": user_id}, "limit_key": account_key(email)}
+            "owner": {"user_id": user_id}, "limit_key": account_key(user_key)}
 
 
 def _load_account(must_know: bool):
@@ -148,7 +149,7 @@ def _authenticate_api():
             if request.method not in csrf.SAFE_METHODS and not csrf.is_valid():
                 log.warning("API request with a session but without a valid CSRF token refused.")
                 return jsonify({"error": "This page was open for too long. Reload it and try again."}), 403
-            g.api_consumer = _caller(None, None, g.account.user_id, g.account.email)
+            g.api_consumer = _caller(None, None, g.account.user_id, g.account.limit_key)
             return None
 
         token = _bearer_token()
@@ -165,7 +166,7 @@ def _authenticate_api():
         return _reject()
 
     g.api_consumer = _caller(result["consumer_id"], result["rate_limit_rpm"],
-                             result["user_id"], result["user_email"])
+                             result["user_id"], result["user_limit_key"])
     return None
 
 

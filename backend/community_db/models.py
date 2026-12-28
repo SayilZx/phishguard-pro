@@ -18,8 +18,10 @@ Tables
 
   User            — an account of the website: email address and password hash.
   UserSession     — a signed-in browser.
-  EmailLink       — a link sent by email to confirm an address or reset a password.
+  EmailLink       — a link sent by email to confirm an address, reset a password or change
+                    the address.
   KnownBrowser    — a browser that has signed in to an account before.
+  GivenUpAddress  — for 2 days: whose limits a given-up address counts for.
 
 Session ids, link codes and browser ids are random; only their SHA-256 is stored.
 
@@ -58,6 +60,9 @@ from sqlalchemy import (
     func,
     Index,
     UniqueConstraint,
+    and_,
+    case,
+    or_,
 )
 
 from backend.community_db.db_connector import Base
@@ -419,6 +424,9 @@ class User(Base):
     confirmed_at    When the owner of the address confirmed it.  Until then the account
                     can do nothing, and it is deleted after a week.
     created_at      Time of the last sign-up for an address that is not confirmed.
+    limit_key       What the limits of the account are counted under, if it is not the
+                    account's own number.  See backend/accounts/store.py, "Given-up addresses".
+    limit_key_until When limit_key ends.  NULL = it stays.
     """
 
     __tablename__ = "users"
@@ -429,6 +437,15 @@ class User(Base):
     password_hash = Column(String(255), nullable=False)
     confirmed_at  = Column(DateTime(timezone=True), nullable=True)
     created_at    = _now_column()
+    limit_key       = Column(String(64), nullable=True)
+    limit_key_until = Column(DateTime(timezone=True), nullable=True)
+
+    @classmethod
+    def counted_as(cls):
+        """SQL: what the limits of this account are counted under now."""
+        is_live = and_(cls.limit_key.is_not(None),
+                       or_(cls.limit_key_until.is_(None), cls.limit_key_until > func.now()))
+        return case((is_live, cls.limit_key), else_=func.concat("user:", cls.id))
 
     def __repr__(self) -> str:
         return f"<User id={self.id}>"      # no address: this can end up in a log
@@ -463,7 +480,8 @@ class EmailLink(Base):
     id         = Column(Integer, primary_key=True, autoincrement=True)
     code_hash  = Column(String(64), nullable=False)
     user_id    = _owner_column("email_links")
-    purpose    = Column(String(16), nullable=False, comment='"confirm" | "reset"')
+    purpose    = Column(String(16), nullable=False, comment='"confirm" | "reset" | "change"')
+    new_email  = Column(String(254), nullable=True, comment="Only for a change of the address")
     created_at = _now_column()
     expires_at = Column(DateTime(timezone=True), nullable=False)
     used_at    = Column(DateTime(timezone=True), nullable=True)
@@ -487,3 +505,20 @@ class KnownBrowser(Base):
     id_hash    = Column(String(64), nullable=False)
     created_at = _now_column()
     expires_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class GivenUpAddress(Base):
+    """
+    An address that an account had until its owner changed it or deleted the account.
+
+    It keeps somebody from getting new limits by signing up again.  It names neither the
+    address nor the account, and it is removed after 2 days.
+    """
+
+    __tablename__ = "given_up_addresses"
+    __table_args__ = (UniqueConstraint("address_hash", name="uq_given_up_addresses_address_hash"),)
+
+    id           = Column(Integer, primary_key=True, autoincrement=True)
+    address_hash = Column(String(64), nullable=False)
+    limit_key    = Column(String(64), nullable=False)
+    expires_at   = Column(DateTime(timezone=True), nullable=False)

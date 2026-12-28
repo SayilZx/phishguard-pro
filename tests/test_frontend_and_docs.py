@@ -70,7 +70,7 @@ def test_r10_every_form_that_changes_something_has_a_csrf_field():
             if 'method="post"' in form:
                 found += 1
                 assert "{{ csrf(csrf_token) }}" in form, path.name
-    assert found >= 13
+    assert found >= 15
 
 
 @pytest.mark.parametrize("status, wording", [("401", r"signed out"), ("429", r"too many|limit|wait")])

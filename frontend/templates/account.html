@@ -2,11 +2,12 @@
 {% from "_fields.html" import field, username, csrf, form_error, PASSWORD_HINT %}
 {% set active = "account" %}
 {% block title %}Your account | {{ product_name }}{% endblock %}
-{% block description %}Your password, your tokens and your data.{% endblock %}
+{% block description %}Your email address, your password, your tokens and your data.{% endblock %}
 {% block page %}account{% endblock %}
 {% block scripts %}<script src="/static/js/account.js" defer></script>{% endblock %}
 {% set DONE = {
   "password-changed": "Your password was changed. Your other devices are signed out.",
+  "email-changed": "Your email address was changed. Your other devices are signed out.",
   "token-off": "The token was turned off.",
   "scans-deleted": "All your scans were deleted.",
 } %}
@@ -22,6 +23,19 @@
   {{ form_error(errors.form) }}
 </section>
 <div class="facts">
+  <section id="email">
+    <h2>Email address</h2>
+    <div>
+      <p>We send a link to the new address. Nothing changes until you open it and enter your password there. Then you're signed out on your other devices. Your tokens keep working.</p>
+      <form method="post" action="/account/email" class="form" novalidate>
+        {{ csrf(csrf_token) }}
+        {{ username(account.email, "email-username") }}
+        {{ field("new_email", "New email address", "email", "email", errors.new_email, new_email|default(""), maxlength="254") }}
+        {{ field("email_password", "Your password", "password", "current-password", errors.email_password) }}
+        <button type="submit" class="button button--main">Change email address</button>
+      </form>
+    </div>
+  </section>
   <section id="password">
     <h2>Password</h2>
     <div>

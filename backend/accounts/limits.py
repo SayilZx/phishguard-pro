@@ -22,10 +22,11 @@ SIGN_IN_IP = "30 per 15 minutes"
 SIGN_IN_ADDRESS = "10 per 15 minutes"
 SIGN_IN_KNOWN = "10 per 15 minutes"
 REQUEST_IP = "10 per hour"              # sign-up, reset and new confirmation, each on its own
-LINK_IP = "30 per 15 minutes"           # confirm and reset
+LINK_IP = "30 per 15 minutes"           # confirm, reset and change, each on its own
 LINK_PASSWORD = "10 per hour"
 SESSION_PASSWORD = "10 per 15 minutes"
 PASSWORD_CHANGES = "10 per hour"
+EMAIL_CHANGES = "10 per hour"
 EMAILS = "3 per hour"                   # not shorter than a link lives: the last one must still work
 
 
@@ -33,12 +34,12 @@ def address_key(email: str) -> str:
     return keyed_hash("limits", email)
 
 
-def account_key(email: str) -> str:
+def account_key(limit_key: str) -> str:
     """
-    Owner of the API limits.  It comes from the address and not from the account's
-    number, so deleting an account and signing up again does not start the count anew.
+    Owner of the API limits.  ``limit_key`` comes from User.counted_as(): usually the number
+    of the account, so nothing of its address is needed and changing it changes no count.
     """
-    return f"account:{address_key(email)}"
+    return f"account:{limit_key}"
 
 
 def _count(limit: str, *key: str) -> Optional[int]:
@@ -81,12 +82,17 @@ def session_password(session_id: str) -> Optional[int]:
     return _count(SESSION_PASSWORD, "session-password", digest(session_id))
 
 
-def password_change(email: str) -> Optional[int]:
+def password_change(limit_key: str) -> Optional[int]:
     """
     Each change starts a new session and sends a notice, so it needs a count of its own.
     Ask only after the current password was right: nobody else can use this up.
     """
-    return _count(PASSWORD_CHANGES, "password-change", address_key(email))
+    return _count(PASSWORD_CHANGES, "password-change", limit_key)
+
+
+def email_change(limit_key: str) -> Optional[int]:
+    """The same for asking for another email address."""
+    return _count(EMAIL_CHANGES, "email-change", limit_key)
 
 
 def may_send(kind: str, email: str) -> bool:

@@ -615,7 +615,7 @@ def validate_api_token(session: Session, token: str) -> dict[str, Any]:
           "rate_limit_rpm": int | None,   # None = use global defaults
           "consumer_id":    int | None,
           "user_id":        int | None,   # the account that made the token
-          "user_email":     str | None,
+          "user_limit_key": str | None,   # see User.counted_as()
           "reason":         str,
         }
     """
@@ -634,13 +634,13 @@ def validate_api_token(session: Session, token: str) -> dict[str, Any]:
         log.warning("API token rejected: unknown or inactive.")
         return {
             "valid": False, "org_name": None,
-            "rate_limit_rpm": None, "consumer_id": None, "user_id": None, "user_email": None,
+            "rate_limit_rpm": None, "consumer_id": None, "user_id": None, "user_limit_key": None,
             "reason": "Invalid or inactive API token.",
         }
 
-    email = None
+    limit_key = None
     if consumer.user_id is not None:
-        email = session.scalar(select(User.email).where(User.id == consumer.user_id))
+        limit_key = session.scalar(select(User.counted_as()).where(User.id == consumer.user_id))
 
     # Increment in SQL so parallel requests do not overwrite each other
     session.execute(
@@ -659,6 +659,6 @@ def validate_api_token(session: Session, token: str) -> dict[str, Any]:
         "rate_limit_rpm": consumer.rate_limit_rpm,
         "consumer_id":    consumer.id,
         "user_id":        consumer.user_id,
-        "user_email":     email,
+        "user_limit_key": limit_key,
         "reason":         "OK",
     }

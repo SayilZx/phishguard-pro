@@ -18,7 +18,6 @@ from functools import wraps
 from typing import Any, Callable, Optional
 
 from flask import Blueprint, g, redirect, render_template, request, url_for
-from sqlalchemy import func
 
 from backend.accounts import background, cookies, csrf, jobs, limits, mail, passwords, sessions, store
 from backend.accounts.addresses import normalise
@@ -45,6 +44,7 @@ _BAD_LINK = ("This link doesn't work any more. It may have been used, replaced b
              "or be more than 1 hour old.")
 _WRONG_CONFIRM = ("That isn't the password from the latest sign-up with this address. You can set a "
                   "new one with \"Forgot password\", which also confirms your email.")
+_SAME_EMAIL = "That's already your email address."
 _TOO_MANY_TOKENS = f"You can have {store.MAX_TOKENS} tokens. Turn one off first."
 
 
@@ -253,11 +253,11 @@ def _confirm(code: str, owner: store.LinkOwner):
         user = store.lock_user(session, owner.user_id, owner.password_hash)
         if user is None or not store.use_link(session, code, store.CONFIRM, user.id):
             return None
-        user.confirmed_at = func.now()
-        store.cancel_links(session, user.id)
         sessions.end(session, cookies.read(cookies.SESSION))
+        store.cancel_links(session, user.id)
         session_id = sessions.create(session, user.id)
         browser_id = store.remember_browser(session, user.id, cookies.read(cookies.BROWSER))
+        store.confirm_user(session, user)
     return _sign_in(redirect(url_for("check_page")), owner.user_id, session_id, browser_id)
 
 
@@ -285,14 +285,15 @@ def _reset(code: str, owner: store.LinkOwner, password_hash: str):
         if user is None or not store.use_link(session, code, store.RESET, user.id):
             return None
         store.set_password(session, user, password_hash)
-        if user.confirmed_at is None:
-            user.confirmed_at = func.now()          # the link proves that the address is theirs
         store.turn_off_all_tokens(session, user.id)
         store.forget_browsers(session, user.id)
         # So that a stranger who keeps guessing cannot keep the owner from signing in now
         browser_id = store.remember_browser(session, user.id, None)
+        if user.confirmed_at is None:
+            store.confirm_user(session, user)       # the link proves that the address is theirs
+        email = user.email
     log.info("The password of account #%d was reset.", owner.user_id)
-    mail.send_notice(owner.email, mail.password_was_reset())
+    mail.send_notice(email, mail.password_was_reset())
     response = _signed_out(redirect(url_for("accounts.sign_in", done="password-reset")))
     _set_browser(response, browser_id)
     return response
@@ -325,13 +326,15 @@ def sign_in():
             return _sign_in(redirect(url_for(OWN_PAGES.get(target, "check_page"))), user.id, *started)
     done = request.args.get("done", "") if request.method == "GET" else ""
     return _page("sign_in.html", errors, email=typed, next=target,
-                 done=done if done in ("password-reset", "account-deleted", "signed-out-everywhere") else "")
+                 done=done if done in ("password-reset", "account-deleted", "signed-out-everywhere",
+                                       "email-changed") else "")
 
 
 def _start_session(user, browser_id: Optional[str]) -> Optional[tuple[str, str]]:
-    """(session id, browser id), or None if the password was changed a moment ago."""
+    """(session id, browser id), or None if the password or the address was changed a moment ago."""
     with get_db() as session:
-        if store.lock_user(session, user.id, user.password_hash) is None:
+        locked = store.lock_user(session, user.id, user.password_hash)
+        if locked is None or locked.email != user.email:
             return None
         sessions.end(session, cookies.read(cookies.SESSION))
         return (sessions.create(session, user.id),
@@ -364,7 +367,7 @@ def _account_page(errors: Optional[dict] = None, **values: Any):
     done = request.args.get("done", "") if request.method == "GET" else ""
     return _page("account.html", errors, **{
         "tokens": tokens, "new_token": "", "new_token_name": "", "token_name": "",
-        "done": done if done in ("password-changed", "token-off", "scans-deleted") else "", **values})
+        "done": done if done in ("password-changed", "email-changed", "token-off", "scans-deleted") else "", **values})
 
 
 def _check_password(password: str) -> tuple[Optional[str], Optional[dict]]:
@@ -401,19 +404,97 @@ def change_password():
     if error:
         return _account_page({"current_password" if name == "password" else name: text
                               for name, text in error.items()})
-    if wait := limits.password_change(g.account.email):
+    if wait := limits.password_change(g.account.limit_key):
         return _account_page(_too_many(wait))
     new_hash = passwords.hash_password(new)
     with get_db() as session:
         user = _lock(session, stored)
         if user is None:
             return sign_in_needed("/account")
-        store.set_password(session, user, new_hash)
+        store.set_password(session, user, new_hash, keep_reset=True)
         session_id = sessions.create(session, user.id)
-    mail.send_notice(g.account.email, mail.password_was_changed())
+        email = user.email
+    mail.send_notice(email, mail.password_was_changed())
     response = redirect(url_for("accounts.account", done="password-changed"))
     sessions.set_cookie(response, session_id)
     return response
+
+
+@accounts_bp.route("/account/email", methods=["POST"])
+@login_required
+def ask_for_new_email():
+    """
+    Ask for another address.  The change is made when the link in the new mailbox is used.
+
+    Whether somebody has the new address already is not told here in any way.
+    """
+    typed = _field("new_email").strip()
+    new = normalise(typed)
+    if new is None or new == g.account.email:
+        return _account_page({"new_email": _BAD_EMAIL if new is None else _SAME_EMAIL}, new_email=typed)
+    stored, error = _check_password(_field("email_password"))
+    if error:
+        return _account_page({"email_password" if name == "password" else name: text
+                              for name, text in error.items()}, new_email=typed)
+    if wait := limits.email_change(g.account.limit_key):
+        return _account_page(_too_many(wait), new_email=typed)
+    with get_db() as session:
+        user = _lock(session, stored)
+        if user is None:
+            return sign_in_needed("/account")
+        email = user.email
+    answer = _check_your_email("change", new, jobs.change_email, g.account.user_id,
+                               g.account.session_id, stored, email, new)
+    mail.send_notice(email, mail.change_was_asked_for())        # always, and always the same
+    return answer
+
+
+@accounts_bp.route("/change-email", methods=["GET", "POST"])
+def change_email():
+    """
+    Opening the link changes nothing, as in confirm_email().
+
+    The password is asked for because the email may have gone to a stranger's mailbox.
+    """
+    code, errors = _field("code"), _old_form()
+    if _needs_answer():
+        if wait := limits.link_form("change"):
+            errors = _too_many(wait)
+        elif (owner := _owner_of(code, store.CHANGE)) is None:
+            errors["form"] = _BAD_LINK
+        elif wait := limits.link_password(code):
+            errors = _too_many(wait)
+        elif not passwords.is_right(_field("password"), owner.password_hash):
+            errors["password"] = _WRONG_CURRENT
+        elif response := _change_email(code, owner):
+            return response
+        else:
+            errors["form"] = _BAD_LINK
+    return _page("change_email.html", errors, code=code)
+
+
+def _change_email(code: str, owner: store.LinkOwner):
+    session_id = None
+    with get_db() as session:
+        user = store.lock_user(session, owner.user_id, owner.password_hash)
+        if user is None:
+            return None
+        old_email = user.email
+        is_signed_in = (g.account is not None and g.account.user_id == user.id
+                        and sessions.is_open(session, g.account.session_id, user.id))
+        if not store.change_email(session, user, code, owner.new_email):
+            return None
+        if is_signed_in:
+            session_id = sessions.create(session, user.id)
+    log.info("The email address of account #%d was changed.", owner.user_id)
+    mail.send_notice(old_email, mail.address_was_changed())
+    if session_id:
+        response = redirect(url_for("accounts.account", done="email-changed"))
+        sessions.set_cookie(response, session_id)
+        return response
+    if g.account is not None and g.account.user_id != owner.user_id:
+        return problem("Your email address was changed", "Sign in with the new address from now on.", 200)
+    return _signed_out(redirect(url_for("accounts.sign_in", done="email-changed")))
 
 
 def _token_name_problem(name: str) -> Optional[str]:
@@ -479,11 +560,13 @@ def delete_account():
         stored, errors = _check_password(_field("password"))
         if not errors:
             with get_db() as session:
-                if _lock(session, stored) is None:
+                user = _lock(session, stored)
+                if user is None:
                     return sign_in_needed("/account")
-                store.delete_user(session, g.account.user_id)
+                email = user.email
+                store.delete_user(session, user)
             log.info("Account #%d was deleted.", g.account.user_id)
-            mail.send_notice(g.account.email, mail.account_was_deleted())
+            mail.send_notice(email, mail.account_was_deleted())
             response = _signed_out(redirect(url_for("accounts.sign_in", done="account-deleted")))
             cookies.forget(response, cookies.BROWSER)
             return response

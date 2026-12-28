@@ -27,6 +27,7 @@ class SignedIn(NamedTuple):
 
     user_id: int
     email: str
+    limit_key: str          # see User.counted_as()
     session_id: str         # the secret from the cookie: never log or show it
 
     def __repr__(self) -> str:
@@ -52,7 +53,7 @@ def find(session: Session, session_id: Optional[str]) -> Optional[SignedIn]:
     if not session_id:
         return None
     row = session.execute(
-        select(UserSession.id, User.id, User.email,
+        select(UserSession.id, User.id, User.email, User.counted_as(),
                UserSession.last_used_at < func.now() - TOUCH_AFTER)
         .join(User, User.id == UserSession.user_id)
         .where(UserSession.id_hash == digest(session_id), UserSession.expires_at > func.now(),
@@ -60,11 +61,17 @@ def find(session: Session, session_id: Optional[str]) -> Optional[SignedIn]:
     ).first()
     if row is None:
         return None
-    if row[3]:
+    if row[4]:
         session.execute(update(UserSession).where(UserSession.id == row[0])
                         .values(last_used_at=func.now())
                         .execution_options(synchronize_session=False))
-    return SignedIn(row[1], row[2], session_id)
+    return SignedIn(row[1], row[2], row[3], session_id)
+
+
+def is_open(session: Session, session_id: str, user_id: int) -> bool:
+    """True if this session of this account has not been ended meanwhile."""
+    return session.scalar(select(UserSession.id).where(
+        UserSession.id_hash == digest(session_id), UserSession.user_id == user_id)) is not None
 
 
 def end(session: Session, session_id: Optional[str]) -> bool:

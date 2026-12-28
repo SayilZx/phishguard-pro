@@ -137,7 +137,8 @@ def test_sign_in_with_the_old_password_loses_against_a_password_change(app, ada,
 # --- CSRF ------------------------------------------------------------------------
 
 FORMS = ["/sign-up", "/sign-in", "/forgot-password", "/resend-confirmation", "/confirm-email",
-         "/reset-password", "/sign-out", "/sign-out-everywhere", "/account/password", "/account/tokens",
+         "/reset-password", "/change-email", "/sign-out", "/sign-out-everywhere", "/account/password",
+         "/account/email", "/account/tokens",
          "/account/tokens/1/turn-off", "/account/delete-scans", "/account/delete"]
 
 
@@ -161,7 +162,8 @@ def test_a_form_without_the_right_token_does_nothing(app, account, new_account, 
     # Both as a signed-in and as a signed-out person
     for client in (account.client, app.test_client()):
         fields = {"email": ADA, "password": GOOD_PASSWORD, "current_password": GOOD_PASSWORD,
-                  "new_password": OTHER_PASSWORD, "name": "x", "code": "x"}
+                  "new_password": OTHER_PASSWORD, "name": "x", "code": "x",
+                  "new_email": "new@example.com", "email_password": GOOD_PASSWORD}
         if token:
             fields["csrf_token"] = token
         answer = client.post(path, data=fields)
@@ -293,7 +295,8 @@ def test_no_email_for_an_unknown_address(app):
     assert subjects("nobody@example.com") == [] and count_rows("users") == 0
 
 
-def test_old_reset_link_stops_after_a_new_one_and_after_a_password_change(app, account):
+def test_old_reset_link_stops_after_a_new_one_and_after_a_reset(app, account):
+    """A password change on the account page leaves the newest one alone, see store.set_password()."""
     visitor = Visitor(app)
     visitor.forgot()
     old = last_code(subject="new")
@@ -301,4 +304,5 @@ def test_old_reset_link_stops_after_a_new_one_and_after_a_password_change(app, a
     new = last_code(subject="new")
     assert visitor.reset(old).status_code == 422
     account.post("/account/password", current_password=GOOD_PASSWORD, new_password=OTHER_PASSWORD)
-    assert visitor.reset(new, "a third long password").status_code == 422
+    assert visitor.reset(new, "a third long password").status_code == 302
+    assert visitor.reset(new, "a fourth long password").status_code == 422

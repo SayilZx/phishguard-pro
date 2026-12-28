@@ -63,8 +63,7 @@ def sign_up(email: str, password_hash: str) -> None:
 def resend_confirmation(email: str) -> None:
     message = None
     with get_db() as session:
-        found = store.find_user(session, email)
-        user = store.lock_user(session, found.id) if found else None
+        user = store.lock_user_of(session, email)
         if user is not None:
             message = _new_link(session, user, store.CONFIRM) if user.confirmed_at is None else _note(email)
     _send(email, message)
@@ -73,11 +72,34 @@ def resend_confirmation(email: str) -> None:
 def forgot_password(email: str) -> None:
     message = None
     with get_db() as session:
-        found = store.find_user(session, email)
-        user = store.lock_user(session, found.id) if found else None
+        user = store.lock_user_of(session, email)
         if user is not None:
             message = _new_link(session, user, store.RESET)
     _send(email, message)
+
+
+def change_email(user_id: int, session_id: str, password_hash: str, email: str, new_email: str) -> None:
+    """
+    Send the link to the new address, if the account is still as it was when this was asked
+    for: with the same session, password and address.
+
+    The newest request counts, so an earlier link stops working in any case.  Only if the
+    new address got enough emails for now, a link that leads to the same address stays.
+    """
+    message = None
+    with get_db() as session:
+        user = store.lock_signed_in(session, session_id, user_id, password_hash)
+        if user is None or user.email != email:
+            return
+        holder = store.find_user(session, new_email)
+        if holder is not None and holder.confirmed_at is not None:
+            store.cancel_links(session, user.id, store.CHANGE)
+            message = mail.address_is_taken() if _may_send("taken", new_email) else None
+        elif _may_send("change", new_email):
+            message = mail.change_address(store.new_link(session, user.id, store.CHANGE, new_email))
+        elif not store.has_open_change(session, user.id, new_email):
+            store.cancel_links(session, user.id, store.CHANGE)
+    _send(new_email, message)
 
 
 def _purge() -> None:

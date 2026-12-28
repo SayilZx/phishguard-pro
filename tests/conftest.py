@@ -463,7 +463,7 @@ def app(_session_app):
     from backend.accounts import background
 
     background.wait_until_idle()
-    run_sql("TRUNCATE phishing_reports, scan_records, api_consumers, users CASCADE")
+    run_sql("TRUNCATE phishing_reports, scan_records, api_consumers, users, given_up_addresses CASCADE")
     for saved in saved_mails():
         saved.unlink()
     _reset_rate_limits()

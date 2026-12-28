@@ -9,15 +9,21 @@
   <p>If <strong class="typed">{{ email }}</strong> has an account, we've sent it a link to choose a new password. The link works for 1 hour.</p>
   {% elif kind == "resend" %}
   <p>If <strong class="typed">{{ email }}</strong> has an account that still needs confirming, we've sent it a new link. The link works for 1 hour, and older links stop working.</p>
+  {% elif kind == "change" %}
+  <p>We've sent an email to <strong class="typed">{{ email }}</strong>. If the address can be used, the email has a link. Open it and enter your password to finish. The link works for 1 hour.</p>
+  <p>Until then nothing changes, and you keep signing in with your present address. We've also sent a notice to your present address.</p>
   {% else %}
   <p>We've sent an email to <strong class="typed">{{ email }}</strong>. Follow the link in it to finish. The link works for 1 hour.</p>
   {% endif %}
   <p>Nothing there? Look in your spam folder, and check that the address above is right. We send at most 3 of these emails an hour to one address, so the newest one you have may be the one to use. If you have none, try again in an hour.</p>
-  {% if kind == "reset" %}
+  {% if kind == "change" %}
+  <p><a href="/account">Go back to your account</a></p>
+  {% elif kind == "reset" %}
   <p><a href="/forgot-password">Ask for another link</a></p>
   {% else %}
   <p><a href="/resend-confirmation">Send a new confirmation email</a></p>
   {% endif %}
+  {% if kind != "change" %}
   <p><a href="/sign-in">Go to sign in</a></p>
 </section>
 {% endblock %}

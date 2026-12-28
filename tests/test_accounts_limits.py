@@ -205,14 +205,17 @@ def test_accounts_and_other_tokens_do_not_share(account, new_account, user):
     assert ben.scan().status_code == user.scan(url="http://example.com/").status_code == 200
 
 
-def test_deleting_the_account_does_not_reset_its_limits(app, account, new_account):
+def test_deleting_the_account_does_not_reset_its_limits(app, account):
     for _ in range(11):
         account.scan()
     account.post("/account/delete", password=GOOD_PASSWORD)
     assert count_rows("users") == 0
-    again = new_account(ADA)
-    assert again.id != account.id
-    assert again.scan().status_code == 429
+    again = Visitor(app)
+    again.sign_up()
+    again.confirm(last_code())
+    assert user_row()["id"] != account.id
+    assert again.client.post("/api/v1/scan", json={"url": "http://example.com/"},
+                             headers={"X-CSRF-Token": again.token("/account")}).status_code == 429
 
 
 def test_the_store_holds_no_address_and_forgets_within_a_day(app, account, stranger):
@@ -252,7 +255,8 @@ def broken_store(monkeypatch):
 
 FORMS = {"/sign-up": {"email": BEN, "password": GOOD_PASSWORD}, "/sign-in": {"email": ADA, "password": GOOD_PASSWORD},
          "/forgot-password": {"email": ADA}, "/resend-confirmation": {"email": ADA},
-         "/confirm-email": {"code": "x", "password": "x"}, "/reset-password": {"code": "x", "password": "x"}}
+         "/confirm-email": {"code": "x", "password": "x"}, "/change-email": {"code": "x", "password": "x"},
+         "/reset-password": {"code": "x", "password": "x"}}
 
 
 @pytest.mark.parametrize("path", FORMS)
@@ -287,14 +291,16 @@ def test_forms_refuse_while_the_database_is_not_updated(app, monkeypatch, path):
     assert count_rows("users") == 0
 
 
-@pytest.mark.parametrize("path", ["/account/delete", "/account/delete-scans", "/account/password", "/account/tokens"])
+@pytest.mark.parametrize("path", ["/account/delete", "/account/delete-scans", "/account/password", "/account/tokens",
+                                  "/account/email"])
 def test_account_forms_refuse_without_the_store(account, broken_store, path):
     account.scan()
     csrf = account.csrf
     broken_store()
     answer = account.client.post(path, data={"csrf_token": csrf, "password": GOOD_PASSWORD, "name": "x",
-                                             "current_password": GOOD_PASSWORD, "new_password": OTHER_PASSWORD})
-    assert answer.status_code == 503
+                                             "current_password": GOOD_PASSWORD, "new_password": OTHER_PASSWORD,
+                                             "new_email": BEN, "email_password": GOOD_PASSWORD})
+    assert answer.status_code == 503 and mails_to(ADA) == mails_to(BEN) == []
     assert count_rows("scan_records") == 1 and count_rows("api_consumers") == 0
 
 

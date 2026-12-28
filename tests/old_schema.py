@@ -122,3 +122,60 @@ CREATE INDEX ix_scan_records_scanned_at ON scan_records (scanned_at);
 CREATE INDEX ix_scan_records_url ON scan_records (url_scanned);
 CREATE INDEX ix_scan_records_verdict ON scan_records (verdict);
 """
+
+# The account tables of commit cc5466a, the last one before the email address could be changed.
+# Written by SQLAlchemy in the same way.
+ACCOUNTS_BEFORE_EMAIL_CHANGE = """
+CREATE TABLE users (
+    id SERIAL NOT NULL,
+    email VARCHAR(254) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    confirmed_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uq_users_email UNIQUE (email)
+);
+CREATE TABLE email_links (
+    id SERIAL NOT NULL,
+    code_hash VARCHAR(64) NOT NULL,
+    user_id INTEGER NOT NULL,
+    purpose VARCHAR(16) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    used_at TIMESTAMP WITH TIME ZONE,
+    PRIMARY KEY (id),
+    CONSTRAINT uq_email_links_code_hash UNIQUE (code_hash),
+    CONSTRAINT fk_email_links_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE INDEX ix_email_links_user_id ON email_links (user_id);
+CREATE TABLE known_browsers (
+    id SERIAL NOT NULL,
+    user_id INTEGER NOT NULL,
+    id_hash VARCHAR(64) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uq_known_browsers_user_id_hash UNIQUE (user_id, id_hash),
+    CONSTRAINT fk_known_browsers_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE TABLE user_sessions (
+    id SERIAL NOT NULL,
+    id_hash VARCHAR(64) NOT NULL,
+    user_id INTEGER NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+    last_used_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uq_user_sessions_id_hash UNIQUE (id_hash),
+    CONSTRAINT fk_user_sessions_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE INDEX ix_user_sessions_user_id ON user_sessions (user_id);
+ALTER TABLE api_consumers ADD COLUMN user_id INTEGER;
+ALTER TABLE api_consumers ADD CONSTRAINT fk_api_consumers_user_id
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;
+CREATE INDEX ix_api_consumers_user_id ON api_consumers (user_id);
+ALTER TABLE scan_records ADD COLUMN user_id INTEGER;
+ALTER TABLE scan_records ADD CONSTRAINT fk_scan_records_user_id
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;
+CREATE INDEX ix_scan_records_user_scanned ON scan_records (user_id, scanned_at);
+"""

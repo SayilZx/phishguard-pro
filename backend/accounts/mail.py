@@ -84,6 +84,44 @@ def password_was_changed() -> tuple[str, str, str]:
         f"{settings.site_origin}/forgot-password")
 
 
+def change_address(code: str) -> tuple[str, str, str]:
+    return "change", f"Confirm your new email address for {PRODUCT_NAME}", (
+        f"Someone with a {PRODUCT_NAME} account wants to use this email address for it.\n\n"
+        "If it was you, open this link, enter the current password of your account and press the "
+        "button:\n\n"
+        f"{_link('/change-email', code)}\n\n"
+        "The link works once, for 1 hour. A newer email replaces it.\n\n"
+        "If it wasn't you, ignore this email. Then nothing changes.")
+
+
+def address_is_taken() -> tuple[str, str, str]:
+    return "taken", f"Your {PRODUCT_NAME} address was entered for another account", (
+        f"Someone asked to use this email address for another {PRODUCT_NAME} account. It already "
+        "belongs to yours, so nothing has changed.\n\n"
+        "You don't need to do anything.")
+
+
+def change_was_asked_for() -> tuple[str, str, str]:
+    """The same in every case: it must not tell whether the new address could be used."""
+    return "notice", f"Someone asked to change the email address of your {PRODUCT_NAME} account", (
+        f"Someone who knows your password asked to change the email address of your {PRODUCT_NAME} "
+        "account. Nothing has changed yet.\n\n"
+        "If it was you, open the link that we sent to the new address.\n\n"
+        "If this wasn't you, choose \"Forgot password\" now:\n\n"
+        f"{settings.site_origin}/forgot-password\n\n"
+        "Choosing a new password cancels the change, signs everyone out and turns off all API tokens.")
+
+
+def address_was_changed() -> tuple[str, str, str]:
+    """To the old address."""
+    return "notice", f"The email address of your {PRODUCT_NAME} account was changed", (
+        f"Your {PRODUCT_NAME} account has a new email address. You can't sign in with this one any "
+        "more. All other devices were signed out. Your API tokens still work.\n\n"
+        "If this wasn't you, someone knows your password and has taken over the account. \"Forgot "
+        "password\" no longer works with this address. Secure your mailbox, and choose a new "
+        "password everywhere else you used the same one.")
+
+
 def account_was_deleted() -> tuple[str, str, str]:
     return "notice", f"Your {PRODUCT_NAME} account was deleted", (
         f"Your {PRODUCT_NAME} account was deleted, together with its scans and API tokens. "

@@ -4,6 +4,7 @@ scripts/migrate_database.py
 Bring an existing Tabbas database up to the current schema.
 
     python scripts/migrate_database.py
+    python scripts/migrate_database.py --undo-email-change
     python scripts/migrate_database.py --undo-accounts delete-all-accounts
 
 Back up the database and stop the application first.
@@ -20,13 +21,21 @@ What it does, in one transaction
   5. Accounts: adds the tables users, user_sessions, email_links and known_browsers, and an
      empty column user_id to api_consumers and scan_records.  Existing tokens and scans keep
      their values and belong to no account.
+  6. Changing the email address: adds the table given_up_addresses and the empty columns
+     users.limit_key, users.limit_key_until and email_links.new_email.  With this update
+     the limits of an account are counted under its number and no longer under its address,
+     so the counts of all accounts start anew once.  The version of the app before this
+     step also works with the updated database.
 
 It is safe to run again: steps that are already done are skipped.  Afterwards
 api_consumers is rewritten (VACUUM FULL) because PostgreSQL otherwise keeps
 the old plain-text values in the table file.  Existing backups and WAL archives
 still contain them.
 
---undo-accounts takes back step 5 and nothing else.  It DELETES every account with its
+--undo-email-change takes back step 6 and nothing else.  Links for a change that is still
+open stop working.  Every account, scan and API token stays.
+
+--undo-accounts takes back steps 5 and 6.  It DELETES every account with its
 scans and API tokens, so the words "delete-all-accounts" are needed.  Tokens without an
 account, their scans and the confirmed reports stay.
 """
@@ -115,7 +124,13 @@ _USER_COLUMNS = {
     "api_consumers": ("fk_api_consumers_user_id", "ix_api_consumers_user_id", "user_id"),
     "scan_records": ("fk_scan_records_user_id", "ix_scan_records_user_scanned", "user_id, scanned_at"),
 }
-_ACCOUNT_TABLES = ("known_browsers", "email_links", "user_sessions", "users")
+_ACCOUNT_TABLES = ("given_up_addresses", "known_browsers", "email_links", "user_sessions", "users")
+# What changing the email address needs: (table, column, type)
+_EMAIL_CHANGE_COLUMNS = (
+    ("users", "limit_key", "VARCHAR(64)"),
+    ("users", "limit_key_until", "TIMESTAMP WITH TIME ZONE"),
+    ("email_links", "new_email", "VARCHAR(254)"),
+)
 UNDO_WORDS = "delete-all-accounts"
 
 
@@ -131,8 +146,26 @@ def _migrate_accounts(conn: Connection) -> None:
         conn.execute(text(f"CREATE INDEX IF NOT EXISTS {index} ON {table} ({indexed})"))
 
 
+def _migrate_email_change(conn: Connection) -> None:
+    """The new table exists already, see create_all() in migrate()."""
+    for table, column, kind in _EMAIL_CHANGE_COLUMNS:
+        conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {kind}"))
+
+
+def undo_email_change() -> None:
+    """Remove what step 6 added.  All of it or nothing."""
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_LOCK_ID})
+        if inspect(conn).has_table("email_links"):
+            # Without the new address nobody could tell what these links are for
+            conn.execute(text("DELETE FROM email_links WHERE purpose = 'change'"))
+        for table, column, _ in _EMAIL_CHANGE_COLUMNS:
+            conn.execute(text(f"ALTER TABLE IF EXISTS {table} DROP COLUMN IF EXISTS {column}"))
+        conn.execute(text("DROP TABLE IF EXISTS given_up_addresses"))
+
+
 def undo_accounts() -> dict[str, int]:
-    """Remove all accounts and everything that step 5 added.  All of it or nothing."""
+    """Remove all accounts and everything that steps 5 and 6 added.  All of it or nothing."""
     removed = {"accounts": 0, "scans": 0, "tokens": 0}
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_LOCK_ID})
@@ -158,6 +191,7 @@ def migrate() -> dict[str, Any]:
         unusable = _migrate_tokens(conn)
         _migrate_scans(conn)
         _migrate_accounts(conn)
+        _migrate_email_change(conn)
         deactivated = conn.execute(
             text("UPDATE api_consumers SET is_active = FALSE "
                  "WHERE token_hash = :hash AND is_active"),
@@ -188,12 +222,29 @@ def _undo() -> int:
     return 0
 
 
+def _undo_email_change() -> int:
+    try:
+        undo_email_change()
+    except SQLAlchemyError as exc:
+        print(f"Undo failed, nothing was changed: {describe_exception(exc)}", file=sys.stderr)
+        return 1
+    print("What changing the email address needs was removed. Accounts, scans and API tokens are as before.")
+    return 0
+
+
 def main(argv: tuple[str, ...] | list[str] = ()) -> int:
-    parser = argparse.ArgumentParser(description="Bring the database up to the current schema.")
-    parser.add_argument("--undo-accounts", metavar=UNDO_WORDS, choices=[UNDO_WORDS],
-                        help="remove the account tables again, WITH every account")
-    if parser.parse_args(list(argv)).undo_accounts:
+    parser = argparse.ArgumentParser(description="Bring the database up to the current schema.",
+                                     allow_abbrev=False)
+    undo = parser.add_mutually_exclusive_group()
+    undo.add_argument("--undo-email-change", action="store_true",
+                      help="remove what changing the email address needs; every account stays")
+    undo.add_argument("--undo-accounts", metavar=UNDO_WORDS, choices=[UNDO_WORDS],
+                      help="remove the account tables again, WITH every account")
+    chosen = parser.parse_args(list(argv))
+    if chosen.undo_accounts:
         return _undo()
+    if chosen.undo_email_change:
+        return _undo_email_change()
 
     try:
         result = migrate()

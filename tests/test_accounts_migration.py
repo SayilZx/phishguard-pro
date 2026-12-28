@@ -4,14 +4,16 @@ import hashlib
 
 import pytest
 
-from tests.conftest import attach_models, count_rows, run_sql
-from tests.old_schema import SCHEMA_BEFORE_ACCOUNTS
+from tests.accounts_help import ADA, OTHER_PASSWORD, Visitor, last_code, user_row
+from tests.conftest import GOOD_PASSWORD, attach_models, count_rows, run_sql
+from tests.old_schema import ACCOUNTS_BEFORE_EMAIL_CHANGE, SCHEMA_BEFORE_ACCOUNTS
 from tests.test_tokens_and_migration import columns, load_script, stats_status
 
-TABLES = "known_browsers, email_links, user_sessions, scan_records, phishing_reports, api_consumers, users"
+TABLES = ("given_up_addresses, known_browsers, email_links, user_sessions, scan_records, phishing_reports,"
+          " api_consumers, users")
 TOKENS = {"first": "a-token-from-before-accounts-111", "second": "a-token-from-before-accounts-222",
           "off": "a-token-from-before-accounts-333"}
-NEW_TABLES = {"users", "user_sessions", "email_links", "known_browsers"}
+NEW_TABLES = {"users", "user_sessions", "email_links", "known_browsers", "given_up_addresses"}
 
 
 def table_names():
@@ -115,7 +117,8 @@ def test_undo_gives_back_the_old_database(client, before_accounts, new_account, 
     assert contents() == before and stats_status(client, TOKENS["first"]) == 200
 
 
-@pytest.mark.parametrize("arguments", [["--undo-accounts"], ["--undo-accounts", "yes"], ["--undo"]])
+@pytest.mark.parametrize("arguments", [["--undo-accounts"], ["--undo-accounts", "yes"], ["--undo"],
+                                       ["--undo-email"]])
 def test_undo_needs_the_exact_words(account, script, arguments, capsys):
     with pytest.raises(SystemExit) as stopped:
         script.main(arguments)
@@ -134,18 +137,21 @@ def test_failed_undo_changes_nothing(account, script, capsys):
         run_sql("DROP VIEW needs_users")
 
 
-def test_updated_schema_matches_a_new_one(before_accounts, script):
+def describe():
     from sqlalchemy import inspect
-    from backend.community_db.db_connector import engine, init_db
+    from backend.community_db.db_connector import engine
 
-    def describe():
-        found = inspect(engine)
-        return {table: ({c["name"]: (str(c["type"]), c["nullable"]) for c in found.get_columns(table)},
-                        {u["name"]: u["column_names"] for u in found.get_unique_constraints(table)},
-                        {i["name"]: i["column_names"] for i in found.get_indexes(table)},
-                        {(f["name"], f["referred_table"], f["options"].get("ondelete"))
-                         for f in found.get_foreign_keys(table)})
-                for table in found.get_table_names()}
+    found = inspect(engine)
+    return {table: ({c["name"]: (str(c["type"]), c["nullable"]) for c in found.get_columns(table)},
+                    {u["name"]: u["column_names"] for u in found.get_unique_constraints(table)},
+                    {i["name"]: i["column_names"] for i in found.get_indexes(table)},
+                    {(f["name"], f["referred_table"], f["options"].get("ondelete"))
+                     for f in found.get_foreign_keys(table)})
+            for table in found.get_table_names()}
+
+
+def test_updated_schema_matches_a_new_one(before_accounts, script):
+    from backend.community_db.db_connector import init_db
 
     assert script.main() == 0
     assert NEW_TABLES <= table_names()
@@ -153,3 +159,116 @@ def test_updated_schema_matches_a_new_one(before_accounts, script):
     run_sql(f"DROP TABLE {TABLES} CASCADE")
     init_db()
     assert updated == describe()
+
+
+# --- The update for changing the email address ------------------------------------------
+
+ACCOUNT_TABLES = ("users", "user_sessions", "email_links", "known_browsers")
+
+
+@pytest.fixture
+def before_email_change(before_accounts, app):
+    """The schema of the version with accounts, and one account with everything it can have."""
+    from backend.accounts import passwords
+    from backend.accounts.keyed import digest
+    from backend.community_db.db_connector import engine
+
+    with engine.begin() as connection:
+        connection.exec_driver_sql(ACCOUNTS_BEFORE_EMAIL_CHANGE)
+    run_sql("INSERT INTO users (email, password_hash, confirmed_at) VALUES (:email, :hash, now())",
+            email=ADA, hash=passwords.hash_password(GOOD_PASSWORD))
+    for table, hashed in (("user_sessions", "id_hash"), ("known_browsers", "id_hash"), ("email_links", "code_hash")):
+        more = ", purpose" if table == "email_links" else ""
+        run_sql(f"INSERT INTO {table} ({hashed}, user_id, expires_at{more}) SELECT :hash, id,"
+                f" now() + interval '1 hour'{', :purpose' if more else ''} FROM users",
+                hash=digest(f"ada-{table}"), **({"purpose": "reset"} if more else {}))
+    run_sql("INSERT INTO api_consumers (token_hash, org_name, is_active, total_requests, user_id)"
+            " SELECT :hash, 'Ada', TRUE, 0, id FROM users", hash=digest("a-token-of-ada"))
+    run_sql("INSERT INTO scan_records (url_scanned, combined_score, verdict, cues_detected, scan_type, user_id)"
+            " SELECT 'http://ada.example/', 0.9, 'phishing', '[]', 'url', id FROM users")
+
+
+def everything():
+    """All rows, without the new columns."""
+    return {table: run_sql(f"SELECT to_jsonb(t) - 'limit_key' - 'limit_key_until' - 'new_email' AS row"
+                           f" FROM {table} t ORDER BY id")
+            for table in ("api_consumers", "scan_records", "phishing_reports", *ACCOUNT_TABLES)}
+
+
+def test_email_change_update_forth_and_back(client, before_email_change, script, capsys):
+    from backend.community_db.db_connector import init_db
+
+    schema, rows = describe(), everything()
+    for _ in range(2):
+        assert script.main() == 0
+        assert everything() == rows
+    updated = describe()
+    client.set_cookie("tabbas_session", "ada-user_sessions")
+    assert client.get("/api/v1/history").get_json()["count"] == 1
+    assert history(client, "a-token-of-ada") == ["http://ada.example/"]
+    rows = everything()                 # the requests were counted
+    for _ in range(2):
+        assert script.main(["--undo-email-change"]) == 0
+        assert describe() == schema and everything() == rows
+    assert script.main() == 0
+    assert describe() == updated and everything() == rows
+    run_sql(f"DROP TABLE {TABLES} CASCADE")
+    init_db()
+    assert describe() == updated
+
+
+def test_undo_removes_open_changes_and_nothing_else(app, account, before_email_change_is_undone):
+    """An older version would not know what these links are for."""
+    visitor = Visitor(app)
+    visitor.forgot()
+    reset = last_code(subject="new")
+    account.post("/account/email", new_email="new@example.com", email_password=GOOD_PASSWORD)
+    last_code("new@example.com")
+    token = account.new_token()
+    before_email_change_is_undone()
+    assert run_sql("SELECT purpose FROM email_links") == [{"purpose": "reset"}]
+    assert count_rows("users") == count_rows("api_consumers") == count_rows("user_sessions") == 1
+    # The new app refuses until the update was made again, and then all is as before
+    from backend.community_db.db_connector import SchemaOutdatedError, init_db
+    with pytest.raises(SchemaOutdatedError):
+        init_db()
+    load_script("migrate_database").main()
+    assert token.stats().status_code == 200 and account.history().status_code == 200
+    assert visitor.reset(reset, OTHER_PASSWORD).status_code == 302
+
+
+@pytest.fixture
+def before_email_change_is_undone(app, script):
+    yield lambda: script.main(["--undo-email-change"])
+    script.main()
+
+
+def test_failed_undo_of_the_email_change_changes_nothing(account, script):
+    run_sql("CREATE VIEW needs_keys AS SELECT limit_key FROM users")
+    before = describe()
+    try:
+        assert script.main(["--undo-email-change"]) == 1
+        assert describe() == before
+    finally:
+        run_sql("DROP VIEW needs_keys")
+
+
+@pytest.mark.parametrize("updated", [False, True])
+def test_accounts_can_be_undone_with_and_without_the_email_change(before_email_change, script, updated):
+    if updated:
+        script.main()
+    assert script.main(["--undo-accounts", "delete-all-accounts"]) == 0
+    assert not NEW_TABLES & table_names()
+    assert count_rows("scan_records") == 7 and count_rows("api_consumers") == 3
+
+
+def test_undo_email_change_is_harmless_before_accounts(before_accounts, script):
+    before = describe(), contents()
+    assert script.main(["--undo-email-change"]) == 0
+    assert (describe(), contents()) == before
+
+
+def test_only_one_undo_at_a_time(account, script, capsys):
+    with pytest.raises(SystemExit):
+        script.main(["--undo-email-change", "--undo-accounts", "delete-all-accounts"])
+    assert user_row() and "given_up_addresses" in table_names()

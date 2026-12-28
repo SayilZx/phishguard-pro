@@ -16,7 +16,8 @@ from tests.test_pages import CONTRAST, LAYOUT, scan_link
 EMAIL = "grace@example.com"
 OTHER_PASSWORD = "quiet harbour lantern fog"
 HINT = "At least 12 characters. A few random words work well."
-SIGNED_OUT = ["/sign-up", "/sign-in", "/confirm-email", "/resend-confirmation", "/forgot-password", "/reset-password"]
+SIGNED_OUT = ["/sign-up", "/sign-in", "/confirm-email", "/resend-confirmation", "/forgot-password", "/reset-password",
+              "/change-email"]
 SIGNED_IN = ["/account", "/account/delete-scans", "/account/delete"]
 LAST = "sessionStorage.getItem('phishguard_last_result')"
 
@@ -119,6 +120,71 @@ def test_forgotten_password(account, browse):
     assert page.url == page.site + "/check"
 
 
+NEW_EMAIL = "grace.new@example.com"
+
+
+def ask_for_new_address(page, address=NEW_EMAIL, password=GOOD_PASSWORD):
+    page.fill("#new-email", address)
+    page.fill("#email-password", password)
+    press(page, "Change email address")
+
+
+@pytest.mark.parametrize("width", [375, 1280])
+def test_change_of_the_email_address(account, browse, width):
+    page = browse("/account", account=account, width=width)
+    ask_for_new_address(page)
+    assert page.inner_text("h1") == "Check your email" and page.evaluate(LAYOUT) == []
+    assert run_sql("SELECT email FROM users") == [{"email": account.email}]       # nothing has changed yet
+    [mail] = mails_to(NEW_EMAIL)
+    follow(page, "/change-email", code_in(mail))
+    assert page.inner_text("h1") == "Confirm your new email address"
+    assert account.email not in page.inner_text("main") and NEW_EMAIL not in page.content()
+    page.fill("#password", "a wrong long password")
+    press(page, "Change email address")
+    assert page.inner_text("#password-error") and page.evaluate("document.activeElement.id") == "password"
+    page.fill("#password", GOOD_PASSWORD)                # the code is still in the form
+    page.focus("#password")
+    with page.expect_navigation():
+        page.keyboard.press("Enter")
+    assert page.url == page.site + "/account?done=email-changed"
+    assert "Your email address was changed. Your other devices are signed out." in page.inner_text(".done")
+    assert NEW_EMAIL in page.inner_text(".band")
+
+
+def test_change_finished_by_somebody_who_is_not_signed_in(account, browse):
+    page = browse("/account", account=account)
+    ask_for_new_address(page)
+    other = browse("/change-email#" + code_in(mails_to(NEW_EMAIL)[0]))
+    assert account.email not in other.content() and NEW_EMAIL not in other.content()
+    other.fill("#password", GOOD_PASSWORD)
+    press(other, "Change email address")
+    assert "/sign-in" in other.url
+    assert "Your email address was changed. Sign in with the new one." in other.inner_text(".done")
+
+
+def test_answer_to_a_change_tells_nothing_about_the_address(account, new_account, browse):
+    new_account("taken@example.com")
+    texts = set()
+    for address in ("taken@example.com", "free@example.com"):
+        page = browse("/account", account=account)
+        ask_for_new_address(page, address)
+        text = page.inner_text("main")
+        texts.add(text.replace(address, "ADDRESS"))
+        assert "If the address can be used, the email has a link." in text and "notice to your present address" in text
+        assert page.locator("main a").evaluate_all("all => all.map(link => link.getAttribute('href'))") == ["/account"]
+    assert len(texts) == 1
+
+
+def test_mistakes_in_a_change_are_shown_beside_the_field(account, browse):
+    page = browse("/account", account=account)
+    ask_for_new_address(page, "not an address")
+    assert page.inner_text("#new-email-error") and page.input_value("#new-email") == "not an address"
+    assert page.evaluate("document.activeElement.id") == "new-email"
+    ask_for_new_address(page, password="a wrong long password")
+    assert page.inner_text("#email-password-error") and page.input_value("#new-email") == NEW_EMAIL
+    assert mails_to(NEW_EMAIL) == []
+
+
 # --- Words and parts ---------------------------------------------------------
 
 @pytest.mark.parametrize("path", ["/sign-up", "/sign-in"])
@@ -191,7 +257,8 @@ def test_account_page(account, browse):
     page = browse("/account", account=account)
     assert page.inner_text("h1") == "Your account"
     assert account.email in page.inner_text(".band")
-    assert page.locator(".facts h2").all_inner_texts() == ["Password", "Tokens for developers", "Your data"]
+    assert page.locator(".facts h2").all_inner_texts() == ["Email address", "Password", "Tokens for developers",
+                                                           "Your data"]
     assert (f"You don't need one to use {PRODUCT_NAME} here. Create a token only to connect your own app or script."
             in page.inner_text("#tokens"))
     for button in page.locator("#data .button").all():
@@ -204,9 +271,11 @@ def test_delete_pages_say_what_goes_and_what_stays(account, browse):
     everything = browse("/account/delete", account=account).inner_text("main")
     for text in (scans, everything):
         assert "What goes" in text and "What stays" in text and "can't undo" in text
-        assert "doesn't say who reported them" in text and "keeps the full link" in text
+        assert "doesn't say who reported them" in text and "keeps the site and the path of each link" in text
+        assert "nothing after a ? or #" in text and "full link" not in text
         assert "log file and any backups" in text
-    assert "scrambled form of your address" in everything and "up to a day" in everything
+    assert "scrambled form of your address" in everything and "For 2 days" in everything
+    assert "end within a day" in everything and "up to a day" not in everything
     assert "Your account, your password and your tokens stay" in scans
 
 
@@ -214,9 +283,13 @@ def test_privacy_page_names_what_the_code_does(client):
     text = re.sub(r"<[^>]+>|\s+", " ", client.get("/privacy").get_data(as_text=True))
     text = re.sub(r"\s+", " ", text)
     for fact in ("7 days without use", "30 days at most", "90 days", "three cookies", "The links work for 1 hour",
-                 "within 7 days", "gone within a day", "up to a day after you delete your account", "your IP address",
+                 "within 7 days", "gone within a day", "for 2 days", "that ends when the 2 days are over",
+                 "no other trace of old addresses", "the site and the path of the link", "anything after a ? or #",
+                 "change your email address", "A new email address you asked for", "a link to confirm a new address",
+                 "a notice to your present address", "1 hour after you typed it", "your IP address",
                  "Your IP address", "Delete all scans", "Delete your account", "These reports stay"):
         assert fact in text, fact
+    assert "it isn't saved" not in text and "up to a day" not in text
     assert "no delete button" not in text.lower() and "Forget my token" not in text
 
 
@@ -274,7 +347,7 @@ def test_account_page_mistakes(account, browse):
 
 # --- Email links -------------------------------------------------------------
 
-@pytest.mark.parametrize("path", ["/confirm-email", "/reset-password"])
+@pytest.mark.parametrize("path", ["/confirm-email", "/reset-password", "/change-email"])
 def test_code_moves_out_of_the_address(browse, path):
     page = browse(f"{path}#some-code_1")
     assert page.url == page.site + path
@@ -288,7 +361,7 @@ def test_code_moves_out_of_the_address(browse, path):
     assert page.url == page.site + path
 
 
-@pytest.mark.parametrize("path", ["/confirm-email", "/reset-password"])
+@pytest.mark.parametrize("path", ["/confirm-email", "/reset-password", "/change-email"])
 def test_page_without_a_code_says_so(browse, path):
     page = browse(path)
     assert page.locator("#code-missing").is_visible()

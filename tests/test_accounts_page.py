@@ -143,7 +143,7 @@ def test_delete_account_removes_everything_except_the_anonymous_report(app, acco
         for row in rows:
             assert row.get("user_id", ben.id) == ben.id
     assert ADA not in everything and "Adas own script" not in everything
-    assert [row["url"] for row in run_sql("SELECT url FROM phishing_reports")] == ["http://bad.example/"]
+    assert [row["url"] for row in run_sql("SELECT url FROM phishing_reports")] == ["bad.example/"]
     assert subjects()[-1] == "Your Tabbas account was deleted"
     assert ben.history().get_json()["count"] == 1
     assert Visitor(app).sign_in().status_code == 422
