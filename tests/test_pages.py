@@ -160,9 +160,10 @@ def landing(app, client, version_3=None, version_2="2.1", rules=None):
 
 
 RULES = LinkRules("1.1", "3.1")
-RULES_TESTS = ("The extra rules had their own tests. They warned about all 1,500 short links, and all 1,020 "
-               "lookalike names and 486 @ tricks that we made up ourselves. They also wrongly warned "
-               "about 13 of 2,000 genuine names that only look similar.")
+RULES_TESTS = ("The extra rules had their own tests. They always warn about short links they recognise, because "
+               "these hide where they lead, so all 1,500 genuine short links in the test got a warning. They "
+               "warned about all 1,020 lookalike names and 486 @ tricks, which we made up ourselves, and "
+               "wrongly warned about 13 of 2,000 genuine names that only look similar.")
 
 
 def assert_figures(html, version, links, caught, wrong, rules=False):
@@ -199,7 +200,7 @@ def test_sentence_about_the_rules_agrees_with_their_tests():
     tricks = second["tricks"]
     assert short["warned"] == short["links"] and copies["warned"] == copies["links"]
     assert tricks["reached"] == tricks["tricks"]
-    for part in (f"all {short['links']:,} short links", f"all {copies['links']:,} lookalike names",
+    for part in (f"all {short['links']:,} genuine short links", f"all {copies['links']:,} lookalike names",
                  f"{tricks['tricks']} @ tricks", f"about {similar['warned']} of {similar['links']:,} genuine names"):
         assert part in RULES_TESTS, part
 

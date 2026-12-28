@@ -107,7 +107,7 @@
   {# These tests were made with rules 1.1 and link model 3.1 only #}
   {% if rules_version == "1.1" and score_version == "3.1" %}
   <div class="limits__intro" id="rules-tests">
-    <p>The extra rules had their own tests. They warned about all 1,500 short links, and all 1,020 lookalike names and 486 @ tricks that we made up ourselves. They also wrongly warned about 13 of 2,000 genuine names that only look similar.</p>
+    <p>The extra rules had their own tests. They always warn about short links they recognise, because these hide where they lead, so all 1,500 genuine short links in the test got a warning. They warned about all 1,020 lookalike names and 486 @ tricks, which we made up ourselves, and wrongly warned about 13 of 2,000 genuine names that only look similar.</p>
   </div>
   {% endif %}
   {% elif has_score %}
