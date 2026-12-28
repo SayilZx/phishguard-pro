@@ -67,7 +67,7 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `config/product.py` | The product name, `PRODUCT_NAME`. The pages, scripts, API messages and start-up log line all read it from here. |
 | `config/db_config.py` | A second SQLAlchemy engine with `get_session()`, `create_all_tables()` and `ping_database()`. No other file in the repository imports it; the application uses `backend/community_db/db_connector.py`. |
 | `.env` | Runtime environment variables (not committed to git). Contains DB credentials, Flask secret key, model paths, thresholds, rate limits. |
-| `.env.example` | Lists every variable `settings.py` reads, with placeholder values only — safe to commit. |
+| `.env.example` | Lists every variable that `config/settings.py` and `admin/settings.py` read, with placeholder values only — safe to commit. |
 | `requirements.txt` | What the live app needs, with exact versions, also of the packages that these bring in. |
 | `requirements-training.txt` | Adds the packages for training and evaluation, such as pandas, PyTorch and transformers. The app starts and checks links without them. |
 | `requirements-dev.txt` | Adds pytest and Playwright for the tests. |
@@ -123,7 +123,7 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | File | Purpose |
 |------|---------|
 | `backend/community_db/db_connector.py` | Database engine and sessions. Connects on demand with a 3 s connect timeout, so the app can start without a database and recovers when it returns. `get_db()` commits on success and rolls back on any error. `init_db()` creates missing tables, one process at a time, and reports when an older schema needs migrating. |
-| `backend/community_db/models.py` | ORM table definitions: `PhishingReport`, `ScanRecord`, `APIConsumer`, `User`, `UserSession`, `EmailLink`, `KnownBrowser`, `GivenUpAddress`. |
+| `backend/community_db/models.py` | ORM table definitions: `PhishingReport`, `ScanRecord`, `APIConsumer`, `User`, `UserSession`, `EmailLink`, `KnownBrowser`, `GivenUpAddress`, `LimitHits`. |
 | `backend/community_db/queries.py` | Database queries. Tokens: `hash_api_token()`, `create_api_consumer()`, `validate_api_token()` (looks up the SHA-256 hash). Ownership: `get_recent_scans()` and `get_owned_scan()` return only the caller's scans; `claim_scan_report()` records the answer on a scan in one atomic update. `save_phishing_report()` adds a report. If the same site and path are already stored, it raises the count once per token owner and never replaces a stored embedding. |
 
 ### API Layer
@@ -137,6 +137,7 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `backend/api/combine.py` | The combined score and the floors of the warning rules, with their reasons. |
 | `backend/api/auth.py` | Finds out who sent a request, before the rate limiter and before the body is read. A bearer token or a session is accepted. Every API route is protected unless listed as public; only `/health` is. |
 | `backend/extensions.py` | The shared rate limiter. Counts per account or token on protected routes and per IP address on public ones. |
+| `backend/limit_hits.py` | Counts for each day how often a limit refused a request. Collected in memory and written in the background at most every 5 seconds. |
 | `backend/open_pages.py` | Keeps the landing page and the privacy page open while the rate-limit store or the database is down, and counts their visitors in memory for that time. |
 | `backend/app.py` | Application factory `create_app()`: checks the settings, then sets up CORS, the proxy setting, authentication, rate limiting, security headers, database, models, routes and error handlers. |
 
@@ -151,6 +152,23 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `backend/accounts/limits.py`, `keyed.py` | Limits for sign-up, sign-in, reset and emails. Accounts are counted under their number, addresses under a keyed hash. |
 | `backend/accounts/jobs.py`, `background.py` | Work done after the answer, so that its time tells nothing about an address. |
 | `backend/accounts/mail.py` | Sends the emails, or saves them in `MAIL_FOLDER` during development. |
+
+### Admin Site
+
+An app of its own (section 9). The public app never imports it.
+
+| File | Purpose |
+|------|---------|
+| `admin/app.py` | `create_app()` and the start on `127.0.0.1`: host check, headers, error pages. |
+| `admin/settings.py` | The `ADMIN_*` settings, the checks for production, and the keys that development makes for itself. |
+| `admin/log_file.py` | Sends the log lines of this app to `logs/admin.log`. |
+| `admin/models.py` | The tables of the admin site and the triggers that protect the action log. |
+| `admin/pages.py` | The routes. A new one needs a session unless it is listed as public. |
+| `admin/changes.py` | Every change goes through `run()`: one transaction with its log entry. Also signing in. |
+| `admin/codes.py`, `tries.py`, `sessions.py`, `names.py` | Codes from an authenticator app and recovery codes, limits, sessions, and the rules for names and passwords. |
+| `admin/forms.py` | Cookies, protection of the forms, reasons and other fields. |
+| `admin/lookups.py`, `text.py`, `health.py` | What the pages show, invisible characters made visible, and the state of the public site. |
+| `admin/templates/`, `admin/static/` | The pages. They have no scripts. |
 
 ### Training & Setup Scripts
 
@@ -179,6 +197,7 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `scripts/approve_link_model.py` | Writes the approval record of link model 3 (section 5.1). |
 | `scripts/approve_link_rules.py` | Writes the approval record of the link rules (section 5.1). |
 | `scripts/create_token.py` | Issues an API token (`--org`, optional `--email` and `--rpm`) and prints it once. |
+| `scripts/admin_accounts.py` | Makes and looks after admins, in Terminal only (section 9). |
 | `scripts/migrate_database.py` | Updates a database made by an older version (see section 9). |
 | `scripts/evaluate_models.py` | Writes the Chapter 4 evaluation report to `data/processed/evaluation_results.txt`, replacing the file. For the URL model it repeats the recorded test results. Also prints how many test emails repeat training emails. |
 
@@ -257,9 +276,9 @@ If a request has an `Authorization` header, its cookies are ignored. A `POST` wi
 
 | Limit | Applies to |
 |-------|------------|
-| `rate_limit_rpm` of the token, or `RATE_LIMIT_PER_MINUTE` (default 30) if it is not set | All protected routes together |
+| `rate_limit_rpm` of the token, or `RATE_LIMIT_PER_MINUTE` (default 30) if it is not set. For an account, at least the checks per minute that an admin set | All protected routes together |
 | `RATE_LIMIT_PER_DAY` (default 500) | All protected routes together |
-| 10 per minute (only when the token has no `rate_limit_rpm`) and 100 per day | `/scan` |
+| 10 per minute, or what an admin set for the account (only when the token has no `rate_limit_rpm`) and 100 per day | `/scan` |
 | 20 per hour | `/report` |
 
 Failed token checks are limited per IP address (`AUTH_FAILURE_LIMIT`, default 20 per minute). A valid token keeps working from an address that is over that limit.
@@ -269,6 +288,7 @@ Failed token checks are limited per IP address (`AUTH_FAILURE_LIMIT`, default 20
 | Code | Meaning |
 |------|---------|
 | `401` | Token or session missing, malformed, wrong, ended or inactive. The answer has a `WWW-Authenticate` header and does not say which of these it was. |
+| `403` | A `POST` with a session has no valid CSRF token, or an admin has paused the account. A token of a paused account gets `401`, like an unknown one. |
 | `429` | A limit was reached. |
 | `503` | The database or the rate-limit store cannot be reached. The request is not let through. |
 
@@ -639,6 +659,7 @@ Token owners. The tokens themselves are not stored.
 | `token_hash` | VARCHAR(64) UNIQUE | No | SHA-256 hash of the token, as 64 hex characters. |
 | `org_name` | VARCHAR(256) | No | Organisation or user name. |
 | `email` | VARCHAR(256) | Yes | Contact email. |
+| `contact_note` | VARCHAR(200) | Yes | Who to talk to, written on the admin site. |
 | `user_id` | INTEGER FK | Yes | Account that the token belongs to (`users.id`). Null for tokens without an account. Deleted with the account. |
 | `is_active` | BOOLEAN | No | Set `false` to revoke without deleting. |
 | `rate_limit_rpm` | INTEGER | Yes | Requests per minute for this owner (null = global defaults). |
@@ -657,11 +678,29 @@ Rows of `user_sessions`, `email_links` and `known_browsers` belong to an account
 
 | Table | Holds |
 |--------|-------------|
-| `users` | Email address in lower case (unique), scrypt hash of the password, when the address was confirmed (null = not yet), when the account was made. `limit_key` and `limit_key_until`: the count that the account uses, if that is not its own number (section 9). |
+| `users` | Email address in lower case (unique), scrypt hash of the password, when the address was confirmed (null = not yet), when the account was made. `limit_key` and `limit_key_until`: the count that the account uses, if that is not its own number (section 9). `paused_at`: when an admin paused the account (null = not paused). `checks_per_minute`: set by an admin (null = the standard). |
 | `user_sessions` | SHA-256 hash of the session id, when it began, when it was last used and when it ends. |
 | `email_links` | SHA-256 hash of the code in the link, its purpose (`confirm`, `reset` or `change`), when it ends and when it was used. For `change` also the new address (`new_email`). |
 | `known_browsers` | SHA-256 hash of a random id of a browser that has signed in to this account, and when it ends. |
 | `given_up_addresses` | Keyed hash of an address that an account no longer uses, the count of that account, and when the row ends (2 days later). |
+
+### Table: `limit_hits`
+
+How often a limit refused a request: `day` (in UTC), `kind` (`checks`, `api`, `tokens`, `sign-in`, `forms` or `pages`) and `count`. One row for each day and kind, and nothing about who it was.
+
+### Tables of the admin site
+
+Only `scripts/migrate_database.py` makes them. The public app does not know them.
+
+| Table | Holds |
+|--------|-------------|
+| `admins` | Name (unique, in any letter case), scrypt hash of the password, whether the admin is active, and when they were added. |
+| `admin_authenticators` | Key of the authenticator app, encrypted with AES-256-GCM, and the time step of the newest code that was used. `kind` leaves room for other ways to sign in. |
+| `admin_recovery_codes` | Keyed hash of each recovery code, and when it was used. |
+| `admin_sessions` | SHA-256 hash of the session id, when it began, was last used and ends, and the account that is open in it. |
+| `admin_log` | Time, number of the admin, action, what it was about (kind and number), a detail and the reason. No foreign keys, so an entry stays when an account is deleted. |
+
+The triggers `admin_log_no_change` and `admin_log_no_truncate` refuse to change, delete or empty the log.
 
 ---
 
@@ -1478,13 +1517,47 @@ Emails, sign-ups and requests for a new email address are worked on right after 
 
 Accounts whose address is not confirmed within 7 days are deleted when the site is next used.
 
+### Admin site
+
+`python admin/app.py` starts a second app on `http://127.0.0.1:5002` with cookies, keys, limits and a log file of its own. An account is no admin, and an admin has no account.
+
+**Signing in** needs a name, a password of at least 16 characters and a 6-digit code from an authenticator app (TOTP, RFC 6238). Each code works once. One of 10 recovery codes can replace it, also once, but only to sign in. Every failure gives the same answer. There are 10 tries in 15 minutes for each network and for each name. A session ends after 30 minutes without use and after 8 hours in any case.
+
+**What admins see.** Numbers about the site, one account at a time by its whole email address, keys of organisations, and confirmed reports. Never the links or messages that somebody checked, and no IP addresses, passwords or tokens. An account stays open for 10 minutes after a search.
+
+**What admins can change.** They can pause an account or end the pause, sign it out everywhere, turn off a token, set its checks per minute (1 to 100), or delete it. They can also make, limit and turn off keys, and remove a report. Making a key, changing a limit and deleting an account need a fresh code. Five wrong ones in 15 minutes end the session.
+
+**Paused accounts.** The person can sign in, see and delete their scans and delete the account, but not check, report or create a token. Tokens of the account get the answer of an unknown token. A check that is running when the pause begins is not saved.
+
+**The action log.** Every search and every change needs a reason and is saved in one transaction with its log entry: without the entry nothing changes. Failed tries to sign in are logged too, those with unknown names up to 500 a day. The log holds no email address, link, code or key, and a reason that looks like one is refused. Nothing deletes old entries.
+
+**Who can get around the log.** The site cannot change it, because the triggers refuse, and it answers `503` if they are missing, off or changed. That does not stop everybody:
+
+- Whoever has the login of the database owner or of a superuser can switch the triggers off or drop the table. The app itself uses the owner's login, so this includes whoever can read `.env` or run code on the server.
+- Whoever can edit the database files or a backup can change what is in them.
+- Whoever changes something directly in the database, or runs the undo command below, leaves no entry.
+
+**Managing admins** works only in Terminal, with `python scripts/admin_accounts.py` and `create`, `reset-password`, `reset-phone`, `turn-off` or `list`. The first admin needs no proof. For each later one an active admin enters their name, password and a fresh code. The other commands need no proof, so the log cannot say who ran them. If no active admin is left, the next one is made as the first was. Resets and turning off end all sessions of the admin.
+
+**Settings.** In development the app makes two keys once and saves them in `.admin_keys.json`, readable only by its owner and ignored by Git. In production it refuses to start unless:
+
+- all checks of the public app pass (see "Production start-up")
+- `ADMIN_SECRET_KEY` and `ADMIN_CODE_KEY` have at least 32 characters, are no placeholders, and differ from each other and from `FLASK_SECRET_KEY`
+- `ADMIN_SITE_URL` is an `https://` address with another host name than `SITE_URL`
+
+The app then answers only to that host name. Set `ADMIN_TRUSTED_PROXY_COUNT` to the number of proxies in front of it. If `ADMIN_CODE_KEY` is lost or changed, no code works any more, and every admin needs `reset-phone`.
+
+**Advice for a real deployment.** Put the admin site behind a VPN, or let the proxy accept only a list of known addresses. That also keeps strangers from using up the sign-in tries of an admin whose name they know. Later, give the admin site a database login of its own that does not own `admin_log` and may only read and add entries there. Copy the log regularly to a place that the server cannot change.
+
+**To set it up,** stop the public app, back up the database, run `python scripts/migrate_database.py`, then `python scripts/admin_accounts.py create`. `python scripts/migrate_database.py --undo-admin delete-admin-log` takes the database part back. It deletes every admin and the whole log, and paused accounts are active again. Accounts, scans, tokens and reports stay.
+
 ### When Redis or the database is down
 
 Without the rate-limit store, only the landing page, the privacy page and the static files still open. Without the database, empty forms such as sign-in open too for people who are not signed in. Everything that signs in, checks, saves or sends answers `503` in both cases, and so does `/health`. The two pages are then counted in the memory of each server process, with the same 60 a minute for each IP address. After a failure they wait a few seconds before they try the store or the database again, so that many page loads cannot tie up the server with waiting. A database that keeps the connection open but says nothing is given up after about 15 seconds at most, on every page: 12 for the answer and 3 for a new connection. While the database is down they are shown as if nobody were signed in. With several processes, each one counts for itself during that time.
 
 ### Tokens
 
-Tokens are random (32 bytes) and shown once, on the account page or by `scripts/create_token.py`. Only the SHA-256 hash is stored, and tokens are not written to the log. A lost token cannot be recovered; issue a new one. Turn a token off on the account page. For one without an account, set `is_active` to `false` in `api_consumers`.
+Tokens are random (32 bytes) and shown once, on the account page or by `scripts/create_token.py`. Only the SHA-256 hash is stored, and tokens are not written to the log. A lost token cannot be recovered; issue a new one. Turn a token off on the account page. One without an account is turned off on the admin site.
 
 ### Production start-up
 
@@ -1537,7 +1610,9 @@ It also adds the tables for accounts and an empty column `user_id` to `scan_reco
 
 For changing an email address it adds the columns `limit_key` and `limit_key_until` to `users` and `new_email` to `email_links`, and the table `given_up_addresses`. No existing value changes. The counts of the API limits start anew once with this update, because they move from the address to the number of the account. The version before it also works on the updated database. `python scripts/migrate_database.py --undo-email-change` removes these parts again, with any change that is still open, and keeps all accounts, scans and tokens.
 
-**To go back to a version without accounts,** first run `python scripts/migrate_database.py --undo-accounts delete-all-accounts`. It deletes every account with its scans and tokens, and nothing else. An older version would also start without that, but it would accept the tokens of accounts as ordinary tokens.
+For the admin site it adds `paused_at` and `checks_per_minute` to `users`, `contact_note` to `api_consumers`, and the tables `limit_hits`, `admins`, `admin_authenticators`, `admin_recovery_codes`, `admin_sessions` and `admin_log`. No existing value changes. The version before it also works on the updated database, but it does not know what a pause is: paused accounts can check again there. How to take this back is described under "Admin site".
+
+**To go back to a version without accounts,** first run `python scripts/migrate_database.py --undo-accounts delete-all-accounts`. It deletes every account with its scans and tokens, and the admins with their log. An older version would also start without that, but it would accept the tokens of accounts as ordinary tokens.
 
 **Backups and PostgreSQL archives made before the migration still contain the old tokens in plain text.** Older log files can contain the last 8 characters of rejected tokens and the start of submitted messages. Delete or protect these files, and replace the old tokens if others could have read them.
 

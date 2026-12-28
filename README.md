@@ -29,6 +29,7 @@ phishguard-pro/
 │   ├── nlp_engine/             # DistilBERT classifier + sentence encoder
 │   ├── community_db/           # PostgreSQL connector, ORM models, queries
 │   └── utils/                  # Shared logger and helper utilities
+├── admin/                      # The admin site, an app of its own
 ├── frontend/
 │   ├── templates/              # Jinja2 HTML templates
 │   └── static/                 # CSS, JS, images
@@ -199,6 +200,31 @@ curl -X POST http://127.0.0.1:5000/api/v1/scan \
 **Changed:** `reasons` in the answer used to be empty for `LOW_RISK`. It now holds everything that the pages show, also for a low score, so use `verdict` to tell the level. `link_signs` has only what we noticed in the address, and `checks` has only why each check gave its level.
 
 You can see and report only your own scans. Requests are rate limited per account, for the website and all its tokens together, or per token if it has no account. See [the technical summary](docs/technical_summary.md) for all routes, limits and error codes.
+
+## Admin site
+
+A separate app for the people who run Tabbas. The public site has no link to it and none of its pages. It shows numbers about the site, finds one account by its whole email address, and can pause, limit or delete it. It also looks after keys for organisations and confirmed reports. Every search and every change goes into a log that the site can't edit. Admins never see there what people checked.
+
+```bash
+# 1. Stop the public app, back up the database, then update it
+python scripts/migrate_database.py
+
+# 2. Make the first admin.  You need an authenticator app on your phone
+python scripts/admin_accounts.py create
+
+# 3. Start the admin site beside the public app
+python admin/app.py
+```
+
+Open http://127.0.0.1:5002 and sign in with the name, the password and a code from the app. Keep the 10 recovery codes on paper: they are shown once, and each one signs you in once without the phone.
+
+| Problem | What to do |
+|---|---|
+| Lost password | `python scripts/admin_accounts.py reset-password` |
+| Lost or new phone | `python scripts/admin_accounts.py reset-phone`. It also makes new recovery codes |
+| Somebody should no longer be an admin | `python scripts/admin_accounts.py turn-off` |
+
+On your own computer the keys of the admin site are made for you and saved in `.admin_keys.json`, which Git ignores. In production set `ADMIN_SECRET_KEY` and `ADMIN_CODE_KEY`, two different long random keys, and `ADMIN_SITE_URL`, an https address on another host than the public site. If `ADMIN_CODE_KEY` is lost, every admin needs `reset-phone`. Put the admin site behind your proxy and best also behind a VPN. The [technical summary](docs/technical_summary.md) has the details.
 
 ## Production
 
