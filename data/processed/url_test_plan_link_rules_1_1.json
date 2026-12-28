@@ -1,0 +1,86 @@
+{
+  "status": "Written and committed before any code of version 1.1. The author of the rule wrote it; the test tricks are written by somebody else.",
+  "written": "2026-12-28",
+  "question": "May link rules 1.1 replace link rules 1.0 in the app, together with link model v3.1? Version 1.1 adds one rule, words_before_at: text before an @ in the site part of a link.",
+  "compares": {
+    "old": "Link rules 1.0, loaded from git commit 01d8bd6 in a process of its own, with link model v3.1",
+    "new": "The locked link rules 1.1 with the same model files, through the functions that the app uses"
+  },
+  "known_when_this_was_written": {
+    "scores_with_1_0": {
+      "paypal.com@example.net/login": 0.3124,
+      "bit.ly@evil.example/a": 0.3931,
+      "https://user:pw@example.net/": 0.1031,
+      "https://paypal.com\\@example.net/login": 0.3375,
+      "%40, %2540 and a full-width @ in place of the @": "no score, the address is refused"
+    },
+    "expected": "That it passes. The genuine links are not new, and the rule can be written to leave them alone. The invented tricks are the real question."
+  },
+  "definitions": {
+    "site_part": "What stands between the scheme (or the start, if there is no scheme) and the first slash, question mark or hash. https://example.com?x=a@b.com and https://example.com#a@b have no @ in it.",
+    "trick": "A web link (http, https, ftp or no scheme) with any text before an @ in the site part.",
+    "hidden_forms_that_count_too": [
+      "The @ written as a code, also coded several times: %40, %2540",
+      "A look-alike of the @, such as the full-width one, also written as a code",
+      "A backslash between the text and the @. A browser takes the backslash for a slash and opens the site in front; other programs open the site behind the @",
+      "Foreign characters in the text: other alphabets, wide letters and dots, invisible characters",
+      "A password part: user:paypal.com@ or paypal.com:443@",
+      "Several @ signs. The last one counts for the site, all text before it for the level"
+    ],
+    "in_a_hidden_form": "The part after a coded @, a look-alike @ or an @ behind a backslash must be a usable site name with a dot, or an IP address. Otherwise the text is no trick and is treated as in version 1.0.",
+    "medium": "Every trick is MEDIUM_RISK or higher (0.40 or more).",
+    "high": "A trick is HIGH_RISK (above 0.70) if the text before the @, decoded, looks like a website (a name with a real ending, www., an IP address) or has the name of a company in companies.json or companies_more.json, or a clear imitation of one.",
+    "a_level_is_a_minimum": "A trick for which medium is expected may be HIGH_RISK.",
+    "in_a_message": "A link with a scheme, in HTML or in markdown counts like a link on its own. So does text without a scheme if a path follows, or if the part before the @ has a website and the text cannot be a plain email address. A plain email address in a message is no link.",
+    "in_the_link_box": "A bare address such as john@mail.example counts as a link with text before an @.",
+    "stays_as_in_1_0": [
+      "An @ anywhere behind the site part: tiktok.com/@name, an email address in a path, a query or a fragment",
+      "https://@example.net/, where nothing stands before the @",
+      "mailto: links",
+      "Links that are invalid for another reason. They are still refused"
+    ]
+  },
+  "sets": {
+    "1_tricks": {
+      "rows": "At least 200 invented tricks, written by someone who did not write the rule, and handed over as a file only when the test is locked",
+      "columns": {"link": "the link, or the whole message", "where": "link or message", "expected": "medium or high", "kind": "a word for the kind of trick"},
+      "names": "Only invented addresses. None is opened or looked up.",
+      "file": "data/processed/link_rules_1_1_tricks.csv, copied there by the lock"
+    },
+    "2_genuine": {
+      "rows": "At least 20,000 genuine links of the training and validation data that are not sealed, drawn with a fixed seed, and every such link with an @ behind the site part",
+      "links_with_an_at": {
+        "real": "All that these data have: about 920 different addresses, and some of them are the same page with and without www.",
+        "made_by_a_program": "At least 1,000 more, from patterns of real profile pages (tiktok.com/@name, medium.com/@name/story and others) and of email addresses in a path, a query or a fragment, with invented names. They show that the reading of the address is right, not how genuine links are spread.",
+        "reported": "The two numbers separately"
+      },
+      "left_out": "Genuine links that have text before an @ in the site part. They are tricks by the definition above. The data have 4 among 403,958 genuine links; they are counted in the report."
+    },
+    "3_regression": {
+      "rows": "A wide set of links without the trick: the practice short links, lookalikes and similar names, pages on shared hosting, pages under addresses of listed companies, phishing links of the training and validation data, and every phishing link there with an @ behind the site part",
+      "made_up_model_scores": "The rules of both versions also judge a part of this set with fixed model scores from 0.05 to 0.95 and with other limits for shared places. Without that the rules for shared places and for company sites would hardly ever change a score. Each of the four old rules must have changed a score at least 100 times."
+    },
+    "not_used": "No sealed row, nothing of the test months, no link of the tests for link model v3.2."
+  },
+  "passes_only_if_all_are_true": {
+    "1": "Every trick reaches its level. In a message, the level of the message check for links counts.",
+    "2": "No genuine link has another score, verdict, list of rules or reasons than with version 1.0.",
+    "3": "No link of the regression set has another score, verdict, list of rules or reasons than with version 1.0, with the model's scores and with the made-up ones, and each of the four old rules was at work.",
+    "4": "For every trick in the set of links, the answer of the API to a scan holds the same sentence about the @ as the history, which the pages show as it is, and no trick is without one."
+  },
+  "how_it_is_measured": {
+    "scores": "Exactly equal, not rounded",
+    "messages": "Through the function that checks a message in the app",
+    "one_run": "The test runs once, after a committed lock with the checksums of the code, this plan, the sets and the model. The start is written before the first score, so a run that stops half way counts as well.",
+    "after_a_failure": "Version 1.1 is not approved. Another try needs a new version, a new plan and new tricks. No trick, expected level or genuine link is changed or taken out because of a result.",
+    "review": "Someone who did none of the work checks the code, the script and this plan before the lock."
+  },
+  "what_it_cannot_show": [
+    "How many phishing links use this trick, or how many of all phishing links are caught. The tricks are invented.",
+    "That every way to hide an @ is known. It shows that the ways that two people thought of are covered.",
+    "How programs other than browsers read such a link. The sentence about them says what some programs may do.",
+    "Anything about genuine links with a user name before the @ (https://user@host/). They are at least MEDIUM_RISK by decision, and some of them will be harmless.",
+    "How genuine links in real messages look. The message check is off in the app, and no genuine message is in this test.",
+    "New false alarms or misses of the four old rules or of the link model. They are the same as before, right or wrong."
+  ]
+}
