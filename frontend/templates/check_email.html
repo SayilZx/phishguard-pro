@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Check your email | {{ product_name }}{% endblock %}
+{% block description %}We've sent you an email if there is something to send.{% endblock %}
+{% block page %}check-email{% endblock %}
+{% block main %}
+<section class="form-page">
+  <h1>Check your email</h1>
+  {% if kind == "reset" %}
+  <p>If <strong class="typed">{{ email }}</strong> has an account, we've sent it a link to choose a new password. The link works for 1 hour.</p>
+  {% elif kind == "resend" %}
+  <p>If <strong class="typed">{{ email }}</strong> has an account that still needs confirming, we've sent it a new link. The link works for 1 hour, and older links stop working.</p>
+  {% else %}
+  <p>We've sent an email to <strong class="typed">{{ email }}</strong>. Follow the link in it to finish. The link works for 1 hour.</p>
+  {% endif %}
+  <p>Nothing there? Look in your spam folder, and check that the address above is right. We send only a few emails an hour to one address, so the newest one you have may be the one to use.</p>
+  {% if kind == "reset" %}
+  <p><a href="/forgot-password">Ask for another link</a></p>
+  {% else %}
+  <p><a href="/resend-confirmation">Send a new confirmation email</a></p>
+  {% endif %}
+  <p><a href="/sign-in">Go to sign in</a></p>
+</section>
+{% endblock %}

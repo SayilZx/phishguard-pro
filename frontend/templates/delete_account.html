@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_fields.html" import field, username, csrf, form_error %}
+{% set active = "account" %}
+{% block title %}Delete account | {{ product_name }}{% endblock %}
+{% block description %}Delete your account and everything in it.{% endblock %}
+{% block page %}delete-account{% endblock %}
+{% block scripts %}<script src="/static/js/account.js" defer></script>{% endblock %}
+{% block main %}
+<section class="form-page">
+  <h1>Delete account</h1>
+  <p>This deletes the account for <strong class="typed">{{ account.email }}</strong>. You can't undo it.</p>
+  <h2>What goes</h2>
+  <ul>
+    <li>Your email address and password.</li>
+    <li>Every scan, made here or with a token.</li>
+    <li>Your tokens. An app or script that uses one stops working.</li>
+    <li>Your sessions, on every device, and any email links that are still open.</li>
+  </ul>
+  {% include "_what_stays.html" %}
+    <li>For up to a day we keep a scrambled form of your address, made with a secret key, next to the counts of your checks and emails. The address itself is gone. Without this, deleting an account and signing up again would reset the limits.</li>
+  </ul>
+  <p>We'll send you one last email to say that the account is gone.</p>
+  <form method="post" action="/account/delete" class="form" novalidate>
+    {{ csrf(csrf_token) }}
+    {{ username(account.email, "username") }}
+    {{ form_error(errors.form) }}
+    {{ field("password", "Your password", "password", "current-password", errors.password) }}
+    <div class="button-row">
+      <button type="submit" class="button button--danger">Delete account</button>
+      <a class="button button--line" href="/account">Keep my account</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

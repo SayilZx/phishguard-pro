@@ -31,40 +31,55 @@ def script_code():
 
 # --- R10: pages (static checks) ----------------------------------------------
 
-@pytest.mark.parametrize("page", ["/check", "/history", "/result"])
-def test_r10_every_page_that_uses_the_api_has_one_token_box(client, page):
-    """Static check of the HTML that the server sends."""
-    html = client.get(page).get_data(as_text=True)
-    assert html.count('id="token-form"') == 1
-    assert html.count('id="token-input"') == 1
-    assert re.search(r"<label[^>]*for=\"token-input\"", html)
+TEMPLATES = PROJECT_ROOT / "frontend" / "templates"
 
 
-def test_r10_token_is_kept_in_session_storage_only():
-    """Static check of the scripts."""
+def test_r10_no_page_asks_for_a_token():
+    """Static check.  People sign in; only a new token on the account page is ever shown."""
+    code = script_code() + "".join(path.read_text(encoding="utf-8") for path in TEMPLATES.glob("*.html"))
+    for old in ("token-form", "token-input", "token-clear", "setToken", "getToken", "Authorization", "Bearer"):
+        assert old not in code, old
+
+
+def test_r10_scripts_store_no_secret():
+    """
+    Static check.  The one thing that is stored is the last result, and cookies are left
+    to the browser.  The old token key is only ever removed.
+    """
     code = script_code()
-    key = re.search(r"(\w+)\s*=\s*['\"]phishguard_api_token['\"]", code).group(1)
-    assert re.search(rf"sessionStorage\.setItem\(\s*{key}\b", code)
-    assert re.search(rf"sessionStorage\.getItem\(\s*{key}\b", code)
-    for call in re.findall(r"localStorage[^;\n]*", code):
-        assert "token" not in call.lower() and key not in call, call
+    assert re.findall(r"\w+\.setItem\([^)]*", code) == ["sessionStorage.setItem(RESULT_KEY, JSON.stringify({ tag, scan }"]
+    [line] = re.findall(r"[^\n]*phishguard_api_token[^\n]*", code)
+    assert line.strip() == "const OLD_KEYS = ['phishguard_api_token', 'phishguard_typed_link'];"
+    assert "OLD_KEYS.forEach(key => store.removeItem(key))" in code
     assert "document.cookie" not in code
+    assert not re.search(r"[?&](api_)?(token|code)=", code)
 
 
-def test_r10_token_is_sent_in_the_authorization_header():
+def test_r10_changes_are_sent_with_the_csrf_token():
     """Static check of the scripts."""
-    code = script_code()
-    assert re.search(r"Authorization.{0,10}=\s*`Bearer \$\{", code)
-    assert not re.search(r"[?&](api_)?token=", code)
+    body = function_body("_request")
+    assert "if (options.method === 'POST') headers['X-CSRF-Token'] = CSRF_TOKEN;" in body
+    assert "credentials: 'same-origin'" in body
 
 
-@pytest.mark.parametrize("status, wording", [("401", r"token"), ("429", r"too many|limit|wait")])
+def test_r10_every_form_that_changes_something_has_a_csrf_field():
+    """Static check of the templates.  The server refuses a form without it."""
+    found = 0
+    for path in TEMPLATES.glob("*.html"):
+        for form in re.findall(r"<form\b.*?</form>", path.read_text(encoding="utf-8"), re.S):
+            if 'method="post"' in form:
+                found += 1
+                assert "{{ csrf(csrf_token) }}" in form, path.name
+    assert found >= 13
+
+
+@pytest.mark.parametrize("status, wording", [("401", r"signed out"), ("429", r"too many|limit|wait")])
 def test_r10_401_and_429_have_their_own_message(status, wording):
     """Static check: the text shown for the status mentions the reason."""
     code = script_code()
     match = re.search(rf"status\s*===\s*{status}\)\s*\{{(.*?)\n  \}}", code, re.DOTALL)
     assert match, f"no branch for {status}"
-    assert re.search(wording, " ".join(re.findall(r"['`]([^'`]+)['`]", match.group(1))), re.I)
+    assert re.search(wording, match.group(1), re.I)
 
 
 def function_body(name):
@@ -83,43 +98,9 @@ def test_scripts_never_build_html_from_text():
         assert not re.search(unsafe, code), unsafe
 
 
-def test_r10_new_token_clears_the_old_result_and_reloads():
-    """Static check of the order of the statements; no browser is involved."""
-    body = function_body("initTokenBox")
-    changed = re.search(r"if \(token !== PhishAPI\.getToken\(\)\) \{(.*?)\n    \}", body, re.S)
-    assert changed, "no branch for a different token"
-    steps = ["removeItem('phishguard_last_result')", "setToken(token)", "location.reload()"]
-    positions = [changed.group(1).find(step) for step in steps]
-    assert -1 not in positions and positions == sorted(positions)
-
-    clear = body[body.index("token-clear"):]
-    for step in ("clearToken()", "removeItem('phishguard_last_result')", "location.reload()"):
-        assert step in clear
-
-
-def test_r10_result_of_the_previous_token_is_dropped():
-    """
-    Static check: after the answer arrives, the token is compared before the
-    result is stored or shown.
-    """
-    body = function_body("submitScan")
-    remembered = re.search(r"const (\w+) = PhishAPI\.getToken\(\)", body)
-    assert remembered and remembered.start() < body.index("await PhishAPI.scan")
-    answer = body[body.index("await PhishAPI.scan"):]
-    check = re.search(rf"if \(PhishAPI\.getToken\(\) !== {remembered.group(1)}\) return", answer)
-    assert check
-    assert check.start() < answer.index("renderResultCard")
-    assert check.start() < answer.index("setItem('phishguard_last_result'")
-
-
-def test_r10_failure_for_the_previous_token_is_dropped():
-    """Static check: the catch branch compares the token before it shows anything."""
-    body = function_body("submitScan")
-    name = re.search(r"const (\w+) = PhishAPI\.getToken\(\)", body).group(1)
-    failure = re.search(r"\n  \} catch \(err\) \{(.*?)\n  \}", body, re.S).group(1)
-    first_statement = failure.strip().splitlines()[0]
-    assert re.match(rf"if \(PhishAPI\.getToken\(\) !== {name}\) return\b", first_statement)
-    assert "handleAuthError" in failure and "showProblem" in failure
+def test_r10_result_is_dropped_when_the_session_is_over():
+    """Static check: an answer 401 makes the tab forget the last result."""
+    assert "if (response.status === 401) PhishSession.forgetResult();" in function_body("_request")
 
 
 @pytest.mark.parametrize("function", ["badgesOf", "renderResultCard", "renderResultPage"])

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "_fields.html" import field, username, csrf, form_error, PASSWORD_HINT %}
+{% set active = "account" %}
+{% block title %}Your account | {{ product_name }}{% endblock %}
+{% block description %}Your password, your tokens and your data.{% endblock %}
+{% block page %}account{% endblock %}
+{% block scripts %}<script src="/static/js/account.js" defer></script>{% endblock %}
+{% set DONE = {
+  "password-changed": "Your password was changed. Your other devices are signed out.",
+  "token-off": "The token was turned off.",
+  "scans-deleted": "All your scans were deleted.",
+} %}
+{% block main %}
+<section class="band band--history">
+  <h1>Your account</h1>
+  <p class="verdict__text">{{ account.email }}</p>
+  <div class="button-row">
+    <form method="post" action="/sign-out" data-sign-out>{{ csrf(csrf_token) }}<button type="submit" class="button button--dark">Sign out</button></form>
+    <form method="post" action="/sign-out-everywhere" data-sign-out>{{ csrf(csrf_token) }}<button type="submit" class="button button--line">Sign out everywhere</button></form>
+  </div>
+  {% if DONE[done] %}<p class="done" role="status">{{ DONE[done] }}</p>{% endif %}
+  {{ form_error(errors.form) }}
+</section>
+<div class="facts">
+  <section id="password">
+    <h2>Password</h2>
+    <div>
+      <p>Changing it signs you out on your other devices. Your tokens keep working.</p>
+      <form method="post" action="/account/password" class="form" novalidate>
+        {{ csrf(csrf_token) }}
+        {{ username(account.email, "password-username") }}
+        {{ field("current_password", "Current password", "password", "current-password", errors.current_password) }}
+        {{ field("new_password", "New password", "password", "new-password", errors.new_password, hint=PASSWORD_HINT) }}
+        <button type="submit" class="button button--main">Change password</button>
+      </form>
+    </div>
+  </section>
+  <section id="tokens">
+    <h2>Tokens for developers</h2>
+    <div>
+      <p>You don't need one to use {{ product_name }} here. Create a token only to connect your own app or script.</p>
+      {% if new_token %}
+      <div class="new-token" id="new-token" tabindex="-1">
+        <p><strong>Your new token “{{ new_token_name }}”</strong></p>
+        <p>Copy it now. We can't show it again.</p>
+        <label for="new-token-value" class="visually-hidden">New token</label>
+        <input type="text" id="new-token-value" class="field new-token__value" value="{{ new_token }}" readonly autocomplete="off" spellcheck="false">
+        <button type="button" class="button button--dark" id="copy-token" hidden>Copy token</button>
+        <p id="copy-status" role="status"></p>
+      </div>
+      {% endif %}
+      {% if tokens %}
+      <ul class="tokens">
+        {% for token in tokens %}
+        <li>
+          <div class="tokens__what">
+            <strong class="typed">{{ token.name }}</strong>
+            <span class="quiet">{% if token.last_used_at %}Last used {{ token.last_used_at.day }} {{ token.last_used_at.strftime("%B %Y") }}{% else %}Not used yet{% endif %}</span>
+          </div>
+          <form method="post" action="/account/tokens/{{ token.id }}/turn-off">{{ csrf(csrf_token) }}<button type="submit" class="button button--danger" aria-label="Turn off {{ token.name }}">Turn off</button></form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="quiet">You have no tokens.</p>
+      {% endif %}
+      <form method="post" action="/account/tokens" class="form" novalidate>
+        {{ csrf(csrf_token) }}
+        {{ username(account.email, "token-username") }}
+        {{ field("name", "Name for the new token", "text", "off", errors.token_name, token_name, hint="For example, the app that will use it.", id="token-name", maxlength="100") }}
+        {{ field("password", "Your password", "password", "current-password", errors.token_password, id="token-password") }}
+        <button type="submit" class="button button--main">Create token</button>
+      </form>
+    </div>
+  </section>
+  <section id="data">
+    <h2>Your data</h2>
+    <div>
+      <p>You can delete your scans and keep the account, or delete everything. Each page tells you what goes before you decide.</p>
+      <div class="button-row">
+        <a class="button button--danger" href="/account/delete-scans">Delete all scans</a>
+        <a class="button button--danger" href="/account/delete">Delete account</a>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

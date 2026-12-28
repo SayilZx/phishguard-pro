@@ -62,68 +62,8 @@ function startWaiting(button, word, announcement) {
 }
 
 /* ------------------------------------------------------------------
-   Token box
+   Fields
    ------------------------------------------------------------------ */
-
-/* Keeps a typed link over the reload that a new token causes */
-const TYPED_LINK_KEY = 'phishguard_typed_link';
-
-/** Show the token box when a request was refused for its token. */
-function handleAuthError(err) {
-  if (err?.status !== 401) return false;
-  showTokenBox(err.message);
-  return true;
-}
-
-function showTokenBox(message) {
-  const form = byId('token-form');
-  if (!form) return;
-  if (message) byId('token-status').textContent = message;
-  form.hidden = false;
-}
-
-function updateTokenState() {
-  const saved = Boolean(PhishAPI.getToken());
-  byId('token-clear').hidden = !saved;
-  byId('token-form').hidden = saved;
-}
-
-function initTokenBox(reload) {
-  const form = byId('token-form');
-  const input = byId('token-input');
-  updateTokenState();
-
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    const token = input.value.trim().replace(/^bearer\s+/i, '');
-    if (!/^[\x21-\x7e]+$/.test(token)) {
-      showFieldError(input, 'token-error', token ? "That doesn't look like a token." : 'Paste your token first.');
-      return;
-    }
-    clearFieldError(input, 'token-error');
-    input.value = '';
-    if (token !== PhishAPI.getToken()) {
-      const isFirst = !PhishAPI.getToken();
-      // Nothing shown for the previous token may stay on the page
-      sessionStorage.removeItem('phishguard_last_result');
-      PhishAPI.setToken(token);
-      if (!isFirst) {
-        if (byId('url-input')?.value) sessionStorage.setItem(TYPED_LINK_KEY, byId('url-input').value);
-        window.location.reload();
-        return;
-      }
-    }
-    updateTokenState();
-    reload();
-  });
-
-  byId('token-clear').addEventListener('click', () => {
-    // Also drop what the token gave access to
-    PhishAPI.clearToken();
-    sessionStorage.removeItem('phishguard_last_result');
-    window.location.reload();
-  });
-}
 
 function showFieldError(input, errorId, message) {
   input.setAttribute('aria-invalid', 'true');
@@ -369,8 +309,7 @@ async function handleReport(scanId, button, status) {
     }
     button.disabled = false;
     stopWaiting('Confirm as phishing');
-    handleAuthError(err);
-    status.textContent = `Your report wasn't saved. ${problemText(err)}`;
+    status.replaceChildren("Your report wasn't saved. ", ...problemNodes(err));
   }
 }
 
@@ -383,7 +322,7 @@ let wantedScanId = null;     // from a row of the scans page: /check#scan-12
 let recentRequest = 0;       // only the answer to the latest request counts
 
 const PROBLEM_TITLES = {
-  401: 'A token is needed',
+  401: "You're signed out",
   429: 'Too many requests for now',
   503: "This couldn't be finished",
 };
@@ -393,12 +332,20 @@ function problemText(err) {
   return err.message;
 }
 
+/** The same, with a way back in for someone who is signed out. */
+function problemNodes(err) {
+  if (err?.status !== 401) return [problemText(err)];
+  const link = make('a', '', 'Sign in');
+  const page = window.location.pathname;
+  link.href = `/sign-in?next=${encodeURIComponent(page)}`;
+  return [link, ' to go on.'];
+}
+
 /** Replace whatever was shown, so that an old result is not mistaken for a new one. */
 function showProblem(err) {
   byId('verdict-title').textContent = PROBLEM_TITLES[err?.status] || "This couldn't be finished";
   byId('verdict-link').hidden = true;
-  byId('verdict-text').textContent = err?.status === 401
-    ? 'Enter your token, then try again.' : problemText(err);
+  byId('verdict-text').replaceChildren(...problemNodes(err));
   byId('summary').hidden = true;
   byId('noticed').hidden = true;
   byId('limits').hidden = true;
@@ -473,7 +420,6 @@ function buildPayload(kind) {
 }
 
 async function submitScan(payload) {
-  const token = PhishAPI.getToken();
   const button = byId('scan-submit');
   const typed = [byId('url-input'), byId('message-input')].map(input => [input, input.value]);
   wantedScanId = null;                         // this scan is what the page shows now
@@ -482,18 +428,15 @@ async function submitScan(payload) {
 
   try {
     const result = await PhishAPI.scan(payload);
-    if (PhishAPI.getToken() !== token) return;   // belongs to the previous token
     // The answer does not repeat the link.  The message is not added.
     const shown = { ...result, url_scanned: payload.url || null, has_message: Boolean(payload.message) };
     renderResultCard(shown);
-    sessionStorage.setItem('phishguard_last_result', JSON.stringify(shown));
+    PhishSession.saveResult(shown);
     typed.forEach(([input, value]) => { if (input.value === value) input.value = ''; });
     byId('url-input').placeholder = 'Paste another link';
     byId('message-input').placeholder = 'Paste another message';
     loadRecent();
   } catch (err) {
-    if (PhishAPI.getToken() !== token) return;
-    handleAuthError(err);
     showProblem(err);
   } finally {
     clearTimeout(slowTimer);
@@ -528,36 +471,31 @@ function renderResultCard(data) {
   byId('limits').hidden = !byId('limits').children.length;
 }
 
-/** Load the short list.  Returns true when the server accepted the token. */
+/** Load the short list. */
 async function loadRecent() {
-  const token = PhishAPI.getToken();
   const request = ++recentRequest;
-  const isCurrent = () => request === recentRequest && PhishAPI.getToken() === token;
+  const isCurrent = () => request === recentRequest;
   const section = byId('recent');
   const list = byId('recent-list');
-  if (!token) return false;
   section.hidden = false;
   try {
     const { scans } = await PhishAPI.getHistory(wantedScanId ? 100 : 5);
-    if (!isCurrent()) return false;
+    if (!isCurrent()) return;
     const chosen = scans.find(scan => scan.id === wantedScanId);
     wantedScanId = null;
     if (chosen) showPastScan(chosen);
     list.replaceChildren(...(scans.length
       ? scans.slice(0, 5).map(renderRecentRow)
       : [make('p', 'quiet', 'No scans yet.')]));
-    return true;
   } catch (err) {
-    if (!isCurrent()) return false;
-    handleAuthError(err);
-    list.replaceChildren(make('p', 'quiet', `Your scans couldn't be loaded. ${problemText(err)}`));
-    return false;
+    if (!isCurrent()) return;
+    list.replaceChildren(make('p', 'quiet', "Your scans couldn't be loaded. ", ...problemNodes(err)));
   }
 }
 
 function showPastScan(row) {
   renderResultCard(row);
-  sessionStorage.setItem('phishguard_last_result', JSON.stringify(row));
+  PhishSession.saveResult(row);
 }
 
 function nameOf(scan) {
@@ -583,14 +521,6 @@ function renderRecentRow(row) {
 function initCheckPage() {
   wantedScanId = Number(/^#scan-(\d+)$/.exec(window.location.hash)?.[1]) || null;
   if (wantedScanId) window.history.replaceState(null, '', window.location.pathname);
-  byId('url-input').value = sessionStorage.getItem(TYPED_LINK_KEY) || byId('url-input').value;
-  sessionStorage.removeItem(TYPED_LINK_KEY);
-  initTokenBox(async () => {
-    if (!await loadRecent() || shownScanId) return;
-    byId('verdict-title').textContent = 'Your token is saved for this tab';
-    byId('verdict-text').textContent = 'You can check a link now.';
-    byId('url-input').focus();
-  });
   initKinds();
   offerMessageChecks();
   byId('scan-form').addEventListener('submit', event => {
@@ -645,18 +575,15 @@ function renderHistoryItem(row) {
 }
 
 async function loadHistory() {
-  const token = PhishAPI.getToken();
   const list = byId('history-list');
   const filters = byId('history-filters');
   const text = byId('history-text');
-  if (!token) return;
   const waiting = make('p', 'rows__empty', ...waitingText('Loading'));
   text.hidden = true;
   list.replaceChildren(waiting);
   announceWait('Loading your scans. Please wait.');
   try {
     const { scans: rows } = await PhishAPI.getHistory(100);
-    if (PhishAPI.getToken() !== token) return;
     byId('history-title').textContent = historyTitle(rows.map(normaliseScan));
     filters.hidden = !rows.length;
     text.hidden = true;
@@ -678,11 +605,9 @@ async function loadHistory() {
     });
     show(filters.querySelector('[aria-pressed="true"]').dataset.level);
   } catch (err) {
-    if (PhishAPI.getToken() !== token) return;
-    handleAuthError(err);
     byId('history-title').textContent = err?.status === 401
       ? PROBLEM_TITLES[401] : "Your scans couldn't be loaded";
-    text.textContent = err?.status === 401 ? 'Enter your token to see your scans.' : problemText(err);
+    text.replaceChildren(...problemNodes(err));
     text.hidden = false;
     filters.hidden = true;
     list.replaceChildren();
@@ -883,13 +808,8 @@ function renderResultPage(scan) {
 }
 
 function initResultPage() {
-  initTokenBox(() => {});
-  byId('token-form').hidden = true;      // needed here only if a report is refused
-  let scan = null;
-  try {
-    const saved = JSON.parse(sessionStorage.getItem('phishguard_last_result'));
-    if (typeof saved?.combined_score === 'number') scan = normaliseScan(saved);
-  } catch { /* nothing saved, or not readable */ }
+  const saved = PhishSession.readResult();
+  const scan = typeof saved?.combined_score === 'number' ? normaliseScan(saved) : null;
   if (!scan) {
     byId('verdict-title').textContent = 'No result to show yet';
     const start = make('a', '', 'Check a link');
@@ -904,15 +824,8 @@ function initResultPage() {
 
 const PAGES = {
   check: initCheckPage,
-  history: () => { initTokenBox(loadHistory); showTokenNeeded(); loadHistory(); },
+  history: loadHistory,
   result: initResultPage,
 };
-
-function showTokenNeeded() {
-  if (PhishAPI.getToken()) return;
-  const text = byId('history-text');
-  text.textContent = 'Enter your token to see them.';
-  text.hidden = false;
-}
 
 PAGES[document.body.dataset.page]?.();

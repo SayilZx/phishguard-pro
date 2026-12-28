@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_fields.html" import field, username, csrf, form_error %}
+{% set active = "account" %}
+{% block title %}Delete all scans | {{ product_name }}{% endblock %}
+{% block description %}Delete every scan in your account.{% endblock %}
+{% block page %}delete-scans{% endblock %}
+{% block scripts %}<script src="/static/js/account.js" defer></script>{% endblock %}
+{% block main %}
+<section class="form-page">
+  <h1>Delete all scans</h1>
+  <p>You can't undo this.</p>
+  <h2>What goes</h2>
+  <ul>
+    <li>Every scan in your account, made here or with a token: the links, the start of any messages, the results and the IP addresses.</li>
+  </ul>
+  {% include "_what_stays.html" %}
+    <li>Your account, your password and your tokens stay as they are.</li>
+  </ul>
+  <form method="post" action="/account/delete-scans" class="form" novalidate>
+    {{ csrf(csrf_token) }}
+    {{ username(account.email, "username") }}
+    {{ form_error(errors.form) }}
+    {{ field("password", "Your password", "password", "current-password", errors.password) }}
+    <div class="button-row">
+      <button type="submit" class="button button--danger">Delete all scans</button>
+      <a class="button button--line" href="/account">Keep them</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

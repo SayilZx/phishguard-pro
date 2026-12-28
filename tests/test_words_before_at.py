@@ -527,10 +527,10 @@ def test_the_link_reader_uses_the_same_sentences(open_page):
     ("backslash", "This link hides where it goes",
      "Browsers open the highlighted part. Other programs may open evil.example."),
 ])
-def test_the_page_shows_a_result_for_every_form(app, user, open_page, width, form, title, text):
+def test_the_page_shows_a_result_for_every_form(app, account, open_page, width, form, title, text):
     attach_models(app, FakeUrlModel(0.1))
     app.config["LINK_RULES_IN_USE"] = preview_rules()
-    page = open_page("/check", token=user.token, width=width)
+    page = open_page("/check", account=account, width=width)
     page.fill("#url-input", FORMS[form])
     page.click("#scan-submit")
     page.wait_for_selector("#noticed:not([hidden])")

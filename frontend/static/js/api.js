@@ -2,7 +2,8 @@
  * api.js — Tabbas API client
  * --------------------------
  * Every function returns a Promise and throws an Error with a `status` and a
- * plain message when the request fails.
+ * plain message when the request fails.  The browser sends the session cookie by
+ * itself, and scripts cannot read it.
  *
  *   PhishAPI.scan(payload)        POST /api/v1/scan
  *   PhishAPI.report(scanId)       POST /api/v1/report
@@ -16,12 +17,8 @@ const BASE = '/api/v1';
 /* The server puts the product name in every page; main.js uses this too. */
 const PRODUCT_NAME = document.querySelector('meta[name="application-name"]').content;
 
-/* The token lives in sessionStorage: it is gone when the tab is closed. */
-const TOKEN_KEY = 'phishguard_api_token';
-
-function getToken()       { return sessionStorage.getItem(TOKEN_KEY) || ''; }
-function setToken(token)  { sessionStorage.setItem(TOKEN_KEY, token); }
-function clearToken()     { sessionStorage.removeItem(TOKEN_KEY); }
+/* Proves that a request comes from one of our pages.  Useless without the cookie. */
+const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
 /** Build the Error thrown by every API function. */
 function _apiError(status, message, details = null) {
@@ -34,7 +31,7 @@ function _apiError(status, message, details = null) {
 /** Plain-language message for a failed response. */
 function _errorMessage(response, data) {
   if (response.status === 401) {
-    return 'Your token was not accepted. Check it and enter it again.';
+    return "You're signed out. Sign in again to go on.";
   }
   if (response.status === 429) {
     const wait = parseInt(response.headers.get('Retry-After'), 10);
@@ -68,12 +65,9 @@ function _formatWait(seconds) {
  */
 async function _request(path, options = {}) {
   const headers = { 'Content-Type': 'application/json' };
-  // Saved by the token box (initTokenBox in main.js)
-  const token = getToken();
-  if (!token) throw _apiError(401, `A token is needed to score a link and to see your scans. The person who runs this ${PRODUCT_NAME} can give you one.`);
-  headers['Authorization'] = `Bearer ${token}`;
+  if (options.method === 'POST') headers['X-CSRF-Token'] = CSRF_TOKEN;
 
-  const response = await fetch(BASE + path, { ...options, headers });
+  const response = await fetch(BASE + path, { ...options, headers, credentials: 'same-origin' });
 
   let data;
   try {
@@ -84,6 +78,7 @@ async function _request(path, options = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 401) PhishSession.forgetResult();
     throw _apiError(response.status, _errorMessage(response, data), data?.details || null);
   }
 
@@ -154,5 +149,4 @@ async function getHealth() {
 // Expose as a module-style global object so non-module HTML scripts can use it
 window.PhishAPI = {
   scan, report, getHistory, getHealth,
-  getToken, setToken, clearToken,
 };

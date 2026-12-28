@@ -6,13 +6,8 @@
 {% block scripts %}<script src="/static/vendor/tldts-icann-7.0.0/tldts-icann.umd.min.js" defer></script>
   <script src="/static/js/link.js" defer></script>
   <script src="/static/js/landing.js" defer></script>{% endblock %}
-{% block nav %}
-    <nav class="site-nav" aria-label="Main">
-      <a class="wide-only" href="#tricks">Spot the tricks</a>
-      <a class="wide-only" href="#limits">How well it works</a>
-      <a class="site-nav__strong" href="/check">Check a link</a>
-    </nav>
-{% endblock %}
+{% block nav_extra %}<a class="wide-only" href="#tricks">Spot the tricks</a>
+      <a class="wide-only" href="#limits">How well it works</a>{% endblock %}
 {% block footer_links %}<a href="https://unsplash.com/photos/a-man-sitting-on-a-womans-lap-with-a-cell-phone-Q4TM8vV2OSk" rel="noopener noreferrer">Photo by Ninthgrid</a>{% endblock %}
 {% macro dots(filled, label, colour) %}
 <div class="dots dots--{{ colour }}" role="img" aria-label="{{ label }}">{% for n in range(100) %}<span{% if n < filled %} class="on"{% endif %}></span>{% endfor %}</div>

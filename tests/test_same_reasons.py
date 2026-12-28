@@ -6,6 +6,7 @@ leaves none out.  Compared in a real browser, with the link rules off and tried 
 import pytest
 
 from backend.link_rules.approval import preview_rules
+from backend.extensions import limiter
 from tests.conftest import FakeClassifier, FakeUrlModel, attach_models
 
 LINKS = {
@@ -36,13 +37,14 @@ def shown(page, selector):
 
 @pytest.mark.parametrize("has_rules", [False, True], ids=["rules off", "rules on"])
 @pytest.mark.parametrize("score", [0.1, 0.5, 0.9])
-def test_page_and_api_give_the_same_reasons(app, new_user, open_page, has_rules, score):
-    user = new_user(rpm=1000)
+def test_page_and_api_give_the_same_reasons(app, account, open_page, has_rules, score):
+    user = account
     attach_models(app, FakeUrlModel(score), FakeClassifier(score))
     app.config["LINK_RULES_IN_USE"] = preview_rules() if has_rules else None
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=account)
     home = page.url.removesuffix("/check")
     for kind, link in [*LINKS.items(), ("message", None)]:
+        limiter.reset()         # more checks than an account may make in a minute
         page.goto(home + "/check")
         if link:
             page.fill("#url-input", link)
@@ -94,11 +96,11 @@ def test_the_name_of_a_lookalike_is_in_the_api(app, user):
      ("Medium risk", "We can't tell where this link goes")),
     ("https://www.paypal.com/signin", ("High risk", "This link has strong warning signs"),
      ("Medium risk", "Be careful with this one"))])
-def test_what_the_page_says_with_and_without_the_rules(app, user, open_page, width, link, off, on):
+def test_what_the_page_says_with_and_without_the_rules(app, account, open_page, width, link, off, on):
     for rules, (level, title) in ((None, off), (preview_rules(), on)):
         attach_models(app, FakeUrlModel(0.95))
         app.config["LINK_RULES_IN_USE"] = rules
-        page = open_page("/check", token=user.token, width=width)
+        page = open_page("/check", account=account, width=width)
         page.fill("#url-input", link)
         page.click("#scan-submit")
         page.wait_for_selector("#noticed:not([hidden])")

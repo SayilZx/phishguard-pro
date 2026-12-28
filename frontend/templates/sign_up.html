@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_fields.html" import field, csrf, form_error, PASSWORD_HINT %}
+{% set active = "sign-up" %}
+{% block title %}Create an account | {{ product_name }}{% endblock %}
+{% block description %}Create an account to check links and keep your scans in one place.{% endblock %}
+{% block page %}sign-up{% endblock %}
+{% block scripts %}{% include "_address_scripts.html" %}{% endblock %}
+{% block main %}
+<div class="split">
+  <section class="split__form">
+    <h1>Create an account</h1>
+    <form method="post" action="/sign-up" class="form" novalidate>
+      {{ csrf(csrf_token) }}
+      {{ form_error(errors.form) }}
+      {{ field("email", "Email", "email", "username", errors.email, email, maxlength="254") }}
+      {{ field("password", "Password", "password", "new-password", errors.password, hint=PASSWORD_HINT) }}
+      <button type="submit" class="button button--main">Create account</button>
+    </form>
+    <p class="form-note">We'll send you an email to confirm the address. Read <a href="/privacy">what we keep</a>.</p>
+    <p class="form-note">Already have an account? <a href="/sign-in">Sign in</a></p>
+  </section>
+  {% include "_address_side.html" %}
+</div>
+{% endblock %}

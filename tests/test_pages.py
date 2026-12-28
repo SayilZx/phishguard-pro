@@ -12,7 +12,7 @@ import pytest
 from backend.link_rules.approval import LinkRules
 from backend.url_extractor.feature_extractor import FEATURE_NAMES
 from config.product import PRODUCT_NAME
-from tests.conftest import (PROJECT_ROOT, FakeClassifier, FakeEncoder, FakeUrlModel, attach_models,
+from tests.conftest import (PROJECT_ROOT, Account, FakeClassifier, FakeEncoder, FakeUrlModel, attach_models,
                             run_sql)
 
 FRONTEND = PROJECT_ROOT / "frontend"
@@ -22,6 +22,29 @@ BAIT = "https://bank.example@verify-account.example/login"
 CODE = "window.hacked=1"
 
 
+# These send people who are not signed in to the sign-in page
+PRIVATE = ["/check", "/history", "/result"]
+
+
+class PageUser(Account):
+    """A signed-in account that can also scan without the browser, with exactly the given fields."""
+
+    def scan(self, **body):
+        return self.api_post("scan", body)
+
+
+@pytest.fixture
+def user(new_account):
+    """The pages work with accounts, not with tokens."""
+    account = new_account()
+    return PageUser(account.client, account.email, account.password, account.id)
+
+
+def keep_result(page, scan):
+    """Store a result in the tab as if it had just been made."""
+    page.evaluate("scan => PhishSession.saveResult(scan)", scan)
+
+
 def source(name):
     return (FRONTEND / name).read_text(encoding="utf-8")
 
@@ -29,8 +52,8 @@ def source(name):
 # --- Routes and headers ------------------------------------------------------
 
 @pytest.mark.parametrize("page", PAGES)
-def test_page_is_served(client, page):
-    response = client.get(page)
+def test_page_is_served(user, page):
+    response = user.client.get(page)
     assert response.status_code == 200
     html = response.get_data(as_text=True)
     assert "Built by Sayilnen Gerlong" in html
@@ -63,7 +86,8 @@ def test_content_security_policy_allows_only_this_site(client, path):
 
 
 @pytest.mark.parametrize("page", PAGES)
-def test_page_has_no_inline_code_and_no_outside_files(client, page):
+def test_page_has_no_inline_code_and_no_outside_files(user, page):
+    client = user.client
     html = client.get(page).get_data(as_text=True)
     assert not re.search(r"<script(?![^>]*\bsrc=)", html)
     assert not re.search(r"\son\w+\s*=|\sstyle\s*=|<style|javascript:", html, re.I)
@@ -107,10 +131,9 @@ def visible_text():
     return "\n".join(texts)
 
 
-def test_no_account_links_or_old_names():
+def test_no_old_names():
     text = visible_text()
-    for phrase in (r"sign[ -]?up", r"create an account", r"with an account", r"<(a|button)[^>]*>\s*log ?in\b", r"<(a|button)[^>]*>\s*sign in",
-                   r"chart\.js", r"/dashboard", r"\bmatric"):
+    for phrase in (r"chart\.js", r"/dashboard", r"\bmatric"):
         assert not re.search(phrase, text, re.I), phrase
     # The storage keys and the address of the source code keep the old name
     kept = r"'phishguard_[a-z_]+'|\"https://github\.com/SayilZx/phishguard-pro\""
@@ -118,7 +141,7 @@ def test_no_account_links_or_old_names():
 
 
 def test_scores_are_never_percentages():
-    assert not re.search(r"\d\s*%|\}\s*%|per ?cent|\* ?100\b", re.sub(r"\{%.*?%\}", "", visible_text()))
+    assert not re.search(r"\d\s*%|\}\s*%|per ?cent|\* ?100\b", re.sub(r"\{%.*?%\}", "", visible_text(), flags=re.S))
 
 
 def test_nothing_is_called_safe():
@@ -201,7 +224,7 @@ def models(app, score=0.9, message=0.8, similarity=0.0):
 ])
 def test_each_level_on_all_pages(app, user, open_page, score, name, title, advice):
     models(app, score)
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     scan_link(page, "https://www.news.example/today")
     assert page.inner_text("h1") == title
     assert page.inner_text("#summary .badge") == name
@@ -228,7 +251,7 @@ def test_each_level_on_all_pages(app, user, open_page, score, name, title, advic
 
 def test_name_before_an_at_sign_is_called_out(app, user, open_page):
     models(app, 0.2)
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     scan_link(page)
     assert page.inner_text("h1") == "This link doesn't go where it says it does"
     assert page.inner_text("#verdict-text") == (
@@ -239,7 +262,7 @@ def test_name_before_an_at_sign_is_called_out(app, user, open_page):
 @pytest.mark.parametrize("score, shown", [(0.7, "0.70 of 1"), (0.7004, "0.7004 of 1"), (0.3996, "0.3996 of 1")])
 def test_score_beside_a_limit_is_not_rounded_across_it(app, user, open_page, score, shown):
     models(app, score)
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     scan_link(page, "https://news.example/")
     assert f"Score {shown}" in page.inner_text("#summary")
 
@@ -248,7 +271,7 @@ def test_score_beside_a_limit_is_not_rounded_across_it(app, user, open_page, sco
                                           (0.9, "We found strong warning signs")])
 def test_partial_result_is_marked_everywhere(app, user, open_page, score, title):
     models(app, score, message=RuntimeError("no answer"))
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     page.click("[data-kind=both]")
     page.fill("#message-input", "Hello there")
     scan_link(page, "https://news.example/")
@@ -269,7 +292,7 @@ def test_partial_result_is_marked_everywhere(app, user, open_page, score, title)
 
 def test_message_only(app, user, open_page):
     models(app, message=0.9)
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     page.click("[data-kind=message]")
     assert page.locator("#url-input").is_hidden()
     page.fill("#message-input", "urgent, open https://evil.example/a now")
@@ -300,7 +323,7 @@ RISKY_MESSAGE = ('PayPal: your account is limited. <a href="https://evil.example
 @pytest.mark.parametrize("width", [375, 1440])
 def test_warnings_about_a_message(app, user, open_page, width):
     models(app, 0.1, message=0.1)
-    page = open_page("/check", token=user.token, width=width)
+    page = open_page("/check", account=user, width=width)
     scan_message(page, RISKY_MESSAGE)
     assert page.inner_text("h1") == "Be careful with this one"
     noticed = page.inner_text("#noticed")
@@ -320,7 +343,7 @@ def test_warnings_about_a_message(app, user, open_page, width):
 @pytest.mark.parametrize("width", [375, 1440])
 def test_unchecked_links_are_not_passed_over(app, user, open_page, width):
     models(app, 0.1, message=0.1)
-    page = open_page("/check", token=user.token, width=width)
+    page = open_page("/check", account=user, width=width)
     scan_message(page, " ".join(f"https://site{n}.example/{'x' * 8}" for n in range(303)))
     assert page.inner_text("h1") == "Be careful with this one"
     assert "3 of the 303 links in the message were not checked" in page.inner_text("#limits")
@@ -334,7 +357,7 @@ def test_unchecked_links_are_not_passed_over(app, user, open_page, width):
 
 def test_short_values_stay_on_one_line(app, user, open_page):
     models(app, 0.1)
-    page = open_page("/check", token=user.token, width=375)
+    page = open_page("/check", account=user, width=375)
     scan_link(page)
     page.click("text=See every check")
     page.wait_for_selector(".wide .checks")
@@ -353,9 +376,8 @@ def test_parts_that_did_not_run_say_so(app, user, open_page):
     models(app, 0.1, message=None)
     app.config["NLP_CLASSIFIER"] = None
     answer = user.scan(url="https://news.example/", message="Hello there").get_json()
-    page = open_page("/check", token=user.token)
-    page.evaluate("saved => sessionStorage.setItem('phishguard_last_result', JSON.stringify(saved))",
-                  {**answer, "has_message": True})
+    page = open_page("/check", account=user)
+    keep_result(page, {**answer, "has_message": True})
     page.goto(page.url.replace("/check", "/result"))
     page.wait_for_selector(".outcomes")
     row = page.locator(".outcomes li", has_text="Wording of the message").inner_text()
@@ -366,7 +388,7 @@ def test_parts_that_did_not_run_say_so(app, user, open_page):
 def test_saved_scan_says_that_its_warnings_are_not_kept(app, user, open_page):
     models(app, 0.1, message=0.1)
     user.scan(message=RISKY_MESSAGE)
-    page = open_page("/history", token=user.token)
+    page = open_page("/history", account=user)
     page.click(".row >> nth=0")
     page.click("text=See every check")
     page.wait_for_selector(".checks")
@@ -374,11 +396,11 @@ def test_saved_scan_says_that_its_warnings_are_not_kept(app, user, open_page):
 
 
 @pytest.mark.parametrize("loaded", [False, True])
-def test_message_checks_wait_for_the_model(app, client, open_page, loaded):
+def test_message_checks_wait_for_the_model(app, client, user, open_page, loaded):
     """/health answers 200 in both cases: the message check is not needed to check links."""
     attach_models(app, FakeUrlModel(), FakeClassifier() if loaded else None, None)
     assert client.get("/api/v1/health").status_code == 200
-    page = open_page("/check")
+    page = open_page("/check", account=user)
     page.wait_for_load_state("networkidle")
     for kind in ("message", "both"):
         option = page.locator(f"[data-kind={kind}]")
@@ -388,7 +410,7 @@ def test_message_checks_wait_for_the_model(app, client, open_page, loaded):
 
 def test_reports(app, user, open_page):
     models(app, 0.9)
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     scan_link(page)
     page.click("#report-button")
     page.wait_for_selector("text=Your report was saved.")
@@ -403,7 +425,7 @@ def test_reports(app, user, open_page):
 
 def test_report_without_anything_to_share_is_told_as_it_is(app, user, open_page):
     attach_models(app, FakeUrlModel(0.1), FakeClassifier(0.9))
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     scan_message(page, "Hello, please answer today.")
     page.click("#report-button")
     page.wait_for_selector("text=nothing was added to the community list")
@@ -416,7 +438,7 @@ def test_past_scan_can_be_opened_again(app, user, open_page):
     user.scan(url=BAIT)
     models(app, 0.1)
     user.scan(url="https://news.example/")
-    page = open_page("/history", token=user.token)
+    page = open_page("/history", account=user)
     page.wait_for_selector(".row")
     assert page.inner_text("h1") == "1 of your last 2 scans was high risk"
     page.click(".row >> nth=1")
@@ -431,21 +453,20 @@ def test_past_scan_can_be_opened_again(app, user, open_page):
     page.wait_for_selector("text=This is a saved scan.")
 
 
-def test_history_filters_and_empty_states(app, new_user, open_page):
-    user = new_user()
-    page = open_page("/history", token=user.token)
+def test_history_filters_and_empty_states(app, user, open_page):
+    page = open_page("/history", account=user)
     page.wait_for_selector("text=Your scans will appear here.")
     assert page.inner_text("h1") == "You haven't checked anything yet"
     assert page.locator("#history-filters").is_hidden()
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     page.wait_for_selector("text=No scans yet.")
-    page = open_page("/result", token=user.token)
+    page = open_page("/result", account=user)
     assert page.inner_text("h1") == "No result to show yet"
 
     for score in (0.9, 0.9, 0.1):
         models(app, score)
         user.scan(url="https://news.example/")
-    page = open_page("/history", token=user.token)
+    page = open_page("/history", account=user)
     page.wait_for_selector(".row")
     assert page.inner_text("h1") == "2 of your last 3 scans were high risk"
     for level, count in (("high", 2), ("low", 1), ("medium", 0), ("all", 3)):
@@ -466,7 +487,7 @@ SIGNS_LINK = "https://paypal.com@micros0ft-login.example.com:8443/verify"
 def test_signs_are_shown_as_facts(app, user, open_page, width, height, score):
     models(app, score)
     app.config["MODEL_VERSIONS"] = {"url": "2.1", "message": None, "attack_stories": None}
-    page = open_page("/check", token=user.token, width=width, height=height)
+    page = open_page("/check", account=user, width=width, height=height)
     scan_link(page, SIGNS_LINK)
     noticed = page.inner_text("#noticed")
     for part in ("looks like Microsoft", "Everything before the @ is ignored", "no proof either way"):
@@ -493,14 +514,14 @@ def test_signs_are_shown_as_facts(app, user, open_page, width, height, score):
 ])
 def test_how_to_read_the_level(app, user, open_page, width, link, score, title, words):
     models(app, score)
-    page = open_page("/check", token=user.token, width=width)
+    page = open_page("/check", account=user, width=width)
     scan_link(page, link)
     assert page.inner_text("#verdict-title") == title and words in page.inner_text("#summary")
     assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
     page.click("text=See every check")
     page.wait_for_selector(".outcomes")
     assert words in page.inner_text("#result-content") and page.evaluate(LAYOUT) == []
-    page = open_page("/check", token=user.token, width=width)
+    page = open_page("/check", account=user, width=width)
     page.click(".recent__row >> nth=0")
     assert words in page.inner_text("#summary")
 
@@ -509,7 +530,7 @@ def test_how_to_read_the_level(app, user, open_page, width, link, score, title, 
 def test_a_long_site_name_in_a_sign_does_not_widen_the_page(app, user, open_page, width):
     models(app, 0.9)
     site = "a" * 63 + ".example"
-    page = open_page("/check", token=user.token, width=width)
+    page = open_page("/check", account=user, width=width)
     scan_link(page, f"https://www.paypal.com.{site}/")
     assert site in page.inner_text("#noticed") and "PayPal" in page.inner_text("#noticed")
     assert page.evaluate(LAYOUT) == []
@@ -522,7 +543,7 @@ def test_a_long_site_name_in_a_sign_does_not_widen_the_page(app, user, open_page
 def test_failed_lookups_are_not_shown_as_findings(app, user, open_page, lookups, width, height):
     models(app, 0.1)
     lookups.whois_error = lookups.dns_error = OSError("refused")
-    page = open_page("/check", token=user.token, width=width, height=height)
+    page = open_page("/check", account=user, width=width, height=height)
     scan_link(page, "https://news.example.com/")
     page.click("text=See every check")
     records = page.locator("section", has_text="Public records about the site")
@@ -546,7 +567,7 @@ def test_records_answered_in_part_and_not_looked_up(app, user, open_page, monkey
         return answer(name, record_type)
 
     monkeypatch.setattr(lookups, "resolve", resolve)
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     for link, parts in (
         ("https://news.example.com/", ["203.0.113.7", "Mail servers\nCouldn't be checked", "Name servers\nNot found"]),
         ("http://192.168.0.1/", ["Not looked up, because the name is private"]),
@@ -563,56 +584,35 @@ def test_records_answered_in_part_and_not_looked_up(app, user, open_page, monkey
 
 # --- Refused and failed requests ---------------------------------------------
 
-def test_token_box_appears_only_when_needed(app, user, open_page):
+@pytest.mark.parametrize("path", PRIVATE)
+def test_signed_out_visitors_are_asked_to_sign_in(app, client, path):
+    response = client.get(path)
+    assert response.status_code == 302
+    assert response.headers["Location"] in (f"/sign-in?next={path}", f"/sign-in?next=%2F{path[1:]}")
+
+
+def test_session_that_ended_shows_no_old_result(app, user, open_page):
     models(app, 0.1)
-    page = open_page("/check")
-    assert page.locator("#token-form").is_visible()
-    page.fill("#url-input", BAIT)
-    page.click("text=Use this token")
-    assert page.inner_text("#token-error") == "Paste your token first."
-    page.fill("#token-input", f"Bearer {user.token}")
-    page.click("text=Use this token")
-    page.wait_for_selector("text=Your token is saved for this tab")
-    assert page.locator("#token-form").is_hidden()
-    assert page.input_value("#url-input") == BAIT        # what was typed stays
-    assert page.input_value("#token-input") == ""
-    assert user.token not in page.content()
-    assert page.evaluate("[localStorage.length, document.cookie]") == [0, ""]
-    page.reload()
-    assert page.locator("#token-form").is_hidden()
-
-    page.click("#token-clear")
-    page.wait_for_selector("#token-form:not([hidden])")
-    assert page.evaluate("sessionStorage.getItem('phishguard_api_token')") is None
-
-
-@pytest.mark.parametrize("path", ["/check", "/history"])
-def test_wrong_token(open_page, path):
-    page = open_page(path, token="wrong")
-    page.wait_for_selector("#token-form:not([hidden])")
-    assert "Your token was not accepted" in page.inner_text("#token-status")
-
-
-def test_scan_with_a_wrong_token_shows_no_old_result(app, user, open_page):
-    models(app, 0.1)
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     scan_link(page)
-    page.evaluate("PhishAPI.setToken('wrong')")
-    scan_link(page)
-    assert page.inner_text("h1") == "A token is needed"
+    page.wait_for_selector(".recent__row")
+    run_sql("DELETE FROM user_sessions")
+    scan_link(page, BAIT)
+    assert page.inner_text("h1") == "You're signed out"
     assert page.locator("#summary").is_hidden() and page.locator("#noticed").is_hidden()
-    assert page.locator("#token-form").is_visible()
     assert page.input_value("#url-input") == BAIT
-    page.fill("#token-input", user.token)
-    page.click("text=Use this token")                    # a different token reloads the page
-    page.wait_for_selector("#token-form", state="hidden")
-    assert page.evaluate("sessionStorage.getItem('phishguard_last_result')") is None
-    assert page.input_value("#url-input") == BAIT
+    assert page.evaluate("sessionStorage.length") == 0
+    page.click("#verdict-text a")
+    page.wait_for_url("**/sign-in?next=*")
+    assert page.input_value("[name=next]") == "/check"
 
 
-def test_too_many_requests(app, new_user, open_page):
+def test_too_many_requests(app, user, open_page, monkeypatch):
+    from config.settings import settings
+
+    monkeypatch.setattr(settings, "RATE_LIMIT_PER_MINUTE", 2)
     models(app, 0.1)
-    page = open_page("/check", token=new_user(rpm=2).token)
+    page = open_page("/check", account=user)
     page.wait_for_selector("text=No scans yet.")
     scan_link(page)
     page.wait_for_selector("text=Your scans couldn't be loaded. Too many requests.")
@@ -624,7 +624,7 @@ def test_too_many_requests(app, new_user, open_page):
 
 def test_missing_model(app, user, open_page):
     attach_models(app)
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     scan_link(page)
     assert page.inner_text("h1") == "This couldn't be finished"
     assert page.inner_text("#verdict-text")
@@ -633,16 +633,17 @@ def test_missing_model(app, user, open_page):
 
 
 def test_missing_database(app, user, open_page, broken_database):
-    page = open_page("/history", token=user.token)
+    """Nobody can be recognised without the database, so the page itself is refused."""
+    page = open_page("/history", account=user)
     page.wait_for_load_state("networkidle")
     broken_database()
-    page.reload()
-    page.wait_for_selector("text=Your scans couldn't be loaded")
-    assert page.inner_text("#history-text")
+    assert page.reload().status == 503
+    assert page.locator("h1").count() == 1 and page.locator("#history-list").count() == 0
+    assert page.evaluate(LAYOUT) == []
 
 
 def test_server_out_of_reach(user, open_page):
-    page = open_page("/check", token=user.token, allow_problems=True)
+    page = open_page("/check", account=user, allow_problems=True)
     page.wait_for_load_state("networkidle")
     page.context.set_offline(True)
     scan_link(page)
@@ -652,7 +653,7 @@ def test_server_out_of_reach(user, open_page):
 @pytest.mark.parametrize("text, message", [("", "Paste a link first."), ("hello", "doesn't look like a link"),
                                            ("https://a.example/" + "a" * 2100, "too long")])
 def test_unusable_input_is_explained(user, open_page, text, message):
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     scan_link(page, text)
     assert message in page.inner_text("#scan-error")
     assert page.get_attribute("#url-input", "aria-invalid") == "true"
@@ -678,7 +679,7 @@ def test_scanned_text_is_never_run(app, user, open_page, monkeypatch):
 
     monkeypatch.setattr("whois.whois", lambda *args, **kwargs: Registrar)
     models(app, 0.9, message=0.9)
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     page.click("[data-kind=both]")
     page.fill("#message-input", EVIL_TEXT)
     scan_link(page, EVIL)
@@ -699,7 +700,7 @@ def test_scanned_text_is_never_run(app, user, open_page, monkeypatch):
 
 def test_every_field_of_an_answer_is_treated_as_text(user, open_page):
     """Even a server answer full of HTML changes nothing on the page."""
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     evil = f"<img src=x onerror={CODE}>"
     saved = {
         "scan_id": evil, "verdict": evil, "combined_score": 0.9, "url_scanned": evil, "partial": True,
@@ -716,16 +717,16 @@ def test_every_field_of_an_answer_is_treated_as_text(user, open_page):
         "message_links": {"found": 1, "checked": 1, "not_checked": 0, "limit": 20, "links": [
             {"url": evil, "site": evil, "text": evil, "status": evil, "verdict": evil, "reasons": [evil]}]},
     }
-    page.evaluate("saved => sessionStorage.setItem('phishguard_last_result', JSON.stringify(saved))", saved)
+    keep_result(page, saved)
     page.goto(page.url.replace("/check", "/result"))
     page.wait_for_selector(".checks")
     assert "<img" in page.inner_text("#result-content")
     assert_clean(page)
 
 
-@pytest.mark.parametrize("saved", ["nonsense", "[]", "{}", "null", "5", '{"url_result": 5}'])
-def test_unusable_saved_result(open_page, saved):
-    page = open_page("/check")
+@pytest.mark.parametrize("saved", ["nonsense", "[]", "{}", "null", "5", '{"url_result": 5}', '{"combined_score": 0.9}'])
+def test_unusable_saved_result(user, open_page, saved):
+    page = open_page("/check", account=user)
     page.evaluate("saved => sessionStorage.setItem('phishguard_last_result', saved)", saved)
     page.goto(page.url.replace("/check", "/result"))
     assert page.inner_text("h1") == "No result to show yet"
@@ -750,7 +751,7 @@ def assert_shows_new_scan(page):
 
 def test_failed_history_does_not_bring_back_an_old_scan(app, user, open_page):
     old = two_scans(app, user)
-    page = open_page("/privacy", token=user.token)
+    page = open_page("/privacy", account=user)
     page.route("**/api/v1/history*", lambda route: route.fulfill(status=503, json={"error": "busy"}), times=1)
     page.goto(page.url.replace("/privacy", f"/check#scan-{old}"))
     page.wait_for_selector("text=Your scans couldn't be loaded.")
@@ -761,7 +762,7 @@ def test_failed_history_does_not_bring_back_an_old_scan(app, user, open_page):
 
 def test_late_history_does_not_replace_a_new_scan(app, user, open_page):
     old = two_scans(app, user)
-    page = open_page("/privacy", token=user.token)
+    page = open_page("/privacy", account=user)
     page.add_init_script("""
         const send = window.fetch;
         let first = true;
@@ -787,7 +788,7 @@ def test_late_history_does_not_replace_a_new_scan(app, user, open_page):
 
 def test_what_is_typed_during_a_scan_stays(app, user, open_page):
     models(app, 0.1)
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     page.wait_for_load_state("networkidle")
     page.evaluate("""() => {
         const send = PhishAPI.scan;
@@ -806,19 +807,9 @@ def test_what_is_typed_during_a_scan_stays(app, user, open_page):
     assert page.inner_text("#scan-submit") == "Check both"
 
 
-def test_past_scan_opened_before_the_token_is_entered(app, user, open_page):
-    old = two_scans(app, user)
-    page = open_page(f"/check#scan-{old}")
-    page.fill("#token-input", user.token)
-    page.click("text=Use this token")
-    page.wait_for_selector("#summary:not([hidden])")
-    page.wait_for_timeout(200)
-    assert page.inner_text("h1") == "This link has strong warning signs"
-
-
 def test_confirmed_scan_stays_confirmed_in_the_list(app, user, open_page):
     models(app, 0.9)
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     scan_link(page)
     page.click("#report-button")
     page.wait_for_selector("text=Your report was saved.")
@@ -830,7 +821,7 @@ def test_confirmed_scan_stays_confirmed_in_the_list(app, user, open_page):
 def test_unknown_registration_is_not_called_a_missing_record(app, user, open_page, lookups):
     models(app, 0.1)
     lookups.whois_error = TimeoutError("no answer")
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     scan_link(page, "https://news.example/")
     assert "We couldn't find out when the site was registered." in page.inner_text("#noticed")
     scan_link(page, "http://192.168.0.1/")
@@ -839,7 +830,7 @@ def test_unknown_registration_is_not_called_a_missing_record(app, user, open_pag
 
 def test_at_sign_is_noticed(app, user, open_page):
     models(app, 0.1)
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     scan_link(page, "https://news.example@other.example/")
     assert "Everything before the @ is ignored." in page.inner_text("#noticed")
     page.click(".recent__row")                       # for a saved scan the address is read again
@@ -848,7 +839,7 @@ def test_at_sign_is_noticed(app, user, open_page):
 
 
 def test_refused_link_gets_a_plain_message(user, open_page):
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     scan_link(page, "https://news.example/a\x00b")
     assert f"{PRODUCT_NAME} couldn't read that." in page.inner_text("#verdict-text")
     scan_link(page, "https://news.example/" + "é" * 1100)
@@ -857,9 +848,9 @@ def test_refused_link_gets_a_plain_message(user, open_page):
     assert "looks like an email address" in page.inner_text("#scan-error")
 
 
-def test_links_in_a_message_are_marked_and_cleaned(open_page):
-    page = open_page("/check")
-    page.evaluate("saved => sessionStorage.setItem('phishguard_last_result', JSON.stringify(saved))", {
+def test_links_in_a_message_are_marked_and_cleaned(user, open_page):
+    page = open_page("/check", account=user)
+    keep_result(page, {
         "combined_score": 0.9, "verdict": "HIGH_RISK", "has_message": True,
         "nlp_result": {"nlp_score": 0.9, "embedded_urls": ["https://bank.example@evil.example/\u202egnp.exe"]}})
     page.goto(page.url.replace("/check", "/result"))
@@ -896,12 +887,13 @@ def test_layout(app, user, open_page, width):
     models(app, 0.9, message=RuntimeError("no answer"))
     user.scan(message="W" * 300, url="https://" + "a" * 63 + "." + "b" * 63 + ".example/")
 
-    for path in PAGES + ["/check", "/history"]:
-        page = open_page(path, width=width)
-        page.wait_for_load_state("networkidle")
-        assert page.evaluate(LAYOUT) == [], f"{path} without a token"
+    for path in PAGES:
+        for account in (None, user):
+            page = open_page(path, width=width, account=account)
+            page.wait_for_load_state("networkidle")
+            assert page.evaluate(LAYOUT) == [], (path, bool(account))
     for row in (0, 1):
-        page = open_page("/check", token=user.token, width=width)
+        page = open_page("/check", account=user, width=width)
         page.click(f".recent__row >> nth={row}")
         assert page.evaluate(LAYOUT) == [], "result"
         page.click("text=See every check")
@@ -929,7 +921,7 @@ def test_cards_show_their_whole_text(open_page, width, size):
 def test_keyboard_reaches_every_control_with_a_visible_outline(app, user, open_page, path):
     models(app)
     user.scan(url=BAIT)
-    page = open_page(path, token=user.token)
+    page = open_page(path, account=user)
     page.wait_for_load_state("networkidle")
     controls = page.evaluate("""() => [...document.querySelectorAll('a, button, input, textarea')]
         .filter(node => node.checkVisibility() && !node.disabled).length""")
@@ -946,7 +938,7 @@ def test_keyboard_reaches_every_control_with_a_visible_outline(app, user, open_p
 
 def test_scan_by_keyboard_only(app, user, open_page):
     models(app, 0.9)
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     page.focus("#url-input")
     page.keyboard.type(BAIT)
     page.keyboard.press("Enter")
@@ -988,11 +980,11 @@ def test_contrast(app, user, open_page):
         models(app, score)
         user.scan(url=BAIT)
     attach_models(app)
-    for path in PAGES + ["/check"]:
-        page = open_page(path, reduced_motion="reduce")
+    for path, account in [(path, account) for path in PAGES for account in (None, user)]:
+        page = open_page(path, reduced_motion="reduce", account=account)
         page.wait_for_load_state("networkidle")
         assert page.evaluate(CONTRAST) == [], path
-    page = open_page("/history", token=user.token)
+    page = open_page("/history", account=user)
     page.wait_for_selector(".row")
     assert page.evaluate(CONTRAST) == []
     page.click(".row")
@@ -1001,8 +993,8 @@ def test_contrast(app, user, open_page):
 
 
 @pytest.mark.parametrize("path", PAGES)
-def test_every_field_has_a_label(open_page, path):
-    page = open_page(path)
+def test_every_field_has_a_label(user, open_page, path):
+    page = open_page(path, account=user)
     assert page.evaluate("""() => [...document.querySelectorAll('input, textarea')]
         .filter(node => !node.labels.length).length""") == 0
     assert page.evaluate("""() => [...document.querySelectorAll('a, button')]

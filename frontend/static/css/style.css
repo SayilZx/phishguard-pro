@@ -481,22 +481,78 @@ h2 + .trick { border-top: 2px solid var(--navy); }
 /* On wide screens it fits into the space that is there already */
 @media (min-width: 768px) { .scan-form__wait { position: absolute; top: calc(100% + 5px); left: 0; } }
 
-.token-box {
+/* Account pages */
+
+.split { display: grid; grid-template-columns: minmax(0, 1fr); }
+.split__form, .split__side { padding: clamp(32px, 5vw, 72px) var(--side); }
+.split__form { display: flex; flex-direction: column; gap: 20px; }
+.split__form > * { width: 100%; max-width: 460px; }
+.split__side { display: flex; flex-direction: column; justify-content: center; gap: 28px; background: var(--pale); }
+.split__side h2 {
+  max-width: 620px;
+  margin: 0;
+  font-size: clamp(30px, 4vw, 54px);
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -.035em;
+}
+.split__text { max-width: 520px; font-size: 19px; }
+/* The form comes first for phones and screen readers.  Beside each other it stands right */
+@media (min-width: 900px) {
+  .split { grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: min(720px, calc(100vh - 160px)); }
+  .split__side { order: -1; }
+  .split__form { justify-content: center; }
+}
+.split__form h1, .form-page h1, .band--history h1 { overflow-wrap: anywhere; }
+.split__form h1, .form-page h1 { font-size: clamp(32px, 4vw, 46px); line-height: 1.08; }
+.form-page {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-width: 720px;
-  padding: 24px clamp(18px, 3vw, 28px);
-  border: 1.5px solid var(--navy);
-  border-radius: 20px;
-  background: #FFFFFF;
+  gap: 20px;
+  max-width: calc(640px + 2 * var(--side));
+  padding: clamp(28px, 4vw, 56px) var(--side) 64px;
 }
-.token-box__title { margin: 0 !important; }
-.token-box label { font-weight: 600; }
-.token-box__row { display: flex; flex-wrap: wrap; gap: 12px; }
-.token-box__row .field { flex: 1 1 220px; width: auto; }
-.token-box__row .button { min-height: 54px; }
-.token-box .quiet { font-size: 16px; }
+.form-page h2 { margin: 8px 0 -8px; }
+.form-page ul { display: flex; flex-direction: column; gap: 8px; padding-left: 20px; }
+.form-page .notice { border: 0; border-left: 5px solid var(--amber); background: #FFF6E0; }
+.form-page .notice ul { margin-top: 8px; }
+.form { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; width: 100%; max-width: 460px; }
+.form-row { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.form-row label { font-weight: 600; }
+.form-hint { font-size: 16px; color: var(--quiet); }
+.form-error--top { width: 100%; padding: 14px 18px; border: 1.5px solid var(--red); border-radius: 12px; }
+.form-note { font-size: 16px; }
+/* Easy to hit, without pushing the lines of a sentence apart */
+.form-note a, .form-page > p a:not(.button) { display: inline-block; margin: -10px 0; padding: 10px 0; }
+.done { max-width: 640px; padding: 14px 18px; border-left: 5px solid var(--blue); background: var(--pale); font-weight: 600; }
+.band .done { background: #FFFFFF; }
+.typed { overflow-wrap: anywhere; }
+.button-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.button--danger { border: 1.5px solid var(--red); background: #FFFFFF; color: var(--red); font-weight: 600; }
+.button--danger:hover, .button--danger:hover:enabled { background: var(--red); color: #FFFFFF; }
+.button--danger:disabled { border-color: var(--edge); background: #FFFFFF; color: var(--quiet); }
+.button--line:disabled { color: var(--quiet); }
+.tokens { padding: 0 !important; gap: 0 !important; list-style: none; border-top: 1px solid var(--line); }
+.tokens li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.tokens__what { display: flex; flex: 1 1 200px; flex-direction: column; min-width: 0; }
+.new-token {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 20px;
+  border-left: 5px solid var(--amber);
+  background: #FFF6E0;
+  overflow-wrap: anywhere;
+}
 
 /* What we noticed can name a site, and a site name can be long */
 .columns p { overflow-wrap: anywhere; }
@@ -609,7 +665,7 @@ h2 + .trick { border-top: 2px solid var(--navy); }
   .hero { display: contents; }
   .hero > * { flex: none; width: 100%; margin: 0; }
   .deck { order: 9; }
-  .reader .button, .scan-form__fields, .scan-form__submit, .token-box__row .button { flex-basis: 100%; }
+  .reader .button, .scan-form__fields, .scan-form__submit { flex-basis: 100%; }
   .row__what { flex-basis: 100%; }
   .kinds__option { padding: 0 14px; line-height: 1.25; }
   .kinds__soon { display: block; margin: 2px 0 4px; }

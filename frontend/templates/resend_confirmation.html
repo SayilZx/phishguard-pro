@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_fields.html" import field, csrf, form_error %}
+{% block title %}Send a new confirmation email | {{ product_name }}{% endblock %}
+{% block description %}Ask for a new link to confirm your email address.{% endblock %}
+{% block page %}resend-confirmation{% endblock %}
+{% block scripts %}<script src="/static/js/account.js" defer></script>{% endblock %}
+{% block main %}
+<section class="form-page">
+  <h1>Send a new confirmation email</h1>
+  <p>Enter the address you signed up with. The new link replaces the old one.</p>
+  <form method="post" action="/resend-confirmation" class="form" novalidate>
+    {{ csrf(csrf_token) }}
+    {{ form_error(errors.form) }}
+    {{ field("email", "Email", "email", "username", errors.email, email, maxlength="254") }}
+    <button type="submit" class="button button--main">Send email</button>
+  </form>
+  <p class="form-note"><a href="/sign-in">Go to sign in</a></p>
+</section>
+{% endblock %}

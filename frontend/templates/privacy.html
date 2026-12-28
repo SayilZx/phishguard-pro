@@ -2,11 +2,10 @@
 {% block title %}Privacy | {{ product_name }}{% endblock %}
 {% block description %}What {{ product_name }} stores, what it looks up and what stays in your browser.{% endblock %}
 {% block page %}privacy{% endblock %}
-{% block footer_links %}{% endblock %}
 {% block main %}
 <section class="band band--history">
   <h1>What we keep, and what we look up</h1>
-  <p class="verdict__text">Plain facts about what this version of {{ product_name }} does with your links and messages.</p>
+  <p class="verdict__text">Plain facts about what this version of {{ product_name }} does with your account, links and messages.</p>
 </section>
 <div class="facts">
   <section>
@@ -18,7 +17,7 @@
   <section>
     <h2>When you check a link or message</h2>
     <div>
-      <p>We save each finished check in our database, under your token:</p>
+      <p>We save each finished check in our database, under your account, whether you check here or with one of your tokens. A check made with a token that has no account is saved under that token:</p>
       <ul>
         <li><strong>The link</strong>, in full. That includes anything personal inside it, such as an email address or a reset code.</li>
         <li><strong>The message</strong>, up to its first 1,000 characters.</li>
@@ -35,7 +34,8 @@
   <section>
     <h2>When you confirm something as phishing</h2>
     <div>
-      <p>We add the link, its scores and any warning signs found in the message to a separate list of confirmed reports, and count how often it's reported. We don't write your name or token on that list, but your own scan is marked as confirmed.</p>
+      <p>We add the link, its scores and any warning signs found in the message to a separate list of confirmed reports, and count how often it's reported. We don't write your name, email address or account on that list, but your own scan is marked as confirmed.</p>
+      <p>The list keeps the full link, so anything personal inside it, such as an email address, is on the list too. These reports stay when you delete your scans or your account.</p>
       <p>We don't copy the text of your message to the list. If the message was checked, we may save a set of numbers that describes it, so that similar messages can be recognised. If you sent a link and a message together, we add the link only when it had warning signs of its own. If nothing is left to add, we only mark your own scan as confirmed.</p>
     </div>
   </section>
@@ -55,20 +55,69 @@
   <section>
     <h2>Server logs</h2>
     <div>
-      <p>For each check, the server's log file notes the site's name, the length of the message, the result and your IP address. It doesn't note the full link or the text. Old log entries are overwritten as the file fills up.</p>
+      <p>For each check, the server's log file notes the site's name, the length of the message, the result and your IP address. It doesn't note the full link or the text. For your account it notes when you sign in, reset your password or delete the account, with a number instead of your email address. It never notes your password, your tokens or the links in our emails. Old log entries are overwritten as the file fills up.</p>
     </div>
   </section>
   <section>
-    <h2>Your token and this browser</h2>
+    <h2>Your account</h2>
     <div>
-      <p>Your token and your last result stay in this browser tab until you close it or choose &ldquo;Forget my token&rdquo; at the bottom of the check and scans pages. If you open a saved scan, that result includes the start of its message. We use no cookies for this and no tracking.</p>
-      <p>On the server we keep a scrambled form of the token that can't be turned back, the name and any email address it was issued to, how many requests it made and when it was last used.</p>
+      <p>For your account, our database holds:</p>
+      <ul>
+        <li><strong>Your email address</strong>, when the account was made and when you confirmed the address.</li>
+        <li><strong>A scrambled form of your password.</strong> We can't read the password from it.</li>
+        <li><strong>Where you're signed in:</strong> for each session, when it started, when it was last used and when it ends.</li>
+        <li><strong>Browsers you signed in with</strong>, as a random number that means nothing outside {{ product_name }}, and the date. This keeps a stranger who guesses at your password from locking you out.</li>
+        <li><strong>Email links</strong> we sent you: what each is for, when it ends and whether it was used.</li>
+        <li><strong>Tokens you made:</strong> the name you gave each one, when it was made and last used, and how many requests it made.</li>
+      </ul>
+      <p>Session numbers, browser numbers, email links and tokens are stored in a scrambled form only, so our database can't be used to sign in as you.</p>
+      <p>If you don't confirm your email within 7 days, we delete the account the next time the site is used after that. Old sessions, browsers and email links are cleared in the same way.</p>
+      <p>Tokens that were given out without an account keep the name and any email address they were issued to, how many requests they made and when they were last used.</p>
+    </div>
+  </section>
+  <section>
+    <h2>Emails we send</h2>
+    <div>
+      <p>We only email you about your account:</p>
+      <ul>
+        <li>a link to confirm your address</li>
+        <li>a note if someone signs up with an address that already has an account</li>
+        <li>a link to choose a new password, when someone asks for it</li>
+        <li>a notice when your password was changed or reset</li>
+        <li>a notice when your account was deleted</li>
+      </ul>
+      <p>The links work for 1 hour. The email service that delivers these messages sees your address and the message.</p>
+    </div>
+  </section>
+  <section>
+    <h2>Limits</h2>
+    <div>
+      <p>To stop misuse we count checks, sign-ins, sign-ups and emails. The counts are kept under your IP address, or under a scrambled form of your email address made with a secret key. They don't hold the address itself, and they are gone within a day.</p>
+      <p>The scrambled form stays for up to a day after you delete your account too. Otherwise, deleting an account and signing up again would reset the limits.</p>
+    </div>
+  </section>
+  <section>
+    <h2>Cookies and this browser</h2>
+    <div>
+      <p>We use three cookies. All of them are needed to sign in, and none of them tracks you:</p>
+      <ul>
+        <li><strong>Session</strong> keeps you signed in. It ends after 7 days without use, after 30 days at most, or when you sign out.</li>
+        <li><strong>Form protection</strong> shows that a form was sent from our own page. It goes when you close the browser.</li>
+        <li><strong>Known browser</strong> remembers that this browser has signed in before. It lasts 90 days, also after you sign out.</li>
+      </ul>
+      <p>Your last result stays in this browser tab, so that you can open every check of it. It includes the link and, if you open a saved scan, the start of its message. It goes when you close the tab, sign out or delete your scans here.</p>
     </div>
   </section>
   <section>
     <h2>Deleting your data</h2>
     <div>
-      <p>There is no delete button yet, and saved scans aren't deleted automatically. To have something removed, ask the person who gave you your token.</p>
+      <p>Saved scans aren't deleted automatically. On your account page you can:</p>
+      <ul>
+        <li><strong>Delete all scans.</strong> Your account and tokens stay.</li>
+        <li><strong>Delete your account.</strong> This removes your email address, password, scans, sessions, known browsers, tokens and email links from our database.</li>
+      </ul>
+      <p>Confirmed reports stay, as described above. Server logs and any backups are separate and aren't changed by these buttons.</p>
+      <p>If you use a token without an account, ask the person who gave it to you.</p>
     </div>
   </section>
 </div>

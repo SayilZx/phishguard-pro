@@ -25,7 +25,7 @@ client = create_app().test_client()
 print(WARNING)
 print(client.get('/api/v1/history').headers['WWW-Authenticate'])
 for page in sys.argv[1:]:
-    print(client.get(page).get_data(as_text=True))
+    print(client.get(page, follow_redirects=True).get_data(as_text=True))
 for _ in range(60):
     last = client.get('/privacy')
 print(last.status_code, last.get_data(as_text=True))

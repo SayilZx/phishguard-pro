@@ -8,6 +8,7 @@ import threading
 import pytest
 
 from tests.conftest import FakeClassifier, FakeEncoder, FakeUrlModel, attach_models
+from tests.test_pages import user  # noqa: F401  (a signed-in account instead of a token)
 
 LINK = "https://news.example/"
 SLOW = "Still checking. Looking up the site's public records can take a few seconds."
@@ -54,7 +55,7 @@ def moving_dots(page, place):
 @SIZES
 @MOTION
 def test_dots_show_at_once_without_moving_the_page(user, open_page, width, motion):
-    page = open_page("/check", token=user.token, width=width, reduced_motion=motion)
+    page = open_page("/check", account=user, width=width, reduced_motion=motion)
     page.wait_for_load_state("networkidle")
     places = ("#scan-submit", "#url-input", "#verdict", ".site-footer")
     page.fill("#url-input", LINK)
@@ -84,7 +85,7 @@ def test_dots_show_at_once_without_moving_the_page(user, open_page, width, motio
 
 
 def test_dots_rise_one_after_another(user, open_page):
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     start_scan(page)
     delays = page.locator("#scan-submit .dots-wait > span").evaluate_all(
         "dots => dots.map(dot => dot.getAnimations()[0].effect.getTiming().delay)")
@@ -101,12 +102,10 @@ ENDINGS = {
     "error": (lambda page, route: route.fulfill(status=500, json=JSON_ERROR), "This couldn't be finished"),
     "unreadable": (lambda page, route: route.fulfill(status=502, body="<p>Bad gateway"), "This couldn't be finished"),
     "422": (lambda page, route: route.fulfill(status=422, json=JSON_ERROR), "This couldn't be finished"),
-    "401": (lambda page, route: route.fulfill(status=401, json=JSON_ERROR), "A token is needed"),
+    "401": (lambda page, route: route.fulfill(status=401, json=JSON_ERROR), "You're signed out"),
     "429": (lambda page, route: route.fulfill(status=429, json=JSON_ERROR), "Too many requests for now"),
     "503": (lambda page, route: route.fulfill(status=503, json=JSON_ERROR), "This couldn't be finished"),
     "lost connection": (lambda page, route: route.abort(), "This couldn't be finished"),
-    "changed token": (lambda page, route: (page.evaluate("PhishAPI.setToken('another')"), route.continue_()),
-                      "Check a link before you open it"),
 }
 
 
@@ -114,7 +113,7 @@ ENDINGS = {
 def test_waiting_stops_however_the_scan_ends(app, user, open_page, ending):
     finish, title = ENDINGS[ending]
     attach_models(app, FakeUrlModel(0.1), FakeClassifier(), FakeEncoder())
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     page.clock.install()
     page.reload()
     size = boxes(page, "#scan-submit")
@@ -135,7 +134,7 @@ def test_waiting_stops_however_the_scan_ends(app, user, open_page, ending):
 
 def test_quick_scan_never_shows_the_slow_note(app, user, open_page):
     attach_models(app, FakeUrlModel(0.1), FakeClassifier(), FakeEncoder())
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     page.clock.install()
     page.reload()
     held = start_scan(page)
@@ -160,7 +159,7 @@ def test_really_slow_scan(app, user, open_page, width):
     model = SlowModel(0.1)
     attach_models(app, model, FakeClassifier(), FakeEncoder())
     try:
-        page = open_page("/check", token=user.token, width=width)
+        page = open_page("/check", account=user, width=width)
         page.wait_for_load_state("networkidle")
         page.fill("#url-input", LINK)
         page.click("#scan-submit")
@@ -182,7 +181,7 @@ def test_really_slow_scan(app, user, open_page, width):
 
 
 def test_second_submit_is_ignored_while_waiting(user, open_page):
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     held = start_scan(page)
     page.focus("#url-input")
     page.keyboard.press("Enter")
@@ -198,7 +197,7 @@ def test_second_submit_is_ignored_while_waiting(user, open_page):
 
 
 def test_wait_is_announced_once(user, open_page):
-    page = open_page("/check", token=user.token)
+    page = open_page("/check", account=user)
     page.clock.install()
     page.reload()
     page.wait_for_load_state("networkidle")
@@ -222,7 +221,7 @@ def test_wait_is_announced_once(user, open_page):
                                            (401, "Confirm as phishing"), (429, "Confirm as phishing"),
                                            (503, "Confirm as phishing"), (0, "Confirm as phishing")])
 def test_report_button_waits_with_the_same_dots(user, open_page, width, motion, status, label):
-    page = open_page("/check", token=user.token, width=width, reduced_motion=motion)
+    page = open_page("/check", account=user, width=width, reduced_motion=motion)
     page.fill("#url-input", LINK)
     page.click("#scan-submit")
     page.wait_for_selector("#report-button")
@@ -246,9 +245,9 @@ def test_report_button_waits_with_the_same_dots(user, open_page, width, motion, 
 
 @SIZES
 @MOTION
-@pytest.mark.parametrize("status", [200, 401, 429, 503, 0, "changed token"])
+@pytest.mark.parametrize("status", [200, 401, 429, 503, 0])
 def test_scans_page_waits_with_the_same_dots(app, user, open_page, width, motion, status):
-    page = open_page("/privacy", token=user.token, width=width, reduced_motion=motion)
+    page = open_page("/privacy", account=user, width=width, reduced_motion=motion)
     held = hold(page, "history")
     page.goto(page.url.replace("/privacy", "/history"))
     wait_until(page, lambda: held)
@@ -256,10 +255,7 @@ def test_scans_page_waits_with_the_same_dots(app, user, open_page, width, motion
     assert page.locator("#history-list .dots-wait[aria-hidden=true] > span").count() == 3
     assert moving_dots(page, "#history-list") == (3 if motion == "no-preference" else 0)
     assert page.text_content("#wait-status") == "Loading your scans. Please wait."
-    if status == "changed token":
-        page.evaluate("PhishAPI.setToken('another')")
-        held[0].fulfill(status=200, json={"scans": []})
-    elif status == 200:
+    if status == 200:
         held[0].continue_()
     elif status:
         held[0].fulfill(status=status, json=JSON_ERROR)
@@ -271,7 +267,7 @@ def test_scans_page_waits_with_the_same_dots(app, user, open_page, width, motion
         assert page.inner_text("h1") == "You haven't checked anything yet"
 
 
-def test_no_dots_without_a_token(open_page):
+def test_no_dots_when_signed_out(open_page):
     page = open_page("/history")
     assert page.locator(".dots-wait").count() == 0
 
@@ -286,7 +282,7 @@ def use_up(client, path="/privacy"):
 @pytest.mark.parametrize("path", ["/", "/check", "/history", "/result", "/privacy", "/dashboard"])
 def test_too_many_page_loads_get_a_page(client, path):
     for _ in range(60):
-        assert client.get(path).status_code in (200, 301)
+        assert client.get(path).status_code in (200, 301, 302)
     response = client.get(path)
     assert response.status_code == 429
     assert response.mimetype == "text/html"
@@ -318,14 +314,14 @@ def test_api_still_answers_in_json(client, new_user, accept):
 def test_limit_page_repeats_nothing_from_the_address(client):
     use_up(client)
     html = client.get("/privacy?next=//evil.example/<script>x</script>").get_data(as_text=True)
-    assert "evil" not in html and "<script" not in html
+    assert "evil" not in html and "<script>" not in html and "x</script" not in html
 
 
 @SIZES
 @MOTION
-def test_limit_page_in_the_browser(client, open_page, width, motion):
-    use_up(client, "/check")          # the limit is counted for each page
-    page = open_page("/check", width=width, reduced_motion=motion)
+def test_limit_page_in_the_browser(user, open_page, width, motion):
+    use_up(user.client, "/check")     # the limit is counted for each page
+    page = open_page("/check", account=user, width=width, reduced_motion=motion)
     assert page.inner_text("h1") == "Too many page loads"
     assert re.search(r"Please wait \d+ seconds?, then try again\.", page.inner_text("main"))
     assert page.evaluate("getComputedStyle(document.querySelector('h1')).fontFamily").startswith('"Schibsted')
