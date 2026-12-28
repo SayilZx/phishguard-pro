@@ -1521,15 +1521,15 @@ Accounts whose address is not confirmed within 7 days are deleted when the site 
 
 `python admin/app.py` starts a second app on `http://127.0.0.1:5002` with cookies, keys, limits and a log file of its own. An account is no admin, and an admin has no account.
 
-**Signing in** needs a name, a password of at least 16 characters and a 6-digit code from an authenticator app (TOTP, RFC 6238). Each code works once. One of 10 recovery codes can replace it, also once, but only to sign in. Every failure gives the same answer. There are 10 tries in 15 minutes for each network and for each name. A session ends after 30 minutes without use and after 8 hours in any case.
+**Signing in** needs a name, a password of at least 16 characters and a 6-digit code from an authenticator app (TOTP, RFC 6238). Each code works once. One of 10 recovery codes can replace it, also once, but only to sign in. Every failure gives the same answer. There are 10 tries in 15 minutes for each network and for each name. Somebody who already has the password could still guess codes slowly, with even odds after about 240 days, so the overview says when the right password came with a wrong code 5 times or more. A session ends after 30 minutes without use and after 8 hours in any case.
 
 **What admins see.** Numbers about the site, one account at a time by its whole email address, keys of organisations, and confirmed reports. Never the links or messages that somebody checked, and no IP addresses, passwords or tokens. An account stays open for 10 minutes after a search.
 
 **What admins can change.** They can pause an account or end the pause, sign it out everywhere, turn off a token, set its checks per minute (1 to 100), or delete it. They can also make, limit and turn off keys, and remove a report. Making a key, changing a limit and deleting an account need a fresh code. Five wrong ones in 15 minutes end the session.
 
-**Paused accounts.** The person can sign in, see and delete their scans and delete the account, but not check, report or create a token. Tokens of the account get the answer of an unknown token. A check that is running when the pause begins is not saved.
+**Paused accounts.** The person can sign in, see and delete their scans and delete the account, but not check, report or create a token. Tokens of the account get the answer of an unknown token. A check that is running when the pause begins is not saved. A pause does not stop the person from deleting the account and signing up again; the new account is not paused.
 
-**The action log.** Every search and every change needs a reason and is saved in one transaction with its log entry: without the entry nothing changes. Failed tries to sign in are logged too, those with unknown names up to 500 a day. The log holds no email address, link, code or key, and a reason that looks like one is refused. Nothing deletes old entries.
+**The action log.** Every search and every change needs a reason and is saved in one transaction with its log entry: without the entry nothing changes. Failed tries to sign in are logged too, those with unknown names up to 500 a day. What the site itself writes there holds no email address, link, code or key. A reason is free text: one that looks like an address, a site, a link, a key or a recovery code, or that has the address of the account or a part of it in it, is refused, but no check finds everything. Nothing deletes old entries.
 
 **Who can get around the log.** The site cannot change it, because the triggers refuse, and it answers `503` if they are missing, off or changed. That does not stop everybody:
 
@@ -1545,7 +1545,7 @@ Accounts whose address is not confirmed within 7 days are deleted when the site 
 - `ADMIN_SECRET_KEY` and `ADMIN_CODE_KEY` have at least 32 characters, are no placeholders, and differ from each other and from `FLASK_SECRET_KEY`
 - `ADMIN_SITE_URL` is an `https://` address with another host name than `SITE_URL`
 
-The app then answers only to that host name. Set `ADMIN_TRUSTED_PROXY_COUNT` to the number of proxies in front of it. If `ADMIN_CODE_KEY` is lost or changed, no code works any more, and every admin needs `reset-phone`.
+The app then answers only to that host name. Set `ADMIN_TRUSTED_PROXY_COUNT` to the number of proxies in front of it. With 0 behind a proxy everybody has the same address, so ten wrong sign-ins by anybody lock out every admin for 15 minutes; the app warns about it in its log. If `ADMIN_CODE_KEY` is lost or changed, no code works any more, and every admin needs `reset-phone`.
 
 **Advice for a real deployment.** Put the admin site behind a VPN, or let the proxy accept only a list of known addresses. That also keeps strangers from using up the sign-in tries of an admin whose name they know. Later, give the admin site a database login of its own that does not own `admin_log` and may only read and add entries there. Copy the log regularly to a place that the server cannot change.
 

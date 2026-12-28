@@ -224,7 +224,7 @@ Open http://127.0.0.1:5002 and sign in with the name, the password and a code fr
 | Lost or new phone | `python scripts/admin_accounts.py reset-phone`. It also makes new recovery codes |
 | Somebody should no longer be an admin | `python scripts/admin_accounts.py turn-off` |
 
-On your own computer the keys of the admin site are made for you and saved in `.admin_keys.json`, which Git ignores. In production set `ADMIN_SECRET_KEY` and `ADMIN_CODE_KEY`, two different long random keys, and `ADMIN_SITE_URL`, an https address on another host than the public site. If `ADMIN_CODE_KEY` is lost, every admin needs `reset-phone`. Put the admin site behind your proxy and best also behind a VPN. The [technical summary](docs/technical_summary.md) has the details.
+On your own computer the keys of the admin site are made for you and saved in `.admin_keys.json`, which Git ignores. In production set `ADMIN_SECRET_KEY` and `ADMIN_CODE_KEY`, two different long random keys, and `ADMIN_SITE_URL`, an https address on another host than the public site. Set `ADMIN_TRUSTED_PROXY_COUNT` to the number of proxies in front of it, or strangers can lock out every admin. If `ADMIN_CODE_KEY` is lost, every admin needs `reset-phone`. Put the admin site behind your proxy and best also behind a VPN. The [technical summary](docs/technical_summary.md) has the details.
 
 ## Production
 
