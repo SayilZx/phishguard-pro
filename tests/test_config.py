@@ -194,6 +194,21 @@ def test_r4_unlisted_and_lookalike_origins_are_not_allowed(user, cors_client, or
         assert "Access-Control-Allow-Origin" not in reply.headers
 
 
+def test_r4_no_page_may_reach_the_app_in_a_private_network(cors_client):
+    """Browsers ask first when a public page calls an address inside a private network."""
+    reply = cors_client.options("/api/v1/scan", headers={
+        "Origin": ALLOWED, "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Private-Network": "true"})
+    assert reply.headers["Access-Control-Allow-Origin"] == ALLOWED
+    assert reply.headers.get("Access-Control-Allow-Private-Network", "false") == "false"
+
+
+@pytest.mark.parametrize("path", ["/check", "/static/css/style.css", "/API/v1/health"])
+def test_r4_only_the_api_gets_cors_headers(cors_client, path):
+    reply = cors_client.get(path, headers={"Origin": ALLOWED})
+    assert not [name for name in CORS_HEADERS if name in reply.headers]
+
+
 # --- R6 and R8: production refuses unsafe settings ---------------------------
 
 UNSAFE = {

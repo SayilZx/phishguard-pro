@@ -1,24 +1,28 @@
 # ============================================================
-#  PhishGuard Pro — Python Dependencies
-#  For Python 3.10.  Tests need requirements-dev.txt as well.
+#  PhishGuard Pro: what the live app needs
+#  For Python 3.11.
 #
 #  Install:
-#    python3.10 -m venv venv
-#    source venv/bin/activate
+#    python3.11 -m venv .venv311
+#    source .venv311/bin/activate
 #    pip install -r requirements.txt
 #
 #  On macOS, xgboost also needs the OpenMP runtime (brew install libomp).
 #
-#  PyTorch for Apple Silicon ships as a standard wheel since
-#  torch 2.x — no separate index URL needed on Python 3.10.
+#  Training, evaluation and the comparison with a message model need
+#  requirements-training.txt.  The tests need requirements-dev.txt.
+#
+#  Other versions of Python, idna, numpy, scikit-learn, tldextract or xgboost
+#  can change scores: see "Versions that decide a score" in section 9 of
+#  docs/technical_summary.md before changing one of them.
 # ============================================================
 
-# ── Web Framework ────────────────────────────────────────────
-flask==3.0.3
+# ── Web framework ────────────────────────────────────────────
+flask==3.1.3
 Werkzeug==3.1.9
 
 # flask-cors: cross-origin access for the origins in CORS_ALLOWED_ORIGINS
-flask-cors==4.0.1
+flask-cors==6.0.5
 
 # flask-limiter / limits: request limits and failed-login limits
 flask-limiter==4.1.1
@@ -30,59 +34,24 @@ redis==8.1.0
 # flask-talisman: security headers (CSP, X-Frame-Options, nosniff)
 flask-talisman==1.1.0
 
-# ── Machine Learning / Data Science ──────────────────────────
-# scikit-learn: preprocessing, metrics, train/test split
+# ── Link models ──────────────────────────────────────────────
+# scikit-learn: turns the characters of a link into numbers
 scikit-learn==1.5.1
 
-# joblib: saves the comparison baseline in scripts/evaluate_message_model.py
-joblib==1.6.0
-
-# xgboost: URL feature classifier (supports arm64 natively)
+# xgboost: the trees of both link models
 xgboost==2.1.1
 
-pandas==2.2.2
-
-# numpy pinned below 2.0 for broad compatibility with torch + sklearn
 numpy==1.26.4
 
-# ── NLP / Transformers ────────────────────────────────────────
-# transformers: DistilBERT tokeniser + model weights
-transformers==4.44.2
-
-# safetensors, tokenizers: load the approved message model from checked bytes
+# safetensors: loads the text model from checked bytes
 safetensors==0.8.0
-tokenizers==0.19.1
 
-# sentence-transformers: semantic similarity engine
-sentence-transformers==3.1.1
-
-# torch: arm64 wheel from PyPI works on M1 without Rosetta
-torch==2.4.1
-
-# datasets: HuggingFace dataset loader used in scripts/train_distilbert.py
-datasets==2.21.0
-
-tqdm==4.66.5
-
-# pyarrow, fsspec, aiohttp: used only by scripts/build_url_dataset.py
-# (parquet files and reading parts of them over HTTP).
-# datasets 2.21.0 needs fsspec 2024.6.1 or older.
-pyarrow==25.0.1
-fsspec==2024.6.1
-aiohttp==3.14.5
-
-# matplotlib: feature importance plot written by scripts/train_xgboost.py
-matplotlib==3.10.9
-
-# ── URL / Domain Analysis ─────────────────────────────────────
-# requests: dataset downloads in the training scripts
-requests==2.32.3
-
+# ── Links and lookups ────────────────────────────────────────
 # python-whois: domain registration / age lookup
 python-whois==0.9.4
 
 # dnspython: A / MX / NS / TTL record queries
-dnspython==2.6.1
+dnspython==2.9.2
 
 # tldextract: registered domain from its packaged Public Suffix List, no download
 tldextract==5.4.0
@@ -93,16 +62,53 @@ idna==3.22
 # geoip2: reads the optional local GeoLite2 file (GEOLITE2_DB_PATH)
 geoip2==5.4.0
 
-# ── Database ──────────────────────────────────────────────────
+# ── Database ─────────────────────────────────────────────────
 # psycopg2-binary: PostgreSQL adapter (binary wheel, no libpq build needed)
 psycopg2-binary==2.9.9
 
 # sqlalchemy: ORM + connection pooling
 sqlalchemy==2.0.35
 
-# ── Utilities ─────────────────────────────────────────────────
+# ── Utilities ────────────────────────────────────────────────
 # python-dotenv: loads .env into os.environ at startup
-python-dotenv==1.0.1
+python-dotenv==1.2.2
 
 # pydantic v2: request/response schema validation in the API layer
 pydantic==2.9.2
+
+# ── Brought in by the packages above ─────────────────────────
+# Pinned, so that every install is the one that was tested and checked
+aiohappyeyeballs==2.7.1
+aiohttp==3.14.5
+aiosignal==1.4.0
+annotated-types==0.8.0
+attrs==26.1.0
+blinker==1.9.0
+certifi==2026.11.20
+charset-normalizer==3.5.3
+click==8.5.1
+cloudpickle==3.1.3
+Deprecated==1.3.1
+filelock==4.3.0
+frozenlist==1.8.0
+itsdangerous==2.2.0
+Jinja2==3.1.6
+joblib==1.6.0
+MarkupSafe==3.0.4
+maxminddb==3.3.0
+multidict==7.1.0
+ordered-set==4.1.0
+packaging==26.4
+propcache==0.5.4
+pydantic_core==2.23.4
+python-dateutil==3.0.0
+requests==2.33.1
+requests-file==3.0.1
+scipy==1.15.3
+six==1.17.0
+threadpoolctl==3.8.0
+typing_extensions==4.16.0
+tzdata==2026.6
+urllib3==2.8.1
+wrapt==2.5.2
+yarl==1.25.1

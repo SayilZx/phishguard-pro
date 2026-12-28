@@ -1,5 +1,10 @@
 # Extra packages for running the tests
--r requirements.txt
+-r requirements-training.txt
 pytest==9.2.0
 # Runs the page tests in the installed Google Chrome
 playwright==1.66.1
+
+# Brought in by the packages above
+greenlet==3.5.6
+iniconfig==2.3.1
+pluggy==1.7.0

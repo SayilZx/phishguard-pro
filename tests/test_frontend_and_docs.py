@@ -8,12 +8,15 @@ tests/test_pages.py runs the pages in a real browser.
 
 import ast
 import hashlib
+import json
+import os
 import re
+import subprocess
 import sys
 
 import pytest
 
-from tests.conftest import PROJECT_ROOT, tracked_files
+from tests.conftest import PROJECT_ROOT, need_files, tracked_files
 from tests.test_config import settings_variables
 
 JS = PROJECT_ROOT / "frontend" / "static" / "js"
@@ -151,6 +154,18 @@ def requirement_lines(name):
     return [line.split("#")[0].strip() for line in lines if line.split("#")[0].strip()]
 
 
+REQUIREMENT_FILES = ("requirements.txt", "requirements-training.txt", "requirements-dev.txt")
+
+# The live app must work without these
+TRAINING_ONLY = ("torch", "transformers", "sentence-transformers", "tokenizers", "huggingface-hub", "datasets",
+                 "pandas", "pyarrow", "fsspec", "matplotlib", "pillow", "tqdm", "pytest", "playwright")
+
+
+def pinned_in(name):
+    """Names of the packages that a file pins itself, without those of the files it includes."""
+    return [normalise(line.split("==")[0]) for line in requirement_lines(name) if not line.startswith("-r ")]
+
+
 def imported_packages():
     local = {"backend", "config", "scripts", "tests"}
     found = {}
@@ -170,20 +185,80 @@ def imported_packages():
 
 
 def test_r11_every_requirement_has_an_exact_version():
-    for name in ("requirements.txt", "requirements-dev.txt"):
+    for name in REQUIREMENT_FILES:
         for line in requirement_lines(name):
             if not line.startswith("-r "):
                 assert re.fullmatch(r"[A-Za-z0-9._\[\]-]+==[0-9][0-9A-Za-z.+]*", line), line
 
 
 def test_r11_every_imported_package_is_in_requirements():
-    pinned = {normalise(re.split(r"[=\[]", line)[0]) for line in requirement_lines("requirements.txt")}
+    pinned = {*pinned_in("requirements.txt"), *pinned_in("requirements-training.txt")}
     imported = imported_packages()
     assert {"flask", "sqlalchemy"} <= set(imported)       # the scan itself works
     missing = {package: str(path) for package, path in imported.items() if package not in pinned}
     assert missing == {}
     # Needed without an import: the database driver and the shared counter store
-    assert {"psycopg2-binary", "redis"} <= pinned
+    assert {"psycopg2-binary", "redis"} <= set(pinned_in("requirements.txt"))
+
+
+def test_each_requirement_file_adds_to_the_one_before():
+    """No package is pinned twice, so two files can never ask for different versions."""
+    includes = {name: [line for line in requirement_lines(name) if line.startswith("-r ")] for name in REQUIREMENT_FILES}
+    assert includes == {"requirements.txt": [], "requirements-training.txt": ["-r requirements.txt"],
+                        "requirements-dev.txt": ["-r requirements-training.txt"]}
+    pinned = [package for name in REQUIREMENT_FILES for package in pinned_in(name)]
+    assert len(pinned) == len(set(pinned))
+
+
+def test_live_requirements_hold_no_training_packages():
+    assert not set(TRAINING_ONLY) & set(pinned_in("requirements.txt"))
+
+
+WITHOUT_TRAINING = """
+import importlib.abc, json, sys
+
+class Blocked(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, path=None, target=None):
+        if name.split(".")[0] in %r:
+            raise ModuleNotFoundError(f"{name} is blocked", name=name)
+
+sys.meta_path.insert(0, Blocked())
+from flask import Flask
+from backend import app as application
+from backend.api import routes
+from backend.nlp_engine.distilbert_classifier import classifier
+from backend.nlp_engine.sentence_encoder import encoder
+
+assert not classifier.is_loaded and not encoder.is_loaded
+app = Flask("check")
+app.config.update(XGB_MODEL=None, URL_CUTOFFS=None, MODEL_VERSIONS={"url": None})
+application._load_xgboost(app)
+application._load_link_model_v3(app)
+application._load_link_rules(app)
+with app.app_context():
+    links = ["https://www.example.com/", "https://paypal.com@example.net/login"]
+    answers = {}
+    for scorer in routes._link_scorers():
+        judged = routes.judge(links, scorer.score(links), apply=routes._rules_for(scorer) is not None)
+        answers[scorer.version] = [item.verdict for item in judged]
+print(json.dumps(answers))
+"""
+
+
+def test_links_are_scored_without_the_training_packages():
+    """A real process with the real models, in which importing a training package fails."""
+    need_files(*(PROJECT_ROOT / "models" / name for name in (
+        "xgboost_url_classifier.json", "xgboost_url_classifier.details.json", "url_model_v3.1.details.json",
+        "url_model_v3.1_trees.json", "url_model_v3.1_text.safetensors")))
+    blocked = tuple(name.replace("-", "_") for name in TRAINING_ONLY if name != "pillow") + ("PIL",)
+    environment = {**os.environ, "XGBOOST_MODEL_PATH": "models/xgboost_url_classifier.json",
+                   "LINK_MODEL": "auto", "LINK_RULES": "auto", "PYTHONPATH": str(PROJECT_ROOT)}
+    done = subprocess.run([sys.executable, "-c", WITHOUT_TRAINING % (blocked,)], cwd=PROJECT_ROOT, env=environment,
+                          capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr[-2000:]
+    answers = json.loads(done.stdout.splitlines()[-1])
+    assert set(answers) == {"3.1", "2.1"}
+    assert answers["3.1"][1] == "HIGH_RISK"         # link rules 1.1 are in use
 
 
 def example_variables():

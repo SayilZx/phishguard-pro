@@ -1,0 +1,57 @@
+# ============================================================
+#  Extra packages for the scripts that build data, train and
+#  evaluate, and for running a message model.
+#  The live app starts and checks links without them.
+#
+#    pip install -r requirements-training.txt
+# ============================================================
+-r requirements.txt
+
+pandas==2.2.2
+
+# pyarrow, fsspec: parquet files, and reading parts of them over HTTP
+# (scripts/build_url_dataset.py)
+pyarrow==25.0.1
+fsspec==2026.6.0
+
+# matplotlib: feature importance plot written by scripts/train_xgboost.py
+matplotlib==3.10.9
+
+tqdm==4.70.2
+
+# ── Message models (no approved one exists, so the app does not load these) ──
+torch==2.13.0
+transformers==5.25.0
+tokenizers==0.23.3
+sentence-transformers==5.6.0
+
+# ── Brought in by the packages above ─────────────────────────
+annotated-doc==0.0.7
+anyio==4.16.0
+contourpy==1.3.3
+cycler==0.12.1
+fonttools==4.69.1
+h11==0.16.0
+hf-xet==1.8.2
+httpcore2==2.18.2
+httpx2==2.18.2
+huggingface_hub==2.8.0
+kernels==0.19.3
+kiwisolver==1.5.1
+markdown-it-py==4.4.0
+mdurl==0.1.2
+mpmath==1.3.0
+networkx==3.4.2
+pillow==13.0.0
+Pygments==2.21.1
+pyparsing==3.3.4
+pytz==2026.6
+PyYAML==6.0.5
+regex==2026.9.29
+rich==15.0.0
+setuptools==84.1.0
+shellingham==1.5.4
+sympy==1.14.0
+tomlkit==0.15.3
+truststore==0.10.5
+typer==0.30.1
