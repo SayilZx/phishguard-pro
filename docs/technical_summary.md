@@ -2,7 +2,7 @@
 
 **Project:** Final Year Project — AI-Powered Phishing Detection System  
 **Generated:** 2026-06-05 · **Updated:** 2026-12-27 (link model 3.1)  
-**Stack:** Python 3.10 · Flask · XGBoost · DistilBERT · Sentence Transformers · PostgreSQL 16
+**Stack:** Python 3.11 · Flask · XGBoost · DistilBERT · Sentence Transformers · PostgreSQL 16
 
 ---
 
@@ -67,7 +67,9 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `config/db_config.py` | A second SQLAlchemy engine with `get_session()`, `create_all_tables()` and `ping_database()`. No other file in the repository imports it; the application uses `backend/community_db/db_connector.py`. |
 | `.env` | Runtime environment variables (not committed to git). Contains DB credentials, Flask secret key, model paths, thresholds, rate limits. |
 | `.env.example` | Lists every variable `settings.py` reads, with placeholder values only — safe to commit. |
-| `requirements.txt` | Python dependencies, pinned. `requirements-dev.txt` adds pytest. |
+| `requirements.txt` | What the live app needs, with exact versions, also of the packages that these bring in. |
+| `requirements-training.txt` | Adds the packages for training and evaluation, such as pandas, PyTorch and transformers. The app starts and checks links without them. |
+| `requirements-dev.txt` | Adds pytest and Playwright for the tests. |
 
 ### Backend Utilities
 
@@ -643,7 +645,7 @@ Token owners. The tokens themselves are not stored.
 
 #### Rules for everyday links
 
-**In use with version 3.1.** They change scores only because `data/processed/link_rules_approval.json` approves them, and only together with the link model it names. Version 1.0 (points 1 to 4) was approved on 2026-12-27, after it passed test 1 of `data/processed/url_test_plan_everyday_2.json` (see "The two tests" below). Version 1.1 adds point 5. Its test has a plan of its own, `data/processed/url_test_plan_link_rules_1_1.json`: every invented trick must reach its level, and no other link may get another result than with version 1.0. With `LINK_RULES=off` they change no score, but the facts they find are still shown. While they are in use the landing page quotes no figures, because the test of version 3.1 was made without them.
+**In use with version 3.1.** They change scores only because `data/processed/link_rules_approval.json` approves them, and only together with the link model it names. Version 1.0 (points 1 to 4) was approved on 2026-12-27, after it passed test 1 of `data/processed/url_test_plan_everyday_2.json` (see "The two tests" below). Version 1.1 adds point 5. Its test has a plan of its own, `data/processed/url_test_plan_link_rules_1_1.json`: every invented trick must reach its level, and no other link may get another result than with version 1.0. It passed on 2026-12-28 (see "The test of version 1.1" below). With `LINK_RULES=off` they change no score, but the facts they find are still shown. While they are in use the landing page quotes no figures, because the test of version 3.1 was made without them.
 
 They work on the app's scale, in this order:
 
@@ -700,6 +702,15 @@ They work on the app's scale, in this order:
 **Do not read point 2 as "catches every lookalike".** The lookalike rule itself noticed 1,017 of the 1,020; version 3.1 already warned about the other three. On practice names from the same program, but of other companies, the rule noticed 470 of 480, a larger difference than chance alone would easily give. A check of the work on the rule found no sign that its author had seen the sealed names. Lists that a reviewer wrote separately gave 173 of 180 for distinctive names and 65 of 78 for well-known names that are also words, which is a better guide.
 
 All warnings on the genuine similar names together went from 52 to 65 of 2,000. The rule for shared places and the one for company sites changed no link in this test.
+
+**The test of version 1.1** was run once, on 2026-12-28 (`data/processed/url_evaluation_link_rules_1_1.json`), and all four points of its plan hold:
+
+- 486 of 486 invented tricks reached their level: 407 HIGH_RISK, 79 at least MEDIUM_RISK, 78 of them in a message.
+- 22,421 genuine links, 2,421 of them with an @ behind the site part, and 20,544 other links got the same result as with version 1.0. So did 45,000 judgements with made-up model scores.
+
+The tricks were made by a program, so the test does not show how many tricks of other kinds are missed. It compares the scan with the history; that the pages show the same reasons as the API is checked by the unit tests (`tests/test_same_reasons.py`, `tests/test_words_before_at.py`). The lock lists the files as they were tested. `backend/api/routes.py` changed afterwards, when version 2.1 stopped using pandas; no score changed.
+
+**Test 2 needs a new plan.** The planned test of version 3.2 is tied to the lock of link rules 1.0, which are no longer in use.
 
 **What test 1 does not show.** The clear lookalikes were made from distinctive names only, so passing says nothing about names that are also words. The sealed short links were found with the project's own list of short-link services, so the test cannot show how many services are missing from that list. It has too few pages on companies' own sites to judge that rule, and no new phishing links.
 
@@ -1413,11 +1424,30 @@ Tokens are random (32 bytes) and shown once by `scripts/create_token.py`. Only t
 
 The error message names the setting but never shows the key. The app checks only the length, not whether the key is random, so create a random one.
 
-`python backend/app.py` starts Flask's development server on `127.0.0.1`. Use a production WSGI server for a real deployment; none is included in `requirements.txt`. The app does not redirect HTTP to HTTPS, so put it behind a proxy that does, because tokens are sent with every request.
+`python backend/app.py` starts Flask's development server on `127.0.0.1`. Use a production WSGI server for a real deployment; none is included in `requirements.txt`. On Linux servers with an Intel or AMD processor, xgboost also installs a package for NVIDIA cards of over 300 MB, which the app does not use. The app does not redirect HTTP to HTTPS, so put it behind a proxy that does, because tokens are sent with every request.
 
 In production, session cookies are marked `Secure`, and answers to HTTPS requests carry `Strict-Transport-Security: max-age=31556926`. Browsers then use only HTTPS for this host for a year, so make sure HTTPS works before you switch to production. Subdomains are not included. Behind a proxy, the header is sent only if the proxy sets `X-Forwarded-Proto: https`. Neither applies in development or testing.
 
 Behind a proxy, set `TRUSTED_PROXY_COUNT` to the number of proxies you run. With the default 0, `X-Forwarded-For` is ignored and every client appears to have the proxy's address.
+
+### Versions that decide a score
+
+The approval records name the versions of Python, idna, numpy, scikit-learn, tldextract and xgboost that the link model and the rules were checked with. With others the app starts, and warns in the log.
+
+The records were made with Python 3.10.22 and moved to 3.11.18 on 2026-12-28, together with updates of Flask, flask-cors, dnspython, requests, python-dotenv and the packages for training. The five packages above kept their versions. Before that, 87,546 fixed links that are not sealed were scored in the old and in the new environment by the same functions that the app uses:
+
+| Links | Number | Another final score | Another level |
+|--|--|--|--|
+| Training, validation and practice links of the project | 45,540 | 0 | 0 |
+| Invented links: tricks with an @, IP addresses, odd names, foreign letters | 12,489 | 5, by at most 0.165 | 0 |
+| 9,000 random characters that did not change, each in 3 places | 27,000 | 0 | 0 |
+| All 839 characters that changed between Python 3.10 and 3.11, each in 3 places | 2,517 | 20, by at most 0.071 | 1 |
+
+The links without a difference have the same raw outputs of versions 3.1 and 2.1, to the last bit, and the same rules and reasons. Every link with a difference contains one of the 839 characters.
+
+The reason is the character table of Python itself: 3.10 has Unicode 13, 3.11 has Unicode 14 from 2021. 838 characters are new and one other changed. Only links with such a character can differ, for example because a new digit now counts as a digit. No package can prevent that, and the safe versions of dnspython and transformers need Python 3.11.
+
+**Do not move to Python 3.12 without a new check.** It has Unicode 15 and adds up decimal numbers in another way. On the first version of the same set it changed 73 final scores and 3 levels.
 
 ### Updating an existing database
 

@@ -4,7 +4,7 @@ scripts/seed_database.py
 Database initialisation and seed data script for PhishGuard Pro.
 
 Run from the project root AFTER setting up your .env file:
-    source venv/bin/activate
+    source .venv311/bin/activate
     python scripts/seed_database.py
 
 What this script does

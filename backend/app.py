@@ -24,7 +24,7 @@ Start-up sequence inside create_app()
 Running the server
 ------------------
   # Development
-  source venv/bin/activate
+  source .venv311/bin/activate
   python backend/app.py
 
   # Or via Flask CLI

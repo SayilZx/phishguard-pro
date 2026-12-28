@@ -5,7 +5,7 @@ Standalone evaluation script for both PhishGuard Pro models.
 Intended for Chapter 4 (Testing & Evaluation) of the final year report.
 
 Run from the project root:
-    source venv/bin/activate
+    source .venv311/bin/activate
     python scripts/evaluate_models.py
 
 What this script does

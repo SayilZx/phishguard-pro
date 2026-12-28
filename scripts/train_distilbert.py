@@ -10,7 +10,7 @@ own folder, models/distilbert_phishing/, which the app does not use, and the
 script stops if that folder already holds anything.
 
 Run from the project root:
-    source venv/bin/activate
+    source .venv311/bin/activate
     python scripts/train_distilbert.py
 
 Pipeline

@@ -6,7 +6,7 @@ An AI-powered phishing detection system built as a final year project.
 
 | Layer | Technology |
 |-------|-----------|
-| Backend API | Python 3.10, Flask |
+| Backend API | Python 3.11, Flask |
 | URL Classifier | XGBoost and a model that reads the characters of the link |
 | NLP Engine | DistilBERT (HuggingFace) |
 | Semantic Search | Sentence Transformers |
@@ -16,7 +16,7 @@ An AI-powered phishing detection system built as a final year project.
 ## Project Structure
 
 ```
-phishing-detection/
+phishguard-pro/
 ├── backend/
 │   ├── app.py                  # Flask application factory
 │   ├── api/                    # REST API routes and request schemas
@@ -36,37 +36,56 @@ phishing-detection/
 ├── scripts/                    # Training, evaluation, token and migration scripts
 ├── tests/                      # Automated tests
 ├── .env.example                # Environment variable template
-├── requirements.txt
+├── requirements.txt            # What the live app needs
+├── requirements-training.txt   # Adds the packages for training and evaluation
 └── requirements-dev.txt        # Adds the test tools
 ```
 
 ## Setup
 
+You need Python 3.11 and a running PostgreSQL server. On a Mac, also the OpenMP library, which xgboost uses. With Homebrew:
+
 ```bash
-# 1. Clone and enter the project
-cd phishing-detection
+brew install python@3.11 libomp postgresql@16
+brew services start postgresql@16
+export PATH="$(brew --prefix postgresql@16)/bin:$PATH"      # for createdb, in this terminal
+```
 
-# 2. Create and activate a virtual environment (Python 3.10)
-python3.10 -m venv venv
-source venv/bin/activate
+Then:
 
-# 3. Install dependencies
+```bash
+# 1. Enter the folder of the project
+cd phishguard-pro
+
+# 2. Create and activate a virtual environment
+python3.11 -m venv .venv311
+source .venv311/bin/activate
+
+# 3. Install what the app needs
 pip install -r requirements.txt
 
-# 4. Configure environment
-cp .env.example .env
-# Edit .env with your database details and a secret key
+# 4. Create an empty database
+createdb phishguard
 
-# 5. Only if you have a database from an older version: back it up, then
+# 5. Configure the app
+cp .env.example .env
+# Edit .env: DB_USER, DB_PASSWORD and FLASK_SECRET_KEY.  With PostgreSQL from Homebrew,
+# DB_USER is your user name on the Mac, and DB_PASSWORD stays empty.
+
+# 6. Only if you have a database from an older version: back it up, then
 #    (the script lists the ids of token owners who need a new token)
 python scripts/migrate_database.py
 
-# 6. Create an API token (shown once, so copy it)
+# 7. Create an API token (shown once, so copy it)
 python scripts/create_token.py --org "Your name"
 
-# 7. Run the app
+# 8. Run the app
 python backend/app.py
 ```
+
+**A fresh copy has no model files, because they are not in the repository.** The app starts and shows its pages, but every scan answers `503`, and the log says which file is missing. Copy the `models` folder from a computer that has it, or train version 2.1 with the commands below, and restart the app.
+
+The app does not need the packages for training. Only these scripts work with `requirements.txt` alone: `create_token.py`, `migrate_database.py`, `seed_database.py`, `approve_link_model.py`, `approve_link_rules.py`, `measure_checks.py` and `fresh_test_sites.py`. For the others run `pip install -r requirements-training.txt`, best in a second environment.
 
 Open http://127.0.0.1:5000. On a Mac, AirPlay often uses port 5000 already; start the app with `FLASK_PORT=5001 python backend/app.py` and open http://127.0.0.1:5001 instead.
 
@@ -87,6 +106,7 @@ The PostgreSQL database named in `.env` must already exist. The tables are creat
 The trained models are not in the repository. Create the URL model with the commands below. A message model is loaded only if the committed record `data/processed/message_model_v1.json` approves it and lists the checksum of every file; there is no such record now, and `scripts/train_message_model.py`, which would make the model, does not train while the data fails its shortcut check. It replaces the old `scripts/train_distilbert.py`, whose output is never approved for the app. Without a trained model, the check that needs it is reported as failed. If only one of two checks can run, the result is marked as partial. If no check can run, the scan answers `503` instead of guessing.
 
 ```bash
+pip install -r requirements-training.txt
 python scripts/build_url_dataset.py download   # public sources, about 350 MB on disk
 python scripts/build_url_dataset.py pages
 python scripts/build_url_dataset.py build
@@ -102,7 +122,7 @@ Training also writes `models/xgboost_url_classifier.details.json`. Keep it besid
 
 The app uses **version 3.1**. The committed record `data/processed/url_model_v3_approval.json` approves it and lists the checksum of its details file and of both its model files. Version 2.1, made by the commands above, stays as the fallback.
 
-The model files are not in the repository, so a fresh copy of the project has no version 3.1: it uses version 2.1 and writes an error to the log. A model that you train yourself has other checksums and is not covered by the record. Test it before you approve it. These scripts made version 3.1; section 2 of the [technical summary](docs/technical_summary.md) says what each one does:
+The model files are not in the repository, so a fresh copy of the project has no version 3.1. Once version 2.1 is trained, the app uses that and writes an error about version 3.1 to the log. A model that you train yourself has other checksums and is not covered by the record. Test it before you approve it. These scripts made version 3.1; section 2 of the [technical summary](docs/technical_summary.md) says what each one does:
 
 ```bash
 python scripts/build_url_dataset_v3.py --help
@@ -121,7 +141,7 @@ The scripts treat every URL in the data as text and never open one. The list of 
 
 ### Rules for everyday links
 
-Rules on top of the link model decide about five kinds of links. **They are in use with link model 3.1**, approved in `data/processed/link_rules_approval.json`. They passed their one test, on links that nothing had scored before, together with link model 3.1 (`data/processed/url_evaluation_link_rules.json`). The conditions were fixed beforehand in `data/processed/url_test_plan_everyday_2.json`. That plan has a second test, for link model 3.2, which has not been run. That was version 1.0. Version 1.1 adds the rule for text before an @ and has a test plan of its own, `data/processed/url_test_plan_link_rules_1_1.json`.
+Rules on top of the link model decide about five kinds of links. **They are in use with link model 3.1**, approved in `data/processed/link_rules_approval.json`. They passed their one test, on links that nothing had scored before, together with link model 3.1 (`data/processed/url_evaluation_link_rules.json`). The conditions were fixed beforehand in `data/processed/url_test_plan_everyday_2.json`. That plan has a second test, for link model 3.2, which has not been run. That was version 1.0. Version 1.1 adds the rule for text before an @. It passed a one-time test of its own on 2026-12-28 (`data/processed/url_evaluation_link_rules_1_1.json`): all 486 invented tricks reached their level, and none of 22,421 genuine and 20,544 other links got another result than with version 1.0.
 
 | Kind of link | What the rules do |
 |--|--|
@@ -136,6 +156,27 @@ The app also says when a link hides where it goes, who runs a shared place, and 
 - The rules are used only if `data/processed/link_rules_approval.json` approves them, and only with the link model they were tested with. After any edit of the rules or their lists they stay off until `python scripts/approve_link_rules.py --approve --replace` writes a new record. The script refuses rules that did not pass their test.
 - `LINK_RULES=off` turns them off, and link model 3.1 decides alone again. `LINK_RULES=preview` turns them on without an approval, to try them out; the app does not start with it in production.
 - `GET /api/v1/health` shows the version in use (`link_rules_version`) and whether approved rules had to be left out (`link_rules_failed`).
+
+### Moving an older copy from Python 3.10 to 3.11
+
+Keep the old environment until you are happy with the new one. The database, `.env` and the models stay as they are.
+
+```bash
+# Stop the app first
+python3.11 -m venv .venv311
+source .venv311/bin/activate
+pip install -r requirements.txt
+python backend/app.py
+
+# To go back: stop the app, then start it with the old environment (here in .venv)
+deactivate
+source .venv/bin/activate
+python backend/app.py
+```
+
+The old environment has packages with known vulnerabilities, so use it only on your own computer. In it, the log warns that link model 3 and the link rules were approved with another version of Python.
+
+**A few links can get another score than with Python 3.10.** Python 3.11 knows 838 more characters, which were added to Unicode in 2021, and changed one other. Only links with one of these characters can differ: in our check 5 of 12,489 invented links got another score, by at most 0.165, and none got another level. When every one of these 839 characters was tried in 3 places, 20 of 2,517 links got another score and 1 got another level. None of the 45,540 links from the project's own data changed at all. Section 9 of the [technical summary](docs/technical_summary.md#versions-that-decide-a-score) has the details.
 
 ## API
 
@@ -162,7 +203,7 @@ Rate limits need a shared store such as Redis. Read [Security and Operation](doc
 
 ## Running the tests
 
-The tests need a PostgreSQL database whose name ends in `_test`; they refuse to run on any other. They do not use the trained models or your `.env` file. The page tests need Google Chrome, which must already be installed.
+The tests need a PostgreSQL database whose name ends in `_test`; they refuse to run on any other. They do not use your `.env` settings, and only a few use the trained models. Those are skipped if the files are missing. The page tests need Google Chrome, which must already be installed.
 
 ```bash
 pip install -r requirements-dev.txt
