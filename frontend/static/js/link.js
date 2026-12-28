@@ -26,19 +26,87 @@ function _shorten(text) {
   return text.length > LINK_PART_LIMIT ? `${text.slice(0, LINK_PART_LIMIT - 1)}…` : text;
 }
 
+const _sitePart = text => text.split(/[/?#]/, 1)[0];
+
+/** Without codes, also if they were coded again, and with wide characters as plain ones. */
+function _decoded(text) {
+  for (let round = 0; round < 6; round += 1) {
+    const plain = text.replace(/%(?:25)+(?=[0-9a-f]{2})/gi, '%').replace(/(?:%[0-9a-f]{2})+/gi, codes => {
+      try { return decodeURIComponent(codes); } catch { return codes; }
+    });
+    if (plain === text) break;
+    text = plain;
+  }
+  return text.replace(/[\p{Cf}\p{Cc}\ufe00-\ufe0f]/gu, '').normalize('NFKC');
+}
+
+/** Host in front of a port, or '' if a site name with a dot or an IP address is not there. */
+function _dottedHost(written) {
+  try {
+    const host = new URL(`http://${written}`).hostname;
+    return /^[\w-]+(\.[\w-]+)+\.?$|^\[/.test(host) ? host.replace(/\.$/, '') : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * A disguised @ in the site part: %40, a look-alike, or an @ behind a backslash.  The same
+ * rules as in backend/link_rules/before_at.py.  Returns what is before and behind it, or null.
+ */
+function _findHiddenAt(rest) {
+  const site = _sitePart(rest);
+  let text = _decoded(site), after = rest.slice(site.length);
+  const first = text.indexOf('@');
+  if (first < 0) return null;
+  const end = text.slice(first).search(/[/?#]/);
+  if (end >= 0) [text, after] = [text.slice(0, first + end), text.slice(first + end) + after];
+  let tries = 0;
+  for (let at = text.lastIndexOf('@'); at > 0 && tries < 20; at = text.lastIndexOf('@', at - 1), tries += 1) {
+    const written = text.slice(at + 1).split('\\', 1)[0].trim();
+    if (_dottedHost(written)) {
+      return { before: text.slice(0, at), written, host: _dottedHost(written), path: text.slice(at + 1).trimStart().slice(written.length) + after };
+    }
+  }
+  return null;
+}
+
 /** Host of the link as the browser sees it, or null if it is not a link. */
 function _parseLink(raw) {
   // Browsers drop tabs and line breaks wherever they appear in a link
   let text = String(raw ?? '').replace(/[\t\r\n]/g, '').trim();
+  // Nobody sees such a character in front, and it would hide the @ behind it
+  const seen = text.replace(/^\p{Cf}+/u, '');
+  if (/^(?:(?:https?|ftp):[/\\]*)?[^/?#]*(?:[@\uff20\ufe6b]|%(?:25)*40)/i.test(seen)) text = seen;
+  const wide = text.slice(0, 12).normalize('NFKC');       // wide letters or a wide colon in https://
+  if (wide.length === text.slice(0, 12).length && /^(?:https?|ftp):/i.test(wide) && /[@\uff20\ufe6b%]/.test(text)) {
+    text = wide + text.slice(12);
+  }
   if (/^[0-9a-f:.]+$/i.test(text) && text.split(':').length > 2) text = `[${text}]`;
 
   if (/^mailto:/i.test(text)) return null;
   const typed = /^(https?|ftp):[/\\]*/i.exec(text);
   const scheme = typed ? typed[1].toLowerCase() : 'http';
   const rest = typed ? text.slice(typed[0].length) : text.replace(/^[/\\]+/, '');
+  const read = { rest, scheme: typed ? `${scheme}://` : '', hidden: null };
   try {
-    const url = new URL(`${scheme}://${rest}`);
-    return { url, rest, scheme: typed ? `${scheme}://` : '' };
+    read.url = new URL(`${scheme}://${rest}`);
+    if (_sitePart(rest).includes('\\')) read.hidden = _findHiddenAt(rest);
+    return read;
+  } catch {
+    // A browser refuses paypal.com%40example.net.  Other programs may go to example.net
+    if (!typed && /^(?:https?|ftp):[/\\]{2}/i.test(_decoded(_sitePart(rest)))) {
+      const inner = _parseLink(_decoded(_sitePart(rest)) + rest.slice(_sitePart(rest).length));
+      const at = inner && _findHiddenAt(inner.rest);
+      return at ? { ...inner, hidden: at, isCoded: true } : null;
+    }
+    read.hidden = _findHiddenAt(rest);
+    if (!read.hidden) return null;
+    read.isCoded = true;
+  }
+  try {
+    read.url = new URL(`${scheme}://${read.hidden.written}${read.hidden.path}`);
+    return read;
   } catch {
     return null;
   }
@@ -57,7 +125,7 @@ function _namesSite(text) {
 function readLink(raw) {
   const parsed = _parseLink(raw);
   if (!parsed) return null;
-  const { url, rest, scheme } = parsed;
+  const { url, rest, scheme, hidden, isCoded = false } = parsed;
 
   const isIPv6 = url.hostname.startsWith('[');
   const host = isIPv6 ? url.hostname.slice(1, -1) : url.hostname.replace(/\.+$/, '');
@@ -70,7 +138,8 @@ function readLink(raw) {
 
   // The browser ignores everything before the last @ in front of the first slash
   const authority = rest.split(/[/\\?#]/, 1)[0];
-  const ignored = authority.slice(0, authority.lastIndexOf('@') + 1).replace(/\p{C}/gu, '');
+  const ignored = (isCoded ? `${hidden.before}@` : authority.slice(0, authority.lastIndexOf('@') + 1)).replace(/\p{C}/gu, '');
+  const baitIsName = _namesSite(_decoded(ignored));
   const bait = ignored.length > 1 ? `${_shorten(ignored.slice(0, -1))}@` : '';
 
   const port = url.port ? `:${url.port}` : '';
@@ -85,8 +154,11 @@ function readLink(raw) {
     port,
     isIp,
     isHttps: scheme === 'https://',
-    baitIsName: _namesSite(ignored),
-    isEmail: !scheme && Boolean(bait) && !ignored.includes(':') && rest === authority,
+    baitIsName,
+    isEmail: !scheme && Boolean(bait) && !ignored.includes(':') && rest === authority && !baitIsName,
+    isCoded,
+    // Where programs go that do not take a backslash for a slash
+    otherSite: hidden && !isCoded ? hidden.host.replace(/^\[|\]$/g, '') : '',
     isInternational: /(^|\.)xn--/.test(host),
   };
 }
@@ -96,6 +168,13 @@ function explainLink(link) {
   let text;
   if (link.isEmail) {
     text = `This looks like an email address at ${link.site}, not a link.`;
+  } else if (link.otherSite) {
+    // This sentence and the next are those of before_at.py
+    text = `There is a backslash and an @ in the site address. Browsers open ${link.host}, but other programs `
+      + `may ignore everything before the @ and open ${link.otherSite}.`;
+  } else if (link.isCoded) {
+    text = 'The @ in the site address is disguised as a code or a similar character. Programs that read it '
+      + `as an @ ignore everything before it and go to ${link.host}.`;
   } else if (link.bait) {
     text = `${link.baitIsName ? 'The name before the @ is bait.' : 'Browsers ignore everything before the @.'} `
       + `This link really goes to ${link.site}.`;

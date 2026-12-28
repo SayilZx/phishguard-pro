@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Callable, NamedTuple, Optional, Sequence
 
+from backend.link_rules.before_at import readable
 from backend.link_rules.rules import MODEL_SAYS as LINK_MODEL_SAYS, Judged, judge
 from backend.message_checks import companies, job_requests
 from backend.message_checks.links import Link, read_message
@@ -45,7 +46,9 @@ def rule_result(found: bool, reasons: list[str]) -> dict:
 
 def describe_link(judged: Judged) -> list[str]:
     """What the link model and the rules said about an address and what can be seen in it."""
-    return [*judged.why, *(judged.facts.signs if judged.facts else ())]
+    signs = judged.facts.signs if judged.facts else ()
+    bait = judged.facts.before_at if judged.facts else None
+    return [*judged.why, *(sign for sign in signs if not (bait and sign in judged.why))]
 
 
 def _in_checking_order(links: list[Link]) -> list[Link]:
@@ -67,9 +70,9 @@ def _check_links(links: list[Link], score_links: Optional[ScoreLinks], has_rules
                  ) -> tuple[dict, dict, list[str], Optional[float]]:
     chosen = _in_checking_order(links)[:MAX_LINKS_CHECKED]
     usable = [link.url for link in chosen if link.host]
-    scores = score_links(usable) if score_links and usable else [None] * len(usable)
+    scores = score_links([readable(url) for url in usable]) if score_links and usable else [None] * len(usable)
     results = dict(zip(usable, judge(usable, scores, apply=has_rules)))
-    details = []
+    details, baits = [], {}
     for link in chosen:
         judged = results.get(link.url)
         facts = judged.facts if judged else None
@@ -78,6 +81,8 @@ def _check_links(links: list[Link], score_links: Optional[ScoreLinks], has_rules
             entry = check_result(status, ["This link could not be checked."])
         else:
             entry = check_result("completed", describe_link(judged), judged.score)
+        if facts and facts.before_at:
+            baits[link.url] = facts.before_at.reason
         details.append({
             "url": link.url, "site": link.site, "text": link.text, **entry,
             "destination_hidden": facts.destination_hidden if facts else None,
@@ -104,6 +109,7 @@ def _check_links(links: list[Link], score_links: Optional[ScoreLinks], has_rules
         risky.sort(key=lambda entry: -entry["score"])
         reasons = [f"A link in the message to {entry['site']} is {words[entry['verdict']]}."
                    + (" We can't tell where it goes." if entry["destination_hidden"] else "")
+                   + (f" {baits[entry['url']]}" if entry["url"] in baits else "")
                    for entry in risky[:3]]
         if len(risky) > 3:
             reasons.append(f"{len(risky) - 3} more links in the message have warning signs.")

@@ -79,6 +79,7 @@ from backend.community_db.queries import (
     save_scan_record,
 )
 from backend.extensions import client_ip, limiter
+from backend.link_rules.before_at import readable
 from backend.link_rules.rules import Facts, Judged, judge
 from backend.message_checks.run import check_contents, check_result, rule_result
 from backend.url_extractor.url_risk import HIGH_ABOVE, MEDIUM_FROM, verdict_of
@@ -328,15 +329,17 @@ def _check_url(url: str, include_features: bool, scorers: Sequence[LinkScorer]
     try:
         from backend.url_extractor.feature_extractor import extract_features
 
-        host = extract_hostname(url)
-        features = extract_features(url)            # shown to the user
+        # The same address, unless an @ in it is disguised
+        plain = readable(url)
+        host = extract_hostname(plain)
+        features = extract_features(plain)          # shown to the user
     except Exception as exc:  # noqa: BLE001
         log.error("URL check failed: %s", describe_exception(exc))
         return None, None
 
     for scorer in scorers:
         try:
-            [url_score] = _run_scorer(scorer, [url])
+            [url_score] = _run_scorer(scorer, [plain])
         except Exception as exc:  # noqa: BLE001
             log.error("Link model %s failed for a link: %s", scorer.version, describe_exception(exc))
             continue
@@ -511,7 +514,7 @@ def scan():
     try:
         log.info(
             "Scan request — host=%s message_chars=%d ip=%s",
-            loggable_host(scan_req.url), len(scan_req.message or ""), client_ip(),
+            loggable_host(scan_req.url and readable(scan_req.url)), len(scan_req.message or ""), client_ip(),
         )
 
         requested = [

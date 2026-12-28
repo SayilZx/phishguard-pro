@@ -369,7 +369,8 @@ def lost_warnings(links, monkeypatch):
                 assert one.facts.destination_hidden or one.facts.company, (link, before, one.score)
                 assert set(one.rules) in ({"short_link"}, {"company_site"}), (link, before, one.rules)
                 lost |= set(one.rules)
-            assert before > HIGH_ABOVE or one.score <= HIGH_ABOVE, (link, before, one.score)
+            # Only text before an @ can make a link HIGH_RISK that the model did not
+            assert before > HIGH_ABOVE or one.score <= HIGH_ABOVE or one.rules[-1] == "words_before_at", (link, before, one.score)
     return lost
 
 

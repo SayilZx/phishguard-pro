@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 from typing import Iterable, Optional
 
+from backend.link_rules.before_at import readable
 from backend.url_extractor.feature_extractor import _SUSPICIOUS_KEYWORDS, _is_ip_address
 from backend.url_extractor.url_risk import MEDIUM_FROM
 from backend.utils.helpers import extract_hostname
@@ -69,7 +70,7 @@ def about_registration(url: str, whois: Optional[dict]) -> list[str]:
     age = whois.get("domain_age_days")
     if whois.get("is_recently_registered") == 1:
         return [f"The site was registered only {age:,} day{'' if age == 1 else 's'} ago."]
-    if (age is None or age < 0) and not _is_ip_address(extract_hostname(url)):
+    if (age is None or age < 0) and not _is_ip_address(extract_hostname(readable(url))):
         return ["We couldn't find out when the site was registered."]
     return []
 

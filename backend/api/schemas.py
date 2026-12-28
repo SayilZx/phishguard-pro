@@ -45,6 +45,7 @@ from typing import Optional, Any
 
 from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
 
+from backend.link_rules.before_at import readable
 from backend.utils.helpers import extract_hostname, sanitise_url
 
 
@@ -120,8 +121,9 @@ class ScanRequest(BaseModel):
             if len(value.encode("utf-8")) > 2048:
                 raise ValueError("URL is too long.")
             try:
-                extract_hostname(value)
-                sanitise_url(value)
+                # A disguised @, as in paypal.com%40example.net, gets an answer too
+                extract_hostname(readable(value))
+                sanitise_url(readable(value))
             except ValueError:
                 raise ValueError("URL has no valid host.") from None
         return value
@@ -461,7 +463,7 @@ class ScanResponse(BaseModel):
     link_rules: list[str] = Field(
         default_factory=list,
         description='The link rules that changed the score: "short_link", "shared_place", "company_site", '
-                    '"lookalike". Empty while the rules are off.',
+                    '"lookalike", "words_before_at". Empty while the rules are off.',
     )
 
 

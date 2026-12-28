@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from backend.link_rules.before_at import BACKSLASH, PLAIN, readable
 from backend.link_rules.rules import read_facts
 from backend.url_extractor.link_signals import lookalike, platform, read_link
 
@@ -30,6 +31,10 @@ IMITATION = ("The name looks like that of {company}, but we do not know this sit
              "or open its app.")
 NAME_BEFORE_AT = ("The words before the @ are not the site. The link goes to {site}. Do not sign in or pay there "
                   "unless that is the site you wanted.")
+CODED_AT = ("The @ in this address is disguised, so programs do not agree on where it goes. One that reads it as an @ goes to "
+            "{site}. Do not sign in or pay through this link.")
+BACKSLASH_AT = ("Programs do not agree on where this address goes: to {opens} or to {site}. Do not sign in or pay through "
+                "this link.")
 LOW_LOOKALIKE = ("The score is low, but the name is like that of a company we know. Our score can miss such links. "
                  "Compare it with the address you normally use.")
 LOW_PLACE = f"The score is low, but we cannot vouch for a page that anyone could have made. {_ASK}"
@@ -53,10 +58,13 @@ def link_note(url: str, verdict: str, has_rules: bool = False) -> Optional[str]:
     Raises:
         ValueError: If the link has no valid host.
     """
-    facts, parts = read_facts(url), read_link(url)
+    facts, parts = read_facts(url), read_link(readable(url))
     # What is wrong with this very link comes before what is true of its kind
     first = None
-    if facts.has_bait:
+    bait = facts.before_at
+    if bait and bait.form != PLAIN:
+        first = (BACKSLASH_AT if bait.form == BACKSLASH else CODED_AT).format(site=bait.site, opens=bait.opens)
+    elif facts.has_bait:
         first = NAME_BEFORE_AT.format(site=parts.host)
     elif facts.lookalike and (verdict != "LOW_RISK" or facts.destination_hidden):
         first = IMITATION.format(company=facts.lookalike.company)

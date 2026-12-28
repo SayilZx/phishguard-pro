@@ -54,7 +54,8 @@ def test_not_a_short_link(link):
     ("https://paypal.com@bit.ly/3example", False), ("https://paypal-login.page.link/x", True)])
 def test_another_reason_than_being_short_keeps_a_high_score(link, is_imitation):
     high, low = one(link, 0.95), one(link, 0.1)
-    assert (high.score, high.rules) == (0.95, ()) and (low.score, low.rules) == (SHORT_LINK_SCORE, ("short_link",))
+    assert (high.score, high.rules) == (0.95, ()) and (low.score, low.rules) == (
+        (SHORT_LINK_SCORE, ("short_link",)) if is_imitation else (0.85, ("short_link", "words_before_at")))
     assert high.facts.destination_hidden and CANNOT_TELL in high.facts.signs
     assert bool(high.facts.lookalike) == is_imitation
 
@@ -390,10 +391,10 @@ def with_model(app, version, score=0.95):
 def test_approved_rules_are_used_with_their_model_only(app, client, user, record, monkeypatch):
     version = json.loads(record.read_text())["link_model"]
     with_model(app, version)
-    assert load(app, monkeypatch).version == "1.0" and in_use(client) == ("1.0", False)
+    assert load(app, monkeypatch).version == "1.1" and in_use(client) == ("1.1", False)
     body = user.scan(url="https://bit.ly/3example").get_json()
     assert (body["verdict"], body["link_rules"], body["link_model_score"]) == ("MEDIUM_RISK", ["short_link"], 0.95)
-    assert body["model_versions"]["link_rules"] == "1.0"
+    assert body["model_versions"]["link_rules"] == "1.1"
     app.config["LINK_MODEL_V3"] = None                      # version 2.1 has to step in
     app.config["MODEL_VERSIONS"] = {"url": "2.1", "message": None, "attack_stories": None}
     assert in_use(client) == (None, False)
@@ -428,7 +429,7 @@ def test_off_and_preview(app, client, record, monkeypatch, logs):
     record.unlink()
     attach_models(app, FakeUrlModel(0.95))
     assert load(app, monkeypatch, "preview").is_preview
-    assert in_use(client) == ("1.0 (preview, not approved)", False) and "[WARNING]" in logs.text
+    assert in_use(client) == ("1.1 (preview, not approved)", False) and "[WARNING]" in logs.text
 
 
 def test_every_file_of_the_package_is_covered():
@@ -497,9 +498,9 @@ def test_limited_beside_another_sign_is_still_noticed(name):
 def test_the_committed_approval_is_for_what_passed_the_test():
     folder = PROJECT_ROOT / "data" / "processed"
     record, lock, result = (json.loads((folder / name).read_text(encoding="utf-8")) for name in (
-        "link_rules_approval.json", "url_lock_link_rules.json", "url_evaluation_link_rules.json"))
+        "link_rules_approval.json", "url_lock_link_rules_1_1.json", "url_evaluation_link_rules_1_1.json"))
     assert record["approved"] is True and result["decision"]["link_rules_may_go_live"] is True
-    assert hashlib.sha256((folder / "url_lock_link_rules.json").read_bytes()).hexdigest() == result["lock"]["sha256"]
+    assert hashlib.sha256((folder / "url_lock_link_rules_1_1.json").read_bytes()).hexdigest() == result["lock"]["sha256"]
     for part in ("code_sha256", "link_model", "link_model_files_sha256"):
         assert record[part] == lock[part], part
     assert record["code_sha256"] == approval.code_checksums()

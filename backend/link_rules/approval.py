@@ -8,7 +8,7 @@ them and matches what is there now::
 
     {
       "approved": true,
-      "version": "1.0",
+      "version": "1.1",
       "link_model": "3.1",
       "link_model_files_sha256": {"url_model_v3.1.details.json": "<sha256>", ...},
       "code_sha256": {"backend/link_rules/rules.py": "<sha256>", ...},
@@ -42,6 +42,7 @@ log = get_logger(__name__)
 APPROVAL_RECORD = PROJECT_ROOT / "data" / "processed" / "link_rules_approval.json"
 
 CODE_FILES: tuple[str, ...] = (
+    "backend/link_rules/before_at.py",
     "backend/link_rules/companies_more.json",
     "backend/link_rules/names.py",
     "backend/link_rules/places.py",

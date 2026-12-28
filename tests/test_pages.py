@@ -845,7 +845,7 @@ def test_at_sign_is_noticed(app, user, open_page):
 
 def test_refused_link_gets_a_plain_message(user, open_page):
     page = open_page("/check", token=user.token)
-    scan_link(page, "https://a]@other.example/")
+    scan_link(page, "https://news.example/a\x00b")
     assert "PhishGuard couldn't read that." in page.inner_text("#verdict-text")
     scan_link(page, "https://news.example/" + "é" * 1100)
     assert "too long" in page.inner_text("#scan-error")

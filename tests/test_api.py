@@ -255,7 +255,7 @@ INVALID_SCANS = {
     "url_without_host": b'{"url": "http://"}',
     "url_only_credentials": b'{"url": "http://user@/"}',
     "url_bad_ipv6": b'{"url": "http://[::1"}',
-    "url_host_with_encoded_at": b'{"url": "http://google.com%40evil.com/"}',
+    "url_nothing_behind_encoded_at": b'{"url": "http://google.com%40/"}',
     "url_nul": b'{"url": "http://example.com/\\u0000"}',
     "message_nul": b'{"message": "a\\u0000b"}',
     "message_lone_surrogate": b'{"message": "a\\ud800b"}',

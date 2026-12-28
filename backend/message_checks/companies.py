@@ -71,6 +71,7 @@ from backend.message_checks.links import (
 )
 from backend.message_checks.user_pages import is_request_page, is_user_page
 from backend.url_extractor.feature_extractor import _SUFFIXES, _URL_SHORTENERS
+from backend.link_rules.before_at import readable
 from backend.utils.helpers import extract_hostname
 
 COMPANIES_PATH = Path(__file__).with_name("companies.json")
@@ -344,7 +345,7 @@ def _same_owner(first: str, link: Link) -> bool:
 
 def _host_before_at(link: Link) -> Optional[str]:
     """The host that https://bank.com@evil.example pretends to go to."""
-    rest = re.sub(r"^[a-z]+:[/\\]*", "", link.url, flags=re.I)
+    rest = re.sub(r"^[a-z]+:[/\\]*", "", readable(link.url), flags=re.I)
     authority = re.split(r"[/\\?#]", rest, maxsplit=1)[0]
     bait = re.split(r"[:@/]", unquote(authority.rpartition("@")[0]), maxsplit=1)[0]
     try:
@@ -388,7 +389,7 @@ def _is_short_link(host: str) -> bool:
 
 def misleading_links(links: list[Link]) -> list[Link]:
     """Links that name another site.  Mail trackers are left out."""
-    return [link for link in links if link.host and (link.text or "@" in link.url)
+    return [link for link in links if link.host and (link.text or "@" in readable(link.url))
             and not is_mail_tracker(link.host) and _named_host(link)]
 
 

@@ -213,6 +213,9 @@ const isIncomplete = scan => scan.partial || Boolean(scan.links?.not_checked);
 
 const isBaited = link => Boolean(link?.bait && link.baitIsName && !link.isEmail);
 
+/** An @ that programs do not agree on.  The server names both places in what we noticed. */
+const isDisguised = link => Boolean(link?.otherSite || link?.isCoded);
+
 /** How to read the level of this kind of link.  Only if the level is that of the link. */
 const noteOf = scan => (scan.urlScore !== null && levelFromScore(scan.urlScore) === scan.level ? scan.linkNote : '');
 
@@ -224,6 +227,7 @@ const noteLine = scan => (noteOf(scan) && !noteIsAdvice(scan) ? [make('p', 'link
 
 function titleOf(scan) {
   const link = scan.url ? PhishLink.readLink(scan.url) : null;
+  if (isDisguised(link)) return "This link hides where it goes";
   if (isBaited(link)) return "This link doesn't go where it says it does";
   if (scan.hidden && !scan.hasMessage) return "We can't tell where this link goes";
   if (scan.level === 'high') {
@@ -281,7 +285,9 @@ function showSubject(scan) {
   line.replaceChildren(...(scan.url ? PhishLink.linkNodes(scan.url) : []));
   const link = scan.url ? PhishLink.readLink(scan.url) : null;
   let text = '';
-  if (isBaited(link)) text = 'The name before the @ is bait. The highlighted part is the real site.';
+  if (link?.otherSite) text = `Browsers open the highlighted part. Other programs may open ${link.otherSite}.`;
+  else if (link?.isCoded) text = 'The @ in it is disguised. Programs that read it as an @ go to the highlighted part.';
+  else if (isBaited(link)) text = 'The name before the @ is bait. The highlighted part is the real site.';
   else if (scan.hidden) text = 'The highlighted part is only the short link service. The site behind it is hidden.';
   else if (scan.service) text = 'The highlighted part is a service that anyone can use. It does not show who made the page.';
   else if (link) text = 'The highlighted part is the real site. Make sure it is the one you expected.';

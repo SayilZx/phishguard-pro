@@ -26,12 +26,16 @@ What the rules do, in this order
                     Not either for a name in front or a path where others may write, see
                     places.is_vouched_for().
   4. lookalike      A clear imitation of a listed company is at least MEDIUM_RISK.
+  5. words_before_at
+                    A link with text before an @ in the site part is at least MEDIUM_RISK, and
+                    HIGH_RISK if the text looks like a website or has the name of a listed
+                    company.  Disguised forms count too, see before_at.py.
 
 2 and 3 exclude each other: a page that anyone can make is not a page of the company.
-4 comes last, so that no other rule takes its floor away: paypal-login.github.io is at
-least MEDIUM_RISK whatever the limits of github.io are.  3 and 4 cannot meet, because an
-address of a listed company is never a lookalike.  Words before an @ change nothing by
-themselves: every rule looks at the real site behind them.
+4 and 5 come last, so that no other rule takes their floors away: paypal-login.github.io
+is at least MEDIUM_RISK whatever the limits of github.io are.  3 and 4 cannot meet, because
+an address of a listed company is never a lookalike.  5 never lowers a score, and it comes
+after a short link too.  Rules 1 to 4 look at the real site behind the @.
 
 ``Judged.rules`` names only the rules that changed the score, and short_link where it decided.  So "lookalike" is there
 exactly if the link would be LOW_RISK without that rule.
@@ -46,6 +50,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple, Optional, Sequence
 
+from backend.link_rules import before_at
+from backend.link_rules.before_at import BeforeAt
 from backend.link_rules.names import listed_owners, lookalike, proven_owner
 from backend.link_rules.places import (
     Service, hides_destination, is_named_by_anyone, is_place_itself, own_site, service_at,
@@ -58,11 +64,14 @@ from backend.utils.logger import describe_exception, get_logger
 
 log = get_logger(__name__)
 
-RULES_VERSION = "1.0"
+RULES_VERSION = "1.1"
 SETTINGS_PATH = Path(__file__).resolve().parent / "settings.json"
 
 # The middle of MEDIUM_RISK.  The score of the model says nothing about a hidden destination.
 SHORT_LINK_SCORE = 0.55
+# Text before an @: the middle of MEDIUM_RISK, and of HIGH_RISK if the text pretends to be the site
+BEFORE_AT_SCORE = 0.55
+NAME_BEFORE_AT_SCORE = 0.85
 
 CANNOT_TELL = "We can't tell where this link goes."
 # What people do on a service, by the word in shared_places.json
@@ -84,9 +93,10 @@ class Facts(NamedTuple):
     service: Optional[Service] = None
     company: Optional[tuple[str, str]] = None       # whose proven site it is, and its address
     lookalike: Optional[Lookalike] = None
-    has_bait: bool = False                          # words before an @
+    has_bait: bool = False                          # words before an @, also a disguised one
     signs: tuple[str, ...] = ()                     # all of it in plain words
     site_of: Optional[tuple[str, str]] = None       # like company, if we cannot tell that the company made the page
+    before_at: Optional[BeforeAt] = None            # what stands before the @, None without that trick
 
 
 class Judged(NamedTuple):
@@ -127,6 +137,9 @@ def read_facts(url: str) -> Facts:
     Raises:
         ValueError: If the link has no valid host.
     """
+    bait = before_at.find(url)
+    if bait:
+        url = bait.readable
     parts = link_signals.read_link(url)
     hidden = hides_destination(parts)
     service = None if hidden else service_at(url, parts)
@@ -135,8 +148,8 @@ def read_facts(url: str) -> Facts:
     has_name = is_named if hidden else not is_place_itself(parts.host)
     copy = lookalike(parts, is_named or service is not None) if has_name else None
     owner = None if hidden or service or company else proven_owner(parts.host)
-    return Facts(hidden, service, company, copy, bool(parts.before_at),
-                 tuple(_signs(url, parts, hidden, service, company, copy)), owner and (owner[0][0], owner[1]))
+    return Facts(hidden, service, company, copy, bool(bait or parts.before_at),
+                 tuple(_signs(url, parts, hidden, service, company, copy, bait)), owner and (owner[0][0], owner[1]), bait)
 
 
 def describe_service(service: Service) -> str:
@@ -145,9 +158,10 @@ def describe_service(service: Service) -> str:
             "so the address does not show who made this one.")
 
 
-def _signs(url, parts, hidden, service, company, copy) -> list[str]:
+def _signs(url, parts, hidden, service, company, copy, bait) -> list[str]:
     """The findings of link_signals.reasons(), with the sentences that this package knows better."""
     texts = [copy.reason] if copy else []
+    texts += [bait.reason] if bait else []
     if hidden:
         texts.append(CANNOT_TELL)
     elif service:
@@ -162,6 +176,8 @@ def _signs(url, parts, hidden, service, company, copy) -> list[str]:
     weaker = link_signals.lookalike(parts)
     if weaker and (copy or hidden or (listed_owners(parts.host) and not service)):
         replaced.add(weaker.reason)
+    if bait:
+        replaced.add(link_signals._WORDS_FOR_HIDDEN["words_before_at"])
     return list(dict.fromkeys([*texts, *(text for text in link_signals.reasons(url) if text not in replaced)]))
 
 
@@ -175,6 +191,7 @@ def judge(links: Sequence[str], model_scores: Sequence[Optional[float]], apply: 
     Args:
         links:        The links as they were entered.
         model_scores: The link model's score for each, on the app's scale.  None: no score.
+                      The model reads before_at.readable(link).
         apply:        False keeps every score of the model and only adds the facts.
         limits:       For shared places, instead of those in settings.json.
 
@@ -187,11 +204,25 @@ def judge(links: Sequence[str], model_scores: Sequence[Optional[float]], apply: 
 
 
 def _judge_one(link: str, model_score: Optional[float], apply: bool, limits: Optional[RiskCutoffs]) -> Judged:
+    judged = _judge_site(link, model_score, apply, limits)
+    bait = judged.facts.before_at if judged.facts else None
+    if bait is None or judged.score is None or not apply:
+        return judged
+    floor = NAME_BEFORE_AT_SCORE if bait.is_name else BEFORE_AT_SCORE
+    if judged.score >= floor:
+        return judged._replace(why=(*judged.why, bait.reason))
+    return judged._replace(score=floor, rules=(*judged.rules, "words_before_at"), why=(bait.reason,))
+
+
+def _judge_site(link: str, model_score: Optional[float], apply: bool, limits: Optional[RiskCutoffs]) -> Judged:
+    """Rules 1 to 4, which look at the real site."""
     try:
         facts = read_facts(link)
     except Exception as exc:  # noqa: BLE001 — one odd link must not stop a scan
         log.warning("The facts of a link could not be read: %s", describe_exception(exc))
-        facts = None
+        # Text before an @ must not get through because something else in the link is odd
+        bait = before_at.find(link)
+        facts = Facts(has_bait=True, signs=(bait.reason,), before_at=bait) if bait else None
     if model_score is None:
         return Judged(None, None, (), (), facts)
     if facts is None or not apply:

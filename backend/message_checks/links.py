@@ -25,6 +25,7 @@ from html.parser import HTMLParser
 from typing import NamedTuple, Optional
 from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
+from backend.link_rules import before_at
 from backend.url_extractor.feature_extractor import _SUFFIXES, _is_ip_address
 from backend.utils.helpers import extract_hostname
 
@@ -82,7 +83,7 @@ def is_under(host: str, domain: str) -> bool:
 
 def _host_of(url: str) -> str:
     try:
-        return extract_hostname(url)
+        return extract_hostname(before_at.readable(url))
     except ValueError:
         return ""
 
@@ -98,8 +99,10 @@ _URLDEFENSE_RE = re.compile(r"/v3/__(.+?)__;")
 
 
 def _unwrap(url: str) -> str:
-    """The address inside a known wrapper, or the same address."""
+    """The address inside a known wrapper, or the same address, also if it has text before an @."""
     for _ in range(3):
+        if before_at.find(url):
+            return url
         host = _host_of(url)
         try:
             parts = urlsplit(url)
@@ -246,7 +249,7 @@ class _HtmlReader(HTMLParser):
             except ValueError:
                 return None
         first = re.split(r"[/\\?#]", address, maxsplit=1)[0]
-        return address if has_real_suffix(_host_of(first)) and "." in first else None
+        return address if (has_real_suffix(_host_of(first)) and "." in first) or before_at.find(address) else None
 
     def finish(self) -> None:
         self.close()
@@ -275,6 +278,11 @@ _ADDRESS_RE = re.compile(rf"(?:https?|ftps?):[/\\]{{2,}}[^{_ENDS_ADDRESS}]+", re
 _BARE_RE = re.compile(
     rf"(?<![\w.\-/\\=&%+])[^\W_][\w-]*(?:\.[\w-]+)+(?::\d{{1,5}}(?!\d))?(?:[/?#][^{_ENDS_ADDRESS}]*)?")
 _NEXT_ADDRESS_RE = re.compile(r"[,;|](?=(?:https?|ftps?)://)", re.I)
+# Words that may hold an @, a look-alike or a code for it
+_WITH_AT_RE = re.compile(rf"[^{_ENDS_ADDRESS}]+")
+_AT_RE = re.compile(r"[@\uff20\ufe6b]|%(?:25)*(?:40|ef%)", re.I)
+_BEFORE_ADDRESS = "([{*'\"=~|.,;:!?-"
+_FULL_IP_RE = re.compile(r"[@\uff20\ufe6b0]\d{1,3}(?:\.\d{1,3}){3}(?![\w.])")
 _LOCAL_PART_RE = re.compile(r"[\w.+%-]{0,64}@")
 
 # Words in Chinese, Japanese or Korean run on into the address without a space
@@ -293,6 +301,25 @@ def refang(text: str) -> str:
     text = _DEFANGED_COLON_RE.sub(r"\1", text)
     text = _DEFANGED_SLASH_RE.sub(lambda found: found.group(0).strip("[]"), text)
     return _WIDE_DOT_RE.sub(".", text)
+
+
+def _is_link_with_text_before_at(address: str) -> bool:
+    """
+    True for an address without a scheme that is a link and no email address, such as
+    paypal.com@example.net/login.  Plain email addresses are not, also two with a slash
+    between them, or one with the wide @ that keeps programs from collecting it.
+    """
+    found = before_at.find(address)
+    if not found or not (found.is_name or has_real_suffix(found.site) or _FULL_IP_RE.search(address)):
+        return False
+    authority = re.split(r"[/?#]", address, maxsplit=1)[0]
+    if following := address[len(authority) + 1:]:
+        return not _LOCAL_PART_RE.match(following)
+    name = re.split(r"[:@\\]", found.text, maxsplit=1)[0]
+    other = found.text[len(name):]
+    return found.is_name and (
+        "%" in authority or "\\" in authority                       # nobody writes an email address like that
+        or bool(other) and (has_real_suffix(_host_of(name)) or has_real_suffix(_host_of(other[1:]))))
 
 
 def _trim(address: str) -> str:
@@ -325,7 +352,23 @@ def _addresses_in(text: str) -> list[str]:
                 found.append((start, address))
         return " " * len(match.group(0))
 
-    rest = _ADDRESS_RE.sub(keep_address, text)
+    def keep_with_at(match: re.Match) -> str:
+        words = match.group(0)
+        if not _AT_RE.search(words):
+            return words
+        kept, start = [], match.start()
+        for piece in re.split(r"([,;|])", words):
+            address = _trim(piece.lstrip(_BEFORE_ADDRESS))
+            run_on = _RUN_ON_RE.match(address)
+            address = address[run_on.end():] if run_on else address
+            if address and _is_link_with_text_before_at(address):
+                found.append((start, address))
+                piece = " " * len(piece)
+            kept.append(piece)
+            start += len(piece)
+        return "".join(kept)
+
+    rest = _WITH_AT_RE.sub(keep_with_at, _ADDRESS_RE.sub(keep_address, text))
     for match in _BARE_RE.finditer(rest):
         address = _trim(match.group(0))
         run_on = _RUN_ON_RE.match(address)
@@ -360,6 +403,12 @@ def _usable(address: str) -> str:
         return ""
     authority = re.split(r"[/\\?#]", rest, maxsplit=1)[0]
     if not authority.isascii() and not has_real_suffix(_host_of(authority)):
+        behind = re.split(r"[@\uff20\ufe6b]", authority)[-1]
+        if before_at.find(address):
+            # Foreign letters before an @ belong to the trick
+            behind = re.match(r"[\x21-\x7e]*", behind).group(0) if not behind.isascii() else ""
+            cut = authority[:max(map(authority.rfind, "@\uff20\ufe6b")) + 1] + behind
+            return scheme + slashes + cut if behind and has_real_suffix(_host_of(behind)) else address
         ascii_part = re.match(r"[\x21-\x7e]*", authority).group(0)
         if has_real_suffix(_host_of(ascii_part)):
             return scheme + slashes + ascii_part
@@ -420,7 +469,8 @@ def read_message(raw: str) -> Message:
         rest = re.sub(r"^(?:http|ftp)s?:", "", url, flags=re.I).lstrip("/\\")
         after_host = re.search(r"[/\\?#].*", rest, re.S)
         scheme = url.split(":", 1)[0].lower() if re.match(r"(?:http|ftp)s?:", url, re.I) else ""
-        key = (host or url, (after_host.group(0) if after_host else "").rstrip("/"), scheme, words)
+        bait = before_at.find(url)
+        key = (f"{bait.text}@{host}" if bait else host or url, (after_host.group(0) if after_host else "").rstrip("/"), scheme, words)
         links.setdefault(key, Link(url, host, words, address))
 
     # An address is not repeated for a spelling that says less about it
