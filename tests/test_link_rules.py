@@ -7,6 +7,7 @@ or is the start page of a well-known site.  Nothing is opened or looked up.
 import base64
 import hashlib
 import json
+from pathlib import Path
 import subprocess
 import sys
 import time
@@ -439,9 +440,56 @@ def test_every_file_of_the_package_is_covered():
     assert found - {"backend/link_rules/__init__.py", "backend/link_rules/approval.py"} <= set(approval.CODE_FILES)
 
 
-def test_the_script_approves_only_when_told_to(record):
+@pytest.fixture
+def tested(record, tmp_path, monkeypatch):
+    """A made-up lock and result for the copy of the code.  ``write(...)`` changes them."""
     from scripts import approve_link_rules
 
+    monkeypatch.setattr(approve_link_rules, "PROCESSED", tmp_path)
+    monkeypatch.setattr(approve_link_rules, "require_committed", lambda paths: None)
+    lock_name, result_name, answer = approve_link_rules.TESTS["1.1"]
+
+    def write(passed=True, lock_sha256=None, **changed):
+        now = approval.make_record()
+        lock = {part: now[part] for part in ("code_sha256", "link_model", "link_model_files_sha256")} | changed
+        (tmp_path / lock_name).write_text(json.dumps(lock))
+        checksum = lock_sha256 or hashlib.sha256((tmp_path / lock_name).read_bytes()).hexdigest()
+        (tmp_path / result_name).write_text(json.dumps({"decision": {answer: passed}, "lock": {"sha256": checksum}}))
+
+    return write
+
+
+def test_the_script_approves_only_what_passed(record, tested, tmp_path, monkeypatch):
+    from scripts import approve_link_rules
+
+    def refuses(match):
+        with pytest.raises(SystemExit, match=match):
+            approve_link_rules.main(["--record", str(record), "--approve", "--replace"])
+        assert record.read_text() == before
+
+    before = record.read_text()
+    refuses("has not been tested")
+    for changes, match in (({"passed": False}, "did not pass"), ({"passed": "yes"}, "did not pass"), ({"lock_sha256": "0"}, "another lock"),
+                           ({"code_sha256": {}}, "code_sha256"), ({"link_model": "3.2"}, "link_model")):
+        tested(**changes)
+        refuses(match)
+    tested()
+    monkeypatch.setattr(approve_link_rules, "TESTS", {})
+    refuses("No test of version")
+
+
+def test_the_answer_is_the_one_that_the_test_writes():
+    from scripts import approve_link_rules, evaluate_link_rules_1_1 as evaluation
+
+    lock_name, result_name, answer = approve_link_rules.TESTS["1.1"]
+    assert (evaluation.LOCK.name, evaluation.RESULTS.name) == (lock_name, result_name)
+    assert f'"{answer}": all(' in Path(evaluation.__file__).read_text(encoding="utf-8")
+
+
+def test_the_script_approves_only_when_told_to(record, tested):
+    from scripts import approve_link_rules
+
+    tested()
     record.unlink()
     approve_link_rules.main(["--record", str(record)])
     assert json.loads(record.read_text())["approved"] is False
@@ -496,11 +544,9 @@ def test_limited_beside_another_sign_is_still_noticed(name):
 
 
 def test_the_committed_approval_is_for_what_passed_the_test():
-    folder = PROJECT_ROOT / "data" / "processed"
-    record, lock, result = (json.loads((folder / name).read_text(encoding="utf-8")) for name in (
-        "link_rules_approval.json", "url_lock_link_rules_1_1.json", "url_evaluation_link_rules_1_1.json"))
-    assert record["approved"] is True and result["decision"]["link_rules_may_go_live"] is True
-    assert hashlib.sha256((folder / "url_lock_link_rules_1_1.json").read_bytes()).hexdigest() == result["lock"]["sha256"]
-    for part in ("code_sha256", "link_model", "link_model_files_sha256"):
-        assert record[part] == lock[part], part
+    from scripts.approve_link_rules import require_passed_test
+
+    record = json.loads((PROJECT_ROOT / "data/processed/link_rules_approval.json").read_text(encoding="utf-8"))
+    assert record["approved"] is True and record["version"] == "1.1"
+    require_passed_test(record)
     assert record["code_sha256"] == approval.code_checksums()

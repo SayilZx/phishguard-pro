@@ -127,13 +127,13 @@ Rules on top of the link model decide about five kinds of links. **They are in u
 |--|--|
 | Short links such as `bit.ly/x` | Always `MEDIUM_RISK`, because nobody can see where they go |
 | Clear imitations of a company we know, such as `micros0ft.com` | At least `MEDIUM_RISK` |
-| Text before an @ in the site part, as in `paypal.com@example.net`, where the real site is `example.net` | At least `MEDIUM_RISK`, and `HIGH_RISK` if the text looks like a website or a known company. Disguised forms (`%40`, a backslash) count too. An @ anywhere else, such as `tiktok.com/@name`, changes nothing |
+| Text before an @ in the site part, as in `paypal.com@example.net`, where the real site is `example.net` | At least `MEDIUM_RISK`, and `HIGH_RISK` if the text looks like a website or a known company. Disguised forms (`%40`, a backslash) and invisible text count too. An @ anywhere else, such as `tiktok.com/@name`, changes nothing |
 | A proven site of a company we know | Never `HIGH_RISK` for how the link is written, unless it has anything unusual in it, such as another address, a code or words before an @, or others may have written the page |
 | Places where anyone can make a page, such as `github.io` or Google Drive | Never vouched for. The rules can use limits of their own here, but validation gave no reason for any, so the usual ones apply |
 
 The app also says when a link hides where it goes, who runs a shared place, and whose proven site an address is on. The API gives every reason that the pages show.
 
-- The rules are used only if `data/processed/link_rules_approval.json` approves them, and only with the link model they were tested with. After any edit of the rules or their lists they stay off until `python scripts/approve_link_rules.py --approve --replace` writes a new record. Do that only for rules that passed the test.
+- The rules are used only if `data/processed/link_rules_approval.json` approves them, and only with the link model they were tested with. After any edit of the rules or their lists they stay off until `python scripts/approve_link_rules.py --approve --replace` writes a new record. The script refuses rules that did not pass their test.
 - `LINK_RULES=off` turns them off, and link model 3.1 decides alone again. `LINK_RULES=preview` turns them on without an approval, to try them out; the app does not start with it in production.
 - `GET /api/v1/health` shows the version in use (`link_rules_version`) and whether approved rules had to be left out (`link_rules_failed`).
 

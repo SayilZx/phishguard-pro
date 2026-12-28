@@ -87,6 +87,7 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `backend/url_extractor/url_risk.py` | Converts the raw model output to the app's risk scale and checks that the details file belongs to the model file. |
 | `backend/url_extractor/link_notes.py` | One sentence on how to read the level of a short link, a site on shared hosting, a shared file or a low score with a name like a company's. Changes no score. |
 | `backend/link_rules/rules.py` | `judge(links, model_scores)`: facts about each link and, if they are approved, the rules for short links, lookalike names, company sites and shared places (section 5.1). Needs no Flask and no network. |
+| `backend/link_rules/names_before_at.json` | Well-known names that count before an @ only. No other rule reads them. |
 | `backend/link_rules/before_at.py` | Finds text before an @ in the site part of a link, also a disguised @, and writes such a link so that the link model can read it. |
 | `backend/link_rules/names.py`, `places.py` | What the rules look for: imitated names; short links, shared places, proven company sites and tricks in links to them. |
 | `backend/link_rules/shared_places.json` | Services where anyone can make a page: who runs each, and the evidence. |
@@ -649,7 +650,7 @@ They work on the app's scale, in this order:
 2. **Shared place:** the score is converted with the limits in `backend/link_rules/settings.json`. They are the usual ones at present, because validation gave no reason for others, so this step changes nothing. They never lower a link with words before an @ or an imitated name.
 3. **Proven company site:** at most 0.70. Only for ordinary pages: a path and values of short words and numbers. Anything else, such as words before an @, a dot or a code in a value, a name such as `redirect`, an unusual port or a page that users write, leaves the score as it is. The same goes for paths that count clicks (`/slink`), and for names in front and paths where others may write (`api.whatsapp.com`, `/pay/...`). Only common names in front, such as `support` or `login`, are vouched for. So 38% of the genuine links on proven sites in the training and validation data, shared places left out, do not get this limit.
 4. **Lookalike:** at least 0.40, also on a shared place. An address in the long company list counts as a name only if it agrees with the spoken name of the company, so `customs` and `postoffice` do not.
-5. **Words before an @** (new in version 1.1): in `paypal.com@example.net/login` everything before the @ is ignored, and the site is `example.net`. A link with any text before an @ in the site part is at least 0.55 (`MEDIUM_RISK`). If the text looks like a website or has the name of a listed company, also a clear imitation of it, the link is at least 0.85 (`HIGH_RISK`). This rule comes last and never lowers a score, so no other rule takes its levels away.
+5. **Words before an @** (new in version 1.1): in `paypal.com@example.net/login` everything before the @ is ignored, and the site is `example.net`. A link with any text before an @ in the site part is at least 0.55 (`MEDIUM_RISK`). If the text looks like a website or has the name of a known company, also a clear imitation of a listed one, the link is at least 0.85 (`HIGH_RISK`). This rule comes last and never lowers a score, so no other rule takes its levels away.
 
 **Text before an @** (`backend/link_rules/before_at.py`). The site part ends at the first slash, question mark or hash. An @ behind it changes nothing: `tiktok.com/@name`, or an email address in a path, a query or a fragment. Three forms are told apart, because they do not lead to the same place, and each has its own sentence in `reasons`:
 
@@ -661,11 +662,12 @@ They work on the app's scale, in this order:
 
 - The coded form was refused as invalid before version 1.1. Now it is scored in the spelling with a plain @, by the link model as well, also with `LINK_RULES=off`. The address is saved as it was entered.
 - In the coded and the backslash form, a site name with a dot or an IP address must follow the @. So `tiktok.com\@name` is no trick, and `https://google.com%40/` is still refused.
-- Any text counts, also a password (`user:paypal.com@`) and several @ signs. Only `https://@example.net`, with nothing before the @, and `mailto:` links stay as they were.
+- Any text counts, also a password (`user:paypal.com@`), several @ signs and characters that nobody can see. Only `https://@example.net`, with nothing before the @, and `mailto:` links stay as they were.
 - A harmless link with a user name (`https://bob@files.example/`) is MEDIUM_RISK too. That is intended.
+- For this rule only, the names in `backend/link_rules/names_before_at.json` count beside those of the two company lists. The list is made by hand and not complete. A name that is missing leaves the link at MEDIUM_RISK. A wrong letter in one of these names is noticed only if it is a digit or a foreign letter that looks alike.
 - Names of companies that are also words or short codes count here (`https://line@example.net` is HIGH_RISK), and so does a name such as `maria.it`, because `.it` is a real ending.
 - An email address typed into the API as `url` counts as a link with text before an @. The page asks for a link instead, unless the part before the @ looks like a website.
-- In a message, `paypal.com@example.net/login` without a scheme is now read as one link with the text before the @. Plain email addresses are still no links.
+- In a message, `paypal.com@example.net/login` without a scheme is now read as one link with the text before the @, and so is `https:/paypal.com@example.net` with too few slashes. Plain email addresses are still no links. Nor are git and scp addresses (`git@github.com:name/repo`), `xmpp:` addresses, shared folders and `name@firm.com?subject=…`, unless a website (for a shared folder: a company) stands before the @.
 - Not covered: an HTML code typed into the link box (`paypal.com&#64;example.net`; in a message it is decoded), and a wide colon inside a link in a message, which ends the link there.
 
 **Genuine names that are raised.** The rule for lookalikes warns at MEDIUM_RISK about most names made of a well-known brand and a word such as `support` or `service`. Genuine repair shops, dealers and couriers use such names too: of 68 invented names of this kind, 46 were raised.
@@ -702,7 +704,7 @@ All warnings on the genuine similar names together went from 52 to 65 of 2,000. 
 
 **Short links that are not known.** The list of short-link services is not complete. A link of a service that is not on it is scored like any other link and is not marked as hidden. A service is added only from a source that the project has approved. Known gaps: `j.mp`, `goo.su`, `dub.co`, `bit.do`, `lihi.cc`, `tinu.be`, `urlzs.com`, `ln.run` and `qr.link`. The approved sources do not say what these are.
 
-A record that does not match the code, the lists or the link model turns all of them off, with an error in the log. If version 2.1 has to step in for a link, its score stays as it is. `scripts/approve_link_rules.py` writes the record.
+A record that does not match the code, the lists or the link model turns all of them off, with an error in the log. If version 2.1 has to step in for a link, its score stays as it is. `scripts/approve_link_rules.py` writes the record. It approves only a version whose committed test result says that it passed, with the code that was locked for it.
 
 #### Version 3.2 (trained, not in use)
 
