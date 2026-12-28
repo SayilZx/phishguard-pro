@@ -96,5 +96,17 @@
       "in_a_message, text without a scheme: these are email addresses or other uses of an @ and no links, as in 1.0, unless a website stands before the @: several whole email addresses with a slash or a backslash between them, git and scp (name@host:path), xmpp:, sip:, im: and acct: addresses, and an email address with ?subject= or the like. A shared folder (\\\\server\\folder) is no link either, unless a company is named before the @",
       "The sentence about the @ is the same for text with and without a name. If a browser refuses the address because of its port, the sentence says so"
     ]
+  },
+  "additions_2": {
+    "written": "2026-12-28, after a second review and before the lock. No trick of the test was known.",
+    "stricter": [
+      "in_a_message: in a link with a scheme, wide punctuation (such as a wide colon, comma or full stop) before the @ does not end the link if a path, a query or a port follows the site behind the @, or if a wide colon with a port number stands right before the @",
+      "in_a_message: only invisible text before an @ counts there too, without a scheme if a path follows"
+    ],
+    "left_out": [
+      "in_a_message, plain text: wide punctuation before an @ in all other cases, such as https://name.example，x@site.example with nothing behind it. It cannot be told apart from a sentence without spaces: a link, a comma and an email address or a mention. The same if what follows is another email address, ?subject= or a path that starts with foreign letters. It is read as in 1.0: the link ends at the punctuation. After a wide full stop, version 1.0 took both for one link; now the link ends there as well",
+      "in_a_message: invisible text before @name.example without a scheme and a path. Chat programs write mentions like that"
+    ],
+    "names": "Common first names and surnames, such as claude and zara, were taken out of names_before_at.json. As a website (zara.com@) they still count for high"
   }
 }
