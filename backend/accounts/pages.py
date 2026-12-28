@@ -45,6 +45,7 @@ _BAD_LINK = ("This link doesn't work any more. It may have been used, replaced b
 _WRONG_CONFIRM = ("That isn't the password from the latest sign-up with this address. You can set a "
                   "new one with \"Forgot password\", which also confirms your email.")
 _SAME_EMAIL = "That's already your email address."
+_PAUSED = "Your account is paused, so you can't make a token. You can still turn tokens off."
 _TOO_MANY_TOKENS = f"You can have {store.MAX_TOKENS} tokens. Turn one off first."
 
 
@@ -511,6 +512,8 @@ def _token_name_problem(name: str) -> Optional[str]:
 @login_required
 def create_token():
     name = _field("name").strip()
+    if g.account.is_paused:
+        return _account_page({"form": _PAUSED}, token_name=name)
     if wrong := _token_name_problem(name):
         return _account_page({"token_name": wrong}, token_name=name)
     stored, error = _check_password(_field("password"))
@@ -518,8 +521,11 @@ def create_token():
         return _account_page({"token_password" if key == "password" else key: text
                               for key, text in error.items()}, token_name=name)
     with get_db() as session:
-        if _lock(session, stored) is None:
+        user = _lock(session, stored)
+        if user is None:
             return sign_in_needed("/account")
+        if user.paused_at is not None:          # a moment ago
+            return _account_page({"form": _PAUSED}, token_name=name)
         made = store.add_token(session, g.account.user_id, name)
     if made is None:
         return _account_page({"token_name": _TOO_MANY_TOKENS}, token_name=name)

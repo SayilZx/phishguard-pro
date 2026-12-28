@@ -59,7 +59,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config.product import PRODUCT_NAME
 from config.settings import settings
-from backend import open_pages
+from backend import limit_hits, open_pages
 from backend.accounts import csrf, jobs
 from backend.accounts.errors import Unavailable
 from backend.accounts.pages import accounts_bp, login_required, problem
@@ -152,6 +152,7 @@ def create_app() -> Flask:
     app.config["RATELIMIT_STORAGE_OPTIONS"] = storage_options(app.config["RATELIMIT_STORAGE_URI"])
     limiter.init_app(app)
     open_pages.init_app(app)
+    limit_hits.init_app(app)
     log.info("Authentication and rate limiting enabled.")
 
     # ── Accounts ─────────────────────────────────────────────────────────────

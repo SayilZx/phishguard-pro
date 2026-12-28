@@ -44,11 +44,11 @@ def _common() -> frozenset[str]:
     return frozenset(COMMON_PASSWORDS.read_text(encoding="utf-8").splitlines())
 
 
-def problem_with(password: str, email: str) -> Optional[str]:
+def problem_with(password: str, email: str, min_length: int = MIN_LENGTH) -> Optional[str]:
     """What is wrong with a new password, or None.  ``email`` may be "" if it is not known."""
     plain = _plain(password)
-    if len(plain) < MIN_LENGTH:
-        return f"Use at least {MIN_LENGTH} characters."
+    if len(plain) < min_length:
+        return f"Use at least {min_length} characters."
     if len(password) > MAX_LENGTH or len(plain) > MAX_LENGTH:
         return f"Use at most {MAX_LENGTH:,} characters."
     lower = plain.casefold()

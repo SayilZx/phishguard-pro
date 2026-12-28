@@ -56,7 +56,7 @@
   <section>
     <h2>Server logs</h2>
     <div>
-      <p>For each check, the server's log file notes the site's name, the length of the message, the result and your IP address. It doesn't note the full link or the text. For your account it notes when you sign in, reset your password, change your email address or delete the account, with a number instead of your email address. It never notes your password, your tokens or the links in our emails. Old log entries are overwritten as the file fills up.</p>
+      <p>For each check, the server's log file notes the site's name, the length of the message, the result and your IP address. It doesn't note the full link or the text. For your account it notes when you sign in, reset your password, change your email address or delete the account, and when we refuse a request because the account is paused, with a number instead of your email address. It never notes your password, your tokens or the links in our emails. Old log entries are overwritten as the file fills up.</p>
     </div>
   </section>
   <section>
@@ -71,10 +71,36 @@
         <li><strong>Email links</strong> we sent you: what each is for, when it ends and whether it was used.</li>
         <li><strong>A new email address you asked for</strong>, until the change is made or its link ends after 1 hour. Then it's cleared like other old links.</li>
         <li><strong>Tokens you made:</strong> the name you gave each one, when it was made and last used, and how many requests it made.</li>
+        <li><strong>A pause and a limit of your own</strong>, if an admin set them: the date the pause began, and how many checks a minute you can make.</li>
       </ul>
       <p>Session numbers, browser numbers, email links and tokens are stored in a scrambled form only, so our database can't be used to sign in as you.</p>
       <p>If you don't confirm your email within 7 days, we delete the account the next time the site is used after that. Old sessions, browsers and email links are cleared in the same way.</p>
-      <p>Tokens that were given out without an account keep the name and any email address they were issued to, how many requests they made and when they were last used.</p>
+      <p>Tokens that were given out without an account keep the name they were issued to, any email address or contact note, any limit set for them, how many requests they made, when they were made and last used, and whether they're turned off.</p>
+    </div>
+  </section>
+  <section id="admins">
+    <h2>What an admin can see and do</h2>
+    <div>
+      <p>Admins are the people who look after {{ product_name }}. They have pages of their own, with a sign-in that your account can't use. There they can see:</p>
+      <ul>
+        <li><strong>Numbers about the whole site:</strong> if it works, how many accounts there are, how many are confirmed, new or paused, how many saved checks each day had a low, medium or high risk, and how often a limit stopped a request.</li>
+        <li><strong>One account at a time.</strong> There is no list of accounts. An admin has to type the whole email address and a reason. Then they see the number of the account, the address, when the account was made, if it's confirmed or paused, how many scans are saved, its limit, and the number, name and dates of each active token.</li>
+        <li><strong>Confirmed reports:</strong> the site and the path of each link, how often it was reported, and when first and last. Not who reported it.</li>
+        <li><strong>Tokens without an account:</strong> the name, the contact, the limit, the dates, how many checks are saved and if the token is on.</li>
+      </ul>
+      <p>For an account, an admin can:</p>
+      <ul>
+        <li>pause it and end the pause</li>
+        <li>change how many checks a minute it can make</li>
+        <li>sign it out on every device</li>
+        <li>turn off one of its tokens</li>
+        <li>delete it, with everything that goes when you delete it yourself. You get an email about it.</li>
+      </ul>
+      <p>They can also remove a confirmed report, and make tokens without an account, change their limit or turn them off.</p>
+      <p>While your account is paused you can't check links, report them or create tokens, and your tokens don't work. You can still sign in, see your scans, delete them or your account, and change your password and email address.</p>
+      <p><strong>These pages never show</strong> the links and messages you checked, the result of a single check, your IP address, your password or a token you made. If you confirmed a link as phishing, its site and path are on the list of reports, without a hint that it was you. An admin can't sign in as you or set a password for you.</p>
+      <p>Each search for an account and each change goes into the admin log: when, which admin, what they did, their reason, and the number of the account, never its email address. Nobody can change or delete these entries on the admin pages, and they stay after an account is deleted.</p>
+      <p>All this is about the admin pages. The person who runs the server can still read the database itself, with your saved scans in it.</p>
     </div>
   </section>
   <section>
@@ -99,6 +125,7 @@
     <div>
       <p>To stop misuse we count checks, sign-ins, sign-ups, emails and changes to accounts. Your checks and changes are counted under the number of your account. Sign-in tries and emails are counted under a scrambled form of the email address, made with a secret key. Other counts are kept under your IP address, under a scrambled form of a session, an email link or a known browser, or under the number of a token that has no account. They don't hold the email address itself, and they are gone within a day.</p>
       <p>When you change your address or delete your account, we keep a scrambled form of the address you gave up, with the number its checks were counted under, for 2 days. After that it no longer counts, and a clean-up that runs about once an hour while the site is in use deletes it. Otherwise, changing your address, or deleting your account and signing up again, would reset the limits. If someone signs up with that address within these 2 days, their checks and changes go on with the same counts. If the old account still exists, that ends when the 2 days are over. We keep no other trace of old addresses in our database.</p>
+      <p>We also count how often a limit stopped a request, for each day and kind, such as checks or sign-ins. These numbers don't say who it was, and we keep them.</p>
       <p>If our database or the store of the counts can't be reached, this page and the front page still open. For that time the server counts page loads for each IP address in its memory.</p>
     </div>
   </section>
@@ -121,7 +148,7 @@
       <p>Saved scans aren't deleted automatically. On your account page you can:</p>
       <ul>
         <li><strong>Delete all scans.</strong> Your account and tokens stay.</li>
-        <li><strong>Delete your account.</strong> This removes your email address, password, scans, sessions, known browsers, tokens and email links from our database. Only a scrambled form of the address stays for 2 days, as described under “Limits”.</li>
+        <li><strong>Delete your account.</strong> This removes your email address, password, scans, sessions, known browsers, tokens and email links from our database. A scrambled form of the address stays for 2 days, as described under “Limits”. Entries about your account in the admin log stay too, with its number and not its address.</li>
       </ul>
       <p>Confirmed reports stay, as described above. Server logs and any backups are separate and aren't changed by these buttons.</p>
       <p>If you use a token without an account, ask the person who gave it to you.</p>

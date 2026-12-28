@@ -60,6 +60,19 @@ def _owned_by(consumer_id: Optional[int], user_id: Optional[int]):
     return false()
 
 
+def is_paused_now(session: Session, user_id: Optional[int]) -> bool:
+    """
+    True if an admin has paused this account.  Until the transaction ends nobody can pause it.
+
+    A check runs for seconds, so what was true when it began says nothing about the moment
+    in which it is saved.  Take this lock before one on a scan: deleting an account does too.
+    """
+    if user_id is None:
+        return False
+    return session.scalar(select(User.paused_at).where(User.id == user_id)
+                          .with_for_update(read=True)) is not None
+
+
 # ---------------------------------------------------------------------------
 # save_scan_record
 # ---------------------------------------------------------------------------
@@ -155,6 +168,11 @@ def save_scan_record(
 _URL_LOCK_SEED: int = 5_081
 
 
+def lock_reported_url(session: Session, url: str) -> None:
+    """One change at a time for a reported URL, until the transaction ends."""
+    session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(url, _URL_LOCK_SEED))))
+
+
 def _confirmed_links(
     session: Session, consumer_id: Optional[int], scan_id: Optional[int], user_id: Optional[int],
 ) -> set[str]:
@@ -227,9 +245,7 @@ def save_phishing_report(
                      for link in _confirmed_links(session, consumer_id, scan_id, user_id)}
         # One report at a time per URL, held until the transaction ends, so
         # simultaneous first reports cannot create two rows.
-        session.execute(
-            select(func.pg_advisory_xact_lock(func.hashtextextended(url, _URL_LOCK_SEED)))
-        )
+        lock_reported_url(session, url)
         existing = (
             session.query(PhishingReport)
             .filter(PhishingReport.url == url)
@@ -606,7 +622,8 @@ def validate_api_token(session: Session, token: str) -> dict[str, Any]:
 
     A match on an active consumer increments ``total_requests`` and sets
     ``last_seen_at``; the caller commits via get_db().  Unknown and inactive
-    tokens give the same answer so callers cannot tell them apart.
+    tokens, and those of a paused account, give the same answer so callers cannot
+    tell them apart.
 
     Returns:
         {
@@ -616,6 +633,7 @@ def validate_api_token(session: Session, token: str) -> dict[str, Any]:
           "consumer_id":    int | None,
           "user_id":        int | None,   # the account that made the token
           "user_limit_key": str | None,   # see User.counted_as()
+          "user_checks_per_minute": int | None,   # set by an admin
           "reason":         str,
         }
     """
@@ -623,9 +641,11 @@ def validate_api_token(session: Session, token: str) -> dict[str, Any]:
     if token and token.strip():
         consumer = (
             session.query(APIConsumer)
+            .outerjoin(User, User.id == APIConsumer.user_id)
             .filter(
                 APIConsumer.token_hash == hash_api_token(token),
                 APIConsumer.is_active.is_(True),
+                User.paused_at.is_(None),
             )
             .first()
         )
@@ -635,12 +655,13 @@ def validate_api_token(session: Session, token: str) -> dict[str, Any]:
         return {
             "valid": False, "org_name": None,
             "rate_limit_rpm": None, "consumer_id": None, "user_id": None, "user_limit_key": None,
-            "reason": "Invalid or inactive API token.",
+            "user_checks_per_minute": None, "reason": "Invalid or inactive API token.",
         }
 
-    limit_key = None
+    limit_key = checks_per_minute = None
     if consumer.user_id is not None:
-        limit_key = session.scalar(select(User.counted_as()).where(User.id == consumer.user_id))
+        limit_key, checks_per_minute = session.execute(
+            select(User.counted_as(), User.checks_per_minute).where(User.id == consumer.user_id)).first() or (None, None)
 
     # Increment in SQL so parallel requests do not overwrite each other
     session.execute(
@@ -660,5 +681,6 @@ def validate_api_token(session: Session, token: str) -> dict[str, Any]:
         "consumer_id":    consumer.id,
         "user_id":        consumer.user_id,
         "user_limit_key": limit_key,
+        "user_checks_per_minute": checks_per_minute,
         "reason":         "OK",
     }

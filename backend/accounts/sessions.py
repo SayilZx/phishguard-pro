@@ -29,6 +29,8 @@ class SignedIn(NamedTuple):
     email: str
     limit_key: str          # see User.counted_as()
     session_id: str         # the secret from the cookie: never log or show it
+    is_paused: bool = False                     # an admin paused the account
+    checks_per_minute: Optional[int] = None     # set by an admin, None = the standard
 
     def __repr__(self) -> str:
         return f"<SignedIn user_id={self.user_id}>"
@@ -59,7 +61,8 @@ def find(session: Session, session_id: Optional[str]) -> Optional[SignedIn]:
         return None
     row = session.execute(
         select(UserSession.id, User.id, User.email, User.counted_as(),
-               UserSession.last_used_at < func.now() - TOUCH_AFTER)
+               UserSession.last_used_at < func.now() - TOUCH_AFTER,
+               User.paused_at.is_not(None), User.checks_per_minute)
         .join(User, User.id == UserSession.user_id)
         .where(UserSession.id_hash == digest(session_id), UserSession.expires_at > func.now(),
                UserSession.last_used_at > func.now() - IDLE, User.confirmed_at.is_not(None))
@@ -70,7 +73,7 @@ def find(session: Session, session_id: Optional[str]) -> Optional[SignedIn]:
         session.execute(update(UserSession).where(UserSession.id == row[0])
                         .values(last_used_at=func.now())
                         .execution_options(synchronize_session=False))
-    return SignedIn(row[1], row[2], row[3], session_id)
+    return SignedIn(row[1], row[2], row[3], session_id, row[5], row[6])
 
 
 def is_open(session: Session, session_id: str, user_id: int) -> bool:

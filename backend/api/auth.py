@@ -12,6 +12,9 @@ is registered before the rate limiter, so the order for every API request is:
 Every endpoint of the ``api`` blueprint is protected unless it is listed in
 PUBLIC_ENDPOINTS, so a newly added route is private by default.
 
+Somebody whose account is paused can read with a session and change nothing, and a token of the
+account is answered as an unknown one.  A check that began before is stopped in routes.py.
+
 A request with an Authorization header is judged by that header alone: its cookies are not
 looked at.  A request with a session needs a CSRF token as well if it can change something.
 
@@ -42,6 +45,8 @@ API_BLUEPRINT = "api"
 PUBLIC_ENDPOINTS: frozenset[str] = frozenset({"api.health"})
 
 _UNAUTHORISED_MESSAGE = "A valid API token is required."
+PAUSED_MESSAGE = ("Your account is paused, so you can't check links or report them. You can still see your "
+                  "scans, and delete them or your account.")
 
 
 def _is_protected() -> bool:
@@ -61,7 +66,15 @@ def _bearer_token() -> Optional[str]:
     return parts[1]
 
 
-def _reject():
+def refuse_paused():
+    """For an account that an admin has paused.  With a token it looks like an unknown token."""
+    if g.account is None:
+        return reject()
+    log.info("A request of account #%d was refused: it is paused.", g.account.user_id)
+    return jsonify({"error": PAUSED_MESSAGE}), 403
+
+
+def reject():
     """
     401 for any unusable credential, or 429 once an address keeps failing.
 
@@ -96,18 +109,18 @@ def connect() -> None:
         current_app.config["DB_READY"] = True
 
 
-def _caller(consumer_id, rate_limit_rpm, user_id, user_key) -> dict:
+def _caller(consumer_id, rate_limit_rpm, user_id, user_key, checks_per_minute) -> dict:
     """
     What the API needs to know about the sender.
 
     ``owner`` says whose scans these are, in the words of backend/community_db/queries.py.
     An account and all of its tokens are one owner with one allowance, counted under
-    ``user_key``, see User.counted_as().
+    ``user_key``, see User.counted_as().  ``checks_per_minute`` is what an admin set for it.
     """
     if user_id is None:
-        return {"consumer_id": consumer_id, "rate_limit_rpm": rate_limit_rpm,
+        return {"consumer_id": consumer_id, "rate_limit_rpm": rate_limit_rpm, "checks_per_minute": None,
                 "owner": {"consumer_id": consumer_id}, "limit_key": f"consumer:{consumer_id}"}
-    return {"consumer_id": consumer_id, "rate_limit_rpm": None,
+    return {"consumer_id": consumer_id, "rate_limit_rpm": None, "checks_per_minute": checks_per_minute,
             "owner": {"user_id": user_id}, "limit_key": account_key(user_key)}
 
 
@@ -145,16 +158,19 @@ def _authenticate_api():
         if "Authorization" not in request.headers:
             _load_account(must_know=True)
             if g.account is None:
-                return _reject()
+                return reject()
             if request.method not in csrf.SAFE_METHODS and not csrf.is_valid():
                 log.warning("API request with a session but without a valid CSRF token refused.")
                 return jsonify({"error": "This page was open for too long. Reload it and try again."}), 403
-            g.api_consumer = _caller(None, None, g.account.user_id, g.account.limit_key)
+            if g.account.is_paused and request.method not in csrf.SAFE_METHODS:
+                return refuse_paused()
+            g.api_consumer = _caller(None, None, g.account.user_id, g.account.limit_key,
+                                     g.account.checks_per_minute)
             return None
 
         token = _bearer_token()
         if token is None:
-            return _reject()
+            return reject()
         connect()
         with get_db() as session:
             result = validate_api_token(session, token)
@@ -163,10 +179,10 @@ def _authenticate_api():
         return service_unavailable()
 
     if not result["valid"]:
-        return _reject()
+        return reject()
 
     g.api_consumer = _caller(result["consumer_id"], result["rate_limit_rpm"],
-                             result["user_id"], result["user_limit_key"])
+                             result["user_id"], result["user_limit_key"], result["user_checks_per_minute"])
     return None
 
 

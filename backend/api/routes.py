@@ -59,10 +59,12 @@ from functools import partial
 from typing import Any, Callable, NamedTuple, Optional, Sequence
 
 from flask import Blueprint, request, jsonify, current_app, g
+from limits.errors import StorageError
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.api import reasons as wording
+from backend.api.auth import refuse_paused
 from backend.api.combine import combine_scores
 from backend.api.schemas import (
     ScanRequest, ReportRequest,
@@ -76,6 +78,7 @@ from backend.community_db.queries import (
     get_owned_scan,
     get_recent_scans,
     get_stats,
+    is_paused_now,
     save_phishing_report,
     save_scan_record,
 )
@@ -107,6 +110,9 @@ _SCORE_TOLERANCE = 1e-6
 # Rate limits (keyed by account or token, see backend/extensions.py)
 # ---------------------------------------------------------------------------
 
+SCANS_PER_MINUTE = 10       # an admin can set another number for an account
+
+
 def _has_own_limit() -> bool:
     """True when the token owner has an explicit rate_limit_rpm."""
     return g.api_consumer["rate_limit_rpm"] is not None
@@ -115,8 +121,12 @@ def _has_own_limit() -> bool:
 def _minute_limit() -> str:
     rpm = g.api_consumer["rate_limit_rpm"]
     if rpm is None:
-        rpm = settings.RATE_LIMIT_PER_MINUTE
+        rpm = max(settings.RATE_LIMIT_PER_MINUTE, g.api_consumer["checks_per_minute"] or 0)
     return f"{max(rpm, 0)} per minute"
+
+
+def _scan_minute_limit() -> str:
+    return f"{g.api_consumer['checks_per_minute'] or SCANS_PER_MINUTE} per minute"
 
 
 def _day_limit() -> str:
@@ -500,7 +510,7 @@ def _describe_url(url_data: Optional[dict], has_model: bool) -> dict:
 @api_bp.route("/scan", methods=["POST"])
 @_minute_allowance
 @_day_allowance
-@limiter.limit("10 per minute", exempt_when=_has_own_limit)
+@limiter.limit(_scan_minute_limit, exempt_when=_has_own_limit)
 @limiter.limit("100 per day")
 def scan():
     """
@@ -613,6 +623,8 @@ def scan():
             scan_type = "url" if url_data else "text"
 
         with get_db() as session:
+            if is_paused_now(session, g.api_consumer["owner"].get("user_id")):
+                return refuse_paused()          # paused while the check ran: nothing is saved
             record = save_scan_record(
                 session,
                 url_scanned      = scan_req.url or None,
@@ -659,7 +671,7 @@ def scan():
             )
         return jsonify(response_data.model_dump(mode="json")), 200
 
-    except SQLAlchemyError:
+    except (SQLAlchemyError, StorageError):
         raise   # answered with 503 by the application error handler
     except Exception as exc:
         log.error("Unhandled exception in /scan: %s", describe_exception(exc))
@@ -702,6 +714,8 @@ def report():
             if report_req.confirmed and scan_row.nlp_score is not None:
                 embedding = _encode_for_report(scan_row.message_scanned)
 
+            if is_paused_now(session, owner.get("user_id")):
+                return refuse_paused()
             if not claim_scan_report(
                 session, report_req.scan_id, confirmed=report_req.confirmed, **owner,
             ):
@@ -746,7 +760,7 @@ def report():
                 report_id=phishing_report.id,
             ).model_dump()), 201
 
-    except SQLAlchemyError:
+    except (SQLAlchemyError, StorageError):
         raise
     except Exception as exc:
         log.error("Unhandled exception in /report: %s", describe_exception(exc))

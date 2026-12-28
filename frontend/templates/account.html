@@ -21,6 +21,7 @@
   </div>
   {% if DONE[done] %}<p class="done" role="status">{{ DONE[done] }}</p>{% endif %}
   {{ form_error(errors.form) }}
+  {% include "_paused.html" %}
 </section>
 <div class="facts">
   <section id="email">
@@ -78,6 +79,9 @@
       {% else %}
       <p class="quiet">You have no tokens.</p>
       {% endif %}
+      {% if account.is_paused %}
+      <p>You can't create a token while your account is paused{% if tokens %}, and the ones above don't work until the pause ends{% endif %}.</p>
+      {% else %}
       <form method="post" action="/account/tokens" class="form" novalidate>
         {{ csrf(csrf_token) }}
         {{ username(account.email, "token-username") }}
@@ -85,6 +89,7 @@
         {{ field("password", "Your password", "password", "current-password", errors.token_password, id="token-password") }}
         <button type="submit" class="button button--main">Create token</button>
       </form>
+      {% endif %}
     </div>
   </section>
   <section id="data">

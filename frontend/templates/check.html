@@ -6,6 +6,7 @@
 {% block scripts %}{% include "_app_scripts.html" %}{% endblock %}
 {% block main %}
 <section class="band band--check">
+  {% include "_paused.html" %}
   <form id="scan-form" class="scan-form" novalidate>
     <div class="kinds" role="group" aria-label="What to check">
       <button type="button" class="kinds__option" data-kind="url" aria-pressed="true">Link</button>
