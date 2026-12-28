@@ -258,7 +258,7 @@ def test_an_odd_link_keeps_the_level_of_the_trick(monkeypatch):
 
 @pytest.mark.parametrize("text", [
     "a-" * 1000, "paypa-" * 330, "a." * 1000, "%40" * 600, "secure" * 330, "@" * 2000, "a@b." * 500, "%25" * 600 + "40",
-    "x1y2" * 500, "paymentsaccounts" * 120, "login-" * 330 + "x", "\\@" * 900, "\u0440" * 900, "{%d}" * 500, "1:" * 900])
+    "x1y2" * 500, "paymentsaccounts" * 120, "login-" * 330 + "x", "\\@" * 900, "\u0440" * 900, "{%d}" * 500, "1:" * 900, "https:\uff0c@" * 280, "https://a\uff0c@b.c/" * 120, f"{ZERO_WIDTH}@" * 1000])
 def test_a_hostile_text_is_read_quickly(text):
     before_at.find.cache_clear()
     start = time.perf_counter()
@@ -270,7 +270,7 @@ def test_a_hostile_text_is_read_quickly(text):
 
 def test_ordinary_user_names_are_no_company():
     for text in ("user", "admin", "bob", "john.smith", "maria", "info", "support", "sales", "guest", "root", "anonymous", "ftp",
-                 "12345", "jane-doe", "newsletter", "student", "login", "account", "x7Kq9", "webmaster", "guest:guest", "a:b"):
+                 "12345", "jane-doe", "newsletter", "student", "login", "account", "x7Kq9", "webmaster", "guest:guest", "a:b", "claude.martin", "jean-claude", "zara.smith"):
         assert not before_at.is_name(text), text
 
 
@@ -355,6 +355,23 @@ LINK_IN_MESSAGE = {
     "bob@site.com:8080/x": ("bob@site.com:8080/x", "MEDIUM_RISK"),
     f"https://paypal.com\\{WIDE_AT}evil.example/x": (f"https://paypal.com\\{WIDE_AT}evil.example/x", "HIGH_RISK"),
     f"https://{ZERO_WIDTH}@evil.example/": ("https://%E2%80%8B@evil.example/", "MEDIUM_RISK"),
+    # wide punctuation before the @: the site part goes on
+    **{f"https://paypal.com{sign}@evil.example/x": (f"https://paypal.com{sign}@evil.example/x", "HIGH_RISK")
+       for sign in ("\uff1a443", "\uff0cx", "\u3002", "\uff1fx", "\uff01", "\uff09", "\u201d")},
+    "https://paypal.com\u3002x@evil.example/x": ("https://paypal.com.x@evil.example/x", "HIGH_RISK"),
+    "https://paypal.com\uff1a443@evil.com": ("https://paypal.com\uff1a443@evil.com", "HIGH_RISK"),
+    "https://paypal.com\uff1a443%40evil.example/x": ("https://paypal.com\uff1a443%40evil.example/x", "HIGH_RISK"),
+    "https://paypal.com\uff0cx@evil.example:8443": ("https://paypal.com\uff0cx@evil.example:8443", "HIGH_RISK"),
+    "https://paypal.com\uff0cx@evil.example/x\u3002\u8c22\u8c22": ("https://paypal.com\uff0cx@evil.example/x", "HIGH_RISK"),
+    "https://bob\uff0cx@evil.example/x": ("https://bob\uff0cx@evil.example/x", "MEDIUM_RISK"),
+    "https://paypal\u3002com@evil.com": ("https://paypal.com@evil.com", "HIGH_RISK"),
+    "https://paypal.com\u3002cn@evil.com": ("https://paypal.com.cn@evil.com", "HIGH_RISK"),
+    # only invisible text before the @
+    f"https://{ZERO_WIDTH}%40evil.example/x": ("https://%E2%80%8B%40evil.example/x", "MEDIUM_RISK"),
+    f"{ZERO_WIDTH}@evil.example/x": ("%E2%80%8B@evil.example/x", "MEDIUM_RISK"),
+    f"https{ZERO_WIDTH}://{ZERO_WIDTH}@evil.example/x": ("https://%E2%80%8B@evil.example/x", "MEDIUM_RISK"),
+    f"hxxps://{ZERO_WIDTH}@evil[.]com/x": ("https://%E2%80%8B@evil.com/x", "MEDIUM_RISK"),
+    "\u3164@evil.example/x": ("\u3164@evil.example/x", "MEDIUM_RISK"),
     # A wrapper does not hide the trick in its own address
     "https://paypal.com@l.facebook.com/l.php?u=https://news.example": (
         "https://paypal.com@l.facebook.com/l.php?u=https://news.example", "HIGH_RISK"),
@@ -386,6 +403,17 @@ def test_a_trick_in_a_message_is_found_whole(text):
     ('<a href="mailto:paypal.com@evil.example">Write</a>', []),
     ("info@firm.com/sales@firm.com", ["firm.com/sales@firm.com"]),       # two addresses, read as before
     ("tiktok.com/@name", ["tiktok.com/@name"]),
+    # sentences without a space
+    ("https://firm.com\uff0c\u90ae\u7bb1bob@firm.com", ["https://firm.com"]),
+    ("https://firm.com\u3002bob@firm.com", ["https://firm.com"]),
+    ("https://firm.com\u3002info@firm.com", ["https://firm.com"]),
+    ("https://firm.com\uff1abob@firm.com", ["https://firm.com"]),
+    ("https://firm.com\uff0c@anna.me", ["https://firm.com"]),
+    ("https://firm.com\uff0cbob@firm.com?subject=a", ["https://firm.com", "firm.com?subject=a"]),
+    ("https://firm.com\uff0cbob@firm.com/ann@firm.com", ["https://firm.com", "firm.com/ann@firm.com"]),
+    ("https://firm.com/a\uff0cx@evil.example/x", ["https://firm.com/a"]),
+    # a mention between the invisible marks that chat programs write
+    ("\u2068@anna.me\u2069 is here", []),
     # git and scp, a shared folder, a chat address, an email with a subject: as before
     ("git clone git@github.com:name/repo.git", []),
     ("scp x root@203.0.113.7:/tmp", []),

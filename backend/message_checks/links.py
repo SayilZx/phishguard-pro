@@ -23,7 +23,7 @@ import unicodedata
 from functools import lru_cache
 from html.parser import HTMLParser
 from typing import NamedTuple, Optional
-from urllib.parse import parse_qs, quote, unquote, urljoin, urlsplit
+from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
 from backend.link_rules import before_at
 from backend.url_extractor.feature_extractor import _SUFFIXES, _is_ip_address
@@ -294,8 +294,24 @@ _NO_WEB_LINK_RE = re.compile(
     r"[\w.+-]+@[^@/?#\\:%]+:(?!\d+(?:[/?#]|$))[^@/?#\\%]*(?:[/?#]|$)"
     r"|(?:xmpp|sips?|im|acct):[\w.+-]+@[^@/?#\\:%]+(?:[/?#]|$)"
     r"|(?:e-?mail:)?[\w.+-]+@[^@/?#\\:%]+\?(?:subject|body|cc|bcc|to)=", re.I)
-# Invisible characters between the slashes and an @
-_BEFORE_AT_RE = re.compile(r"((?:https?|ftp):[/\\]*)([^\w\s@/\\?#]+)(?=[@\uff20\ufe6b])", re.I)
+# An @, a look-alike or a code for it
+_ONE_AT = r"(?:[@\uff20\ufe6b]|%(?:25)*(?:40|ef%(?:25)*b(?:c%(?:25)*a0|9%(?:25)*ab)))"
+# What may stand before invisible text and an @: a scheme, or the start of a word if a path follows
+_AT_NEXT_RE = re.compile(_ONE_AT, re.I)
+_AT_AND_PATH_RE = re.compile(_ONE_AT + r"[^\s/?#@]+\.[^\s/?#@]+[/?#]", re.I)
+_ENDS_WITH_SCHEME_RE = re.compile(r"(?:h(?:tt|xx|\*\*)ps?|ftp)\[?:(?:\]|//\])?[/\\]*$", re.I)
+_STARTS_WORD_RE = re.compile(r"(?:^|[\s<>\"'(\[])$")
+_UNSEEN_CODE = "%E2%80%8B"
+
+# Wide punctuation ends a link in a sentence, but not if the site part goes on to an @
+_WIDE_ENDS = "\u00ab\u00bb\u2018\u2019\u201c\u201d\u3001\u3002\uff0c\uff01\uff1f\uff1b\uff1a\uff08\uff09\u3010\u3011\u300c\u300d\u300e\u300f\u300a\u300b"
+_START_RE = re.compile(r"(?:https?|ftp):[/\\]*", re.I)
+_SITE_PART_RE = re.compile(r"[^\s<>\"`/?#]{1,300}")
+_AFTER_AT_RE = re.compile(rf"([^\s<>\"`/?#\\@{_WIDE_ENDS}]+)([/\\?#][^{_ENDS_ADDRESS}]*)?")
+_WIDE_PORT_RE = re.compile(r"\uff1a\d{1,5}$")
+_SUBJECT_RE = re.compile(r"\?(?:subject|body|cc|bcc|to)=", re.I)
+# A sentence that ends without a space before an email address: https://firm.com\u3002bob@firm.com
+_STOP_BEFORE_EMAIL_RE = re.compile(r"((?:https?|ftp):[/\\]*([a-z0-9.-]+))[\u3002\uff61](?=([a-z0-9][\w.+-]*)@[a-z0-9.-]+(?![a-z0-9.:/?#\\@-]))", re.I)
 
 # Words in Chinese, Japanese or Korean run on into the address without a space
 _RUN_ON_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+(?=[A-Za-z0-9])")
@@ -306,12 +322,21 @@ _FILE_ENDINGS = frozenset("zip mov md py sh rs pl ps cc so".split())
 _WORDS_AFTER_STOP = frozenset("In It Is To No So My Me Be At As Am Us Do".split())
 
 
+def _end_of_sentence(match: re.Match) -> str:
+    """The address with a space for the full stop, unless the full stop belongs to its name."""
+    address, host, word = match.groups()
+    ending = _SUFFIXES.extract_str(f"{host}.{word}").suffix
+    is_in_name = not has_real_suffix(host) or ending.endswith("." + word.lower())
+    return match.group(0) if is_in_name else address + " "
+
+
 def refang(text: str) -> str:
     """Turn addresses that were made harmless for sharing back into addresses."""
     text = _HXXP_RE.sub(r"http\1", text)
     text = _DEFANGED_DOT_RE.sub(".", text)
     text = _DEFANGED_COLON_RE.sub(r"\1", text)
     text = _DEFANGED_SLASH_RE.sub(lambda found: found.group(0).strip("[]"), text)
+    text = _STOP_BEFORE_EMAIL_RE.sub(_end_of_sentence, text)
     return _WIDE_DOT_RE.sub(".", text)
 
 
@@ -325,6 +350,8 @@ def _is_link_with_text_before_at(address: str) -> bool:
     found = before_at.find(address)
     if found and _SCHEME_RE.match(address):
         return True
+    if found and not found.text:
+        return bool(re.search(r"[/?#]", address))                   # invisible text: a mention has no path
     if not found or not (found.is_name or has_real_suffix(found.site) or _FULL_IP_RE.search(address)):
         return False
     names_website = before_at.names_website(found.text)
@@ -344,6 +371,35 @@ def _is_link_with_text_before_at(address: str) -> bool:
     return found.is_name and (
         "%" in authority or "\\" in authority                       # nobody writes an email address like that
         or bool(other) and (has_real_suffix(_host_of(name)) or has_real_suffix(_host_of(other[1:]))))
+
+
+def _links_behind_wide_punctuation(text: str) -> list[tuple[int, int, str]]:
+    """
+    ``(start, end, address)`` of links with a scheme and wide punctuation before an @, such as
+    https://paypal.com\uff1a443@evil.example.  Without a path or a port behind it the same could be a
+    sentence, https://firm.com\uff0cbob@firm.com, and is left alone.
+    """
+    if not any(ch in text for ch in _WIDE_ENDS):
+        return []
+    found, done = [], 0
+    for scheme in _START_RE.finditer(text):
+        part = _SITE_PART_RE.match(text, scheme.end())
+        if scheme.start() < done or not part:
+            continue
+        signs = list(_AT_NEXT_RE.finditer(text, part.start(), part.end()))
+        for sign in reversed(signs[-10:]):
+            before, behind = text[part.start():sign.start()], _AFTER_AT_RE.match(text, sign.end())
+            if not behind or not any(ch in before for ch in _WIDE_ENDS):
+                continue
+            site, path = behind.group(1), behind.group(2) or ""
+            is_sentence = not (path or re.search(r":\d{1,5}$", site) or _WIDE_PORT_RE.search(before)) or bool(
+                _SUBJECT_RE.match(path) or _EMAIL_RE.fullmatch(path[1:]) or path[1:2] and not path[1:2].isascii())
+            address = _usable(_trim(text[scheme.start():behind.end()]))
+            if not is_sentence and before_at.find(address):
+                done = behind.end()
+                found.append((scheme.start(), done, address))
+                break
+    return found
 
 
 def _trim(address: str) -> str:
@@ -394,6 +450,9 @@ def _addresses_in(text: str) -> list[str]:
             start += len(piece)
         return "".join(kept)
 
+    for start, end, address in _links_behind_wide_punctuation(text):
+        found.append((start, address))
+        text = text[:start] + " " * (end - start) + text[end:]
     rest = _WITH_AT_RE.sub(keep_with_at, _ADDRESS_RE.sub(keep_address, text))
     for match in _BARE_RE.finditer(rest):
         address = _trim(match.group(0))
@@ -429,11 +488,12 @@ def _usable(address: str) -> str:
         return ""
     authority = re.split(r"[/\\?#]", rest, maxsplit=1)[0]
     if not authority.isascii() and not has_real_suffix(_host_of(authority)):
-        behind = re.split(r"[@\uff20\ufe6b]", authority)[-1]
+        signs = list(_AT_NEXT_RE.finditer(authority))
+        behind = authority[signs[-1].end():] if signs else authority
         if before_at.find(address):
             # Foreign letters before an @ belong to the trick
             behind = re.match(r"[\x21-\x7e]*", behind).group(0) if not behind.isascii() else ""
-            cut = authority[:max(map(authority.rfind, "@\uff20\ufe6b")) + 1] + behind
+            cut = authority[:signs[-1].end() if signs else 0] + behind
             return scheme + slashes + cut if behind and has_real_suffix(_host_of(behind)) else address
         ascii_part = re.match(r"[\x21-\x7e]*", authority).group(0)
         if has_real_suffix(_host_of(ascii_part)):
@@ -450,16 +510,29 @@ def addresses_in_words(words: str) -> list[str]:
     return _addresses_in(refang(words))
 
 
-def _keep_unseen(match: re.Match) -> str:
-    """Invisible text before an @ as codes, because it is text before an @ all the same."""
-    is_unseen = all(unicodedata.category(ch) == "Cf" for ch in match.group(2))
-    return match.group(1) + quote(match.group(2)) if is_unseen else match.group(0)
+def _without_unseen(raw: str) -> str:
+    """
+    Without invisible characters.  Before the @ of a link one of them is kept as a code,
+    because it is text before an @ all the same.  A mention such as @name has no path.
+    """
+    seen: list[str] = []
+    was_unseen = False
+    for at, ch in enumerate(raw):
+        if unicodedata.category(ch) == "Cf":
+            was_unseen = True
+            continue
+        if was_unseen and ch in "@\uff20\ufe6b%" and _AT_NEXT_RE.match(raw, at):
+            before = "".join(seen[-40:])
+            if _ENDS_WITH_SCHEME_RE.search(before) or (_STARTS_WORD_RE.search(before) and _AT_AND_PATH_RE.match(raw, at)):
+                seen.append(_UNSEEN_CODE)
+        was_unseen = False
+        seen.append(ch)
+    return "".join(seen)
 
 
 def read_message(raw: str) -> Message:
     """Split a message into its visible text and its links, without repeats."""
-    raw = _BEFORE_AT_RE.sub(_keep_unseen, raw)
-    raw = "".join(ch for ch in raw if unicodedata.category(ch) != "Cf")    # invisible
+    raw = _without_unseen(raw)
     reader = _HtmlReader()
     try:
         reader.feed(raw)

@@ -150,6 +150,7 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `scripts/evaluate_link_rules.py` | Test 1 of the plan for everyday links: the link rules with version 3.1. `lock` divides the sealed links and records every checksum, `test` runs once. |
 | `scripts/evaluate_link_rules_1_1.py` | The test of link rules 1.1 against 1.0, on invented tricks and on links without the trick. `lock` takes the file with the tricks and records every checksum, `test` runs once. `link_rules_answers.py` is its helper that runs one version. |
 | `scripts/evaluate_everyday_links.py` | Test 2 of the same plan: a new link model against version 3.1. Needs the result of test 1 and a lock of its own. `dry-run` uses validation links only. |
+| `scripts/committed_files.py` | Checks that files are committed as they are. |
 | `scripts/everyday_split.py` | Which sealed link belongs to which of the two tests, and the checks that make each usable once. |
 | `scripts/collect_site_records.py` | Study of website age: asks the registries when a site name was registered. Not part of the score. |
 | `scripts/fresh_test_sites.py` | The ordinary sites of the fresh test, fixed before the test. |
@@ -664,11 +665,11 @@ They work on the app's scale, in this order:
 - In the coded and the backslash form, a site name with a dot or an IP address must follow the @. So `tiktok.com\@name` is no trick, and `https://google.com%40/` is still refused.
 - Any text counts, also a password (`user:paypal.com@`), several @ signs and characters that nobody can see. Only `https://@example.net`, with nothing before the @, and `mailto:` links stay as they were.
 - A harmless link with a user name (`https://bob@files.example/`) is MEDIUM_RISK too. That is intended.
-- For this rule only, the names in `backend/link_rules/names_before_at.json` count beside those of the two company lists. The list is made by hand and not complete. A name that is missing leaves the link at MEDIUM_RISK. A wrong letter in one of these names is noticed only if it is a digit or a foreign letter that looks alike.
+- For this rule only, the names in `backend/link_rules/names_before_at.json` count beside those of the two company lists. The list is made by hand, not complete, and without common first names and surnames. A name that is missing leaves the link at MEDIUM_RISK. A wrong letter in one of these names is noticed only if it is a digit or a foreign letter that looks alike.
 - Names of companies that are also words or short codes count here (`https://line@example.net` is HIGH_RISK), and so does a name such as `maria.it`, because `.it` is a real ending.
 - An email address typed into the API as `url` counts as a link with text before an @. The page asks for a link instead, unless the part before the @ looks like a website.
 - In a message, `paypal.com@example.net/login` without a scheme is now read as one link with the text before the @, and so is `https:/paypal.com@example.net` with too few slashes. Plain email addresses are still no links. Nor are git and scp addresses (`git@github.com:name/repo`), `xmpp:` addresses, shared folders and `name@firm.com?subject=…`, unless a website (for a shared folder: a company) stands before the @.
-- Not covered: an HTML code typed into the link box (`paypal.com&#64;example.net`; in a message it is decoded), and a wide colon inside a link in a message, which ends the link there.
+- Not covered: an HTML code typed into the link box (`paypal.com&#64;example.net`; in a message it is decoded). In the plain text of a message, wide punctuation before the @ (`https://paypal.com，x@example.net`) ends the link if no path or port follows, because it could be a sentence with an email address. With one (`…@example.net/login`), or with a wide colon and a port number before the @, it is read as one link. Invisible text before `@name.example` without a scheme and a path is taken for a mention.
 
 **Genuine names that are raised.** The rule for lookalikes warns at MEDIUM_RISK about most names made of a well-known brand and a word such as `support` or `service`. Genuine repair shops, dealers and couriers use such names too: of 68 invented names of this kind, 46 were raised.
 

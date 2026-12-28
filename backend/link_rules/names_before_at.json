@@ -1,5 +1,5 @@
 {
-  "about": "Well-known names for one question only: does the text before an @ in a link hold a company's name? Beside companies.json and companies_more.json. No other rule reads this list, so a name here changes nothing for site names. Small letters, no spaces or hyphens. Names that are mostly used as ordinary words are left out. An entry is no statement about the company and no address of it.",
+  "about": "Well-known names for one question only: does the text before an @ in a link hold a company's name? Beside companies.json and companies_more.json. No other rule reads this list, so a name here changes nothing for site names. Small letters, no spaces or hyphens. Names that are mostly used as ordinary words, and common first names and surnames, are left out: claude.martin@ and zara.smith@ are people. An entry is no statement about the company and no address of it.",
   "names": {
     "Social, video and games": [
       "battlenet", "bilibili", "blizzard", "bluesky", "bumble", "crunchyroll", "dailymotion", "deezer",
@@ -14,54 +14,52 @@
       "digitalocean", "docker", "docusign", "dropbox", "evernote", "expressvpn", "figma", "gandi", "github",
       "gitlab", "godaddy", "googleplay", "gsuite", "heroku", "hetzner", "hostgator", "hostinger", "hubspot",
       "icloud", "intercom", "ionos", "itunes", "jetbrains", "jira", "kaspersky", "keepass", "kubernetes",
-      "lastpass", "linode", "mailchimp", "malwarebytes", "mcafee", "microsoft365", "miro", "namecheap", "netlify",
-      "nordvpn", "norton", "npmjs", "odoo", "office365", "onedrive", "ovh", "ovhcloud", "playstore", "prestashop",
+      "lastpass", "linode", "mailchimp", "malwarebytes", "mcafee", "microsoft365", "namecheap", "netlify",
+      "nordvpn", "npmjs", "odoo", "office365", "onedrive", "ovh", "ovhcloud", "playstore", "prestashop",
       "protonmail", "protonvpn", "pypi", "salesforce", "sendgrid", "servicenow", "sharepoint", "shopify",
       "sourceforge", "squarespace", "stackexchange", "stackoverflow", "strato", "teamviewer", "testflight",
       "vercel", "vultr", "webex", "wetransfer", "wikimedia", "wikipedia", "wix", "woocommerce", "wordpress",
       "zapier", "zendesk", "zoho"
     ],
     "Assistants": [
-      "anthropic", "chatgpt", "claude", "copilot", "deepseek", "gemini", "huggingface", "midjourney", "openai",
-      "perplexity"
+      "anthropic", "chatgpt", "copilot", "deepseek", "gemini", "huggingface", "midjourney", "openai", "perplexity"
     ],
     "Banks and money": [
       "abnamro", "afterpay", "alfabank", "alipay", "anz", "axisbank", "bancoposta", "bankinter", "bankofamerica",
       "banquepopulaire", "barclays", "bbva", "belfius", "binance", "bitfinex", "bitstamp", "blik", "bnp",
       "bnpparibas", "boursobank", "boursorama", "bradesco", "caissedepargne", "caixabank", "capitalone", "cashapp",
       "cibc", "citi", "citibank", "coinbase", "comdirect", "commbank", "commerzbank", "creditagricole",
-      "creditlyonnais", "creditmutuel", "creditsuisse", "danskebank", "desjardins", "deutschebank", "dkb", "etrade",
+      "creditlyonnais", "creditmutuel", "creditsuisse", "danskebank", "deutschebank", "dkb", "etrade",
       "gazprombank", "goldmansachs", "halifaxbank", "handelsbanken", "hdfcbank", "hsbc", "icbc", "icicibank",
       "intesasanpaolo", "jpmorgan", "kbc", "klarna", "kraken", "kucoin", "labanquepostale", "lcl", "lloyds",
       "lloydsbank", "mbank", "mercadolibre", "mercadopago", "merrilllynch", "metamask", "mobilepay", "moneygram",
       "monzo", "morganstanley", "natwest", "neteller", "nordea", "nubank", "opensea", "payoneer", "paytm", "pekao",
       "phonepe", "pkobp", "pnc", "postbank", "postfinance", "rabobank", "raiffeisen", "raiffeisenbank", "rbc",
-      "revolut", "robinhood", "sabadell", "santander", "sberbank", "schwab", "scotiabank", "skrill",
-      "societegenerale", "sparkasse", "starlingbank", "swedbank", "tinkoff", "truist", "trustwallet", "twint",
-      "ubs", "unicredit", "unionpay", "uniswap", "usbank", "venmo", "vipps", "volksbank", "vtb", "wellsfargo",
-      "westernunion", "westpac", "zelle", "zkb"
+      "revolut", "robinhood", "sabadell", "santander", "sberbank", "scotiabank", "skrill", "societegenerale",
+      "sparkasse", "starlingbank", "swedbank", "tinkoff", "truist", "trustwallet", "twint", "ubs", "unicredit",
+      "unionpay", "uniswap", "usbank", "venmo", "vipps", "volksbank", "vtb", "wellsfargo", "westernunion",
+      "westpac", "zelle", "zkb"
     ],
     "Shops and things": [
       "adidas", "aldi", "alibaba", "aliexpress", "allegro", "asos", "asus", "auchan", "bestbuy", "bmw", "bolcom",
-      "bosch", "carrefour", "cartier", "cdiscount", "chanel", "coolblue", "costco", "darty", "dell", "dior",
-      "flipkart", "fnac", "gucci", "hermes", "hewlettpackard", "homedepot", "honda", "huawei", "hyundai", "ikea",
-      "jdcom", "lacoste", "lazada", "leboncoin", "leclerc", "lenovo", "lg", "lidl", "louisvuitton", "lowes", "lvmh",
-      "mediamarkt", "mercedesbenz", "nike", "oppo", "panasonic", "philips", "porsche", "prada", "primark",
-      "rakuten", "reebok", "rolex", "sainsburys", "samsung", "shein", "shopee", "siemens", "sony", "taobao", "temu",
-      "tesco", "tesla", "tmall", "toshiba", "toyota", "uniqlo", "vinted", "volkswagen", "walmart", "wildberries",
-      "xiaomi", "zalando", "zara"
+      "carrefour", "cdiscount", "coolblue", "costco", "darty", "dell", "dior", "flipkart", "fnac", "gucci",
+      "hermes", "hewlettpackard", "homedepot", "huawei", "hyundai", "ikea", "jdcom", "lacoste", "lazada",
+      "leboncoin", "lenovo", "lg", "lidl", "louisvuitton", "lvmh", "mediamarkt", "mercedesbenz", "nike", "oppo",
+      "panasonic", "philips", "porsche", "primark", "rakuten", "reebok", "rolex", "sainsburys", "samsung", "shein",
+      "shopee", "siemens", "sony", "taobao", "temu", "tesco", "tesla", "tmall", "toshiba", "toyota", "uniqlo",
+      "vinted", "volkswagen", "walmart", "wildberries", "xiaomi", "zalando"
     ],
     "Travel": [
       "accor", "accorhotels", "aeroflot", "airbnb", "airfrance", "amtrak", "blablacar", "britishairways", "easyjet",
-      "eurostar", "expedia", "hilton", "hostelworld", "hyatt", "klm", "lufthansa", "lyft", "marriott", "ouigo",
-      "radisson", "ryanair", "skyscanner", "sncf", "trenitalia", "tripadvisor", "trivago", "turkishairlines", "uber"
+      "eurostar", "expedia", "hilton", "hostelworld", "klm", "lufthansa", "lyft", "marriott", "ouigo", "radisson",
+      "ryanair", "skyscanner", "sncf", "trenitalia", "tripadvisor", "trivago", "turkishairlines", "uber"
     ],
     "Telephone and post": [
       "airtel", "auspost", "beeline", "bouygues", "bouyguestelecom", "bpost", "bsnl", "canadapost", "chronopost",
       "colissimo", "comcast", "correos", "ctt", "dhl", "dpd", "etisalat", "evri", "fedex", "gls", "hermesworld",
       "inpost", "jio", "laposte", "megafon", "mondialrelay", "movistar", "mtn", "optus", "packeta", "parcelforce",
-      "postnl", "postnord", "proximus", "rogers", "rostelecom", "royalmail", "sfr", "singpost", "swisscom",
-      "telefonica", "telekom", "telstra", "telus", "tmobile", "ups", "usps", "verizon", "vodafone", "xfinity"
+      "postnl", "postnord", "proximus", "rostelecom", "royalmail", "sfr", "singpost", "swisscom", "telefonica",
+      "telekom", "telstra", "telus", "tmobile", "ups", "usps", "verizon", "vodafone", "xfinity"
     ],
     "Public offices": [
       "agenciatributaria", "agenziaentrate", "ameli", "antai", "bundesfinanzamt", "centrelink", "digid", "dvla",
