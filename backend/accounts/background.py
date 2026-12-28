@@ -74,8 +74,11 @@ def later(work: Callable[..., Any], *arguments: Any) -> None:
 
 
 def send_later(work: Callable[..., Any], *arguments: Any) -> None:
-    """The same for emails.  These come from work that was accepted before."""
-    _submit("mail", 2, MAX_WAITING * 4, work, *arguments)
+    """
+    The same for emails.  These come from work that was accepted before.  They leave one by
+    one, because only the newest link works and the newest email should hold it.
+    """
+    _submit("mail", 1, MAX_WAITING * 4, work, *arguments)
 
 
 def send_notice_later(work: Callable[..., Any], *arguments: Any) -> None:

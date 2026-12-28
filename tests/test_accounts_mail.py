@@ -1,6 +1,7 @@
 """Emails, and that nothing secret reaches the log."""
 
 import os
+import re
 import smtplib
 import stat
 import subprocess
@@ -22,7 +23,7 @@ def test_emails_are_saved_privately_outside_production(app):
     assert line.startswith("http://localhost/confirm-email#")           # whole, on one line
     [path] = saved_mails()
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
-    assert "ada" not in path.name
+    assert re.fullmatch(r"\d+-confirm-[0-9a-f]{8}\.eml", path.name)      # no address in the name
 
 
 def test_git_ignores_the_folder_for_emails():

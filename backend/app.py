@@ -535,7 +535,7 @@ def _unavailable():
     if request.path.startswith("/api/"):
         return service_unavailable()
     return problem("This isn't available right now",
-                   "Something we need can't be reached. Nothing was changed. Please try again shortly.", 503)
+                   "Something we need can't be reached. Please try again shortly. If you were changing something, look first whether it was saved.", 503)
 
 
 def _register_error_handlers(app: Flask) -> None:

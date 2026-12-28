@@ -25,6 +25,7 @@ REQUEST_IP = "10 per hour"              # sign-up, reset and new confirmation, e
 LINK_IP = "30 per 15 minutes"           # confirm and reset
 LINK_PASSWORD = "10 per hour"
 SESSION_PASSWORD = "10 per 15 minutes"
+PASSWORD_CHANGES = "10 per hour"
 EMAILS = "3 per hour"                   # not shorter than a link lives: the last one must still work
 
 
@@ -78,6 +79,14 @@ def link_password(code: str) -> Optional[int]:
 
 def session_password(session_id: str) -> Optional[int]:
     return _count(SESSION_PASSWORD, "session-password", digest(session_id))
+
+
+def password_change(email: str) -> Optional[int]:
+    """
+    Each change starts a new session and sends a notice, so it needs a count of its own.
+    Ask only after the current password was right: nobody else can use this up.
+    """
+    return _count(PASSWORD_CHANGES, "password-change", address_key(email))
 
 
 def may_send(kind: str, email: str) -> bool:

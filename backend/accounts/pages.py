@@ -401,6 +401,8 @@ def change_password():
     if error:
         return _account_page({"current_password" if name == "password" else name: text
                               for name, text in error.items()})
+    if wait := limits.password_change(g.account.email):
+        return _account_page(_too_many(wait))
     new_hash = passwords.hash_password(new)
     with get_db() as session:
         user = _lock(session, stored)

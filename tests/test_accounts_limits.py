@@ -1,5 +1,6 @@
 """Limits on the forms and emails, and refusing safely when something is down."""
 
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -227,7 +228,8 @@ def test_the_store_holds_no_address_and_forgets_within_a_day(app, account, stran
     keys = list(store.storage)
     assert any("account:" in key for key in keys) and any("email-exists" in key for key in keys)
     for key in keys:
-        assert "ada" not in key.lower().replace("address", "") and "example.com" not in key
+        # Not just "ada": the letters of a hash can spell that by chance
+        assert "@" not in key and "example" not in key.lower() and not re.search(r"(?<![0-9a-z])ada(?![0-9a-z])", key.lower())
         assert store.expirations[key] - time.time() <= 86400
     # Without the secret key the address cannot be found by trying addresses out
     import hashlib
@@ -345,6 +347,57 @@ def test_a_full_mail_queue_stops_neither_notices_nor_sign_ups(app, account, monk
     finally:
         release.set()
     assert subjects() == ["Your Tabbas password was changed", "Your Tabbas account was deleted"]
+
+
+def test_password_changes_are_counted_for_the_account(app, account):
+    """Each change starts a new session, so a count for the session alone would never end."""
+    words = [GOOD_PASSWORD, OTHER_PASSWORD]
+    answers = [account.post("/account/password", current_password=words[n % 2],
+                            new_password=words[(n + 1) % 2]).status_code for n in range(11)]
+    assert answers == [302] * 10 + [429]
+    assert len(subjects()) == 10
+    assert account.post("/account/delete", password=GOOD_PASSWORD).status_code == 302
+
+
+def test_wrong_passwords_do_not_use_up_the_password_changes(app, account, monkeypatch):
+    from backend.accounts import limits
+
+    monkeypatch.setattr(limits, "SESSION_PASSWORD", "100 per hour")
+    for _ in range(12):
+        account.post("/account/password", current_password="not my password", new_password=OTHER_PASSWORD)
+    assert account.post("/account/password", current_password=GOOD_PASSWORD,
+                        new_password=OTHER_PASSWORD).status_code == 302
+
+
+def test_emails_leave_in_the_order_they_were_asked_for():
+    import time
+    from backend.accounts import background
+
+    sent = []
+
+    def send(number):
+        time.sleep(0.2 if number == 0 else 0)
+        sent.append(number)
+
+    for number in range(4):
+        background.send_later(send, number)
+    background.wait_until_idle()
+    assert sent == [0, 1, 2, 3]
+
+
+def test_a_failure_does_not_claim_that_nothing_was_changed(account, monkeypatch):
+    """The database can fail after the token was saved."""
+    from backend.accounts import pages
+    from backend.accounts.errors import Unavailable
+
+    def fail(*args, **kwargs):
+        raise Unavailable("lost")
+
+    monkeypatch.setattr(pages, "_account_page", fail)
+    answer = account.post("/account/tokens", name="My script", password=GOOD_PASSWORD)
+    assert answer.status_code == 503
+    assert count_rows("api_consumers") == 1
+    assert "Nothing was changed" not in answer.text and "whether it was saved" in answer.text
 
 
 def test_a_notice_that_cannot_be_queued_does_not_change_the_answer(account, monkeypatch, logs):
