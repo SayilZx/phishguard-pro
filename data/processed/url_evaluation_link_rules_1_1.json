@@ -1,0 +1,266 @@
+{
+  "measured": "2026-12-28T11:09:24+00:00",
+  "plan": "url_test_plan_link_rules_1_1.json",
+  "lock": {
+    "file": "url_lock_link_rules_1_1.json",
+    "sha256": "9930e40cbd5ea9638b6cd3d86134be14d052ec4c51a7db04b793bed1d0ff42cf"
+  },
+  "decision": {
+    "points": {
+      "1": true,
+      "2": true,
+      "3": true,
+      "4": true
+    },
+    "link_rules_1_1_may_go_live": true,
+    "failed": []
+  },
+  "tricks": {
+    "tricks": 486,
+    "reached": 486,
+    "groups": {
+      "expected high": {
+        "tricks": 407,
+        "reached": 407
+      },
+      "in a link": {
+        "tricks": 408,
+        "reached": 408
+      },
+      "kind: website, no scheme": {
+        "tricks": 16,
+        "reached": 16
+      },
+      "kind: website": {
+        "tricks": 16,
+        "reached": 16
+      },
+      "kind: website, http": {
+        "tricks": 16,
+        "reached": 16
+      },
+      "kind: website with a port": {
+        "tricks": 16,
+        "reached": 16
+      },
+      "kind: website with a password": {
+        "tricks": 16,
+        "reached": 16
+      },
+      "kind: website as the password": {
+        "tricks": 16,
+        "reached": 16
+      },
+      "kind: %40": {
+        "tricks": 16,
+        "reached": 16
+      },
+      "kind: %2540": {
+        "tricks": 16,
+        "reached": 16
+      },
+      "kind: full-width @": {
+        "tricks": 16,
+        "reached": 16
+      },
+      "kind: backslash before the @": {
+        "tricks": 16,
+        "reached": 16
+      },
+      "kind: backslashes after the scheme": {
+        "tricks": 16,
+        "reached": 16
+      },
+      "kind: several @": {
+        "tricks": 32,
+        "reached": 32
+      },
+      "kind: dots as codes": {
+        "tricks": 16,
+        "reached": 16
+      },
+      "kind: coded path in the bait": {
+        "tricks": 16,
+        "reached": 16
+      },
+      "kind: foreign dots": {
+        "tricks": 8,
+        "reached": 8
+      },
+      "kind: invisible letter": {
+        "tricks": 8,
+        "reached": 8
+      },
+      "kind: small @": {
+        "tricks": 8,
+        "reached": 8
+      },
+      "kind: capitals": {
+        "tricks": 8,
+        "reached": 8
+      },
+      "kind: tab inside": {
+        "tricks": 8,
+        "reached": 8
+      },
+      "kind: coded tab": {
+        "tricks": 8,
+        "reached": 8
+      },
+      "kind: padding": {
+        "tricks": 8,
+        "reached": 8
+      },
+      "expected medium": {
+        "tricks": 79,
+        "reached": 79
+      },
+      "kind: very long bait": {
+        "tricks": 8,
+        "reached": 8
+      },
+      "kind: company name": {
+        "tricks": 7,
+        "reached": 7
+      },
+      "kind: company name with a password": {
+        "tricks": 7,
+        "reached": 7
+      },
+      "kind: company name, %40": {
+        "tricks": 7,
+        "reached": 7
+      },
+      "kind: company name, backslash": {
+        "tricks": 7,
+        "reached": 7
+      },
+      "kind: lookalike website": {
+        "tricks": 3,
+        "reached": 3
+      },
+      "kind: foreign letters": {
+        "tricks": 3,
+        "reached": 3
+      },
+      "kind: other words": {
+        "tricks": 10,
+        "reached": 10
+      },
+      "kind: other words with a password": {
+        "tricks": 10,
+        "reached": 10
+      },
+      "kind: other words, %40": {
+        "tricks": 10,
+        "reached": 10
+      },
+      "kind: other words, backslash": {
+        "tricks": 10,
+        "reached": 10
+      },
+      "kind: other words, full-width @": {
+        "tricks": 10,
+        "reached": 10
+      },
+      "kind: other words, several @": {
+        "tricks": 10,
+        "reached": 10
+      },
+      "kind: in front of a known place": {
+        "tricks": 10,
+        "reached": 10
+      },
+      "in a message": {
+        "tricks": 78,
+        "reached": 78
+      },
+      "kind: in a message": {
+        "tricks": 66,
+        "reached": 66
+      },
+      "kind: in a message, no scheme": {
+        "tricks": 12,
+        "reached": 12
+      }
+    },
+    "links with the same reason in the scan and the history": 408,
+    "links": 408
+  },
+  "tricks that failed": [],
+  "1.0 and 1.1 compared": {
+    "groups": {
+      "genuine, drawn": {
+        "links": 20000,
+        "refused by both": 0,
+        "different": 0
+      },
+      "genuine, real links with an @ behind the site part": {
+        "links": 921,
+        "refused by both": 0,
+        "different": 0
+      },
+      "genuine, made by a program with an @ behind the site part": {
+        "links": 1500,
+        "refused by both": 0,
+        "different": 0
+      },
+      "regression, practice short links": {
+        "links": 1495,
+        "refused by both": 0,
+        "different": 0
+      },
+      "regression, practice lookalikes": {
+        "links": 480,
+        "refused by both": 0,
+        "different": 0
+      },
+      "regression, practice similar names": {
+        "links": 2000,
+        "refused by both": 0,
+        "different": 0
+      },
+      "regression, shared hosting": {
+        "links": 3000,
+        "refused by both": 0,
+        "different": 0
+      },
+      "regression, addresses of listed companies": {
+        "links": 3000,
+        "refused by both": 0,
+        "different": 0
+      },
+      "regression, phishing": {
+        "links": 8000,
+        "refused by both": 0,
+        "different": 0
+      },
+      "regression, phishing with an @ behind the site part": {
+        "links": 2569,
+        "refused by both": 0,
+        "different": 0
+      }
+    },
+    "made-up scores": {
+      "judged": 45000,
+      "different": 0
+    },
+    "scores changed by each old rule": {
+      "with the model's scores": {
+        "lookalike": 171,
+        "short_link": 1702,
+        "company_site": 1
+      },
+      "with made-up scores": {
+        "short_link": 4920,
+        "lookalike": 1798,
+        "shared_place": 6140,
+        "company_site": 1008
+      }
+    }
+  },
+  "about the genuine links": {
+    "genuine links left out because of text before an @": 4,
+    "of so many genuine links": 403958
+  }
+}

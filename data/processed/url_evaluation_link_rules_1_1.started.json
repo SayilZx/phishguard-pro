@@ -1,0 +1,6 @@
+{
+  "started": "2026-12-28T11:08:44+00:00",
+  "lock_sha256": "9930e40cbd5ea9638b6cd3d86134be14d052ec4c51a7db04b793bed1d0ff42cf",
+  "commit": "ce3c5c0dd2ffa8d7862eaa31699569b95fc95312",
+  "note": "The test counts as used from this moment, also if no result was written."
+}
