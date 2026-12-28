@@ -150,7 +150,7 @@ def pinned_in(name):
 
 
 def imported_packages():
-    local = {"backend", "config", "scripts", "tests"}
+    local = {"admin", "backend", "config", "scripts", "tests"}
     found = {}
     for path in tracked_files(".py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):

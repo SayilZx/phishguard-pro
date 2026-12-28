@@ -85,6 +85,11 @@ TEST_ENV = {
     "SMTP_PASSWORD": "",
     "SMTP_SECURITY": "starttls",
     "MAIL_FOLDER": tempfile.mkdtemp(prefix="tabbas_test_mail_"),
+    "ADMIN_PORT": "5002",
+    "ADMIN_SECRET_KEY": "only-for-tests-forms",
+    "ADMIN_CODE_KEY": "only-for-tests-codes",
+    "ADMIN_SITE_URL": "",
+    "ADMIN_TRUSTED_PROXY_COUNT": "0",
     "GEOLITE2_DB_PATH": "",
     "LOG_LEVEL": "DEBUG",
     "LOG_FORMAT": "[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s",
@@ -460,10 +465,12 @@ def _reset_rate_limits():
 @pytest.fixture
 def app(_session_app):
     """The application with empty tables, fresh counters and working fake models."""
+    from backend import limit_hits
     from backend.accounts import background
 
     background.wait_until_idle()
-    run_sql("TRUNCATE phishing_reports, scan_records, api_consumers, users, given_up_addresses CASCADE")
+    limit_hits.reset()
+    run_sql("TRUNCATE phishing_reports, scan_records, api_consumers, users, given_up_addresses, limit_hits CASCADE")
     for saved in saved_mails():
         saved.unlink()
     _reset_rate_limits()
@@ -471,6 +478,7 @@ def app(_session_app):
     LOGS.lines.clear()
     yield _session_app
     background.wait_until_idle()
+    limit_hits.reset()
     _reset_rate_limits()
 
 
@@ -673,6 +681,57 @@ def new_account(app):
 @pytest.fixture
 def account(new_account):
     return new_account()
+
+
+# ---------------------------------------------------------------------------
+# 10c. The admin site
+# ---------------------------------------------------------------------------
+@pytest.fixture
+def admin_app(app):
+    """The admin app with empty tables and fresh counters.  Its tables are made anew for each test."""
+    from admin.app import create_app
+    from admin.models import create_admin_tables, drop_admin_tables
+    from backend.community_db.db_connector import engine
+
+    with engine.begin() as connection:
+        drop_admin_tables(connection)
+        create_admin_tables(connection)
+    application = create_app()
+    application.testing = False
+    return application
+
+
+@pytest.fixture
+def new_admin(admin_app):
+    """new_admin("ada"): an admin who is not signed in, see tests/admin_help.py."""
+    from tests.admin_help import make_admin
+
+    return lambda name="ada", **options: make_admin(admin_app, name, **options)
+
+
+@pytest.fixture
+def admin(new_admin):
+    """A signed-in admin, for requests without a server."""
+    return new_admin().signed_in()
+
+
+@pytest.fixture
+def admin_site(admin_app, admin):
+    """
+    The admin app on a free local port: .url, .admin, and .cookies of a session that is
+    signed in, as {name: value}.  .admin.code() is a fresh code.
+    """
+    from werkzeug.serving import make_server
+
+    server = make_server("127.0.0.1", 0, admin_app, threaded=True)
+    admin_app.config["ADMIN_PORT"] = server.server_port
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield SimpleNamespace(url=f"http://127.0.0.1:{server.server_port}", admin=admin, name=admin.name,
+                          cookies=admin.cookies, code=admin.code, app=admin_app)
+    server.shutdown()
+    thread.join()
+    server.server_close()
 
 
 # ---------------------------------------------------------------------------
