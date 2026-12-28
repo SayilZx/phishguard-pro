@@ -12,7 +12,7 @@
   {% else %}
   <p>We've sent an email to <strong class="typed">{{ email }}</strong>. Follow the link in it to finish. The link works for 1 hour.</p>
   {% endif %}
-  <p>Nothing there? Look in your spam folder, and check that the address above is right. We send only a few emails an hour to one address, so the newest one you have may be the one to use.</p>
+  <p>Nothing there? Look in your spam folder, and check that the address above is right. We send at most 3 of these emails an hour to one address, so the newest one you have may be the one to use. If you have none, try again in an hour.</p>
   {% if kind == "reset" %}
   <p><a href="/forgot-password">Ask for another link</a></p>
   {% else %}

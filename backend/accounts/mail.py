@@ -50,8 +50,8 @@ def confirm_address(code: str) -> tuple[str, str, str]:
 
 def has_account_already() -> tuple[str, str, str]:
     return "exists", f"You already have a {PRODUCT_NAME} account", (
-        f"Someone tried to sign up for {PRODUCT_NAME} with this email address, but it already has "
-        "an account. Nothing has changed.\n\n"
+        f"Someone tried to sign up for {PRODUCT_NAME} with this email address, or asked for a new "
+        "confirmation email. The address already has a confirmed account, and nothing has changed.\n\n"
         f"If it was you, sign in here:\n\n{settings.site_origin}/sign-in\n\n"
         "If you don't remember your password, choose \"Forgot password\" on that page.\n\n"
         "If it wasn't you, you don't need to do anything.")
@@ -101,6 +101,8 @@ def _build(to: str, subject: str, text: str) -> EmailMessage:
     message = EmailMessage()
     message["From"] = _sender()
     message["To"] = to
+    if [address.addr_spec for address in message["To"].addresses] != [to]:
+        raise ValueError("The address would not stay the same in an email.")
     message["Subject"] = subject
     message["Date"] = format_datetime(localtime())
     message["Message-ID"] = make_msgid(domain=parseaddr(_sender())[1].rpartition("@")[2])
@@ -152,3 +154,11 @@ def _send(to: str, kind: str, subject: str, text: str) -> None:
 def send(to: str, email: tuple[str, str, str]) -> None:
     """Send one of the emails above, after the request."""
     background.send_later(_send, to, *email)
+
+
+def send_notice(to: str, email: tuple[str, str, str]) -> None:
+    """
+    Tell the owner about something that has happened already.  No limit applies, and a
+    problem with the email never changes the answer to the request.
+    """
+    background.send_notice_later(_send, to, *email)

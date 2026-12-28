@@ -7,8 +7,10 @@ Whether an address has an account decides what has to be written and which email
 Doing that after the answer keeps the answer and its timing the same for every address.
 
 There is one queue for the database, so that the newest sign-up for an address is also the
-last one that is written, and one for sending emails.  What is still waiting when the
-process is killed is lost, and the person can ask for the email again.
+last one that is written, one for emails with links, and one for security notices.  Each is
+counted on its own, so a slow mail server does not stop sign-ups or hold up notices.  What
+is still waiting when the process is killed is lost, and the person can ask for the email
+again.
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ from __future__ import annotations
 import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 from backend.accounts.errors import Unavailable
 from backend.utils.logger import describe_exception, get_logger
@@ -26,41 +28,39 @@ log = get_logger(__name__)
 MAX_WAITING = 100
 
 _changed = threading.Condition()
-_waiting = 0
+_waiting: dict[str, int] = {}
 _pools: dict[str, ThreadPoolExecutor] = {}
 _pools_of = 0       # process id: threads do not survive a fork
 
 
 def _pool(name: str, workers: int) -> ThreadPoolExecutor:
-    global _pools_of, _waiting
+    global _pools_of
     if _pools_of != os.getpid():
         _pools.clear()
-        _pools_of, _waiting = os.getpid(), 0
+        _waiting.clear()
+        _pools_of = os.getpid()
     if name not in _pools:
         _pools[name] = ThreadPoolExecutor(workers, thread_name_prefix=name)
     return _pools[name]
 
 
-def _submit(name: str, workers: int, limit: int, work: Callable[..., Any], *arguments: Any) -> None:
-    global _waiting
-
+def _submit(name: str, workers: int, limit: Optional[int], work: Callable[..., Any], *arguments: Any) -> None:
     def run() -> None:
-        global _waiting
         try:
             work(*arguments)
         except Exception as exc:  # noqa: BLE001 - there is nobody to answer any more
             log.error("Background work failed (%s): %s", work.__name__, describe_exception(exc))
         finally:
             with _changed:
-                _waiting -= 1
+                _waiting[name] -= 1
                 _changed.notify_all()
 
     with _changed:
         pool = _pool(name, workers)
-        if _waiting >= limit:
+        if limit is not None and _waiting.get(name, 0) >= limit:
             raise Unavailable("Too much work is waiting.")
         pool.submit(run)
-        _waiting += 1
+        _waiting[name] = _waiting.get(name, 0) + 1
 
 
 def later(work: Callable[..., Any], *arguments: Any) -> None:
@@ -78,8 +78,16 @@ def send_later(work: Callable[..., Any], *arguments: Any) -> None:
     _submit("mail", 2, MAX_WAITING * 4, work, *arguments)
 
 
+def send_notice_later(work: Callable[..., Any], *arguments: Any) -> None:
+    """For security notices: never refused, and never a reason to answer something else."""
+    try:
+        _submit("notices", 1, None, work, *arguments)
+    except Exception as exc:  # noqa: BLE001 - what the notice is about has happened already
+        log.error("A security notice could not be sent: %s", describe_exception(exc))
+
+
 def wait_until_idle(timeout: float = 20.0) -> None:
     """For tests."""
     with _changed:
-        if not _changed.wait_for(lambda: _waiting == 0, timeout):
+        if not _changed.wait_for(lambda: not any(_waiting.values()), timeout):
             raise TimeoutError("Background work did not finish.")

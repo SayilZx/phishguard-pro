@@ -88,8 +88,54 @@ def test_forms_that_send_emails_are_limited(app, path, fields):
     one_place = [Visitor(app, "203.0.113.9").send(path, email=f"p{n}@example.com", **fields).status_code
                  for n in range(12)]
     assert one_place == [200] * 10 + [429] * 2
+    # Not by address: a stranger could keep the owner away from the form
     one_address = [Visitor(app, f"192.0.2.{n}").send(path, email=ADA, **fields).status_code for n in range(12)]
-    assert one_address == [200] * 10 + [429] * 2
+    assert one_address == [200] * 12
+    assert len(mails_to(ADA)) <= 3
+
+
+@pytest.mark.parametrize("owner_first", [False, True])
+def test_a_stranger_who_fills_in_every_form_cannot_block_an_address(app, owner_first):
+    owner, stranger = Visitor(app), Visitor(app, "203.0.113.9")
+    for _ in range(10):
+        stranger.forgot()                                   # no account yet, so no email
+    if owner_first:
+        owner.sign_up()
+    for _ in range(10):
+        stranger.sign_up(password=OTHER_PASSWORD)
+    for _ in range(10):
+        stranger.send("/resend-confirmation", email=ADA)
+    assert owner.sign_up().status_code == 200               # the newest password is the owner's again
+    assert owner.confirm(last_code()).status_code == 302
+    assert owner.is_signed_in
+    assert Visitor(app).sign_in(password=OTHER_PASSWORD).status_code == 422
+
+
+def test_a_reset_always_works_after_a_stranger_took_an_address(app):
+    owner, stranger = Visitor(app), Visitor(app, "203.0.113.9")
+    owner.sign_up()
+    for _ in range(9):
+        stranger.sign_up(password=OTHER_PASSWORD)
+        stranger.forgot()
+    assert owner.confirm(last_code()).status_code == 422
+    assert owner.forgot().status_code == 200
+    assert owner.reset(last_code(subject="new"), "my own long password").status_code == 302
+    assert owner.sign_in(password="my own long password").status_code == 302
+
+
+def test_one_ipv6_network_counts_as_one_place(app):
+    answers = [Visitor(app, f"2001:db8:1:2:{n:x}::1").sign_up(f"p{n}@example.com").status_code for n in range(12)]
+    assert answers == [200] * 10 + [429] * 2
+    assert Visitor(app, "2001:db8:1:3::1").sign_up("p50@example.com").status_code == 200
+
+
+def test_ipv6_does_not_change_ipv4(app):
+    from backend.extensions import client_network
+
+    for address, expected in (("192.0.2.7", "192.0.2.7"), ("::ffff:192.0.2.7", "192.0.2.7"),
+                              ("2001:db8::5", "2001:db8::/64"), ("fe80::1%en0", "fe80::/64"), ("", "unknown")):
+        with app.test_request_context(environ_base={"REMOTE_ADDR": address}):
+            assert client_network() == expected
 
 
 def test_password_guesses_with_a_stolen_link_or_session_are_limited(app, account):
@@ -262,3 +308,35 @@ def test_too_much_waiting_work_is_refused(app, monkeypatch):
 
     monkeypatch.setattr(background, "MAX_WAITING", 0)
     assert Visitor(app).sign_up().status_code == 503
+
+
+def test_a_full_mail_queue_stops_neither_notices_nor_sign_ups(app, account, monkeypatch):
+    """What has happened already must not be answered with "nothing was changed"."""
+    import threading
+    from backend.accounts import background
+
+    release = threading.Event()
+    monkeypatch.setattr(background, "MAX_WAITING", 5)
+    try:
+        for _ in range(20):
+            background.send_later(release.wait, 20)
+        answer = account.post("/account/password", current_password=GOOD_PASSWORD, new_password=OTHER_PASSWORD)
+        assert answer.status_code == 302
+        assert Visitor(app, "192.0.2.9").sign_up(BEN).status_code == 200
+        assert account.post("/account/delete", password=OTHER_PASSWORD).status_code == 302
+        assert user_row() is None
+    finally:
+        release.set()
+    assert subjects() == ["Your Tabbas password was changed", "Your Tabbas account was deleted"]
+
+
+def test_a_notice_that_cannot_be_queued_does_not_change_the_answer(account, monkeypatch, logs):
+    from backend.accounts import background
+
+    def refuse(*args):
+        raise RuntimeError("no more threads")
+
+    monkeypatch.setattr(background, "_submit", refuse)
+    answer = account.post("/account/delete", password=GOOD_PASSWORD)
+    assert answer.status_code == 302 and user_row() is None
+    assert "security notice could not be sent" in logs.text and ADA not in logs.text

@@ -15,4 +15,7 @@ _ADDRESS_RE = re.compile(rf"(?=[^@]{{1,64}}@){_LOCAL}@{_LABEL}(?:\.{_LABEL})+")
 def normalise(value: str) -> Optional[str]:
     """The address in lower case and without spaces around it, or None if it is not one."""
     address = value.strip().lower()
-    return address if len(address) <= MAX_LENGTH and _ADDRESS_RE.fullmatch(address) else None
+    if len(address) > MAX_LENGTH or not _ADDRESS_RE.fullmatch(address):
+        return None
+    # "=?utf-8?q?=61da?=@example.com" is decoded in an email and would reach ada@example.com
+    return None if "=?" in address else address

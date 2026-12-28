@@ -180,7 +180,7 @@ def sign_up():
         if wrong := passwords.problem_with(password, email or ""):
             errors["password"] = wrong
         if not errors:
-            if wait := limits.email_request("sign-up", email):
+            if wait := limits.email_request("sign-up"):
                 errors = _too_many(wait)
             else:
                 return _check_your_email("sign-up", email, jobs.sign_up, email,
@@ -195,7 +195,7 @@ def _ask_for_email(form: str, template: str, work: Callable):
         email = normalise(typed)
         if email is None:
             errors["email"] = _BAD_EMAIL
-        elif wait := limits.email_request(form, email):
+        elif wait := limits.email_request(form):
             errors = _too_many(wait)
         else:
             return _check_your_email(form, email, work, email)
@@ -287,7 +287,7 @@ def _reset(code: str, owner: store.LinkOwner, password_hash: str):
         # So that a stranger who keeps guessing cannot keep the owner from signing in now
         browser_id = store.remember_browser(session, user.id, None)
     log.info("The password of account #%d was reset.", owner.user_id)
-    mail.send(owner.email, mail.password_was_reset())
+    mail.send_notice(owner.email, mail.password_was_reset())
     response = _signed_out(redirect(url_for("accounts.sign_in", done="password-reset")))
     _set_browser(response, browser_id)
     return response
@@ -403,7 +403,7 @@ def change_password():
             return sign_in_needed("/account")
         store.set_password(session, user, new_hash)
         session_id = sessions.create(session, user.id)
-    mail.send(g.account.email, mail.password_was_changed())
+    mail.send_notice(g.account.email, mail.password_was_changed())
     response = redirect(url_for("accounts.account", done="password-changed"))
     sessions.set_cookie(response, session_id)
     return response
@@ -476,7 +476,7 @@ def delete_account():
                     return sign_in_needed("/account")
                 store.delete_user(session, g.account.user_id)
             log.info("Account #%d was deleted.", g.account.user_id)
-            mail.send(g.account.email, mail.account_was_deleted())
+            mail.send_notice(g.account.email, mail.account_was_deleted())
             response = _signed_out(redirect(url_for("accounts.sign_in", done="account-deleted")))
             cookies.forget(response, cookies.BROWSER)
             return response

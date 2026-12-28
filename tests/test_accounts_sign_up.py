@@ -39,7 +39,8 @@ def test_address_is_stored_in_one_spelling(ada, stranger):
 @pytest.mark.parametrize("address", [
     "", "ada", "ada@", "@example.com", "ada@example", "a b@example.com", "ada@example.com\nBcc: x@example.com",
     "ada@example.com,ben@example.com", "ada@-example.com", "a" * 250 + "@example.com", "adä@example.com",
-    "ada..x@example.com", "ada@example.com\x00"])
+    "ada..x@example.com", "ada@example.com\x00",
+    "=?utf-8?q?=61da?=@example.com", "=?utf-8?b?ywrh?=@example.com"])
 def test_unusable_address(ada, address):
     answer = ada.sign_up(address)
     assert answer.status_code == 422

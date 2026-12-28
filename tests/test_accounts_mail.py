@@ -146,3 +146,12 @@ def test_common_password_list_is_the_recorded_one():
     lines = data.decode().splitlines()
     assert lines == sorted(set(lines)) and min(map(len, lines)) >= 12
     assert (folder / "LICENSE-SecLists.txt").read_text().startswith("MIT License")
+
+
+def test_an_address_that_an_email_would_change_is_refused():
+    """The address rules refuse it already.  This is the second lock on the same door."""
+    from backend.accounts import mail
+
+    with pytest.raises(ValueError):
+        mail._build("=?utf-8?q?=61da?=@example.com", "Subject", "Text")
+    assert mail._build("o'neil+x=1@example.com", "Subject", "Text")["To"] == "o'neil+x=1@example.com"

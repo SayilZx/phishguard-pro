@@ -16,13 +16,12 @@ from typing import Optional
 from limits import parse
 
 from backend.accounts.keyed import digest, keyed_hash
-from backend.extensions import client_ip, limiter
+from backend.extensions import client_network, limiter
 
 SIGN_IN_IP = "30 per 15 minutes"
 SIGN_IN_ADDRESS = "10 per 15 minutes"
 SIGN_IN_KNOWN = "10 per 15 minutes"
 REQUEST_IP = "10 per hour"              # sign-up, reset and new confirmation, each on its own
-REQUEST_ADDRESS = "10 per hour"
 LINK_IP = "30 per 15 minutes"           # confirm and reset
 LINK_PASSWORD = "10 per hour"
 SESSION_PASSWORD = "10 per 15 minutes"
@@ -55,18 +54,22 @@ def sign_in(email: str, known_browser: Optional[str]) -> Optional[int]:
     """``known_browser`` has signed in to this account before, so strangers do not count for it."""
     if known_browser:
         return _count(SIGN_IN_KNOWN, "sign-in-known", address_key(email), digest(known_browser))
-    return (_count(SIGN_IN_IP, "sign-in-ip", client_ip())
+    return (_count(SIGN_IN_IP, "sign-in-ip", client_network())
             or _count(SIGN_IN_ADDRESS, "sign-in-address", address_key(email)))
 
 
-def email_request(form: str, email: str) -> Optional[int]:
-    """``form`` is "sign-up", "resend" or "reset"."""
-    return (_count(REQUEST_IP, f"{form}-ip", client_ip())
-            or _count(REQUEST_ADDRESS, f"{form}-address", address_key(email)))
+def email_request(form: str) -> Optional[int]:
+    """
+    ``form`` is "sign-up", "resend" or "reset".
+
+    Nobody is refused because of the address: a stranger could fill in the forms often
+    enough to keep the owner away from them.  may_send() limits what an address receives.
+    """
+    return _count(REQUEST_IP, f"{form}-ip", client_network())
 
 
 def link_form(form: str) -> Optional[int]:
-    return _count(LINK_IP, f"{form}-link-ip", client_ip())
+    return _count(LINK_IP, f"{form}-link-ip", client_network())
 
 
 def link_password(code: str) -> Optional[int]:

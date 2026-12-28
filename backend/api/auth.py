@@ -30,7 +30,7 @@ from backend.accounts import cookies, csrf, sessions
 from backend.accounts.limits import account_key
 from backend.community_db.db_connector import get_db, init_db
 from backend.community_db.queries import validate_api_token
-from backend.extensions import client_ip, limiter
+from backend.extensions import client_ip, client_network, limiter
 from backend.utils.logger import describe_exception, get_logger
 from config.product import PRODUCT_NAME
 from config.settings import settings
@@ -68,7 +68,7 @@ def _reject():
     one client cannot lock out others who share its address.
     """
     limit = parse(settings.AUTH_FAILURE_LIMIT)
-    if limiter.enabled and not limiter.limiter.hit(limit, "auth-failure", client_ip()):
+    if limiter.enabled and not limiter.limiter.hit(limit, "auth-failure", client_network()):
         log.warning("Too many failed authentication attempts from %s", client_ip())
         response = jsonify({"error": "Too many failed authentication attempts. Try again later."})
         response.status_code = 429
