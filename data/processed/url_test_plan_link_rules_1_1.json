@@ -82,5 +82,19 @@
     "Anything about genuine links with a user name before the @ (https://user@host/). They are at least MEDIUM_RISK by decision, and some of them will be harmless.",
     "How genuine links in real messages look. The message check is off in the app, and no genuine message is in this test.",
     "New false alarms or misses of the four old rules or of the link model. They are the same as before, right or wrong."
-  ]
+  ],
+  "additions": {
+    "written": "2026-12-28, after a review of the code and before the lock. No trick of the test was known.",
+    "why": "The review found tricks that the definitions left open or that the rule missed. Everything above stays as it was written.",
+    "stricter": [
+      "high: names in backend/link_rules/names_before_at.json count as companies too. The list is locked with the code",
+      "trick: text that nobody can see, such as a zero-width space, is text before an @, as it is or written as a code",
+      "in_a_message: a link with fewer than two slashes behind the scheme (https:/name@site) counts like one with two",
+      "in_a_message: an @ behind the first slash does not turn a link without a scheme into email addresses"
+    ],
+    "clearer": [
+      "in_a_message, text without a scheme: these are email addresses or other uses of an @ and no links, as in 1.0, unless a website stands before the @: several whole email addresses with a slash or a backslash between them, git and scp (name@host:path), xmpp:, sip:, im: and acct: addresses, and an email address with ?subject= or the like. A shared folder (\\\\server\\folder) is no link either, unless a company is named before the @",
+      "The sentence about the @ is the same for text with and without a name. If a browser refuses the address because of its port, the sentence says so"
+    ]
+  }
 }
