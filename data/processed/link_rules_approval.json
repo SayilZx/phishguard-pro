@@ -1,6 +1,6 @@
 {
   "approved": true,
-  "version": "1.0",
+  "version": "1.1",
   "link_model": "3.1",
   "link_model_files_sha256": {
     "url_model_v3.1.details.json": "41aa9e1af9c05514da02b73924402093eca83f00ee590522a07c4063f83ab9f1",
@@ -8,10 +8,12 @@
     "url_model_v3.1_text.safetensors": "b11100db43ae19534af171cfc7538999f7c5ed5b9435f9027d0886ce45605b9f"
   },
   "code_sha256": {
+    "backend/link_rules/before_at.py": "312936bdb798c5a71e305d52f4526b68b035e4c76365e0e383aae403e8e89821",
     "backend/link_rules/companies_more.json": "43015dcad4b26b35f105a35cdf127cc49700ac7a26b6e5d014344082ba50be33",
     "backend/link_rules/names.py": "64ce46a9e08015208beca3052c5d2475177f3e5abf72a6897f566aeccb0692ba",
+    "backend/link_rules/names_before_at.json": "4de879599683ef4399f9c13c00402c483de43e911cf0daa4fd52b6f789c8461f",
     "backend/link_rules/places.py": "7f4c2bf7d48cb0f7ebf3e58b6f1441d90ed4137f306c2088d087f56c3bbe66a5",
-    "backend/link_rules/rules.py": "460276bf6c3c0e3076ae0f2095c74b33f414c2f748481009f7069b571b66cfdc",
+    "backend/link_rules/rules.py": "1ec51ba7e8b13e1c3448b8bc28fad25f15dcaccf28c74465a4cd66a0d45ecd0c",
     "backend/link_rules/settings.json": "ebd6bbb4a79149d5b32f6e2c286fc2b27c8e5786ab366805882338ab0ac700b6",
     "backend/link_rules/shared_places.json": "0d66a659c155fd8ed3f93f65af75a391b39d54bb8c0ea12228df4ae40ead4c49",
     "backend/message_checks/companies.json": "6a9a45d30f4765ea94862a9bfdc7c5145b0d041549d268e8591513f33d21c726",
