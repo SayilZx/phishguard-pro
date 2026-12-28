@@ -56,8 +56,12 @@ class BeforeAt(NamedTuple):
     site: str                   # the host after the @
     form: str                   # PLAIN, CODED or BACKSLASH
     opens: Optional[str]        # the host that a browser opens, None if it refuses the address
-    is_name: bool               # the text looks like a website or has the name of a listed company
     readable: str               # the link as the rest of the app can read it
+
+    @property
+    def is_name(self) -> bool:
+        """The text looks like a website or has the name of a known company.  Worked out only if asked for."""
+        return is_name(self.text)
 
     @property
     def reason(self) -> str:
@@ -200,14 +204,14 @@ def find(url: str) -> Optional[BeforeAt]:
             inner = find(_decoded(site_part) + after_site)
             return inner and inner._replace(form=CODED, opens=None)
         if opens and _is_port_refused(behind):
-            return BeforeAt(name, found, PLAIN, None, is_name(name),
+            return BeforeAt(name, found, PLAIN, None,
                             _first_readable(found, write(name, written, following + after_site)))
         if opens:
             # In front of a backslash the app reads the site as a browser does
             user = quote(before, safe=_QUOTED_SAFE + "%") + at
             spelled = start + user + _joined(behind, site_part[len(for_browser):] + after_site)
-            return BeforeAt(name, found, BACKSLASH, opens, is_name(name), _first_readable(opens, url, text, spelled))
-        return BeforeAt(name, found, CODED, None, is_name(name),
+            return BeforeAt(name, found, BACKSLASH, opens, _first_readable(opens, url, text, spelled))
+        return BeforeAt(name, found, CODED, None,
                         _first_readable(found, write(name, written, following + after_site)))
     if is_refused and has_text:
         site = _host(behind)                # other programs open it
@@ -215,7 +219,7 @@ def find(url: str) -> Optional[BeforeAt]:
         return None
     name = _decoded(before)
     is_refused = is_refused or _is_port_refused(behind)
-    return BeforeAt(name, site, PLAIN, None if is_refused else site, is_name(name),
+    return BeforeAt(name, site, PLAIN, None if is_refused else site,
                     _first_readable(site, url, write(name, behind, site_part[len(for_browser):] + after_site)))
 
 
@@ -360,6 +364,7 @@ def names_company(text: str) -> bool:
     return any(map(_has_company, _spellings(text)))
 
 
+@lru_cache(maxsize=2048)
 def is_name(text: str) -> bool:
     """
     True if the text before an @ looks like a website or has the name of a known company.

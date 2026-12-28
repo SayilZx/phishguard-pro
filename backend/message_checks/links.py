@@ -21,6 +21,7 @@ import html
 import re
 import unicodedata
 from functools import lru_cache
+from bisect import bisect_left
 from html.parser import HTMLParser
 from typing import NamedTuple, Optional
 from urllib.parse import parse_qs, unquote, urljoin, urlsplit
@@ -298,7 +299,7 @@ _NO_WEB_LINK_RE = re.compile(
 _ONE_AT = r"(?:[@\uff20\ufe6b]|%(?:25)*(?:40|ef%(?:25)*b(?:c%(?:25)*a0|9%(?:25)*ab)))"
 # What may stand before invisible text and an @: a scheme, or the start of a word if a path follows
 _AT_NEXT_RE = re.compile(_ONE_AT, re.I)
-_AT_AND_PATH_RE = re.compile(_ONE_AT + r"[^\s/?#@]+\.[^\s/?#@]+[/?#]", re.I)
+_AT_AND_PATH_RE = re.compile(_ONE_AT + r"(?=[^\s/?#@]{3,255}[/?#])[^\s/?#@]*?[^\s/?#@.]\.[^\s/?#@]", re.I)
 _ENDS_WITH_SCHEME_RE = re.compile(r"(?:h(?:tt|xx|\*\*)ps?|ftp)\[?:(?:\]|//\])?[/\\]*$", re.I)
 _STARTS_WORD_RE = re.compile(r"(?:^|[\s<>\"'(\[])$")
 _UNSEEN_CODE = "%E2%80%8B"
@@ -306,12 +307,14 @@ _UNSEEN_CODE = "%E2%80%8B"
 # Wide punctuation ends a link in a sentence, but not if the site part goes on to an @
 _WIDE_ENDS = "\u00ab\u00bb\u2018\u2019\u201c\u201d\u3001\u3002\uff0c\uff01\uff1f\uff1b\uff1a\uff08\uff09\u3010\u3011\u300c\u300d\u300e\u300f\u300a\u300b"
 _START_RE = re.compile(r"(?:https?|ftp):[/\\]*", re.I)
-_SITE_PART_RE = re.compile(r"[^\s<>\"`/?#]{1,300}")
-_AFTER_AT_RE = re.compile(rf"([^\s<>\"`/?#\\@{_WIDE_ENDS}]+)([/\\?#][^{_ENDS_ADDRESS}]*)?")
+_SITE_STOPS_RE = re.compile(r"[\s<>\"`/?#]")
+_AFTER_AT_RE = re.compile(rf"([^\s<>\"`/?#\\@{_WIDE_ENDS}]{{1,300}})([/\\?#][^{_ENDS_ADDRESS}]{{0,330}})?")
+_REST_OF_LINK_RE = re.compile(rf"[^\s<>\"`/?#\\@{_WIDE_ENDS}]+(?:[/\\?#][^{_ENDS_ADDRESS}]*)?")
 _WIDE_PORT_RE = re.compile(r"\uff1a\d{1,5}$")
 _SUBJECT_RE = re.compile(r"\?(?:subject|body|cc|bcc|to)=", re.I)
 # A sentence that ends without a space before an email address: https://firm.com\u3002bob@firm.com
-_STOP_BEFORE_EMAIL_RE = re.compile(r"((?:https?|ftp):[/\\]*([a-z0-9.-]+))[\u3002\uff61](?=([a-z0-9][\w.+-]*)@[a-z0-9.-]+(?![a-z0-9.:/?#\\@-]))", re.I)
+# Not in <...> or a markdown link, where the address is marked off
+_STOP_BEFORE_EMAIL_RE = re.compile(r"(?<!<)(?<!\]\()(?<!\]\(\s)((?:https?|ftp):[/\\]*([a-z0-9.-]+))[\u3002\uff61](?=([a-z0-9][\w.+-]*)@[a-z0-9.-]+(?![a-z0-9.:/?#\\@-]))", re.I)
 
 # Words in Chinese, Japanese or Korean run on into the address without a space
 _RUN_ON_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+(?=[A-Za-z0-9])")
@@ -330,13 +333,14 @@ def _end_of_sentence(match: re.Match) -> str:
     return match.group(0) if is_in_name else address + " "
 
 
-def refang(text: str) -> str:
+def refang(text: str, has_sentences: bool = True) -> str:
     """Turn addresses that were made harmless for sharing back into addresses."""
     text = _HXXP_RE.sub(r"http\1", text)
     text = _DEFANGED_DOT_RE.sub(".", text)
     text = _DEFANGED_COLON_RE.sub(r"\1", text)
     text = _DEFANGED_SLASH_RE.sub(lambda found: found.group(0).strip("[]"), text)
-    text = _STOP_BEFORE_EMAIL_RE.sub(_end_of_sentence, text)
+    if has_sentences:
+        text = _STOP_BEFORE_EMAIL_RE.sub(_end_of_sentence, text)
     return _WIDE_DOT_RE.sub(".", text)
 
 
@@ -352,10 +356,9 @@ def _is_link_with_text_before_at(address: str) -> bool:
         return True
     if found and not found.text:
         return bool(re.search(r"[/?#]", address))                   # invisible text: a mention has no path
-    if not found or not (found.is_name or has_real_suffix(found.site) or _FULL_IP_RE.search(address)):
+    if not found or not (has_real_suffix(found.site) or _FULL_IP_RE.search(address) or found.is_name):
         return False
-    names_website = before_at.names_website(found.text)
-    if not names_website and _NO_WEB_LINK_RE.match(address):
+    if _NO_WEB_LINK_RE.match(address) and not before_at.names_website(found.text):
         return False
     if re.match(r"\\\\[^\\@]+\\[^@]", address) and not before_at.names_company(found.text):
         return False                                                # a shared folder: \\server\folder
@@ -368,9 +371,22 @@ def _is_link_with_text_before_at(address: str) -> bool:
         return True
     name = re.split(r"[:@\\]", found.text, maxsplit=1)[0]
     other = found.text[len(name):]
-    return found.is_name and (
+    return (
         "%" in authority or "\\" in authority                       # nobody writes an email address like that
-        or bool(other) and (has_real_suffix(_host_of(name)) or has_real_suffix(_host_of(other[1:]))))
+        or bool(other) and (has_real_suffix(_host_of(name)) or has_real_suffix(_host_of(other[1:])))) and found.is_name
+
+
+def _is_followed_by_site(text: str, sign: re.Match) -> bool:
+    """True if a site follows an @ in such a way that the text is a link, not a sentence with an email address."""
+    behind = _AFTER_AT_RE.match(text, sign.end())
+    if not behind:
+        return False
+    site, path = behind.group(1), behind.group(2) or ""
+    if not (path or re.search(r":\d{1,5}$", site) or _WIDE_PORT_RE.search(text[max(sign.start() - 6, 0):sign.start()])):
+        return False
+    if _SUBJECT_RE.match(path) or _EMAIL_RE.fullmatch(path[1:]) or path[1:2] and not path[1:2].isascii():
+        return False
+    return before_at.find(f"https://a@{site}/") is not None and ("." in site or ":" in site)
 
 
 def _links_behind_wide_punctuation(text: str) -> list[tuple[int, int, str]]:
@@ -381,24 +397,22 @@ def _links_behind_wide_punctuation(text: str) -> list[tuple[int, int, str]]:
     """
     if not any(ch in text for ch in _WIDE_ENDS):
         return []
+    # Every place is looked at once, so that a long text of nothing but such signs stays quick
+    stops = [match.start() for match in _SITE_STOPS_RE.finditer(text)] + [len(text)]
+    wide = [at for at, ch in enumerate(text) if ch in _WIDE_ENDS]
+    signs = [(sign.start(), sign.end()) for sign in _AT_NEXT_RE.finditer(text) if _is_followed_by_site(text, sign)]
     found, done = [], 0
     for scheme in _START_RE.finditer(text):
-        part = _SITE_PART_RE.match(text, scheme.end())
-        if scheme.start() < done or not part:
+        start = scheme.end()
+        stop = stops[bisect_left(stops, start)]
+        last = bisect_left(signs, (stop,)) - 1          # the last @ of the site part
+        first_wide = bisect_left(wide, start)
+        if scheme.start() < done or last < 0 or first_wide == len(wide) or wide[first_wide] >= signs[last][0]:
             continue
-        signs = list(_AT_NEXT_RE.finditer(text, part.start(), part.end()))
-        for sign in reversed(signs[-10:]):
-            before, behind = text[part.start():sign.start()], _AFTER_AT_RE.match(text, sign.end())
-            if not behind or not any(ch in before for ch in _WIDE_ENDS):
-                continue
-            site, path = behind.group(1), behind.group(2) or ""
-            is_sentence = not (path or re.search(r":\d{1,5}$", site) or _WIDE_PORT_RE.search(before)) or bool(
-                _SUBJECT_RE.match(path) or _EMAIL_RE.fullmatch(path[1:]) or path[1:2] and not path[1:2].isascii())
-            address = _usable(_trim(text[scheme.start():behind.end()]))
-            if not is_sentence and before_at.find(address):
-                done = behind.end()
-                found.append((scheme.start(), done, address))
-                break
+        done = _REST_OF_LINK_RE.match(text, signs[last][1]).end()
+        whole = _trim(text[scheme.start():done])
+        address = _usable(whole)
+        found.append((scheme.start(), done, address if before_at.find(address) else whole))
     return found
 
 
@@ -564,7 +578,7 @@ def read_message(raw: str) -> Message:
 
     scan = _WORDS_THEN_ADDRESS_RE.sub(keep_copied, _MARKDOWN_RE.sub(keep_named, refang(scan)))
     found = named + [(address, None) for address in _addresses_in(scan)]
-    for address in _addresses_in(refang("\n".join(reader.unseen))):
+    for address in _addresses_in(refang("\n".join(reader.unseen), False)):
         if not any(is_under(_host_of(address), name) for name in _NAMESPACE_HOSTS):
             found.append((address, None))
 

@@ -268,6 +268,20 @@ def test_a_hostile_text_is_read_quickly(text):
     assert time.perf_counter() - start < 1.5
 
 
+@pytest.mark.parametrize("unit", [
+    f"({ZERO_WIDTH}%40a.", f"{ZERO_WIDTH}@a.", "https:\uff0c@", "https:\u56fd 443\uff20", "\u56fdxmpp:/;\uff20ftp:", "https://\u3002%2540",
+    "@\u3164\u56fd\uff0c\uff20", "https://a.com\u3002b@", "firm.com[",
+    # another address each time
+    "firm.com{n}@a.b/.com ", "https:\uff0cx@{n}@a.b/", "https:\uff0cx@{n}\uff20@", "\u3002{n}@a.b/@"])
+def test_the_longest_message_of_such_signs_is_read_quickly(unit):
+    text = "".join(unit.replace("{n}", f"q{n:x}") for n in range(10_000))[:10_000]
+    before_at.find.cache_clear()
+    before_at.is_name.cache_clear()
+    start = time.perf_counter()
+    read_message(text)
+    assert time.perf_counter() - start < 0.8
+
+
 def test_ordinary_user_names_are_no_company():
     for text in ("user", "admin", "bob", "john.smith", "maria", "info", "support", "sales", "guest", "root", "anonymous", "ftp",
                  "12345", "jane-doe", "newsletter", "student", "login", "account", "x7Kq9", "webmaster", "guest:guest", "a:b", "claude.martin", "jean-claude", "zara.smith"):
@@ -366,6 +380,14 @@ LINK_IN_MESSAGE = {
     "https://bob\uff0cx@evil.example/x": ("https://bob\uff0cx@evil.example/x", "MEDIUM_RISK"),
     "https://paypal\u3002com@evil.com": ("https://paypal.com@evil.com", "HIGH_RISK"),
     "https://paypal.com\u3002cn@evil.com": ("https://paypal.com.cn@evil.com", "HIGH_RISK"),
+    "https://paypal.com\uff0cx\\@evil.com/x": ("https://paypal.com\uff0cx\\@evil.com/x", "HIGH_RISK"),
+    f"https://paypal.com\uff0c{'x' * 4000}@evil.com/x": (f"https://paypal.com\uff0c{'x' * 4000}@evil.com/x", "HIGH_RISK"),
+    # an address that is marked off is no sentence
+    "[a](https://paypal.com\u3002login@evil.com)": ("https://paypal.com.login@evil.com", "HIGH_RISK"),
+    "[a]( https://paypal.com\u3002login@evil.com )": ("https://paypal.com.login@evil.com", "HIGH_RISK"),
+    "<https://paypal.com\u3002login@evil.com>": ("https://paypal.com.login@evil.com", "HIGH_RISK"),
+    "&lt;https://paypal.com\u3002login@evil.com&gt;": ("https://paypal.com.login@evil.com", "HIGH_RISK"),
+    '<a href="https://paypal.com\u3002login@evil.com">Open</a>': ("https://paypal.com\u3002login@evil.com", "HIGH_RISK"),
     # only invisible text before the @
     f"https://{ZERO_WIDTH}%40evil.example/x": ("https://%E2%80%8B%40evil.example/x", "MEDIUM_RISK"),
     f"{ZERO_WIDTH}@evil.example/x": ("%E2%80%8B@evil.example/x", "MEDIUM_RISK"),
