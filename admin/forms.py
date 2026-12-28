@@ -26,10 +26,11 @@ FIELD = "csrf_token"
 MAX_COOKIE = 128
 MAX_REASON, MIN_REASON = 200, 5
 
-# example.com, "example dot com", an IPv4 address.  A date such as 28.12.2026 is none of them.
-_ADDRESS_RE = re.compile(r"\w\.[^\W\d_]{2,}|\bdot\b|[(\[{]\s*(?:at|dot)\s*[)\]}]|\b\d{1,3}(?:\.\d{1,3}){3}\b")
-_RECOVERY_CODE_RE = re.compile(r"\b[A-Z2-7]{4}(?:-[A-Z2-7]{4}){3}\b")
-_LONG_RE = re.compile(r"[A-Za-z0-9_-]{20,}")
+# example.com, "example dot com", an IPv4 address.  28.12.2026 and 28.Dezember are none of them.
+_ADDRESS_RE = re.compile(r"[^\W\d_][\w-]*\.[^\W\d_]{2,}|\bdot\s+(?:com|org|net|info|edu|gov|io|co|app|[a-z]{2})\b|\bat\s+\S+\s+dot\b|[(\[{]\s*(?:at|dot)\s*[)\]}]|\b\d{1,3}(?:\.\d{1,3}){3}\b")
+# Sign-in takes them in small letters and without dashes too
+_RECOVERY_CODE_RE = re.compile(r"\b(?:[A-Z2-7]{4}(?:-[A-Z2-7]{4}){3}|(?=[A-Z]*[2-7])[A-Z2-7]{16})\b", re.IGNORECASE)
+_LONG_RE = re.compile(r"[A-Za-z0-9_-]{30,}")
 
 
 # --- Cookies ----------------------------------------------------------------------

@@ -233,7 +233,7 @@ def test_one_code_for_two_changes_at_once_works_once(admin, world):
 @pytest.mark.parametrize("reason", ["", "    ", "abcd", "x" * 201, "ask ada@example.com", "ada＠example", "see http://x.example",
                                     "see www.x.example", "WWW.x", "ada at example.com is a spammer",
                                     "ben [at] example dot org asked", "See evil.example.com/login?x=1", "from 192.0.2.7",
-                                    "key RAym-XMySK6704uRsIjYl7EGC_X3mBlMOE8hAuI1sm4", "code ABCD-2345-EFGH-67AB", "two\nlines", "tab\there", "hidden \u202e text",
+                                    "key RAym-XMySK6704uRsIjYl7EGC_X3mBlMOE8hAuI1sm4", "code ABCD-2345-EFGH-67AB", "code abcd-2345-efgh-67ab", "code ABCD2345EFGH67AB", "saw shop24.com", "two\nlines", "tab\there", "hidden \u202e text",
                                     "zero\u200bwidth"])
 def test_reasons_that_are_refused(admin, world, reason):
     before = everything()
@@ -261,7 +261,8 @@ def test_a_reason_must_not_say_whose_account_it_is(admin, new_account, path, fie
 
 
 def test_a_reason_may_be_ordinary_text(admin, world):
-    for reason in ("Called us.", "Since 28.12.2026, version 3.1", "Donaudampfschifffahrtsgesellschaft wrote", "e.g. too many", "x" * 200, "Frau Müller’s request #12, see letter 3/4"):
+    for reason in ("Called us.", "Since 28.12.2026, version 3.1", "Donaudampfschifffahrtsgesellschaft wrote", "e.g. too many", "Am 28.Dezember angerufen",
+                   "3.Mahnung ohne Antwort", "Kunden-Anfrage-2026-12-28", "Polka dot spam campaign", "x" * 200, "Frau Müller’s request #12, see letter 3/4"):
         assert admin.post("/account/sign-out-everywhere", account=world["account"], reason=reason).status_code == 303
 
 
