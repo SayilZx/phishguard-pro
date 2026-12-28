@@ -199,6 +199,29 @@ def test_stopping_in_the_middle_changes_nothing(terminal, new_admin, command, en
     assert everything() == before and "othing was changed" in terminal.shown
 
 
+@pytest.mark.parametrize("command", ["create", "reset-phone"])
+def test_stopping_before_the_codes_are_shown_tells_the_truth(terminal, new_admin, monkeypatch, command):
+    if command != "create":
+        new_admin("grace")
+
+    def stop(new):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(terminal.script, "_show_recovery_codes", stop)
+    assert terminal.run(command) == 1 and count_rows("admin_log") == 1
+    assert "the change was saved" in terminal.shown and "run reset-phone" in terminal.shown
+    assert "othing was changed" not in terminal.shown
+    # The next run starts afresh
+    assert terminal.run("reset-password", Reason=KeyboardInterrupt) == 1 and "Nothing was changed" in terminal.shown
+
+
+def test_stopping_while_it_is_saved_promises_nothing(terminal, monkeypatch):
+    def stop(*args):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(terminal.script, "write", stop)
+    assert terminal.run("create") == 1 and count_rows("admins") == 0
+    assert "was being saved" in terminal.shown and "othing was changed" not in terminal.shown
+
+
 @pytest.mark.parametrize("command", ["create", "reset-password", "reset-phone", "turn-off"])
 def test_no_entry_no_change(terminal, new_admin, command):
     if command != "create":

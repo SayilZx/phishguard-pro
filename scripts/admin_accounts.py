@@ -62,6 +62,12 @@ class Stop(Exception):
     """Ends the script with a message.  Nothing was changed."""
 
 
+class Progress:
+    """How far the change of this run is, so that a run that is stopped tells the truth."""
+
+    is_saving = is_saved = shows_codes = False
+
+
 class Proof(NamedTuple):
     """An active admin who has shown a password and a code."""
 
@@ -128,6 +134,20 @@ def _save_phone(session: Session, admin_id: int, secret: bytes, step: int) -> li
                     for code in new)
     session.flush()
     return new
+
+
+def _save_entry(session: Session, admin_id: Optional[int], entry: Entry, shows_codes: bool = False) -> None:
+    """The last step of every change.  From here on nobody can say that nothing was changed."""
+    Progress.is_saving, Progress.shows_codes = True, shows_codes
+    write(session, admin_id, entry)
+
+
+def _stopped() -> str:
+    if not Progress.is_saving:
+        return "Stopped. Nothing was changed."
+    words = ("Stopped, but the change was saved." if Progress.is_saved else
+             "Stopped while the change was being saved. The list command and the log show if it was.")
+    return words + (" If you haven't written down the recovery codes, run reset-phone." if Progress.shows_codes else "")
 
 
 def _show_recovery_codes(new: list[str]) -> None:
@@ -220,10 +240,11 @@ def create() -> None:
             session.add(admin)
             session.flush()
             recovery_codes = _save_phone(session, admin.id, secret, step)
-            write(session, proof.admin_id if proof else None,
-                  Entry("admin-create", "admin", admin.id, "in Terminal", reason))
+            _save_entry(session, proof.admin_id if proof else None,
+                        Entry("admin-create", "admin", admin.id, "in Terminal", reason), shows_codes=True)
     except IntegrityError:
         raise Stop("There is an admin with this name already.") from None
+    Progress.is_saved = True
     _show_recovery_codes(recovery_codes)
     print(f"Admin {name} was made.")
 
@@ -236,7 +257,8 @@ def reset_password() -> None:
         admin.password_hash = password_hash
         session.flush()
         sessions.end_all(session, admin.id)
-        write(session, None, Entry("admin-password", "admin", admin.id, "in Terminal", reason))
+        _save_entry(session, None, Entry("admin-password", "admin", admin.id, "in Terminal", reason))
+    Progress.is_saved = True
     print("The new password works now. The admin was signed out everywhere.")
 
 
@@ -247,7 +269,8 @@ def reset_phone() -> None:
         admin = _lock_active(session, name)
         sessions.end_all(session, admin.id)
         recovery_codes = _save_phone(session, admin.id, secret, step)
-        write(session, None, Entry("admin-phone", "admin", admin.id, "in Terminal", reason))
+        _save_entry(session, None, Entry("admin-phone", "admin", admin.id, "in Terminal", reason), shows_codes=True)
+    Progress.is_saved = True
     _show_recovery_codes(recovery_codes)
     print("The new authenticator works now. The old one, the old recovery codes and every session ended.")
 
@@ -259,8 +282,9 @@ def turn_off() -> None:
         admin.is_active = False
         session.flush()
         sessions.end_all(session, admin.id)
-        write(session, None, Entry("admin-off", "admin", admin.id, "in Terminal", reason))
         is_last = not _somebody_is_active(session)
+        _save_entry(session, None, Entry("admin-off", "admin", admin.id, "in Terminal", reason))
+    Progress.is_saved = True
     print("The admin was turned off and signed out everywhere.")
     if is_last:
         print("No active admin is left. The next one can be made without proof.")
@@ -297,6 +321,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                                      allow_abbrev=False)
     parser.add_argument("command", choices=COMMANDS)
     command = COMMANDS[parser.parse_args(argv).command]
+    Progress.is_saving = Progress.is_saved = Progress.shows_codes = False
     try:
         admin_settings.validate()
         _ = admin_settings.code_key
@@ -308,7 +333,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     except (Stop, ConfigurationError, Unavailable) as exc:
         print(f"Nothing was changed. {exc}", file=sys.stderr)
     except (KeyboardInterrupt, EOFError):
-        print("\nStopped. Nothing was changed.", file=sys.stderr)
+        print(f"\n{_stopped()}", file=sys.stderr)
     except getpass.GetPassWarning:
         print("Nothing was changed. Run this in Terminal, where a password can be typed unseen.", file=sys.stderr)
     except SQLAlchemyError as exc:
