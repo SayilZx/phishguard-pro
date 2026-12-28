@@ -26,7 +26,6 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -34,6 +33,7 @@ import numpy as np
 import pandas as pd
 
 from scripts import build_everyday_data as everyday
+from scripts.committed_files import git, require_committed  # noqa: F401 (the tests use them from here)
 from scripts.evaluate_url_model_v3 import save, sha256
 from scripts.train_url_model_v3_2 import PROCESSED
 
@@ -107,18 +107,6 @@ def read_checked(name: str, expected: str) -> pd.DataFrame:
     if hashlib.sha256(data).hexdigest() != expected:
         raise SystemExit(f"{name} is not the file that was locked.  Nothing was measured.")
     return pd.read_parquet(io.BytesIO(data))
-
-
-def git(*arguments: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", *arguments], cwd=PROJECT_ROOT, capture_output=True)
-
-
-def require_committed(paths: list[Path]) -> None:
-    """Refuses files that are not byte for byte those of the last commit."""
-    for path in paths:
-        found = git("show", f"HEAD:{path.relative_to(PROJECT_ROOT).as_posix()}")
-        if found.returncode or not path.exists() or found.stdout != path.read_bytes():
-            raise SystemExit(f"{path.name} is not committed as it is now.  Nothing was measured.")
 
 
 def compare(lock: dict, now: dict) -> None:

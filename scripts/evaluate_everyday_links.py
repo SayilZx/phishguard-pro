@@ -90,7 +90,7 @@ SOURCES = {"tweetfeed_year.csv": "https://raw.githubusercontent.com/0xDanielLope
 LEVELS = ("medium", "high")
 CERT_POLSKA_ROWS, LONGEST = 3000, 60        # rows from CERT Polska; days
 # Everything beside the scoring code that turns links into the numbers of the plan
-MEASURE_CODE = ("scripts/evaluate_everyday_links.py", "scripts/everyday_split.py", "scripts/evaluate_url_model_v3.py", "scripts/url_plan_v3.py",
+MEASURE_CODE = ("scripts/evaluate_everyday_links.py", "scripts/everyday_split.py", "scripts/committed_files.py", "scripts/evaluate_url_model_v3.py", "scripts/url_plan_v3.py",
                 "scripts/train_url_model_v3_2.py", "scripts/train_url_model_v3.py", "scripts/url_metrics.py",
                 "scripts/train_xgboost.py", "scripts/build_everyday_data.py", "scripts/build_url_dataset_v3.py",
                 "scripts/build_url_dataset.py", "scripts/fresh_test_sites.py",

@@ -478,6 +478,12 @@ def test_the_script_approves_only_what_passed(record, tested, tmp_path, monkeypa
     refuses("No test of version")
 
 
+def test_the_script_is_light():
+    code = "import sys, scripts.approve_link_rules; print({'pandas', 'xgboost', 'pyarrow', 'sklearn', 'torch'} & set(sys.modules))"
+    done = subprocess.run([sys.executable, "-c", code], cwd=PROJECT_ROOT, capture_output=True, text=True, timeout=60)
+    assert done.stdout.splitlines()[-1] == "set()", done.stderr
+
+
 def test_the_answer_is_the_one_that_the_test_writes():
     from scripts import approve_link_rules, evaluate_link_rules_1_1 as evaluation
 

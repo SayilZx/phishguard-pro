@@ -26,7 +26,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from backend.link_rules.approval import APPROVAL_RECORD, make_record
-from scripts.everyday_split import require_committed
+from scripts.committed_files import require_committed
 
 PROCESSED = PROJECT_ROOT / "data" / "processed"
 # Version -> its lock, its result, and the answer in the result that has to be true

@@ -16,6 +16,7 @@ import pytest
 from backend.link_rules import rules as link_rules
 from backend.link_rules.rules import Facts, Judged, judge
 from backend.url_extractor.url_risk import HIGH_ABOVE, MEDIUM_FROM
+from scripts import committed_files
 from scripts import evaluate_everyday_links as model_test
 from scripts import evaluate_link_rules as rules_test
 from scripts import everyday_split as parts
@@ -162,6 +163,7 @@ def project(tmp_path, monkeypatch):
     (tmp_path / "code.py").write_text("x = 1\n")
     (tmp_path / ".gitignore").write_text("raw/\n")
     monkeypatch.setattr(parts, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(committed_files, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(parts, "RAW_DIR", raw)
     monkeypatch.setattr(parts, "RULES_LOCK", tmp_path / "lock.json")
     monkeypatch.setattr(parts, "RULES_RESULTS", tmp_path / "result.json")
