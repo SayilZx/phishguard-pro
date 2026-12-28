@@ -508,7 +508,8 @@ class HealthResponse(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    status: str = Field(..., description='"ok" | "degraded" | "error".')
+    status: str = Field(..., description='"ok" | "degraded" (links are checked, but the approved model or rules '
+                                         'had to be left out) | "error" (links cannot be checked, 503).')
     database: bool = Field(..., description="True if PostgreSQL is reachable.")
     distilbert_loaded: bool = Field(..., description="True if DistilBERT model is loaded.")
     sentence_encoder_loaded: bool = Field(..., description="True if SentenceEncoder is loaded.")

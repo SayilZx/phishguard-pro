@@ -446,3 +446,39 @@ def test_r8_error_inside_a_route_reveals_nothing(user, logs, monkeypatch, functi
     assert response.status_code == 500
     assert MARKER not in response.get_data(as_text=True)
     assert MARKER not in logs.text
+
+
+# --- /health answers for what the app offers: checking links -------------------
+
+def health(client):
+    response = client.get("/api/v1/health")
+    return response.status_code, response.get_json()["status"]
+
+
+def test_health_is_ok_while_only_the_message_check_is_off(app, client):
+    attach_models(app, FakeUrlModel())
+    assert health(client) == (200, "ok")
+    body = client.get("/api/v1/health").get_json()
+    assert body["distilbert_loaded"] is False and body["sentence_encoder_loaded"] is False
+
+
+@pytest.mark.parametrize("name", ["LINK_MODEL_V3_FAILED", "LINK_RULES_FAILED"])
+def test_health_tells_when_the_approved_version_was_left_out(app, client, name):
+    attach_models(app, FakeUrlModel())
+    app.config[name] = True
+    assert health(client) == (200, "degraded")
+
+
+def test_health_fails_without_a_link_model(app, client):
+    attach_models(app, None, FakeClassifier(), FakeEncoder())
+    assert health(client) == (503, "error")
+
+
+def test_health_fails_without_the_database(app, client, broken_database):
+    broken_database()
+    assert health(client) == (503, "error")
+
+
+def test_health_fails_when_the_rate_limit_store_is_away(make_app):
+    application = make_app(RATE_LIMIT_STORAGE_URI="redis://127.0.0.1:1/0")
+    assert application.test_client().get("/api/v1/health").status_code == 503

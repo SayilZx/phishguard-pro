@@ -517,7 +517,7 @@ Totals for the dashboard. These are counts over **all** users, not only the call
 
 ### `GET /api/v1/health`
 
-Public status check. Returns `200` if all subsystems are healthy; `503` if any are degraded.
+Public status check for a hosting service. Returns `200` while links can be checked and `503` while they cannot. **Changed on 2026-12-28:** before, it also returned `503` while the message check was off, although links were checked.
 
 **Response — 200 OK**
 
@@ -525,20 +525,26 @@ Public status check. Returns `200` if all subsystems are healthy; `503` if any a
 {
   "status": "ok",
   "database": true,
-  "distilbert_loaded": true,
-  "sentence_encoder_loaded": true,
+  "distilbert_loaded": false,
+  "sentence_encoder_loaded": false,
   "xgboost_loaded": true,
   "link_model_version": "3.1",
   "link_model_fallback": false,
-  "link_rules_version": "1.0",
+  "link_rules_version": "1.1",
   "link_rules_failed": false,
   "version": "1.0.0"
 }
 ```
 
-`xgboost_loaded` is `true` when a link model is loaded, and `link_model_version` names the one in use. `link_model_fallback` is `true` when link model 3 is approved but could not be loaded, so the older one is used. `link_rules_version` is `null` while the link rules change no score, and `link_rules_failed` is `true` when they should be in use but a file was changed or is damaged. None of them changes `status`.
+`xgboost_loaded` is `true` when a link model is loaded, and `link_model_version` names the one in use. `link_model_fallback` is `true` when link model 3 is approved but could not be loaded, so the older one is used. `link_rules_version` is `null` while the link rules change no score, and `link_rules_failed` is `true` when they should be in use but a file was changed or is damaged. `distilbert_loaded` and `sentence_encoder_loaded` belong to the message check. They are `false` while it is off, and do not change `status`.
 
-`status` values: `"ok"` (all healthy) · `"degraded"` (some up) · `"error"` (all down).
+`status` values:
+
+- `"ok"`, `200`: the database and a link model are ready.
+- `"degraded"`, `200`: links are checked, but `link_model_fallback` or `link_rules_failed` is `true`. Look at the log: without the link rules, tricks such as a name before an @ can get a low score.
+- `"error"`, `503`: the database cannot be reached or no link model is loaded.
+
+If the store of the rate limits cannot be reached, this address answers `503` like all others.
 
 ---
 
@@ -708,7 +714,7 @@ All warnings on the genuine similar names together went from 52 to 65 of 2,000. 
 - 486 of 486 invented tricks reached their level: 407 HIGH_RISK, 79 at least MEDIUM_RISK, 78 of them in a message.
 - 22,421 genuine links, 2,421 of them with an @ behind the site part, and 20,544 other links got the same result as with version 1.0. So did 45,000 judgements with made-up model scores.
 
-The tricks were made by a program, so the test does not show how many tricks of other kinds are missed. It compares the scan with the history; that the pages show the same reasons as the API is checked by the unit tests (`tests/test_same_reasons.py`, `tests/test_words_before_at.py`). The lock lists the files as they were tested. `backend/api/routes.py` changed afterwards, when version 2.1 stopped using pandas; no score changed.
+The tricks were made by a program, so the test does not show how many tricks of other kinds are missed. It compares the scan with the history; that the pages show the same reasons as the API is checked by the unit tests (`tests/test_same_reasons.py`, `tests/test_words_before_at.py`). The lock lists the files as they were tested. Four of them changed afterwards. `backend/api/routes.py`: version 2.1 no longer uses pandas, and `/health` answers for the link check alone. `backend/api/schemas.py`: the description of `/health`. `run.py` and `companies.py` in `backend/message_checks/`: links with an impossible site name are no longer scored in a message. No other score changed.
 
 **Test 2 needs a new plan.** The planned test of version 3.2 is tied to the lock of link rules 1.0, which are no longer in use.
 
@@ -1391,7 +1397,7 @@ A report cannot replace the message embedding another user stored for the same U
 
 ### L7 — Links in a message are judged by their text only
 
-They get no WHOIS or DNS lookup and are not opened. Links in pictures and attachments are not seen. At most 300 links are scored. If any link has no score, the result is partial and at least `MEDIUM_RISK`.
+They get no WHOIS or DNS lookup and are not opened. Links in pictures and attachments are not seen. At most 300 links are scored. A link whose site name is longer than 253 characters is not scored, because no such site can exist and judging it would take seconds. It counts as not checked. Only if the link has another, possible site behind an @, the rule for words before an @ rates it. If any link has no score, the result is partial and at least `MEDIUM_RISK`.
 
 ### L8 — Statistics cover all users
 

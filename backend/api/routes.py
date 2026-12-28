@@ -854,9 +854,15 @@ def health():
     """
     Liveness and readiness probe.
 
-    Returns the operational status of every major subsystem:
-    PostgreSQL, DistilBERT, SentenceEncoder, XGBoost.
-    HTTP 200 when all systems are healthy; 503 when any are degraded.
+    It answers for what the app offers: checking links.
+
+      * "ok", 200:        the database and a link model are ready.
+      * "degraded", 200:  links are checked, but with less than what was approved: the older
+                          link model is in use, or the link rules had to be left out.
+      * "error", 503:     links cannot be checked.
+
+    The message model and the sentence encoder are reported and do not count: they are off
+    on purpose until a message model is approved.
     """
     db_ok = ping_db()
 
@@ -869,9 +875,13 @@ def health():
     encoder_ok    = bool(encoder    and encoder.is_loaded)
     xgboost_ok    = bool(scorers)
 
-    all_ok = all([db_ok, distilbert_ok, encoder_ok, xgboost_ok])
-    some_ok = any([db_ok, distilbert_ok, encoder_ok, xgboost_ok])
-    status = "ok" if all_ok else ("degraded" if some_ok else "error")
+    model_failed  = bool(current_app.config.get("LINK_MODEL_V3_FAILED"))
+    rules_failed  = bool(current_app.config.get("LINK_RULES_FAILED"))
+
+    if not (db_ok and xgboost_ok):
+        status = "error"
+    else:
+        status = "degraded" if model_failed or rules_failed else "ok"
 
     response = HealthResponse(
         status                  = status,
@@ -880,11 +890,11 @@ def health():
         sentence_encoder_loaded = encoder_ok,
         xgboost_loaded          = xgboost_ok,
         link_model_version      = scorers[0].version if scorers else None,
-        link_model_fallback     = bool(current_app.config.get("LINK_MODEL_V3_FAILED")),
+        link_model_fallback     = model_failed,
         link_rules_version      = rules.label if rules else None,
-        link_rules_failed       = bool(current_app.config.get("LINK_RULES_FAILED")),
+        link_rules_failed       = rules_failed,
     )
-    http_code = 200 if status == "ok" else 503
+    http_code = 503 if status == "error" else 200
     return jsonify(response.model_dump(mode="json")), http_code
 
 

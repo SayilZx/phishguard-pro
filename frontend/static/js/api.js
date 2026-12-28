@@ -139,7 +139,7 @@ async function getHistory(limit = 10, verdictFilter = null) {
 /**
  * GET /api/v1/health
  *
- * It answers 503 when any model is missing, with the same JSON, so the body
+ * It answers 503 when links cannot be checked, with the same JSON, so the body
  * counts and not the status.
  * @returns {Promise<HealthResponse>}
  */

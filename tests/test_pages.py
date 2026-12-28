@@ -371,9 +371,9 @@ def test_saved_scan_says_that_its_warnings_are_not_kept(app, user, open_page):
 
 @pytest.mark.parametrize("loaded", [False, True])
 def test_message_checks_wait_for_the_model(app, client, open_page, loaded):
-    """/health answers 503 in both cases, because the encoder is missing."""
+    """/health answers 200 in both cases: the message check is not needed to check links."""
     attach_models(app, FakeUrlModel(), FakeClassifier() if loaded else None, None)
-    assert client.get("/api/v1/health").status_code == 503
+    assert client.get("/api/v1/health").status_code == 200
     page = open_page("/check")
     page.wait_for_load_state("networkidle")
     for kind in ("message", "both"):
