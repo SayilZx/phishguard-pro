@@ -1,7 +1,7 @@
 # Tabbas — Technical Documentation Summary
 
 **Project:** Final Year Project — AI-Powered Phishing Detection System  
-**Generated:** 2026-06-05 · **Updated:** 2026-12-27 (link model 3.1)  
+**Generated:** 2026-06-05 · **Updated:** 2026-12-28 (email change, shorter reports)  
 **Stack:** Python 3.11 · Flask · XGBoost · DistilBERT · Sentence Transformers · PostgreSQL 16
 
 ---
@@ -123,8 +123,8 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | File | Purpose |
 |------|---------|
 | `backend/community_db/db_connector.py` | Database engine and sessions. Connects on demand with a 3 s connect timeout, so the app can start without a database and recovers when it returns. `get_db()` commits on success and rolls back on any error. `init_db()` creates missing tables, one process at a time, and reports when an older schema needs migrating. |
-| `backend/community_db/models.py` | ORM table definitions: `PhishingReport`, `ScanRecord`, `APIConsumer`, `User`, `UserSession`, `EmailLink`, `KnownBrowser`. |
-| `backend/community_db/queries.py` | Database queries. Tokens: `hash_api_token()`, `create_api_consumer()`, `validate_api_token()` (looks up the SHA-256 hash). Ownership: `get_recent_scans()` and `get_owned_scan()` return only the caller's scans; `claim_scan_report()` records the answer on a scan in one atomic update. `save_phishing_report()` adds a report. If the URL is already stored, it raises the count once per token owner and never replaces a stored embedding. |
+| `backend/community_db/models.py` | ORM table definitions: `PhishingReport`, `ScanRecord`, `APIConsumer`, `User`, `UserSession`, `EmailLink`, `KnownBrowser`, `GivenUpAddress`. |
+| `backend/community_db/queries.py` | Database queries. Tokens: `hash_api_token()`, `create_api_consumer()`, `validate_api_token()` (looks up the SHA-256 hash). Ownership: `get_recent_scans()` and `get_owned_scan()` return only the caller's scans; `claim_scan_report()` records the answer on a scan in one atomic update. `save_phishing_report()` adds a report. If the same site and path are already stored, it raises the count once per token owner and never replaces a stored embedding. |
 
 ### API Layer
 
@@ -133,9 +133,11 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `backend/api/schemas.py` | Pydantic v2 request and response models. Unknown fields are rejected, and so are URLs without a usable host. |
 | `backend/api/routes.py` | The five API routes and their rate limits. `_check_url()` and `_check_message()` return a result only when a trained model ran. A link inside a message is scored from its text only. |
 | `backend/api/reasons.py` | Words everything that is told about a scan, for `reasons` in `/scan` and `/history`. The pages show that list as it is. |
+| `backend/community_db/shared_link.py` | Shortens a confirmed link to its site and path. |
 | `backend/api/combine.py` | The combined score and the floors of the warning rules, with their reasons. |
 | `backend/api/auth.py` | Finds out who sent a request, before the rate limiter and before the body is read. A bearer token or a session is accepted. Every API route is protected unless listed as public; only `/health` is. |
 | `backend/extensions.py` | The shared rate limiter. Counts per account or token on protected routes and per IP address on public ones. |
+| `backend/open_pages.py` | Keeps the landing page and the privacy page open while the rate-limit store or the database is down, and counts their visitors in memory for that time. |
 | `backend/app.py` | Application factory `create_app()`: checks the settings, then sets up CORS, the proxy setting, authentication, rate limiting, security headers, database, models, routes and error handlers. |
 
 ### Accounts
@@ -146,7 +148,7 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `backend/accounts/store.py` | Reads and writes accounts, email links, known browsers and account tokens. Changes to one account wait for each other. |
 | `backend/accounts/sessions.py`, `cookies.py`, `csrf.py` | Sessions, the three cookies, and the protection of forms against other websites. |
 | `backend/accounts/passwords.py` | Password rules, scrypt, and the list in `common_passwords/`. |
-| `backend/accounts/limits.py`, `keyed.py` | Limits for sign-up, sign-in, reset and emails. Addresses are counted under a keyed hash. |
+| `backend/accounts/limits.py`, `keyed.py` | Limits for sign-up, sign-in, reset and emails. Accounts are counted under their number, addresses under a keyed hash. |
 | `backend/accounts/jobs.py`, `background.py` | Work done after the answer, so that its time tells nothing about an address. |
 | `backend/accounts/mail.py` | Sends the emails, or saves them in `MAIL_FOLDER` during development. |
 
@@ -197,7 +199,7 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `frontend/static/js/link.js` | Finds the real site in a link, in the browser and without a network request. Gives the same site as the backend. |
 | `frontend/static/js/landing.js` | The link reader and the animations of the landing page. |
 | `frontend/static/js/api.js` | API client (`window.PhishAPI`). Uses the session of the signed-in person with a CSRF token, and turns 401, 429 and 503 answers into plain messages. |
-| `frontend/static/js/session.js` | Runs on every page. Removes a token that an older version saved, and drops the last result when another person or nobody is signed in. |
+| `frontend/static/js/session.js` | Runs on every page. Removes a token that an older version saved, and drops the last result when another person or nobody is signed in. Keeps a typed link in this tab for up to 1 hour while somebody signs in. |
 | `frontend/static/js/account.js` | Takes the code of an email link out of the address, and helps with the account forms. |
 | `frontend/static/js/main.js` | Page logic of the check, scans and result pages. Adds text only as text, never as HTML. Partial scans are marked everywhere. |
 | `frontend/static/vendor/tldts-icann-7.0.0/` | Public Suffix List library for `link.js`, unchanged. See `CREDITS.md` for this, the font and the photo. |
@@ -251,7 +253,7 @@ Authorization: Bearer <token>
 
 If a request has an `Authorization` header, its cookies are ignored. A `POST` with a session also needs the CSRF token of the page in the header `X-CSRF-Token`; without it the answer is `403`.
 
-**Rate limits** are counted per account, for the website and all of its tokens together, or per token if it has no account:
+**Rate limits** are counted per account, for the website and all of its tokens together, or per token if it has no account. A new email address does not start them anew (section 9):
 
 | Limit | Applies to |
 |-------|------------|
@@ -463,11 +465,13 @@ If a confirmed scan has nothing to share (no link that may be shared, and no mes
 
 Each scan can be answered once, whichever answer was given; a second attempt returns `409`. An unknown scan and another user's scan both return `404`.
 
-A confirmed report stores the URL, the scores, the cue labels and the message embedding in the community store. The embedding is included only if the message check completed for that scan. The message text is not included, and neither are the links found in it.
+A confirmed report stores the site and the path of the link, the scores, the cue labels and the message embedding in the community store. The embedding is included only if the message check completed for that scan. The message text is not included, and neither are the links found in it.
 
 When the scan had a URL and a message, the URL is shared only if its own score was at least 0.40, and with that score as its confidence. Otherwise a harmless link sent with a dangerous message would be listed as phishing.
 
-If the URL is already stored, the existing report is updated and its `report_id` is returned. `report_count` goes up only the first time a token owner confirms that URL. A stored embedding is never replaced; only a missing one is filled in.
+`https://ada:pw@Site.example/Login?id=1#top` is stored as `site.example/Login`: without `https://`, a user name before an @, and everything after a `?` or `#`. The path can still hold something personal. The caller's own scan keeps the full link. An email address is not shared, because the list would then name the site of the mail service. Reports made with an earlier version were not changed and may hold full links.
+
+If the same site and path are already stored, the existing report is updated and its `report_id` is returned. `report_count` goes up only the first time an account or token confirms that site and path, so `http` and `https`, or two queries, count as one link. A stored embedding is never replaced; only a missing one is filled in.
 
 ---
 
@@ -581,7 +585,7 @@ Confirmed phishing threats reported by users or inserted by `scripts/seed_databa
 | Column | Type | Nullable | Description |
 |--------|------|----------|-------------|
 | `id` | INTEGER PK | No | Auto-increment primary key. |
-| `url` | VARCHAR(2048) | Yes | Phishing URL (nullable for text-only reports). |
+| `url` | VARCHAR(2048) | Yes | Site and path of the phishing link, such as `site.example/login` (null for text-only reports). Seeded rows and reports made with an earlier version may hold the full link. |
 | `message_text` | TEXT | Yes | Text of the seeded samples. Empty for new user reports; reports made by older versions may still hold text, which the API never returns. |
 | `message_embedding` | JSON | Yes | 384-dim float list from Sentence Transformer. |
 | `attack_types` | JSON | No | List of cue labels e.g. `["URGENCY", "FEAR"]`. |
@@ -589,7 +593,7 @@ Confirmed phishing threats reported by users or inserted by `scripts/seed_databa
 | `nlp_score` | FLOAT | Yes | Risk score of the message text, 0–1. |
 | `combined_score` | FLOAT | Yes | Combined score of the scan, 0–1. |
 | `confidence` | FLOAT | No | Overall phishing confidence. |
-| `report_count` | INTEGER | No | Number of different token owners who confirmed this URL, plus 1 for a seeded row. Counts carried over from older versions may be higher, because repeated reports were counted. A report without a URL always gets its own row. |
+| `report_count` | INTEGER | No | Number of different accounts and tokens that confirmed this site and path. Seeded rows and reports made with an earlier version keep the full link, so a new report of the same page gets its own row beside them. Counts carried over from older versions may be higher, because repeated reports were counted. A report without a URL always gets its own row. |
 | `source` | VARCHAR(32) | No | `"scan"` \| `"community"` \| `"seed"`. |
 | `created_at` | TIMESTAMPTZ | No | Set by PostgreSQL `now()`. |
 | `updated_at` | TIMESTAMPTZ | No | Updated by SQLAlchemy when the row changes. |
@@ -649,14 +653,15 @@ Token owners. The tokens themselves are not stored.
 
 ### Tables for accounts
 
-Rows of the last three belong to an account and are deleted with it.
+Rows of `user_sessions`, `email_links` and `known_browsers` belong to an account and are deleted with it.
 
 | Table | Holds |
 |--------|-------------|
-| `users` | Email address in lower case (unique), scrypt hash of the password, when the address was confirmed (null = not yet), when the account was made. |
+| `users` | Email address in lower case (unique), scrypt hash of the password, when the address was confirmed (null = not yet), when the account was made. `limit_key` and `limit_key_until`: the count that the account uses, if that is not its own number (section 9). |
 | `user_sessions` | SHA-256 hash of the session id, when it began, when it was last used and when it ends. |
-| `email_links` | SHA-256 hash of the code in the link, its purpose (`confirm` or `reset`), when it ends and when it was used. |
+| `email_links` | SHA-256 hash of the code in the link, its purpose (`confirm`, `reset` or `change`), when it ends and when it was used. For `change` also the new address (`new_email`). |
 | `known_browsers` | SHA-256 hash of a random id of a browser that has signed in to this account, and when it ends. |
+| `given_up_addresses` | Keyed hash of an address that an account no longer uses, the count of that account, and when the row ends (2 days later). |
 
 ---
 
@@ -684,7 +689,7 @@ Rows of the last three belong to an account and are deleted with it.
 
 #### Rules for everyday links
 
-**In use with version 3.1.** They change scores only because `data/processed/link_rules_approval.json` approves them, and only together with the link model it names. Version 1.0 (points 1 to 4) was approved on 2026-12-27, after it passed test 1 of `data/processed/url_test_plan_everyday_2.json` (see "The two tests" below). Version 1.1 adds point 5. Its test has a plan of its own, `data/processed/url_test_plan_link_rules_1_1.json`: every invented trick must reach its level, and no other link may get another result than with version 1.0. It passed on 2026-12-28 (see "The test of version 1.1" below). With `LINK_RULES=off` they change no score, but the facts they find are still shown. While they are in use the landing page quotes no figures, because the test of version 3.1 was made without them.
+**In use with version 3.1.** They change scores only because `data/processed/link_rules_approval.json` approves them, and only together with the link model it names. Version 1.0 (points 1 to 4) was approved on 2026-12-27, after it passed test 1 of `data/processed/url_test_plan_everyday_2.json` (see "The two tests" below). Version 1.1 adds point 5. Its test has a plan of its own, `data/processed/url_test_plan_link_rules_1_1.json`: every invented trick must reach its level, and no other link may get another result than with version 1.0. It passed on 2026-12-28 (see "The test of version 1.1" below). With `LINK_RULES=off` they change no score, but the facts they find are still shown. The landing page quotes the test of version 3.1 as a test of the model on its own, and the tests of the rules in a separate paragraph. The figures are not combined, because the whole app was not measured.
 
 They work on the app's scale, in this order:
 
@@ -1426,7 +1431,7 @@ WHOIS and DNS results are shown to the user but do not change the score.
 
 Anyone can confirm their own scan as phishing, and nobody reviews it. A false report can lift similar messages of other users to `MEDIUM_RISK`, but not to `HIGH_RISK`. This needs the Sentence Transformer, which is off at the moment.
 
-A report cannot replace the message embedding another user stored for the same URL, and one account or token cannot raise the count of a URL more than once. Reports carry no owner, so somebody who deletes their scans and confirms the same link again is counted again. The first stored embedding for a URL is kept. If it came from a misleading message, a later genuine message for that URL is not stored, although the later user's report still counts.
+A report cannot replace the message embedding another user stored for the same URL, and one account or token cannot raise the count of a URL more than once. Only the site and the path of a link count, so a link with a harmless page behind another `?` is the same report. Reports carry no owner, so somebody who deletes their scans and confirms the same link again is counted again. The first stored embedding for a link is kept. If it came from a misleading message, a later genuine message for that URL is not stored, although the later user's report still counts.
 
 ### L7 — Links in a message are judged by their text only
 
@@ -1450,7 +1455,7 @@ Each address gets its own limits, and `ada+1@example.com` is another address tha
 
 ### L12 — A waiting email is lost if the server stops
 
-Emails and sign-ups are worked on right after the answer, in the server process. If it is killed in that moment, nothing arrives and the person has to ask again.
+Emails, sign-ups and requests for a new email address are worked on right after the answer, in the server process. If it is killed in that moment, nothing arrives and the person has to ask again.
 
 ---
 
@@ -1464,11 +1469,18 @@ Emails and sign-ups are worked on right after the answer, in the server process.
 - **Email links** work once, for 1 hour, and a new one replaces the old. The code comes after a `#`, so it reaches no server log. Opening the link changes nothing; the button on the page does. Links start with `SITE_URL`, never with the `Host` header.
 - **Confirming an address needs the password as well.** Somebody else may have signed up with it. The newest sign-up counts until the address is confirmed, and "Forgot password" always works for the person who reads its mail.
 - **Answers do not tell whether an address has an account.** What differs happens after the answer.
-- **Limits:** 10 tries in 15 minutes for each address and 30 for each IP address at sign-in. A browser that has signed in to the account before has its own 10 tries, so a stranger cannot lock the owner out there. On a new device a stranger can still delay the owner: by using up the tries for the address and its 3 reset emails, for up to an hour at a time. Password changes: 10 an hour for each account. Sign-up, reset and new confirmation: 10 an hour for each IP address. They are not refused by email address, because a stranger could then keep the owner out; instead, one address gets at most 3 emails an hour of each kind. IPv6 is counted by /64 network. Notices about a changed password or a deleted account are always sent.
+- **Changing the email address** needs the current password twice: on the account page, and on the page that the link in the email to the new address opens. So a stranger who gets that email after a typing mistake cannot take the account. The answer to the form is always the same. If the new address already has a confirmed account, it gets a note instead of a link. An unconfirmed sign-up does not block a change; it is replaced. The old address gets a notice when the change is asked for, in every case, and another when it is done. No limit applies to these notices.
+- **A finished change** ends every session except that of the browser that made it, and cancels every open link. API tokens keep working. If the address was taken meanwhile, nothing changes and the link just "doesn't work any more". Choosing a new password with "Forgot password" cancels a change that is still open. A password change on the account page cancels it too, but leaves an open reset link alone. Otherwise somebody who knows the password could use up the reset emails of an hour and make them useless. After a finished change the old address can no longer do that, and there is no link to undo it.
+- **Limits and addresses.** The API limits and the limits for changing a password or an address count under the number of the account, not under its address. When an account gives up an address, by a change or by being deleted, a keyed hash of the address points to that count for 2 days. Whoever signs up with it in that time uses the same count: for good if the old account is gone, otherwise until the 2 days are over. All counts end within a day, so none of this gives a fresh allowance. Afterwards the row no longer counts, and the hourly clean-up deletes it (it runs only while pages are opened). Then nothing in the database leads from the old address to the account.
+- **Limits:** 10 tries in 15 minutes for each address and 30 for each IP address at sign-in. A browser that has signed in to the account before has its own 10 tries, so a stranger cannot lock the owner out there. On a new device a stranger can still delay the owner: by using up the tries for the address and its 3 reset emails, for up to an hour at a time. Password changes and requests for a new email address: 10 an hour each for each account. Sign-up, reset and new confirmation: 10 an hour for each IP address. They are not refused by email address, because a stranger could then keep the owner out; instead, one address gets at most 3 emails an hour of each kind. IPv6 is counted by /64 network. Notices about a changed password, a new email address or a deleted account are always sent.
 - **A password reset** ends every session and turns off all API tokens of the account.
-- **Deleting an account** removes its scans, tokens, sessions, links, known browsers and address. Counters in the rate-limit store stay for up to a day under a keyed hash of the address, so that deleting and signing up again does not reset the limits. Backups and log files are not changed.
+- **Deleting an account** removes its scans, tokens, sessions, links, known browsers and address. Counters in the rate-limit store stay for up to a day, and the keyed hash of the address for 2 days, so that deleting and signing up again does not reset the limits. Backups and log files are not changed.
 
 Accounts whose address is not confirmed within 7 days are deleted when the site is next used.
+
+### When Redis or the database is down
+
+Without the rate-limit store, only the landing page, the privacy page and the static files still open. Without the database, empty forms such as sign-in open too for people who are not signed in. Everything that signs in, checks, saves or sends answers `503` in both cases, and so does `/health`. The two pages are then counted in the memory of each server process, with the same 60 a minute for each IP address. After a failure they wait a few seconds before they try the store or the database again, so that many page loads cannot tie up the server with waiting. A database that keeps the connection open but says nothing is given up after about 15 seconds at most, on every page: 12 for the answer and 3 for a new connection. While the database is down they are shown as if nobody were signed in. With several processes, each one counts for itself during that time.
 
 ### Tokens
 
@@ -1523,13 +1535,15 @@ The script hashes existing tokens, so they keep working, with one exception: tok
 
 It also adds the tables for accounts and an empty column `user_id` to `scan_records` and `api_consumers`. Existing tokens and scans belong to no account and stay as they are.
 
+For changing an email address it adds the columns `limit_key` and `limit_key_until` to `users` and `new_email` to `email_links`, and the table `given_up_addresses`. No existing value changes. The counts of the API limits start anew once with this update, because they move from the address to the number of the account. The version before it also works on the updated database. `python scripts/migrate_database.py --undo-email-change` removes these parts again, with any change that is still open, and keeps all accounts, scans and tokens.
+
 **To go back to a version without accounts,** first run `python scripts/migrate_database.py --undo-accounts delete-all-accounts`. It deletes every account with its scans and tokens, and nothing else. An older version would also start without that, but it would accept the tokens of accounts as ordinary tokens.
 
 **Backups and PostgreSQL archives made before the migration still contain the old tokens in plain text.** Older log files can contain the last 8 characters of rejected tokens and the start of submitted messages. Delete or protect these files, and replace the old tokens if others could have read them.
 
 ### What is stored and logged
 
-Scans are stored with the URL, the first 1,000 characters of the message and the client's IP address. Only the account or token that made them can read them; anyone with database access can read them all. Message text is not written to the log. A submitted URL is logged as a hostname only, and links found in a message are not logged at all. An unhandled error is logged by type and place only, but `FLASK_DEBUG` is for local use only: with it on, Flask shows or prints full error details, which can include submitted text.
+New confirmed reports hold only the site and the path of a link. Scans are stored with the full URL, the first 1,000 characters of the message and the client's IP address. Only the account or token that made them can read them; anyone with database access can read them all. Message text is not written to the log. A submitted URL is logged as a hostname only, and links found in a message are not logged at all. An unhandled error is logged by type and place only, but `FLASK_DEBUG` is for local use only: with it on, Flask shows or prints full error details, which can include submitted text.
 
 ---
 

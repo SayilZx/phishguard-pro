@@ -17,7 +17,7 @@
     <li>Your sessions, on every device, and any email links that are still open.</li>
   </ul>
   {% include "_what_stays.html" %}
-    <li>For up to a day we keep a scrambled form of your address, made with a secret key, next to the counts of your checks and emails. The address itself is gone. Without this, deleting an account and signing up again would reset the limits.</li>
+    <li>For 2 days we keep a scrambled form of your address, made with a secret key, with the number your checks were counted under. After that it no longer counts, and a clean-up that runs about once an hour while the site is in use deletes it. Without this, deleting an account and signing up again would reset the limits. The counts themselves end within a day.</li>
   </ul>
   <p>We'll send you one last email to say that the account is gone.</p>
   <form method="post" action="/account/delete" class="form" novalidate>

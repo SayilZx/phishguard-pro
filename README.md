@@ -1,6 +1,10 @@
 # Tabbas
 
-An AI-powered phishing detection system built as a final year project. The project was formerly called PhishGuard Pro.
+Tabbas checks links before you open them. Paste a link to see the real site it goes to, get a risk score and read what we noticed, in plain words. It never opens the link.
+
+It misses some phishing links and warns about some genuine ones, so a low score does not prove that a link is safe. [What the tests showed](#test-results-and-what-they-mean) has the figures.
+
+Built by Sayilnen Gerlong as a final year project. The project was formerly called PhishGuard Pro.
 
 ## Stack
 
@@ -95,7 +99,7 @@ Open http://127.0.0.1:5000. On a Mac, AirPlay often uses port 5000 already; star
 | `/check` | Checks a link. For signed-in people, like the next two. |
 | `/history` | Your own scans. |
 | `/result` | Every check behind the last result in that tab. |
-| `/account` | Password, API tokens, delete all scans, delete the account. |
+| `/account` | Email address, password, API tokens, delete all scans, delete the account. |
 | `/privacy` | What is stored and what is looked up outside the app. |
 
 **During development no email is sent.** Each one is saved as a file in `dev_emails/` in the project folder, which Git ignores. Open the newest file there to find the link that confirms your address.
@@ -202,7 +206,7 @@ Set `FLASK_ENV=production`. This is also the default when `FLASK_ENV` is missing
 
 Production also marks session cookies as secure and sends an HSTS header on HTTPS requests, which tells browsers to use only HTTPS for this host for a year. The app does not redirect HTTP to HTTPS; your proxy should do that.
 
-Rate limits need a shared store such as Redis. Read [Security and Operation](docs/technical_summary.md#9-security-and-operation) first.
+Rate limits need a shared store such as Redis. If it cannot be reached, only `/`, `/privacy` and the static files still open. If the database cannot be reached, empty forms such as sign-in open too, but whatever signs in, checks, saves or sends answers `503`. Read [Security and Operation](docs/technical_summary.md#9-security-and-operation) first.
 
 ## Running the tests
 
@@ -284,7 +288,7 @@ Rules that need no model: they find the links in a message (up to 300 are scored
 The highest score of the completed checks counts, so one dangerous result is never averaged away. Warnings can lift the result to `MEDIUM_RISK`, and nothing lowers it. A message with many links has more chances of a false alarm. "Low risk" does not prove that something is harmless.
 
 ### Community DB
-PostgreSQL store for reported phishing URLs, accounts, each user's scan history, and hashes of passwords, sessions and tokens. The text of a reported message is not shared with other users.
+PostgreSQL store for reported phishing links (only the site and the path), accounts, each user's scan history, and hashes of passwords, sessions and tokens. The text of a reported message is not shared with other users.
 
 ## License
 MIT. The lists of links behind the link model have their own terms. The authors of PhreshPhish ask that it "should only be used for anti-phishing research". The terms of Common Crawl make the user cover its costs if a third party makes a claim about the use, and name training a model as such a use. See [CREDITS.md](CREDITS.md) and [`data/link_sources_v3.json`](data/link_sources_v3.json).

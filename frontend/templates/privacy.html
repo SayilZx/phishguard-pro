@@ -11,7 +11,8 @@
   <section>
     <h2>The link reader on the front page</h2>
     <div>
-      <p>It works in your browser. The link you type there isn't sent to us or to anyone else, and it isn't saved.</p>
+      <p>It works in your browser. The link you type there isn't sent to us or to anyone else.</p>
+      <p>If you go on from there to sign in, sign up or check, your browser keeps the link in that tab, so that it's waiting for you on the check page. More about that under “Cookies and this browser”.</p>
     </div>
   </section>
   <section>
@@ -34,8 +35,8 @@
   <section>
     <h2>When you confirm something as phishing</h2>
     <div>
-      <p>We add the link, its scores and any warning signs found in the message to a separate list of confirmed reports, and count how often it's reported. We don't write your name, email address or account on that list, but your own scan is marked as confirmed.</p>
-      <p>The list keeps the full link, so anything personal inside it, such as an email address, is on the list too. These reports stay when you delete your scans or your account.</p>
+      <p>We add the site and the path of the link, its scores and any warning signs found in the message to a separate list of confirmed reports, and count how often it's reported. We don't write your name, email address or account on that list, but your own scan is marked as confirmed.</p>
+      <p>The list doesn't keep whether the link had http or https, a user name before an @, or anything after a ? or #. The path can still hold something personal, and then that is on the list too. If you confirmed an email address instead of a link, we don't add it. Reports made with an earlier version of this site may hold the full link. Your own scan always keeps the full link. These reports stay when you delete your scans or your account.</p>
       <p>We don't copy the text of your message to the list. If the message was checked, we may save a set of numbers that describes it, so that similar messages can be recognised. If you sent a link and a message together, we add the link only when it had warning signs of its own. If nothing is left to add, we only mark your own scan as confirmed.</p>
     </div>
   </section>
@@ -55,7 +56,7 @@
   <section>
     <h2>Server logs</h2>
     <div>
-      <p>For each check, the server's log file notes the site's name, the length of the message, the result and your IP address. It doesn't note the full link or the text. For your account it notes when you sign in, reset your password or delete the account, with a number instead of your email address. It never notes your password, your tokens or the links in our emails. Old log entries are overwritten as the file fills up.</p>
+      <p>For each check, the server's log file notes the site's name, the length of the message, the result and your IP address. It doesn't note the full link or the text. For your account it notes when you sign in, reset your password, change your email address or delete the account, with a number instead of your email address. It never notes your password, your tokens or the links in our emails. Old log entries are overwritten as the file fills up.</p>
     </div>
   </section>
   <section>
@@ -68,6 +69,7 @@
         <li><strong>Where you're signed in:</strong> for each session, when it started, when it was last used and when it ends.</li>
         <li><strong>Browsers you signed in with</strong>, as a random number that means nothing outside {{ product_name }}, and the date. This keeps a stranger who guesses at your password from locking you out.</li>
         <li><strong>Email links</strong> we sent you: what each is for, when it ends and whether it was used.</li>
+        <li><strong>A new email address you asked for</strong>, until the change is made or its link ends after 1 hour. Then it's cleared like other old links.</li>
         <li><strong>Tokens you made:</strong> the name you gave each one, when it was made and last used, and how many requests it made.</li>
       </ul>
       <p>Session numbers, browser numbers, email links and tokens are stored in a scrambled form only, so our database can't be used to sign in as you.</p>
@@ -84,6 +86,9 @@
         <li>a note if someone signs up with an address that already has an account</li>
         <li>a link to choose a new password, when someone asks for it</li>
         <li>a notice when your password was changed or reset</li>
+        <li>a link to confirm a new address, when you ask to change it</li>
+        <li>a note if someone asks to use an address that already has an account</li>
+        <li>a notice to your present address when a change of address is asked for, and another when it's done</li>
         <li>a notice when your account was deleted</li>
       </ul>
       <p>The links work for 1 hour. The email service that delivers these messages sees your address and the message.</p>
@@ -92,8 +97,9 @@
   <section>
     <h2>Limits</h2>
     <div>
-      <p>To stop misuse we count checks, sign-ins, sign-ups and emails. The counts are kept under your IP address, or under a scrambled form of your email address made with a secret key. Some are kept under a scrambled form of a session, an email link or a known browser, or under the number of a token that has no account. They don't hold the email address itself, and they are gone within a day.</p>
-      <p>The scrambled form stays for up to a day after you delete your account too. Otherwise, deleting an account and signing up again would reset the limits.</p>
+      <p>To stop misuse we count checks, sign-ins, sign-ups, emails and changes to accounts. Your checks and changes are counted under the number of your account. Sign-in tries and emails are counted under a scrambled form of the email address, made with a secret key. Other counts are kept under your IP address, under a scrambled form of a session, an email link or a known browser, or under the number of a token that has no account. They don't hold the email address itself, and they are gone within a day.</p>
+      <p>When you change your address or delete your account, we keep a scrambled form of the address you gave up, with the number its checks were counted under, for 2 days. After that it no longer counts, and a clean-up that runs about once an hour while the site is in use deletes it. Otherwise, changing your address, or deleting your account and signing up again, would reset the limits. If someone signs up with that address within these 2 days, their checks and changes go on with the same counts. If the old account still exists, that ends when the 2 days are over. We keep no other trace of old addresses in our database.</p>
+      <p>If our database or the store of the counts can't be reached, this page and the front page still open. For that time the server counts page loads for each IP address in its memory.</p>
     </div>
   </section>
   <section>
@@ -106,6 +112,7 @@
         <li><strong>Known browser</strong> remembers that this browser has signed in before. It lasts 90 days, also after you sign out.</li>
       </ul>
       <p>Your last result stays in this browser tab, so that you can open every check of it. It includes the link and, if you open a saved scan, the start of its message. It goes when you close the tab, sign out or delete your scans here.</p>
+      <p>A link you typed on the front page or the check page can stay in this tab too, if you go to another page or your session ends before it was checked. Then it's waiting on the check page after you sign in. It isn't sent to us until you press the button there. It goes when it was checked, when you sign out, when you close the tab, or 1 hour after you typed it. If you were signed in when you typed it, it also goes when someone signs in to another account in that tab.</p>
     </div>
   </section>
   <section>
@@ -114,7 +121,7 @@
       <p>Saved scans aren't deleted automatically. On your account page you can:</p>
       <ul>
         <li><strong>Delete all scans.</strong> Your account and tokens stay.</li>
-        <li><strong>Delete your account.</strong> This removes your email address, password, scans, sessions, known browsers, tokens and email links from our database.</li>
+        <li><strong>Delete your account.</strong> This removes your email address, password, scans, sessions, known browsers, tokens and email links from our database. Only a scrambled form of the address stays for 2 days, as described under “Limits”.</li>
       </ul>
       <p>Confirmed reports stay, as described above. Server logs and any backups are separate and aren't changed by these buttons.</p>
       <p>If you use a token without an account, ask the person who gave it to you.</p>
