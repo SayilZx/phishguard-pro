@@ -229,6 +229,7 @@ def _configure_accounts(app: Flask) -> None:
         account = g.get("account")
         return {"account": account, "csrf_token": csrf.FormToken(),
                 "session_tag": account.tag if account else "",
+                "account_tag": account.account_tag if account else "",
                 # The configured address, never the one that the request names
                 "site_url": settings.site_origin}
 

@@ -601,7 +601,7 @@ def test_session_that_ended_shows_no_old_result(app, user, open_page):
     assert page.inner_text("h1") == "You're signed out"
     assert page.locator("#summary").is_hidden() and page.locator("#noticed").is_hidden()
     assert page.input_value("#url-input") == BAIT
-    assert page.evaluate("sessionStorage.length") == 0
+    assert page.evaluate("Object.keys(sessionStorage)") == ["tabbas_kept_link"]     # see test_kept_link.py
     page.click("#verdict-text a")
     page.wait_for_url("**/sign-in?next=*")
     assert page.input_value("[name=next]") == "/check"

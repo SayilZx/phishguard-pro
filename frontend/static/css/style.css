@@ -479,7 +479,7 @@ h2 + .trick { border-top: 2px solid var(--navy); }
 .scan-form__submit { min-height: 54px; }
 .scan-form__wait { flex-basis: 100%; font-size: 16px; line-height: 1.5; }
 /* On wide screens it fits into the space that is there already */
-@media (min-width: 768px) { .scan-form__wait { position: absolute; top: calc(100% + 5px); left: 0; } }
+@media (min-width: 768px) { #scan-wait { position: absolute; top: calc(100% + 5px); left: 0; } }
 
 /* Account pages */
 

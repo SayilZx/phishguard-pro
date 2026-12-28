@@ -1,7 +1,8 @@
 /**
  * landing.js — the landing page
  * -----------------------------
- * The link reader and the animations.  Nothing here uses the network.
+ * The link reader and the animations.  Nothing here uses the network.  A typed link stays in
+ * this tab if its owner goes on to sign in, sign up or check, see session.js.
  */
 'use strict';
 
@@ -38,6 +39,10 @@ function initReader() {
     input.value = button.dataset.link;
     show(input.value);
   }));
+  PhishSession.keepWhenLeaving(input, {
+    paths: ['/sign-in', '/sign-up', '/check', '/history', '/account'],
+    ours: [input.defaultValue, ...samples.map(button => button.dataset.link)],
+  });
 }
 
 /* The passing message cards */

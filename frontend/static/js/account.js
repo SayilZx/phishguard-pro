@@ -45,7 +45,7 @@ function initForms() {
         return;
       }
       isSent = true;
-      if ('signOut' in form.dataset) PhishSession.forgetResult();
+      if ('signOut' in form.dataset) PhishSession.signOut();
       form.querySelector('[type="submit"]').disabled = true;
     });
   });

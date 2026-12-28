@@ -43,11 +43,13 @@ def test_r10_no_page_asks_for_a_token():
 
 def test_r10_scripts_store_no_secret():
     """
-    Static check.  The one thing that is stored is the last result, and cookies are left
-    to the browser.  The old token key is only ever removed.
+    Static check.  Only the last result and a typed link are stored, for this tab, and cookies
+    are left to the browser.  The old token key is only ever removed.
     """
     code = script_code()
-    assert re.findall(r"\w+\.setItem\([^)]*", code) == ["sessionStorage.setItem(RESULT_KEY, JSON.stringify({ tag, scan }"]
+    assert re.findall(r"\w+\.setItem\([^)]*", code) == [
+        "sessionStorage.setItem(RESULT_KEY, JSON.stringify({ tag, scan }",
+        "sessionStorage.setItem(LINK_KEY, JSON.stringify({ link, time, owner: account }"]
     [line] = re.findall(r"[^\n]*phishguard_api_token[^\n]*", code)
     assert line.strip() == "const OLD_KEYS = ['phishguard_api_token', 'phishguard_typed_link'];"
     assert "OLD_KEYS.forEach(key => store.removeItem(key))" in code

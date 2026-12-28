@@ -419,6 +419,34 @@ function buildPayload(kind) {
   return payload;
 }
 
+/** Put a link that was kept by session.js into the field.  Only the button starts a check. */
+let keepTypedLink = null;
+
+function initKeptLink() {
+  const input = byId('url-input');
+  const note = byId('kept-note');
+  const kept = PhishSession.isSignedIn ? PhishSession.readLink() : null;
+  if (kept && !input.value) {
+    input.value = kept.link;
+    note.hidden = false;
+    input.setAttribute('aria-describedby', 'kept-note scan-error');
+  }
+  keepTypedLink = PhishSession.keepWhenLeaving(input);
+  input.addEventListener('input', hideKeptNote);
+  window.addEventListener('pagehide', dropReplacedLink);
+}
+
+function hideKeptNote() {
+  byId('kept-note').hidden = true;
+  byId('url-input').setAttribute('aria-describedby', 'scan-error');
+}
+
+/** Somebody who emptied or changed the field does not want the kept link any more. */
+function dropReplacedLink() {
+  const kept = PhishSession.readLink();
+  if (kept && kept.link !== byId('url-input').value.trim()) PhishSession.forgetLink();
+}
+
 async function submitScan(payload) {
   const button = byId('scan-submit');
   const typed = [byId('url-input'), byId('message-input')].map(input => [input, input.value]);
@@ -432,11 +460,14 @@ async function submitScan(payload) {
     const shown = { ...result, url_scanned: payload.url || null, has_message: Boolean(payload.message) };
     renderResultCard(shown);
     PhishSession.saveResult(shown);
+    if (payload.url) PhishSession.forgetLink();
     typed.forEach(([input, value]) => { if (input.value === value) input.value = ''; });
     byId('url-input').placeholder = 'Paste another link';
     byId('message-input').placeholder = 'Paste another message';
     loadRecent();
   } catch (err) {
+    // Signed out, or the page is too old: it has to be opened again
+    if (err.status === 401 || err.status === 403) keepTypedLink();
     showProblem(err);
   } finally {
     clearTimeout(slowTimer);
@@ -522,10 +553,13 @@ function initCheckPage() {
   wantedScanId = Number(/^#scan-(\d+)$/.exec(window.location.hash)?.[1]) || null;
   if (wantedScanId) window.history.replaceState(null, '', window.location.pathname);
   initKinds();
+  initKeptLink();
   offerMessageChecks();
   byId('scan-form').addEventListener('submit', event => {
     event.preventDefault();
     if (byId('scan-submit').disabled) return;    // one scan at a time
+    hideKeptNote();
+    dropReplacedLink();
     const payload = buildPayload(currentKind());
     if (!payload) return;
     submitScan(payload);

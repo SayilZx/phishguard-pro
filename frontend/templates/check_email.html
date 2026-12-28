@@ -25,5 +25,9 @@
   {% endif %}
   {% if kind != "change" %}
   <p><a href="/sign-in">Go to sign in</a></p>
+  {% endif %}
+  {% if kind == "sign-up" %}
+  <p id="kept-line" hidden>The link you typed is waiting in this tab. After you've confirmed, come back here and <a href="/check">open Check</a>.</p>
+  {% endif %}
 </section>
 {% endblock %}

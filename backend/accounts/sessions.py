@@ -38,6 +38,11 @@ class SignedIn(NamedTuple):
         """Lets a page notice that somebody else is signed in now.  Gives no access."""
         return keyed_hash("session-tag", self.session_id)[:32]
 
+    @property
+    def account_tag(self) -> str:
+        """The same for the account, whatever the session.  It does not tell its number."""
+        return keyed_hash("account-tag", str(self.user_id))[:32]
+
 
 def create(session: Session, user_id: int) -> str:
     """Returns the new session id for the cookie."""
