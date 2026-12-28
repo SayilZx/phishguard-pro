@@ -1441,9 +1441,9 @@ The records were made with Python 3.10.22 and moved to 3.11.18 on 2026-12-28, to
 | Training, validation and practice links of the project | 45,540 | 0 | 0 |
 | Invented links: tricks with an @, IP addresses, odd names, foreign letters | 12,489 | 5, by at most 0.165 | 0 |
 | 9,000 random characters that did not change, each in 3 places | 27,000 | 0 | 0 |
-| All 839 characters that changed between Python 3.10 and 3.11, each in 3 places | 2,517 | 20, by at most 0.071 | 1 |
+| All 839 characters that changed between Python 3.10 and 3.11, each in 3 places | 2,517 | 20, by at most 0.072 | 1 |
 
-The links without a difference have the same raw outputs of versions 3.1 and 2.1, to the last bit, and the same rules and reasons. Every link with a difference contains one of the 839 characters.
+The links without a difference have the same raw outputs of versions 3.1 and 2.1, to the last bit, and the same rules and reasons. Every link with a difference contains one of the 839 characters. The table shows what the app answers. Version 2.1, which steps in only if version 3.1 cannot be used, differs for links with the same characters, there by up to 0.376.
 
 The reason is the character table of Python itself: 3.10 has Unicode 13, 3.11 has Unicode 14 from 2021. 838 characters are new and one other changed. Only links with such a character can differ, for example because a new digit now counts as a digit. No package can prevent that, and the safe versions of dnspython and transformers need Python 3.11.
 
