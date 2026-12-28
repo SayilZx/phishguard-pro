@@ -13,8 +13,9 @@ Endpoints
   GET   /api/v1/stats     Aggregate detection statistics
   GET   /api/v1/health    Liveness / readiness probe (public)
 
-Every endpoint except /health needs a bearer token.  backend/api/auth.py checks
-it, and the rate limits below are applied, before a handler reads the body.
+Every endpoint except /health needs a bearer token or the session of a signed-in
+person.  backend/api/auth.py checks it, and the rate limits below are applied, before a
+handler reads the body.
 
 Scan pipeline (POST /api/v1/scan)
 ----------------------------------
@@ -102,7 +103,7 @@ _SCORE_TOLERANCE = 1e-6
 
 
 # ---------------------------------------------------------------------------
-# Rate limits (keyed by token owner, see backend/extensions.py)
+# Rate limits (keyed by account or token, see backend/extensions.py)
 # ---------------------------------------------------------------------------
 
 def _has_own_limit() -> bool:
@@ -505,7 +506,7 @@ def scan():
     Main phishing scan endpoint.
 
     Accepts JSON body matching ScanRequest schema.  Runs the checks the input
-    asks for, combines the scores, saves a ScanRecord for the token owner and
+    asks for, combines the scores, saves a ScanRecord for the caller and
     returns a ScanResponse.
     """
     scan_req, error = _parse_body(ScanRequest)
@@ -623,7 +624,7 @@ def scan():
                 cues_detected    = cues_detected,
                 scan_type        = scan_type,
                 ip_address       = client_ip()[:45],
-                consumer_id      = g.api_consumer["consumer_id"],
+                **g.api_consumer["owner"],
             )
             response_data = ScanResponse(
                 scan_id           = record.id,
@@ -685,10 +686,10 @@ def report():
     if error:
         return error
 
-    consumer_id = g.api_consumer["consumer_id"]
+    owner = g.api_consumer["owner"]
     try:
         with get_db() as session:
-            scan_row = get_owned_scan(session, report_req.scan_id, consumer_id)
+            scan_row = get_owned_scan(session, report_req.scan_id, **owner)
             if scan_row is None:
                 return _error("Scan not found.", 404)
             if scan_row.reported_at is not None:
@@ -701,7 +702,7 @@ def report():
                 embedding = _encode_for_report(scan_row.message_scanned)
 
             if not claim_scan_report(
-                session, report_req.scan_id, consumer_id, confirmed=report_req.confirmed,
+                session, report_req.scan_id, confirmed=report_req.confirmed, **owner,
             ):
                 return _error("This scan has already been reported.", 409)
 
@@ -731,8 +732,8 @@ def report():
                 confidence        = (scan_row.url_score if url and scan_row.message_scanned
                                      else scan_row.combined_score) or 0.0,
                 source            = "community",
-                consumer_id       = consumer_id,
                 scan_id           = scan_row.id,
+                **owner,
             )
             log.info(
                 "Community report confirmed — scan_id=%d report_id=%d",
@@ -800,7 +801,7 @@ def history():
         with get_db() as session:
             scans = get_recent_scans(
                 session, limit=limit, verdict_filter=verdict_filter,
-                consumer_id=g.api_consumer["consumer_id"],
+                **g.api_consumer["owner"],
             )
         has_rules = _rules_for(next(iter(_link_scorers()), None)) is not None
         for scan in scans:

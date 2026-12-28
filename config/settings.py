@@ -14,6 +14,7 @@ Usage:
 
 import os
 import re
+from email.utils import parseaddr
 from pathlib import Path
 from dataclasses import dataclass, field
 
@@ -45,6 +46,7 @@ INSECURE_SECRET_KEYS: frozenset[str] = frozenset({
 MIN_SECRET_KEY_LENGTH: int = 32
 
 LINK_MODEL_CHOICES: frozenset[str] = frozenset({"auto", "2.1"})
+SMTP_SECURITY_CHOICES: frozenset[str] = frozenset({"starttls", "tls"})
 LINK_RULES_CHOICES: frozenset[str] = frozenset({"auto", "off", "preview"})
 
 _TRUE_VALUES: frozenset[str] = frozenset({"1", "true", "yes", "on"})
@@ -64,6 +66,12 @@ _ORIGIN_RE = re.compile(
 def _env_list(name: str) -> tuple[str, ...]:
     """Comma-separated values, without blanks."""
     return tuple(part.strip() for part in os.getenv(name, "").split(",") if part.strip())
+
+
+def _is_sender(value: str) -> bool:
+    """One email address, with or without a name in front of it."""
+    address = parseaddr(value)[1]
+    return bool(re.fullmatch(r"[^\s@<>,]+@[^\s@<>,]+", address)) and not re.search(r"[\r\n]", value)
 
 
 def _env_bool(name: str) -> bool:
@@ -194,6 +202,35 @@ class Settings:
         default_factory=lambda: _env_list("CORS_ALLOWED_ORIGINS")
     )
 
+    # ── Accounts and email ────────────────────────────────────────────────────
+    # Address of this website, as people see it: https://tabbas.example.com
+    # Links in emails start with it.  They never use the Host header of a request.
+    SITE_URL: str = field(
+        default_factory=lambda: os.getenv("SITE_URL", "").strip().rstrip("/")
+    )
+    # Sender of the emails, for example: Tabbas <hello@example.com>
+    MAIL_FROM: str = field(default_factory=lambda: os.getenv("MAIL_FROM", "").strip())
+    SMTP_HOST: str = field(default_factory=lambda: os.getenv("SMTP_HOST", "").strip())
+    SMTP_PORT: int = field(default_factory=lambda: int(os.getenv("SMTP_PORT", "").strip() or "587"))
+    SMTP_USER: str = field(default_factory=lambda: os.getenv("SMTP_USER", "").strip(), repr=False)
+    SMTP_PASSWORD: str = field(
+        default_factory=lambda: os.getenv("SMTP_PASSWORD", ""),
+        repr=False,     # never print the password
+    )
+    # "starttls" (usually port 587) or "tls" (usually port 465).  Never without encryption.
+    SMTP_SECURITY: str = field(
+        default_factory=lambda: os.getenv("SMTP_SECURITY", "").strip().lower() or "starttls"
+    )
+    # Outside production nothing is sent: each email is saved as a file here.
+    MAIL_FOLDER: Path = field(
+        default_factory=lambda: PROJECT_ROOT / (os.getenv("MAIL_FOLDER", "").strip() or "dev_emails")
+    )
+
+    @property
+    def site_origin(self) -> str:
+        """SITE_URL, or this computer during development."""
+        return self.SITE_URL or f"http://127.0.0.1:{self.FLASK_PORT}"
+
     # ── Geolocation ───────────────────────────────────────────────────────────
     # Path to a local GeoLite2-Country file.  Empty = the country stays blank.
     GEOLITE2_DB_PATH: str = field(
@@ -255,7 +292,21 @@ class Settings:
                     "https://example.com (no path or trailing slash)."
                 )
 
+        if self.SITE_URL and not _ORIGIN_RE.fullmatch(self.SITE_URL):
+            problems.append("SITE_URL must look like https://tabbas.example.com (no path).")
+        if self.SMTP_SECURITY not in SMTP_SECURITY_CHOICES:
+            problems.append("SMTP_SECURITY must be 'starttls' or 'tls'.")
+        if bool(self.SMTP_USER) != bool(self.SMTP_PASSWORD):
+            problems.append("SMTP_USER and SMTP_PASSWORD must be set together or not at all.")
+        if self.MAIL_FROM and not _is_sender(self.MAIL_FROM):
+            problems.append("MAIL_FROM must be one email address, such as Tabbas <hello@example.com>.")
+
         if self.is_production:
+            if not self.SITE_URL.lower().startswith("https://"):
+                problems.append("SITE_URL must be the https address of this website.")
+            for name in ("MAIL_FROM", "SMTP_HOST"):
+                if not getattr(self, name):
+                    problems.append(f"{name} must be set, so that emails can be sent.")
             if "*" in self.CORS_ALLOWED_ORIGINS:
                 problems.append("CORS_ALLOWED_ORIGINS must list exact origins, not '*'.")
             key = (self.FLASK_SECRET_KEY or "").strip()

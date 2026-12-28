@@ -1,15 +1,22 @@
 """
 backend/api/auth.py
 ===================
-Bearer-token authentication for the REST API.
+Who sent this request?
 
-``authenticate_request`` runs as an application-level before_request hook that
-is registered before the rate limiter, so the order for every request is:
+The REST API accepts a bearer token, or the session of somebody who is signed in on the
+website.  ``authenticate_request`` runs as an application-level before_request hook that
+is registered before the rate limiter, so the order for every API request is:
 
-    authentication  →  rate limit (per token owner)  →  body parsing
+    authentication  →  rate limit (per account or token)  →  body parsing
 
 Every endpoint of the ``api`` blueprint is protected unless it is listed in
 PUBLIC_ENDPOINTS, so a newly added route is private by default.
+
+A request with an Authorization header is judged by that header alone: its cookies are not
+looked at.  A request with a session needs a CSRF token as well if it can change something.
+
+On pages the hook only finds out who is signed in.  Pages that need it ask for it, see
+login_required() in backend/accounts/pages.py.
 """
 
 from __future__ import annotations
@@ -19,6 +26,8 @@ from typing import Optional
 from flask import current_app, g, jsonify, request
 from limits import parse
 
+from backend.accounts import cookies, csrf, sessions
+from backend.accounts.limits import account_key
 from backend.community_db.db_connector import get_db, init_db
 from backend.community_db.queries import validate_api_token
 from backend.extensions import client_ip, limiter
@@ -79,21 +88,61 @@ def service_unavailable():
     return response
 
 
-def authenticate_request():
-    """before_request hook: set g.api_consumer or answer the request here."""
-    g.api_consumer = None
-    if not _is_protected():
-        return None
+def _connect() -> None:
+    """Make sure that the tables are there, also if the database was down at the start."""
+    if not current_app.config.get("DB_READY"):
+        init_db()
+        current_app.config["DB_READY"] = True
 
-    token = _bearer_token()
-    if token is None:
-        return _reject()
 
-    # Whatever goes wrong while checking the token, the request must not pass
+def _caller(consumer_id, rate_limit_rpm, user_id, email) -> dict:
+    """
+    What the API needs to know about the sender.
+
+    ``owner`` says whose scans these are, in the words of backend/community_db/queries.py.
+    An account and all of its tokens are one owner with one allowance.
+    """
+    if user_id is None:
+        return {"consumer_id": consumer_id, "rate_limit_rpm": rate_limit_rpm,
+                "owner": {"consumer_id": consumer_id}, "limit_key": f"consumer:{consumer_id}"}
+    return {"consumer_id": consumer_id, "rate_limit_rpm": None,
+            "owner": {"user_id": user_id}, "limit_key": account_key(email)}
+
+
+def _load_account(must_know: bool):
+    """Set g.account from the session cookie."""
+    session_id = cookies.read(cookies.SESSION)
+    if session_id is None:
+        return
     try:
-        if not current_app.config.get("DB_READY"):
-            init_db()
-            current_app.config["DB_READY"] = True
+        _connect()
+        with get_db() as session:
+            g.account = sessions.find(session, session_id)
+    except Exception as exc:  # noqa: BLE001
+        if must_know:
+            raise
+        # A page without personal data is still shown.  The others refuse, see login_required()
+        log.error("Session could not be checked: %s", describe_exception(exc))
+        g.account_unknown = True
+
+
+def _authenticate_api():
+    # Whatever goes wrong while checking, the request must not pass
+    try:
+        if "Authorization" not in request.headers:
+            _load_account(must_know=True)
+            if g.account is None:
+                return _reject()
+            if request.method not in csrf.SAFE_METHODS and not csrf.is_valid():
+                log.warning("API request with a session but without a valid CSRF token refused.")
+                return jsonify({"error": "This page was open for too long. Reload it and try again."}), 403
+            g.api_consumer = _caller(None, None, g.account.user_id, g.account.email)
+            return None
+
+        token = _bearer_token()
+        if token is None:
+            return _reject()
+        _connect()
         with get_db() as session:
             result = validate_api_token(session, token)
     except Exception as exc:  # noqa: BLE001
@@ -103,5 +152,16 @@ def authenticate_request():
     if not result["valid"]:
         return _reject()
 
-    g.api_consumer = result
+    g.api_consumer = _caller(result["consumer_id"], result["rate_limit_rpm"],
+                             result["user_id"], result["user_email"])
+    return None
+
+
+def authenticate_request():
+    """before_request hook: set g.api_consumer and g.account, or answer the request here."""
+    g.api_consumer = g.account = None
+    if _is_protected():
+        return _authenticate_api()
+    if request.endpoint not in (None, "static") and request.blueprint != API_BLUEPRINT:
+        _load_account(must_know=False)
     return None

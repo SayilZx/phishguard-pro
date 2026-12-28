@@ -1,0 +1,154 @@
+"""
+backend/accounts/mail.py
+========================
+Sends the few emails that accounts need.
+
+Production sends them through the mail server in the SMTP_ settings.  Anywhere else nothing
+is sent: each email becomes a file in settings.MAIL_FOLDER, which git ignores.
+
+Log lines name the kind of an email and never its address, its text or its link.
+"""
+
+from __future__ import annotations
+
+import os
+import secrets
+import smtplib
+import ssl
+import time
+from email.message import EmailMessage
+from email.utils import format_datetime, localtime, make_msgid, parseaddr
+
+from backend.accounts import background
+from backend.utils.logger import get_logger
+from config.product import PRODUCT_NAME
+from config.settings import settings
+
+log = get_logger(__name__)
+
+TIMEOUT_SECONDS = 10
+TRIES = 2
+
+_GOODBYE = f"\n\n{PRODUCT_NAME}\n"
+
+
+def _link(path: str, code: str) -> str:
+    # After a "#", so that browsers send the code to nobody and no server log can hold it
+    return f"{settings.site_origin}{path}#{code}"
+
+
+# --- The emails: (kind, subject, text) ----------------------------------------
+
+def confirm_address(code: str) -> tuple[str, str, str]:
+    return "confirm", f"Confirm your email for {PRODUCT_NAME}", (
+        f"Someone signed up for {PRODUCT_NAME} with this email address.\n\n"
+        "If it was you, open this link and enter the password you chose:\n\n"
+        f"{_link('/confirm-email', code)}\n\n"
+        "The link works once, for 1 hour. A newer email replaces it.\n\n"
+        "If it wasn't you, ignore this email. Without your confirmation, nobody can use the account.")
+
+
+def has_account_already() -> tuple[str, str, str]:
+    return "exists", f"You already have a {PRODUCT_NAME} account", (
+        f"Someone tried to sign up for {PRODUCT_NAME} with this email address, but it already has "
+        "an account. Nothing has changed.\n\n"
+        f"If it was you, sign in here:\n\n{settings.site_origin}/sign-in\n\n"
+        "If you don't remember your password, choose \"Forgot password\" on that page.\n\n"
+        "If it wasn't you, you don't need to do anything.")
+
+
+def reset_password(code: str) -> tuple[str, str, str]:
+    return "reset", f"Choose a new {PRODUCT_NAME} password", (
+        f"Someone asked for a new password for your {PRODUCT_NAME} account.\n\n"
+        "If it was you, open this link to choose one:\n\n"
+        f"{_link('/reset-password', code)}\n\n"
+        "The link works once, for 1 hour. A newer email replaces it.\n\n"
+        "A new password signs you out everywhere and turns off all your API tokens.\n\n"
+        "If it wasn't you, ignore this email. Your password stays the same.")
+
+
+def password_was_reset() -> tuple[str, str, str]:
+    return "notice", f"Your {PRODUCT_NAME} password was reset", (
+        f"The password of your {PRODUCT_NAME} account was reset with a link from an email.\n\n"
+        "You were signed out everywhere, and all your API tokens were turned off. If an app or "
+        "script of yours used one, create a new token on your account page.\n\n"
+        "If this wasn't you, someone may be able to read your email. Secure your mailbox first, "
+        f"then choose a new password:\n\n{settings.site_origin}/forgot-password")
+
+
+def password_was_changed() -> tuple[str, str, str]:
+    return "notice", f"Your {PRODUCT_NAME} password was changed", (
+        f"The password of your {PRODUCT_NAME} account was changed on the account page. "
+        "Your other devices were signed out. Your API tokens still work.\n\n"
+        "If this wasn't you, choose a new password now. That also turns off all API tokens:\n\n"
+        f"{settings.site_origin}/forgot-password")
+
+
+def account_was_deleted() -> tuple[str, str, str]:
+    return "notice", f"Your {PRODUCT_NAME} account was deleted", (
+        f"Your {PRODUCT_NAME} account was deleted, together with its scans and API tokens. "
+        "This can't be undone.\n\n"
+        "This is the last email about it.")
+
+
+# --- Sending ------------------------------------------------------------------
+
+def _sender() -> str:
+    return settings.MAIL_FROM or f"{PRODUCT_NAME} <{PRODUCT_NAME.lower()}@localhost>"
+
+
+def _build(to: str, subject: str, text: str) -> EmailMessage:
+    message = EmailMessage()
+    message["From"] = _sender()
+    message["To"] = to
+    message["Subject"] = subject
+    message["Date"] = format_datetime(localtime())
+    message["Message-ID"] = make_msgid(domain=parseaddr(_sender())[1].rpartition("@")[2])
+    message["Auto-Submitted"] = "auto-generated"
+    message.set_content(text + _GOODBYE, cte="7bit")      # a link is never broken into two lines
+    return message
+
+
+def _save(kind: str, message: EmailMessage) -> None:
+    folder = settings.MAIL_FOLDER
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = folder / f"{time.time_ns()}-{kind}-{secrets.token_hex(4)}.eml"
+    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as file:
+        file.write(bytes(message))
+    log.info("Email saved, not sent (%s).", kind)
+
+
+def _deliver(message: EmailMessage) -> None:
+    context = ssl.create_default_context()
+    if settings.SMTP_SECURITY == "tls":
+        server = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=TIMEOUT_SECONDS,
+                                  context=context)
+    else:
+        server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=TIMEOUT_SECONDS)
+    with server:
+        if settings.SMTP_SECURITY != "tls":
+            server.starttls(context=context)       # raises if the server cannot encrypt
+        if settings.SMTP_USER:
+            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+        server.send_message(message)
+
+
+def _send(to: str, kind: str, subject: str, text: str) -> None:
+    message = _build(to, subject, text)
+    if not settings.is_production:
+        _save(kind, message)
+        return
+    for left in reversed(range(TRIES)):
+        try:
+            _deliver(message)
+        except (OSError, smtplib.SMTPException) as exc:
+            # The text of these errors can hold the address
+            log.error("Email not sent (%s): %s%s", kind, type(exc).__name__, ", trying again" if left else "")
+        else:
+            log.info("Email sent (%s).", kind)
+            return
+
+
+def send(to: str, email: tuple[str, str, str]) -> None:
+    """Send one of the emails above, after the request."""
+    background.send_later(_send, to, *email)

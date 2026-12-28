@@ -10,3 +10,4 @@ data/raw/
 *.log
 *.log.*
 .DS_Store
+dev_emails/

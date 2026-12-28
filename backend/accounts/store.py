@@ -1,0 +1,221 @@
+"""
+backend/accounts/store.py
+=========================
+Everything the accounts read from and write to the database, except sessions.
+
+Functions that change an account lock its row first, so two requests about one account
+wait for each other.  A password is checked before the lock, because that takes long;
+``lock_user`` then makes sure that it is still the password of the account.
+
+The caller commits, see get_db().
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import NamedTuple, Optional
+
+from sqlalchemy import and_, delete, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from backend.accounts import sessions
+from backend.accounts.keyed import digest, new_secret
+from backend.community_db.models import (
+    APIConsumer, EmailLink, KnownBrowser, ScanRecord, User, UserSession,
+)
+from backend.community_db.queries import create_api_consumer
+
+CONFIRM, RESET = "confirm", "reset"
+LINK_LIFE = timedelta(hours=1)
+BROWSER_LIFE = timedelta(days=90)
+UNCONFIRMED_LIFE = timedelta(days=7)
+MAX_TOKENS = 10
+
+_NO_SYNC = {"synchronize_session": False}
+
+
+class LinkOwner(NamedTuple):
+    user_id: int
+    email: str
+    password_hash: str
+
+    def __repr__(self) -> str:
+        return f"<LinkOwner user_id={self.user_id}>"
+
+
+# --- Accounts ----------------------------------------------------------------
+
+def find_user(session: Session, email: str) -> Optional[User]:
+    return session.scalars(select(User).where(User.email == email)).first()
+
+
+def password_hash_of(session: Session, user_id: int) -> Optional[str]:
+    return session.scalar(select(User.password_hash).where(User.id == user_id))
+
+
+def lock_user(session: Session, user_id: int, password_hash: Optional[str] = None) -> Optional[User]:
+    """
+    The account, locked until the transaction ends.  None if it is gone, or if its password
+    is not the one with this hash any more.
+    """
+    user = session.scalars(select(User).where(User.id == user_id).with_for_update()
+                           .execution_options(populate_existing=True)).first()
+    if user is None or (password_hash is not None and user.password_hash != password_hash):
+        return None
+    return user
+
+
+def lock_signed_in(session: Session, session_id: str, user_id: int, password_hash: str) -> Optional[User]:
+    """The same for somebody who is signed in.  Also None if the session has ended meanwhile."""
+    user = lock_user(session, user_id, password_hash)
+    if user is None or session.scalar(select(UserSession.id).where(
+            UserSession.id_hash == digest(session_id), UserSession.user_id == user_id)) is None:
+        return None
+    return user
+
+
+def save_sign_up(session: Session, email: str, password_hash: str) -> tuple[User, bool]:
+    """
+    Make the account, or replace the password of one that nobody has confirmed.
+
+    Returns:
+        (account, True), or (account, False) if it is confirmed already: then nothing changed.
+    """
+    session.execute(insert(User).values(email=email, password_hash=password_hash)
+                    .on_conflict_do_nothing(index_elements=[User.email]))
+    user = session.scalars(select(User).where(User.email == email).with_for_update()
+                           .execution_options(populate_existing=True)).one()
+    if user.confirmed_at is not None:
+        return user, False
+    user.password_hash, user.created_at = password_hash, func.now()
+    session.flush()
+    return user, True
+
+
+def set_password(session: Session, user: User, password_hash: str) -> None:
+    """Also ends every session and every link."""
+    user.password_hash = password_hash
+    session.flush()
+    sessions.end_all(session, user.id)
+    cancel_links(session, user.id)
+
+
+def delete_scans(session: Session, user_id: int) -> int:
+    return session.execute(delete(ScanRecord).where(ScanRecord.user_id == user_id)
+                           .execution_options(**_NO_SYNC)).rowcount
+
+
+def delete_user(session: Session, user_id: int) -> None:
+    """Its scans, tokens, sessions, links and known browsers go with it (ON DELETE CASCADE)."""
+    session.execute(delete(User).where(User.id == user_id).execution_options(**_NO_SYNC))
+
+
+# --- Email links -------------------------------------------------------------
+
+def cancel_links(session: Session, user_id: int, purpose: Optional[str] = None) -> None:
+    query = delete(EmailLink).where(EmailLink.user_id == user_id)
+    if purpose:
+        query = query.where(EmailLink.purpose == purpose)
+    session.execute(query.execution_options(**_NO_SYNC))
+
+
+def new_link(session: Session, user_id: int, purpose: str) -> str:
+    """Returns the code for the email.  Older links for the same purpose stop working."""
+    cancel_links(session, user_id, purpose)
+    code = new_secret()
+    session.add(EmailLink(code_hash=digest(code), user_id=user_id, purpose=purpose,
+                          expires_at=func.now() + LINK_LIFE))
+    session.flush()
+    return code
+
+
+def _usable(code: str, purpose: str):
+    return and_(EmailLink.code_hash == digest(code), EmailLink.purpose == purpose,
+                EmailLink.used_at.is_(None), EmailLink.expires_at > func.now())
+
+
+def find_link(session: Session, code: str, purpose: str) -> Optional[LinkOwner]:
+    """Whose link this is, without using it up."""
+    row = session.execute(select(User.id, User.email, User.password_hash)
+                          .join(EmailLink, EmailLink.user_id == User.id)
+                          .where(_usable(code, purpose))).first()
+    return LinkOwner(*row) if row else None
+
+
+def use_link(session: Session, code: str, purpose: str, user_id: int) -> bool:
+    """One UPDATE, so of several requests only one gets True."""
+    return session.execute(update(EmailLink).where(_usable(code, purpose), EmailLink.user_id == user_id)
+                           .values(used_at=func.now()).execution_options(**_NO_SYNC)).rowcount == 1
+
+
+# --- Known browsers ----------------------------------------------------------
+
+def is_known_browser(session: Session, user_id: Optional[int], browser_id: Optional[str]) -> bool:
+    return session.scalar(select(KnownBrowser.id).where(
+        KnownBrowser.user_id == (user_id or 0), KnownBrowser.id_hash == digest(browser_id or ""),
+        KnownBrowser.expires_at > func.now())) is not None
+
+
+def remember_browser(session: Session, user_id: int, browser_id: Optional[str]) -> str:
+    """
+    Returns the id for the cookie.  An id that the browser brought is only kept if it came
+    from here.
+    """
+    if not browser_id or session.scalar(select(KnownBrowser.id).where(
+            KnownBrowser.id_hash == digest(browser_id)).limit(1)) is None:
+        browser_id = new_secret()
+    expires = func.now() + BROWSER_LIFE
+    session.execute(insert(KnownBrowser).values(
+        user_id=user_id, id_hash=digest(browser_id), expires_at=expires
+    ).on_conflict_do_update(constraint="uq_known_browsers_user_id_hash", set_={"expires_at": expires}))
+    return browser_id
+
+
+def forget_browsers(session: Session, user_id: int) -> None:
+    session.execute(delete(KnownBrowser).where(KnownBrowser.user_id == user_id)
+                    .execution_options(**_NO_SYNC))
+
+
+# --- API tokens --------------------------------------------------------------
+
+def _active_tokens(user_id: int):
+    return and_(APIConsumer.user_id == user_id, APIConsumer.is_active.is_(True))
+
+
+def list_tokens(session: Session, user_id: int) -> list[dict]:
+    rows = session.scalars(select(APIConsumer).where(_active_tokens(user_id)).order_by(APIConsumer.id))
+    return [{"id": row.id, "name": row.org_name, "created_at": row.created_at,
+             "last_used_at": row.last_seen_at} for row in rows]
+
+
+def add_token(session: Session, user_id: int, name: str) -> Optional[tuple[APIConsumer, str]]:
+    """(row, token), or None if the account has as many as it may.  Lock the account first."""
+    if session.scalar(select(func.count(APIConsumer.id)).where(_active_tokens(user_id))) >= MAX_TOKENS:
+        return None
+    return create_api_consumer(session, org_name=name, user_id=user_id)
+
+
+def turn_off_token(session: Session, user_id: int, token_id: int) -> bool:
+    return session.execute(update(APIConsumer).where(APIConsumer.id == token_id, _active_tokens(user_id))
+                           .values(is_active=False).execution_options(**_NO_SYNC)).rowcount == 1
+
+
+def turn_off_all_tokens(session: Session, user_id: int) -> int:
+    return session.execute(update(APIConsumer).where(_active_tokens(user_id))
+                           .values(is_active=False).execution_options(**_NO_SYNC)).rowcount
+
+
+# --- Cleaning up -------------------------------------------------------------
+
+def purge(session: Session) -> None:
+    """Remove what has expired, and accounts that nobody confirmed for a week."""
+    now = func.now()
+    for query in (
+        delete(User).where(User.confirmed_at.is_(None), User.created_at < now - UNCONFIRMED_LIFE),
+        delete(UserSession).where(or_(UserSession.expires_at <= now,
+                                      UserSession.last_used_at <= now - sessions.IDLE)),
+        delete(EmailLink).where(EmailLink.expires_at <= now),
+        delete(KnownBrowser).where(KnownBrowser.expires_at <= now),
+    ):
+        session.execute(query.execution_options(**_NO_SYNC))

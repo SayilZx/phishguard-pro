@@ -18,7 +18,8 @@ Start-up sequence inside create_app()
   5. Load the DistilBERT classifier, if a committed record approves it
   6. Load the sentence encoder and the attack stories, on the same condition
   7. Register API blueprint  (/api/v1/*)
-  8. Register frontend template routes  (/, /check, /history, /result, /privacy)
+  8. Register the account pages (backend/accounts/pages.py) and the frontend template
+     routes  (/, /check, /history, /result, /privacy)
   9. Register global 404 / 500 error handlers
 
 Running the server
@@ -48,7 +49,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from flask import Flask, jsonify, make_response, redirect, render_template, request, url_for
+from flask import Flask, g, jsonify, make_response, redirect, render_template, request, url_for
 from flask_cors import CORS
 from flask_talisman import Talisman
 from limits import parse as parse_limit
@@ -58,7 +59,10 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config.product import PRODUCT_NAME
 from config.settings import settings
-from backend.api.auth import authenticate_request, service_unavailable
+from backend.accounts import csrf, jobs
+from backend.accounts.errors import Unavailable
+from backend.accounts.pages import accounts_bp, login_required, problem
+from backend.api.auth import API_BLUEPRINT, authenticate_request, service_unavailable
 from backend.extensions import limiter
 from backend.utils.logger import describe_exception, get_logger
 
@@ -140,13 +144,16 @@ def create_app() -> Flask:
         )
 
     # ── Authentication, then rate limiting ───────────────────────────────────
-    # Hooks run in registration order: limits are counted per token owner, so
-    # the owner must be known first.
+    # Hooks run in registration order: limits are counted per account or token, so
+    # the caller must be known first.
     app.before_request(authenticate_request)
     app.config["RATELIMIT_STORAGE_URI"] = settings.RATE_LIMIT_STORAGE_URI or "memory://"
     app.config["RATELIMIT_STORAGE_OPTIONS"] = {"wrap_exceptions": True}
     limiter.init_app(app)
     log.info("Authentication and rate limiting enabled.")
+
+    # ── Accounts ─────────────────────────────────────────────────────────────
+    _configure_accounts(app)
 
     # ── Security headers (Talisman) ──────────────────────────────────────────
     # The pages have no inline code or styles and load nothing from other hosts
@@ -193,6 +200,8 @@ def create_app() -> Flask:
     app.register_blueprint(api_bp)
     log.info("API blueprint registered at /api/v1")
 
+    app.register_blueprint(accounts_bp)
+
     # ── Frontend routes ──────────────────────────────────────────────────────
     _register_frontend_routes(app)
 
@@ -209,6 +218,34 @@ def create_app() -> Flask:
 # ---------------------------------------------------------------------------
 # Initialisation helpers
 # ---------------------------------------------------------------------------
+
+def _configure_accounts(app: Flask) -> None:
+    """What every page needs to know, and what must happen to every answer."""
+
+    @app.context_processor
+    def page_values() -> dict:
+        account = g.get("account")
+        return {"account": account, "csrf_token": csrf.FormToken(),
+                "session_tag": account.tag if account else "",
+                # The configured address, never the one that the request names
+                "site_url": settings.site_origin}
+
+    @app.before_request
+    def clean_up() -> None:
+        if app.config["DB_READY"] and request.blueprint != API_BLUEPRINT:
+            jobs.purge_sometimes()
+
+    @app.after_request
+    def keep_private(response):
+        # Pages and answers can hold personal data: no cache may keep them
+        if request.endpoint != "static":
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    app.after_request(csrf.set_form_cookie)
+    if not settings.is_production:
+        log.info("Emails are not sent. They are saved in %s", settings.MAIL_FOLDER)
+
 
 def _configure_cors(app: Flask) -> None:
     """Let the configured origins call the API; without any, send no CORS headers."""
@@ -452,7 +489,10 @@ def _load_attack_stories(app: Flask) -> None:
 
 
 def _register_frontend_routes(app: Flask) -> None:
-    """Register the pages.  They hold no user data; their scripts call the API."""
+    """
+    Register the pages.  They hold no scans; their scripts call the API.  The first three
+    after the landing page are for signed-in people.
+    """
 
     @app.route("/")
     def index():
@@ -460,16 +500,19 @@ def _register_frontend_routes(app: Flask) -> None:
         return render_template("index.html", **_score_in_use(app))
 
     @app.route("/check")
+    @login_required
     def check_page():
         """Scan a link or message."""
         return render_template("check.html")
 
     @app.route("/history")
+    @login_required
     def history_page():
         """The caller's own scans."""
         return render_template("history.html")
 
     @app.route("/result")
+    @login_required
     def result():
         """Every check of the scan shown last in this browser tab."""
         return render_template("result.html")
@@ -487,8 +530,16 @@ def _register_frontend_routes(app: Flask) -> None:
     log.info("Frontend routes registered: /, /check, /history, /result, /privacy")
 
 
+def _unavailable():
+    """503 as JSON for the API and as a page for people."""
+    if request.path.startswith("/api/"):
+        return service_unavailable()
+    return problem("This isn't available right now",
+                   "Something we need can't be reached. Nothing was changed. Please try again shortly.", 503)
+
+
 def _register_error_handlers(app: Flask) -> None:
-    """Register error handlers.  They answer in JSON, except 429 for a page."""
+    """Register error handlers.  They answer in JSON, except 429 and 503 for a page."""
 
     @app.errorhandler(400)
     def bad_request(exc):
@@ -530,13 +581,18 @@ def _register_error_handlers(app: Flask) -> None:
     @app.errorhandler(SQLAlchemyError)
     def database_unavailable(exc):
         log.error("Database failure: %s", describe_exception(exc))
-        return service_unavailable()
+        return _unavailable()
+
+    @app.errorhandler(Unavailable)
+    def refuse_safely(exc):
+        log.error("Refused: %s", exc)
+        return _unavailable()
 
     @app.errorhandler(StorageError)
     def limiter_unavailable(exc):
         # Without counters limits cannot be enforced, so do not serve the request
         log.error("Rate-limit storage failure: %s", type(exc.storage_error).__name__)
-        return service_unavailable()
+        return _unavailable()
 
     @app.errorhandler(500)
     def internal_error(exc):

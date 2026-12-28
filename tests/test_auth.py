@@ -94,8 +94,8 @@ def test_r1_health_needs_no_token(client):
     assert response.get_json()["database"] is True
 
 
-def test_r1_pages_need_no_token(client):
-    for page in ("/", "/check", "/history", "/result", "/privacy"):
+def test_r1_public_pages_need_no_token(client):
+    for page in ("/", "/privacy", "/sign-in", "/sign-up"):
         assert client.get(page).status_code == 200
 
 

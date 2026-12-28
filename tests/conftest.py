@@ -20,6 +20,7 @@ import os
 import re
 import socket
 import sys
+import tempfile
 import threading
 import types
 import uuid
@@ -76,6 +77,14 @@ TEST_ENV = {
     "AUTH_FAILURE_LIMIT": "20 per minute",
     "TRUSTED_PROXY_COUNT": "0",
     "CORS_ALLOWED_ORIGINS": "",
+    "SITE_URL": "http://localhost",         # what Flask's test client calls itself
+    "MAIL_FROM": "",
+    "SMTP_HOST": "",
+    "SMTP_PORT": "587",
+    "SMTP_USER": "",
+    "SMTP_PASSWORD": "",
+    "SMTP_SECURITY": "starttls",
+    "MAIL_FOLDER": tempfile.mkdtemp(prefix="tabbas_test_mail_"),
     "GEOLITE2_DB_PATH": "",
     "LOG_LEVEL": "DEBUG",
     "LOG_FORMAT": "[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s",
@@ -449,11 +458,17 @@ def _reset_rate_limits():
 @pytest.fixture
 def app(_session_app):
     """The application with empty tables, fresh counters and working fake models."""
-    run_sql("TRUNCATE phishing_reports, scan_records, api_consumers CASCADE")
+    from backend.accounts import background
+
+    background.wait_until_idle()
+    run_sql("TRUNCATE phishing_reports, scan_records, api_consumers, users CASCADE")
+    for saved in saved_mails():
+        saved.unlink()
     _reset_rate_limits()
     attach_models(_session_app, FakeUrlModel(), FakeClassifier(), FakeEncoder())
     LOGS.lines.clear()
     yield _session_app
+    background.wait_until_idle()
     _reset_rate_limits()
 
 
@@ -543,6 +558,122 @@ def user(new_user):
 
 
 # ---------------------------------------------------------------------------
+# 10b. Accounts
+# ---------------------------------------------------------------------------
+GOOD_PASSWORD = "violet kettle under maple"
+
+
+def saved_mails():
+    """Files of the emails that were "sent", oldest first."""
+    return sorted(Path(TEST_ENV["MAIL_FOLDER"]).glob("*.eml"))
+
+
+def mails_to(address):
+    """Emails to one address, oldest first, once the background work is done."""
+    from email import message_from_bytes, policy
+
+    from backend.accounts import background
+
+    background.wait_until_idle()
+    mails = [message_from_bytes(path.read_bytes(), policy=policy.default) for path in saved_mails()]
+    return [mail for mail in mails if mail["To"] == address]
+
+
+def code_in(mail):
+    """The code after the # of the link in an email."""
+    [code] = re.findall(r"https?://\S+#([\w-]+)", mail.get_content())
+    return code
+
+
+def csrf_of(html):
+    return re.search(r'name="csrf_token"[^>]*value="([^"]+)"', html).group(1)
+
+
+class Account:
+    """A signed-in account with short helpers.  ``client`` holds its cookies."""
+
+    def __init__(self, client, email, password, user_id):
+        self.client = client
+        self.email = email
+        self.password = password
+        self.id = user_id
+
+    @property
+    def session_id(self):
+        cookie = self.client.get_cookie("tabbas_session")
+        return cookie.value if cookie else None
+
+    @property
+    def cookies(self):
+        """Cookies as {name: value}, for example for a browser."""
+        found = {name: self.client.get_cookie(name)
+                 for name in ("tabbas_session", "tabbas_browser", "tabbas_form")}
+        return {name: cookie.value for name, cookie in found.items() if cookie}
+
+    @property
+    def csrf(self):
+        from backend.accounts import csrf
+
+        return csrf.token_for("session", self.session_id)
+
+    def post(self, path, **fields):
+        return self.client.post(path, data={"csrf_token": self.csrf, **fields})
+
+    def api_post(self, path, body):
+        return self.client.post(f"/api/v1/{path}", json=body, headers={"X-CSRF-Token": self.csrf})
+
+    def scan(self, url="http://example.com/", **body):
+        return self.api_post("scan", {"url": url, **body})
+
+    def report(self, scan_id, confirmed=True):
+        return self.api_post("report", {"scan_id": scan_id, "confirmed": confirmed})
+
+    def history(self, query=""):
+        return self.client.get(f"/api/v1/history{query}")
+
+    def new_token(self, name="My script"):
+        """Make an API token without the page.  Returns an ApiUser."""
+        from backend.accounts import store
+        from backend.community_db.db_connector import get_db
+
+        with get_db() as session:
+            row, token = store.add_token(session, self.id, name)
+            return ApiUser(self.client.application.test_client(), token, row.id)
+
+
+@pytest.fixture
+def new_account(app):
+    """new_account(), or new_account("ada@example.com", "a long password"): confirmed and signed in."""
+    from backend.accounts import passwords, sessions, store
+    from backend.community_db.db_connector import get_db
+    from backend.community_db.models import User
+    from sqlalchemy import func
+
+    def create(email="ada@example.com", password=GOOD_PASSWORD, signed_in=True):
+        client = app.test_client()
+        with get_db() as session:
+            user = User(email=email, password_hash=passwords.hash_password(password),
+                        confirmed_at=func.now())
+            session.add(user)
+            session.flush()
+            user_id = user.id
+            if signed_in:
+                raw = sessions.create(session, user_id)
+                browser = store.remember_browser(session, user_id, None)
+        if signed_in:
+            client.set_cookie("tabbas_session", raw)
+            client.set_cookie("tabbas_browser", browser)
+        return Account(client, email, password, user_id)
+
+    return create
+
+
+@pytest.fixture
+def account(new_account):
+    return new_account()
+
+
+# ---------------------------------------------------------------------------
 # 11. A real browser (Google Chrome), for what only a browser can show
 # ---------------------------------------------------------------------------
 @pytest.fixture(scope="session")
@@ -575,7 +706,7 @@ def site(app):
 @pytest.fixture
 def open_page(_chrome, site):
     """
-    open_page("/check", token=..., width=390) opens a page in a fresh browser.
+    open_page("/check", account=..., width=390) opens a page in a fresh browser.
 
     Every request is recorded in page.requested.  Requests that leave this
     machine are stopped, and they fail the test, as do script errors and
@@ -583,7 +714,7 @@ def open_page(_chrome, site):
     """
     contexts, outside, problems = [], [], []
 
-    def open_it(path, token=None, width=1280, height=900, allow_problems=False, **options):
+    def open_it(path, token=None, account=None, width=1280, height=900, allow_problems=False, **options):
         context = _chrome.new_context(viewport={"width": width, "height": height}, **options)
         contexts.append(context)
 
@@ -595,6 +726,9 @@ def open_page(_chrome, site):
                 route.abort()
 
         context.route("**/*", check_request)
+        if account:
+            context.add_cookies([{"name": name, "value": value, "url": site, "httpOnly": True, "sameSite": "Lax"}
+                                 for name, value in account.cookies.items()])
         if token:
             context.add_init_script(
                 f"sessionStorage.getItem('test-token-set') || (sessionStorage.setItem('test-token-set', '1'),"

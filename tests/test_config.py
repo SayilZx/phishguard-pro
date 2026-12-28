@@ -18,6 +18,9 @@ SAFE_PRODUCTION = {
     "FLASK_SECRET_KEY": "3f9c1b7e5a2d4860917c6e8b0a4d2f13",
     "RATE_LIMIT_STORAGE_URI": "redis://127.0.0.1:1/0",
     "FLASK_DEBUG": "",
+    "SITE_URL": "https://tabbas.example.com",
+    "MAIL_FROM": "Tabbas <hello@example.com>",
+    "SMTP_HOST": "mail.example.com",
 }
 
 
@@ -217,6 +220,14 @@ UNSAFE = {
     "empty_key": {"FLASK_SECRET_KEY": ""},
     "blank_key": {"FLASK_SECRET_KEY": "   "},
     "short_key": {"FLASK_SECRET_KEY": "kT9xQ2vLm4Zr7Bw1Yd6Hs8Jn3Pf5Gc0"},      # 31 characters
+    "no_site_address": {"SITE_URL": ""},
+    "site_address_without_https": {"SITE_URL": "http://tabbas.example.com"},
+    "site_address_with_a_path": {"SITE_URL": "https://tabbas.example.com/app"},
+    "no_sender": {"MAIL_FROM": ""},
+    "sender_with_two_addresses": {"MAIL_FROM": "a@example.com, b@example.com"},
+    "no_mail_server": {"SMTP_HOST": ""},
+    "mail_without_encryption": {"SMTP_SECURITY": "none"},
+    "mail_user_without_password": {"SMTP_USER": "tabbas"},
     "short_key_with_spaces": {"FLASK_SECRET_KEY": "  kT9xQ2vLm4Zr7Bw  " + " " * 20},
     "memory_storage": {"RATE_LIMIT_STORAGE_URI": "memory://"},
     "memory_storage_upper_case": {"RATE_LIMIT_STORAGE_URI": "MEMORY://"},

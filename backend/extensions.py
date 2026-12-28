@@ -18,10 +18,10 @@ def client_ip() -> str:
 
 
 def rate_limit_key() -> str:
-    """Token owner on authenticated requests, client address on public ones."""
+    """Account or token on authenticated API requests, client address on public ones."""
     consumer = g.get("api_consumer")
     if consumer is not None:
-        return f"consumer:{consumer['consumer_id']}"
+        return consumer["limit_key"]
     return f"ip:{client_ip()}"
 
 
