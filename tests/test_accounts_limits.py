@@ -268,6 +268,23 @@ def test_forms_refuse_when_something_is_down(app, new_account, broken_store, bro
     assert "tabbas_session" not in answer.headers.get("Set-Cookie", "")
 
 
+@pytest.mark.parametrize("path", FORMS)
+def test_forms_refuse_while_the_database_is_not_updated(app, monkeypatch, path):
+    """Otherwise a sign-up would be answered with "check your email" and be lost."""
+    from backend.api import auth
+    from backend.community_db.db_connector import SchemaOutdatedError
+
+    def outdated():
+        raise SchemaOutdatedError("Table api_consumers is out of date.")
+
+    visitor = Visitor(app)
+    token = visitor.token(path)
+    monkeypatch.setitem(app.config, "DB_READY", False)
+    monkeypatch.setattr(auth, "init_db", outdated)
+    assert visitor.client.post(path, data={"csrf_token": token, **FORMS[path]}).status_code == 503
+    assert count_rows("users") == 0
+
+
 @pytest.mark.parametrize("path", ["/account/delete", "/account/delete-scans", "/account/password", "/account/tokens"])
 def test_account_forms_refuse_without_the_store(account, broken_store, path):
     account.scan()

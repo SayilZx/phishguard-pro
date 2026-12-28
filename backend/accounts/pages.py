@@ -23,8 +23,9 @@ from sqlalchemy import func
 from backend.accounts import background, cookies, csrf, jobs, limits, mail, passwords, sessions, store
 from backend.accounts.addresses import normalise
 from backend.accounts.errors import Unavailable
+from backend.api.auth import connect
 from backend.community_db.db_connector import get_db, ping_db
-from backend.utils.logger import get_logger
+from backend.utils.logger import describe_exception, get_logger
 
 log = get_logger(__name__)
 
@@ -117,6 +118,10 @@ def protect_forms():
         return None
     if g.get("account_unknown"):
         raise Unavailable("The session could not be checked.")
+    try:
+        connect()       # also refuses while the database has not been updated for accounts
+    except Exception as exc:  # noqa: BLE001
+        raise Unavailable(f"The database is not ready: {describe_exception(exc)}") from None
     if csrf.is_valid():
         return None
     if g.account is None and "GET" not in request.url_rule.methods:

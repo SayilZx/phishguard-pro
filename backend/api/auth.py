@@ -88,7 +88,7 @@ def service_unavailable():
     return response
 
 
-def _connect() -> None:
+def connect() -> None:
     """Make sure that the tables are there, also if the database was down at the start."""
     if not current_app.config.get("DB_READY"):
         init_db()
@@ -115,7 +115,7 @@ def _load_account(must_know: bool):
     if session_id is None:
         return
     try:
-        _connect()
+        connect()
         with get_db() as session:
             g.account = sessions.find(session, session_id)
     except Exception as exc:  # noqa: BLE001
@@ -142,7 +142,7 @@ def _authenticate_api():
         token = _bearer_token()
         if token is None:
             return _reject()
-        _connect()
+        connect()
         with get_db() as session:
             result = validate_api_token(session, token)
     except Exception as exc:  # noqa: BLE001
