@@ -59,11 +59,12 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config.product import PRODUCT_NAME
 from config.settings import settings
+from backend import open_pages
 from backend.accounts import csrf, jobs
 from backend.accounts.errors import Unavailable
 from backend.accounts.pages import accounts_bp, login_required, problem
 from backend.api.auth import API_BLUEPRINT, authenticate_request, service_unavailable
-from backend.extensions import limiter
+from backend.extensions import limiter, storage_options
 from backend.utils.logger import describe_exception, get_logger
 
 log = get_logger(__name__)
@@ -148,8 +149,9 @@ def create_app() -> Flask:
     # the caller must be known first.
     app.before_request(authenticate_request)
     app.config["RATELIMIT_STORAGE_URI"] = settings.RATE_LIMIT_STORAGE_URI or "memory://"
-    app.config["RATELIMIT_STORAGE_OPTIONS"] = {"wrap_exceptions": True}
+    app.config["RATELIMIT_STORAGE_OPTIONS"] = storage_options(app.config["RATELIMIT_STORAGE_URI"])
     limiter.init_app(app)
+    open_pages.init_app(app)
     log.info("Authentication and rate limiting enabled.")
 
     # ── Accounts ─────────────────────────────────────────────────────────────
@@ -274,7 +276,8 @@ def _init_database(app: Flask) -> None:
     """Create all ORM-mapped tables on first run."""
     with app.app_context():
         try:
-            from backend.community_db.db_connector import SchemaOutdatedError, init_db
+            from backend.community_db.db_connector import SchemaOutdatedError, init_db, limit_waiting
+            limit_waiting()
             init_db()
             app.config["DB_READY"] = True
             log.info("Database initialised successfully.")
@@ -494,7 +497,9 @@ def _register_frontend_routes(app: Flask) -> None:
     after the landing page are for signed-in people.
     """
 
+    # The limiter would refuse these two without its store: open_pages.py counts them instead
     @app.route("/")
+    @limiter.exempt
     def index():
         """Landing page.  Its link reader runs in the browser only."""
         return render_template("index.html", **_score_in_use(app))
@@ -518,6 +523,7 @@ def _register_frontend_routes(app: Flask) -> None:
         return render_template("result.html")
 
     @app.route("/privacy")
+    @limiter.exempt
     def privacy():
         """What is stored and looked up."""
         return render_template("privacy.html")
@@ -559,9 +565,9 @@ def _register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(429)
     def rate_limited(exc):
-        wait = None
+        wait = g.get("retry_after")         # set for the pages that open_pages.py counts
         try:
-            wait = max(1, math.ceil(limiter.current_limit.reset_at - time.time()))
+            wait = wait or max(1, math.ceil(limiter.current_limit.reset_at - time.time()))
         except Exception as error:  # noqa: BLE001 — the header is only a hint
             log.debug("Retry-After unavailable: %s", describe_exception(error))
 

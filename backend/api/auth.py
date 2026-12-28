@@ -26,6 +26,7 @@ from typing import Optional
 from flask import current_app, g, jsonify, request
 from limits import parse
 
+from backend import open_pages
 from backend.accounts import cookies, csrf, sessions
 from backend.accounts.limits import account_key
 from backend.community_db.db_connector import get_db, init_db
@@ -114,16 +115,27 @@ def _load_account(must_know: bool):
     session_id = cookies.read(cookies.SESSION)
     if session_id is None:
         return
+    # Anybody can send any cookie, so while the database is down the pages that are open to
+    # everybody do not wait for it each time
+    may_skip = not must_know and request.endpoint in open_pages.ENDPOINTS
+    if may_skip and not open_pages.database.begin():
+        g.account_unknown = True
+        return
+    worked = False
     try:
         connect()
         with get_db() as session:
             g.account = sessions.find(session, session_id)
+        worked = True
     except Exception as exc:  # noqa: BLE001
         if must_know:
             raise
         # A page without personal data is still shown.  The others refuse, see login_required()
         log.error("Session could not be checked: %s", describe_exception(exc))
         g.account_unknown = True
+    finally:
+        if may_skip:
+            open_pages.database.end(worked)
 
 
 def _authenticate_api():

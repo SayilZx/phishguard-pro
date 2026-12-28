@@ -639,6 +639,8 @@ def test_missing_database(app, user, open_page, broken_database):
     broken_database()
     assert page.reload().status == 503
     assert page.locator("h1").count() == 1 and page.locator("#history-list").count() == 0
+    assert page.locator("main a").evaluate_all("all => all.map(link => [link.textContent, link.getAttribute('href')])") == [
+        ["Go to the front page", "/"]]             # signing in would be refused too
     assert page.evaluate(LAYOUT) == []
 
 

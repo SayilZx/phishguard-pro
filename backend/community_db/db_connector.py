@@ -34,9 +34,12 @@ Usage in Flask routes
         return jsonify(record)
 """
 
+import select
+import time
 from contextlib import contextmanager
 from typing import Generator
 
+from psycopg2 import OperationalError, extensions
 from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker, declarative_base, Session
@@ -52,6 +55,7 @@ log = get_logger(__name__)
 # ---------------------------------------------------------------------------
 CONNECT_TIMEOUT_SECONDS: int = 3
 POOL_TIMEOUT_SECONDS: int = 10
+ANSWER_TIMEOUT_SECONDS: int = 12     # longer than the lock_timeout in init_db()
 
 # PostgreSQL advisory lock held while tables are created or migrated
 SCHEMA_LOCK_ID: int = 7_446_021
@@ -87,6 +91,28 @@ engine = create_engine(
     hide_parameters=True,       # never put submitted values in logs or errors
     future=True,                # SQLAlchemy 2.x API
 )
+
+
+def _wait(conn) -> None:
+    """Called by psycopg2 whenever it waits for the server.  An exception closes the connection."""
+    is_new = conn.status == extensions.STATUS_SETUP
+    limit = CONNECT_TIMEOUT_SECONDS if is_new else ANSWER_TIMEOUT_SECONDS
+    until = time.monotonic() + limit
+    while (state := conn.poll()) != extensions.POLL_OK:
+        waiting = select.poll()
+        waiting.register(conn.fileno(), select.POLLIN if state == extensions.POLL_READ else select.POLLOUT)
+        if not waiting.poll(max(0.0, until - time.monotonic()) * 1000):
+            raise OperationalError(f"The database did not answer within {limit} seconds.")
+
+
+def limit_waiting() -> None:
+    """
+    Give up on a database that keeps the connection open and says nothing.
+
+    PostgreSQL's own time limits do not help then, and each request would keep a worker for
+    good.  create_app() calls this.  The scripts do not: a migration may take long.
+    """
+    extensions.set_wait_callback(_wait)
 
 
 # ---------------------------------------------------------------------------

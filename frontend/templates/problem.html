@@ -6,6 +6,10 @@
 <section class="form-page">
   <h1>{{ title }}</h1>
   <p>{{ text }}</p>
+  {% if status == 503 %}
+  <p><a class="button button--dark" href="/">Go to the front page</a></p>
+  {% else %}
   <p><a class="button button--dark" href="{{ '/account' if account else '/sign-in' }}">{{ "Go to your account" if account else "Go to sign in" }}</a></p>
+  {% endif %}
 </section>
 {% endblock %}

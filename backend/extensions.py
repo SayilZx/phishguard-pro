@@ -9,6 +9,7 @@ The rate-limit storage URI is deliberately not set here: create_app() passes
 settings.RATE_LIMIT_STORAGE_URI through app.config.
 """
 import ipaddress
+from typing import Any
 
 from flask import g, request
 from flask_limiter import Limiter
@@ -44,8 +45,32 @@ def rate_limit_key() -> str:
     return f"ip:{client_network()}"
 
 
+PAGE_LIMIT = "60 per minute"
+
 limiter = Limiter(
     key_func=rate_limit_key,
     # Applies to public routes only; API routes declare their own limits.
-    default_limits=["60 per minute"],
+    # The landing and the privacy page count the same on their own, see open_pages.py.
+    default_limits=[PAGE_LIMIT],
 )
+
+
+STORE_TIMEOUT_SECONDS = 1.0
+
+
+def storage_options(uri: str) -> dict[str, Any]:
+    """
+    Options for the store of the limits.
+
+    Without them the Redis client waits long for a server that does not answer and tries
+    many times, while the request keeps a worker busy.  One more try stays, because a
+    connection may have been closed since it was used last.
+    """
+    options: dict[str, Any] = {"wrap_exceptions": True}
+    if uri.lower().startswith(("redis", "valkey")):
+        options |= {"socket_connect_timeout": STORE_TIMEOUT_SECONDS, "socket_timeout": STORE_TIMEOUT_SECONDS}
+    if uri.lower().startswith("redis"):
+        from redis.backoff import NoBackoff
+        from redis.retry import Retry
+        options["retry"] = Retry(NoBackoff(), 1)
+    return options

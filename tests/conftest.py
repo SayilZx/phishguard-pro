@@ -450,9 +450,11 @@ def _session_app(database_schema):
 
 
 def _reset_rate_limits():
+    from backend import open_pages
     from backend.extensions import limiter
 
     limiter.reset()
+    open_pages.reset()
 
 
 @pytest.fixture
