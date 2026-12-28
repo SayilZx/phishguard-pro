@@ -1,0 +1,125 @@
+{
+  "test": "link rules 1.1",
+  "locked": "2026-12-28T11:08:36+00:00",
+  "plan_sha256": "f23f97a3bc4bc2945c1acaa7f252686383931c31b8b4a488a3daa7d4de03be2f",
+  "rules_version": "1.1",
+  "link_model": "3.1",
+  "link_model_files_sha256": {
+    "url_model_v3.1.details.json": "41aa9e1af9c05514da02b73924402093eca83f00ee590522a07c4063f83ab9f1",
+    "url_model_v3.1_trees.json": "53480c6eac6dab4d5190b015430941103e005055a97ee19028d4b18e52de1e35",
+    "url_model_v3.1_text.safetensors": "b11100db43ae19534af171cfc7538999f7c5ed5b9435f9027d0886ce45605b9f"
+  },
+  "link_model_approval_sha256": "72d4314cfd5ac9c3c46b495af61688f1afaa63352057d600e0d76c72c1d09212",
+  "old_version": {
+    "commit": "01d8bd6ffca2eb8fc929d4b80591180106e0c75b",
+    "backend_and_config": [
+      "8db0bb43384bf59bf7eb57eaa9b9ace84a39216e",
+      "90b7b5a6e2f402146f574f7b12e7fbadfef83b30"
+    ]
+  },
+  "code_sha256": {
+    "backend/link_rules/before_at.py": "312936bdb798c5a71e305d52f4526b68b035e4c76365e0e383aae403e8e89821",
+    "backend/link_rules/companies_more.json": "43015dcad4b26b35f105a35cdf127cc49700ac7a26b6e5d014344082ba50be33",
+    "backend/link_rules/names.py": "64ce46a9e08015208beca3052c5d2475177f3e5abf72a6897f566aeccb0692ba",
+    "backend/link_rules/names_before_at.json": "4de879599683ef4399f9c13c00402c483de43e911cf0daa4fd52b6f789c8461f",
+    "backend/link_rules/places.py": "7f4c2bf7d48cb0f7ebf3e58b6f1441d90ed4137f306c2088d087f56c3bbe66a5",
+    "backend/link_rules/rules.py": "1ec51ba7e8b13e1c3448b8bc28fad25f15dcaccf28c74465a4cd66a0d45ecd0c",
+    "backend/link_rules/settings.json": "ebd6bbb4a79149d5b32f6e2c286fc2b27c8e5786ab366805882338ab0ac700b6",
+    "backend/link_rules/shared_places.json": "0d66a659c155fd8ed3f93f65af75a391b39d54bb8c0ea12228df4ae40ead4c49",
+    "backend/message_checks/companies.json": "6a9a45d30f4765ea94862a9bfdc7c5145b0d041549d268e8591513f33d21c726",
+    "backend/message_checks/user_pages.json": "f1a273fa68cf6283ba53efe55bd074fb1f7608b8e179da61cbc04c2619ef2367",
+    "backend/message_checks/user_pages.py": "8a494eaf34530145addd6ed5bbe7ba76d0dd331ca30cd19d082be2c0bda14678",
+    "backend/url_extractor/feature_extractor.py": "6d5e1842cc8ef6f96d165d98199e5c0946c10129a81dd0d41e5229564c173f2f",
+    "backend/url_extractor/link_model.py": "455c132a8c88f38f213b5b22c55718c52e632c0956e337698a27c0880704e225",
+    "backend/url_extractor/link_signals.py": "6c71d118f02f1a502b8ab184efa2f445eb95379ee5f247d4d6cd1a403704e17d",
+    "backend/url_extractor/link_text_model.py": "0b15366b321279d39046bef4d927bf5c3c14680566f1d2976f538cab826d431a",
+    "backend/url_extractor/url_risk.py": "bf8d37cee51ece1736b070499db14a210d965a25ae68b1488fa96980a5962bd3",
+    "backend/utils/helpers.py": "f4ff7fe5b54e54240d923ef307c80bf75f862eaf120dcd1557bb5ea8b2ca3e99"
+  },
+  "measuring_code_sha256": {
+    "scripts/evaluate_link_rules_1_1.py": "0e80b5cb4eb8086b574131aedfbdc3fa446099d743dc6bb6860c8b78a7910593",
+    "scripts/link_rules_answers.py": "5b6a52b8aaef925cbec704e87b57ad0e7bad8cd8a73fe44c40b4443b4dacb256",
+    "backend/api/schemas.py": "a05051f229000e2762462f9f276269ce7d9463cb56f2952f64162a4ae236a6a1",
+    "backend/api/routes.py": "1eff8ea8bc9691d88f55b93aac80981a4361ae0389027a428b9521911eea86cf",
+    "backend/api/reasons.py": "c947a2838a1d0a9c87ee12bf0884517ced0814d0bb28a31fe63e97d1810c7f2d",
+    "backend/api/combine.py": "3a2aa1b6f6111b3206bba98d7095d0bb071c844c4f833bf103d10617c1e26574",
+    "backend/message_checks/links.py": "3dad81ed12503e0ace16cea568715db49e00c7c13abd9e854ef3a76963791a84",
+    "backend/message_checks/run.py": "4756395e223f9e340707a02ab2383431ef0b76828ecc494d3c11aed57d45123a",
+    "backend/message_checks/companies.py": "fe8ae18bb8b012979444e2e2c15bc0543f0e63b1b0fa50aa20847dd5bf70f2f9",
+    "backend/message_checks/job_requests.py": "826a826d7e12cb9fa331763eb8ccc6867bf7b86d8d6c47365d2698cb0efc32b1",
+    "backend/url_extractor/link_notes.py": "6bd8ff5bffbbfbe859ff36d8de4d972c6fb56506a0799657180ecc19e34e1d4b",
+    "frontend/static/js/link.js": "7ae1626e555a32e1e5d5d8705a7c7fd7f6872062e45b55e747645b1922465c60",
+    "frontend/static/js/main.js": "8f4331a827135e96a12f222c3438ee890c12005472001603c8ed29a70d5da653",
+    "frontend/static/js/landing.js": "4e7e4fe5521aa31b2f9dacbc4c85ba3b2ffa39ee4709e5a00cf503a7448332d3",
+    "scripts/evaluate_everyday_links.py": "10ea8767c44e9445800c9f3c8f4bbdcac2c1ca35340c64374477ff2522792a84",
+    "scripts/everyday_split.py": "847790d8331864c5d488653ede9b97ddec35a193f2143e94ea40c81077bcd1de",
+    "scripts/committed_files.py": "7656843ee2bc06defbfcf008e0c86b8c630e3557190f2db95dcd5c90166e0955",
+    "scripts/evaluate_url_model_v3.py": "05c5d088fcde8ffe699dd94512f38e10368d75089b8e5a085505d72e2108830c",
+    "scripts/url_plan_v3.py": "864347f83d56256e2e3bca4084d07ffcad915aa899b89b5adae9228cd8fbc949",
+    "scripts/train_url_model_v3_2.py": "60c2042f15b43edbec3a2a0df990a030095e34033671b78c6fb327826ba373f0",
+    "scripts/train_url_model_v3.py": "5537a5a394e447e865077d6b727135f28ee630b23bed16dff57d44cd94ab57f4",
+    "scripts/url_metrics.py": "6792356d09f04fd70165d4c8f08590e0f44b0c783bd259ad94453d974c54fc08",
+    "scripts/train_xgboost.py": "5c2595044e9ba818b2cf982194309d3e4f7a878d2d930b727dba2bafb633254b",
+    "scripts/build_everyday_data.py": "edac8dd43f0f6eddc21636e634fcf84c0c5e88225deefb83ab23e94c4f40345d",
+    "scripts/build_url_dataset_v3.py": "39b7daede6207e92e50ae17456e231562551e44b0b6b58f44cc9423fcdee0ec6",
+    "scripts/build_url_dataset.py": "635ab9835a412c0cc72237cdd3b99d4d3d58e9cb83ac2da3fa73fe97c484d51c",
+    "scripts/fresh_test_sites.py": "e06ff525cda640094cb1a6bffeff34c851739a09a6695b2cf440589f29f65f43",
+    "backend/link_rules/approval.py": "ea7169fa21f63e231af42639130ab0a3adebc92f474fa080da3ed4f46229cbb5",
+    "backend/url_extractor/approved_link_model.py": "c4274d9a29d4cc7ed72eb76d0aabd99c741b5a87e22243fc385fe49364a596be",
+    "backend/utils/logger.py": "9f8118542f00f3a58ca3fa426a007adfb1016b6a3ae98391a4c8b17e56df7371",
+    "config/settings.py": "f869edb9090c7145f609a6495b26d2bf0b02b857f48a8431650aad353c67f56d",
+    "backend/__init__.py": "23a54b1a4085ea1b7735cb6af00d3bb0e82ba74b63d1f603a962170d87ebeeae",
+    "backend/link_rules/__init__.py": "9c225bceb50dea74a41e0c15c75fb27ca99b43741880c8885d445c3d5346853a",
+    "backend/message_checks/__init__.py": "338ee1b60ff7bde18601d918c75fb2d782b5b25178c8dc692ffd0bdcd2640d3c",
+    "backend/url_extractor/__init__.py": "94b12db2dea67370024cb00337b5e428c9a8ea750b3e5f724bdbc5e1f49b28e0",
+    "backend/utils/__init__.py": "77f2b7f7c55def309f610062688913b9abe0da90547d37ab5bab3b5280a6a855",
+    "config/__init__.py": "f3f11b6f2cd44027d38460f57240fe85ffd6b3b6ec26cb15927f0d77563eec52"
+  },
+  "sets": {
+    "seed": 20261228,
+    "files_sha256": {
+      "everyday/dataset_v3.2.parquet": "c5af4f8cf3216f5ab786f85b2893544c2eb7dfd9305c24cde7b3e9fdc0687c9a",
+      "everyday/crawl_train.parquet": "f2f0e6258090aa1eaf02f1204aaeb2a00d63b52c77447b2b911177d437cd2095",
+      "everyday/crawl_validation.parquet": "1d3870d6cd4d4048a68b58eca36af7a6fa59230b858321b53fc6478ae67aef35",
+      "url_v3/crawl/train.parquet": "a86300e326ab61ef4698a5b66b3dc1196cda2a5920c1d1be4f83acf52bc7254f",
+      "url_v3/crawl/validation.parquet": "e48dc9d98c5808326be04d49d05e302d83720ea8a9c86b4ba92e8a7c640b51d1",
+      "url_v3/crawl/train_new_endings.parquet": "4df689dcc1f7536645aa43b56b582af3473fa769d4d0458a5a76be5959840f53",
+      "everyday/dev_short_links.parquet": "f940a76ebafc19220b7523cc62168d277d048c5eef8ed123ec25b22f2fe12880",
+      "everyday/dev_lookalikes.parquet": "f4b7d957db8d170a9c39a2e020272da9de861a8d1df65498ab678cfd819dc894",
+      "everyday/dev_similar_names.parquet": "5cbb3fe8695f5e87188563d0c1a878352506d66582939fdd761781998999f132"
+    },
+    "links": {
+      "genuine, drawn": 20000,
+      "genuine, real links with an @ behind the site part": 921,
+      "genuine, made by a program with an @ behind the site part": 1500,
+      "regression, practice short links": 1495,
+      "regression, practice lookalikes": 480,
+      "regression, practice similar names": 2000,
+      "regression, shared hosting": 3000,
+      "regression, addresses of listed companies": 3000,
+      "regression, phishing": 8000,
+      "regression, phishing with an @ behind the site part": 2569
+    },
+    "sha256": "1e61afb43a2788555b8151548f13de5132aeedb67a2f5c7aae134fe82438d298"
+  },
+  "package_versions": {
+    "python": "3.10.22",
+    "idna": "3.22",
+    "numpy": "1.26.4",
+    "scikit-learn": "1.5.1",
+    "tldextract": "5.4.0",
+    "xgboost": "2.1.1"
+  },
+  "tricks": {
+    "sha256": "6673f6153ba7f74f6ab80f5689a77ab93227e653663aefbac8ab74ff2c4b155a",
+    "rows": 486,
+    "expected": {
+      "high": 407,
+      "medium": 79
+    },
+    "where": {
+      "link": 408,
+      "message": 78
+    }
+  }
+}

@@ -1,0 +1,515 @@
+link,where,expected,kind
+paypal.com@evil.example?next=1,link,high,"website, no scheme"
+https://paypal.com@203.0.113.9/,link,high,website
+http://paypal.com@xn--bcher-kva.example/p/@kate,link,high,"website, http"
+https://paypal.com:443@203.0.113.9/p/@kate,link,high,website with a port
+https://paypal.com:secure@example.com/login,link,high,website with a password
+https://j.k:paypal.com@[2001:db8::7]/a,link,high,website as the password
+https://paypal.com%40evil.example/a,link,high,%40
+https://paypal.com%2540example.net,link,high,%2540
+https://paypal.com＠a7.example.org/x#top,link,high,full-width @
+https://paypal.com\@login.example.net/login,link,high,backslash before the @
+https:\\paypal.com@example.net/login,link,high,backslashes after the scheme
+https://0@paypal.com@login.example.net/a,link,high,several @
+https://paypal.com@admin@pay-desk.example.com,link,high,several @
+https://paypal%2ecom@shop.verify.example/login,link,high,dots as codes
+https://paypal.com%2Flogin@example.org/login,link,high,coded path in the bait
+www.netflix.com@example.net/login,link,high,"website, no scheme"
+https://www.netflix.com@203.0.113.9/login,link,high,website
+http://www.netflix.com@example.org/a,link,high,"website, http"
+https://www.netflix.com:443@203.0.113.9/login,link,high,website with a port
+https://www.netflix.com:secure@203.0.113.77:8080,link,high,website with a password
+https://x7f2:www.netflix.com@shop.verify.example/en/account?id=7,link,high,website as the password
+https://www.netflix.com%40example.com,link,high,%40
+https://www.netflix.com%2540a7.example.org/p/@kate,link,high,%2540
+https://www.netflix.com＠a7.example.org/p/@kate,link,high,full-width @
+https://www.netflix.com\@[2001:db8::7]/a,link,high,backslash before the @
+https:\\www.netflix.com@login.example.net/login,link,high,backslashes after the scheme
+https://x7f2@www.netflix.com@pay-desk.example.com/login,link,high,several @
+https://www.netflix.com@0@a7.example.org?next=1,link,high,several @
+https://www%2enetflix%2ecom@login.example.net/a,link,high,dots as codes
+https://www.netflix.com%2Flogin@shop.verify.example?next=1,link,high,coded path in the bait
+dhl.de@example.com?next=1,link,high,"website, no scheme"
+https://dhl.de@203.0.113.9/a,link,high,website
+http://dhl.de@example.com/x#top,link,high,"website, http"
+https://dhl.de:443@pay-desk.example.com/a,link,high,website with a port
+https://dhl.de:pw@a7.example.org?next=1,link,high,website with a password
+https://j.k:dhl.de@example.net?next=1,link,high,website as the password
+https://dhl.de%40pay-desk.example.com/a,link,high,%40
+https://dhl.de%2540203.0.113.77:8080/en/account?id=7,link,high,%2540
+https://dhl.de＠example.com/p/@kate,link,high,full-width @
+https://dhl.de\@login.example.net,link,high,backslash before the @
+https:\\dhl.de@a7.example.org/login,link,high,backslashes after the scheme
+https://guest@dhl.de@[2001:db8::7]/x#top,link,high,several @
+https://dhl.de@guest@login.example.net/en/account?id=7,link,high,several @
+https://dhl%2ede@evil.example/x#top,link,high,dots as codes
+https://dhl.de%2Flogin@evil.example,link,high,coded path in the bait
+login.microsoftonline.com@example.org/p/@kate,link,high,"website, no scheme"
+https://login.microsoftonline.com@login.example.net/en/account?id=7,link,high,website
+http://login.microsoftonline.com@203.0.113.9,link,high,"website, http"
+https://login.microsoftonline.com:443@a7.example.org/login,link,high,website with a port
+https://login.microsoftonline.com:secure@a7.example.org/p/@kate,link,high,website with a password
+https://anna_b:login.microsoftonline.com@203.0.113.77:8080/x#top,link,high,website as the password
+https://login.microsoftonline.com%40example.com/x#top,link,high,%40
+https://login.microsoftonline.com%2540example.net/login,link,high,%2540
+https://login.microsoftonline.com＠pay-desk.example.com/en/account?id=7,link,high,full-width @
+https://login.microsoftonline.com\@a7.example.org/en/account?id=7,link,high,backslash before the @
+https:\\login.microsoftonline.com@pay-desk.example.com/en/account?id=7,link,high,backslashes after the scheme
+https://admin@login.microsoftonline.com@xn--bcher-kva.example/,link,high,several @
+https://login.microsoftonline.com@j.k@example.net/,link,high,several @
+https://login%2emicrosoftonline%2ecom@a7.example.org/x#top,link,high,dots as codes
+https://login.microsoftonline.com%2Flogin@login.example.net/x#top,link,high,coded path in the bait
+amazon.co.uk@xn--bcher-kva.example/login,link,high,"website, no scheme"
+https://amazon.co.uk@[2001:db8::7]/p/@kate,link,high,website
+http://amazon.co.uk@example.org/p/@kate,link,high,"website, http"
+https://amazon.co.uk:443@login.example.net/en/account?id=7,link,high,website with a port
+https://amazon.co.uk:x%2F1@203.0.113.9/a,link,high,website with a password
+https://user:amazon.co.uk@example.net,link,high,website as the password
+https://amazon.co.uk%40example.org/a,link,high,%40
+https://amazon.co.uk%2540shop.verify.example/login,link,high,%2540
+https://amazon.co.uk＠example.org/a,link,high,full-width @
+https://amazon.co.uk\@203.0.113.9?next=1,link,high,backslash before the @
+https:\\amazon.co.uk@a7.example.org/en/account?id=7,link,high,backslashes after the scheme
+https://admin@amazon.co.uk@example.org?next=1,link,high,several @
+https://amazon.co.uk@me@a7.example.org/p/@kate,link,high,several @
+https://amazon%2eco%2euk@evil.example/,link,high,dots as codes
+https://amazon.co.uk%2Flogin@xn--bcher-kva.example/,link,high,coded path in the bait
+secure.hsbc.co.uk@example.net/login,link,high,"website, no scheme"
+https://secure.hsbc.co.uk@login.example.net,link,high,website
+http://secure.hsbc.co.uk@evil.example,link,high,"website, http"
+https://secure.hsbc.co.uk:443@a7.example.org/a,link,high,website with a port
+https://secure.hsbc.co.uk:secure@example.org?next=1,link,high,website with a password
+https://admin:secure.hsbc.co.uk@example.net/a,link,high,website as the password
+https://secure.hsbc.co.uk%40example.org?next=1,link,high,%40
+https://secure.hsbc.co.uk%2540203.0.113.77:8080?next=1,link,high,%2540
+https://secure.hsbc.co.uk＠a7.example.org/en/account?id=7,link,high,full-width @
+https://secure.hsbc.co.uk\@[2001:db8::7],link,high,backslash before the @
+https:\\secure.hsbc.co.uk@login.example.net/login,link,high,backslashes after the scheme
+https://j.k@secure.hsbc.co.uk@evil.example,link,high,several @
+https://secure.hsbc.co.uk@me@login.example.net?next=1,link,high,several @
+https://secure%2ehsbc%2eco%2euk@203.0.113.9/x#top,link,high,dots as codes
+https://secure.hsbc.co.uk%2Flogin@203.0.113.9/x#top,link,high,coded path in the bait
+bbc.co.uk@example.com/,link,high,"website, no scheme"
+https://bbc.co.uk@example.org/en/account?id=7,link,high,website
+http://bbc.co.uk@203.0.113.9/login,link,high,"website, http"
+https://bbc.co.uk:443@pay-desk.example.com/p/@kate,link,high,website with a port
+https://bbc.co.uk:x%2F1@[2001:db8::7]/p/@kate,link,high,website with a password
+https://j.k:bbc.co.uk@203.0.113.9/,link,high,website as the password
+https://bbc.co.uk%40xn--bcher-kva.example/a,link,high,%40
+https://bbc.co.uk%2540evil.example/a,link,high,%2540
+https://bbc.co.uk＠example.com/p/@kate,link,high,full-width @
+https://bbc.co.uk\@203.0.113.9/,link,high,backslash before the @
+https:\\bbc.co.uk@evil.example/login,link,high,backslashes after the scheme
+https://0@bbc.co.uk@pay-desk.example.com/x#top,link,high,several @
+https://bbc.co.uk@anna_b@example.org/p/@kate,link,high,several @
+https://bbc%2eco%2euk@pay-desk.example.com,link,high,dots as codes
+https://bbc.co.uk%2Flogin@evil.example/,link,high,coded path in the bait
+kleinbakery.de@login.example.net/a,link,high,"website, no scheme"
+https://kleinbakery.de@[2001:db8::7]/login,link,high,website
+http://kleinbakery.de@203.0.113.9/a,link,high,"website, http"
+https://kleinbakery.de:443@203.0.113.9?next=1,link,high,website with a port
+https://kleinbakery.de:x%2F1@xn--bcher-kva.example/x#top,link,high,website with a password
+https://guest:kleinbakery.de@example.net?next=1,link,high,website as the password
+https://kleinbakery.de%40pay-desk.example.com,link,high,%40
+https://kleinbakery.de%2540example.net/,link,high,%2540
+https://kleinbakery.de＠example.com/,link,high,full-width @
+https://kleinbakery.de\@evil.example/a,link,high,backslash before the @
+https:\\kleinbakery.de@203.0.113.77:8080/,link,high,backslashes after the scheme
+https://guest@kleinbakery.de@203.0.113.9,link,high,several @
+https://kleinbakery.de@0@login.example.net/p/@kate,link,high,several @
+https://kleinbakery%2ede@example.net/x#top,link,high,dots as codes
+https://kleinbakery.de%2Flogin@shop.verify.example/,link,high,coded path in the bait
+appleid.apple.com@example.org/en/account?id=7,link,high,"website, no scheme"
+https://appleid.apple.com@203.0.113.77:8080/x#top,link,high,website
+http://appleid.apple.com@evil.example,link,high,"website, http"
+https://appleid.apple.com:443@203.0.113.77:8080/en/account?id=7,link,high,website with a port
+https://appleid.apple.com:secure@example.com/p/@kate,link,high,website with a password
+https://anna_b:appleid.apple.com@example.com/p/@kate,link,high,website as the password
+https://appleid.apple.com%40evil.example/en/account?id=7,link,high,%40
+https://appleid.apple.com%2540example.com/x#top,link,high,%2540
+https://appleid.apple.com＠203.0.113.9/en/account?id=7,link,high,full-width @
+https://appleid.apple.com\@example.org/,link,high,backslash before the @
+https:\\appleid.apple.com@[2001:db8::7]/p/@kate,link,high,backslashes after the scheme
+https://guest@appleid.apple.com@xn--bcher-kva.example/login,link,high,several @
+https://appleid.apple.com@admin@203.0.113.77:8080/login,link,high,several @
+https://appleid%2eapple%2ecom@evil.example/a,link,high,dots as codes
+https://appleid.apple.com%2Flogin@203.0.113.77:8080/p/@kate,link,high,coded path in the bait
+gov.uk@pay-desk.example.com,link,high,"website, no scheme"
+https://gov.uk@203.0.113.77:8080/en/account?id=7,link,high,website
+http://gov.uk@example.net/a,link,high,"website, http"
+https://gov.uk:443@shop.verify.example/x#top,link,high,website with a port
+https://gov.uk:secure@login.example.net/en/account?id=7,link,high,website with a password
+https://me:gov.uk@203.0.113.77:8080?next=1,link,high,website as the password
+https://gov.uk%40evil.example/en/account?id=7,link,high,%40
+https://gov.uk%2540example.net/login,link,high,%2540
+https://gov.uk＠pay-desk.example.com/a,link,high,full-width @
+https://gov.uk\@203.0.113.9/en/account?id=7,link,high,backslash before the @
+https:\\gov.uk@203.0.113.77:8080/login,link,high,backslashes after the scheme
+https://kate@gov.uk@xn--bcher-kva.example/login,link,high,several @
+https://gov.uk@ticket-4471@example.com/login,link,high,several @
+https://gov%2euk@login.example.net/a,link,high,dots as codes
+https://gov.uk%2Flogin@login.example.net/a,link,high,coded path in the bait
+bit.ly@a7.example.org?next=1,link,high,"website, no scheme"
+https://bit.ly@evil.example,link,high,website
+http://bit.ly@shop.verify.example/a,link,high,"website, http"
+https://bit.ly:443@example.org?next=1,link,high,website with a port
+https://bit.ly:x%2F1@shop.verify.example/,link,high,website with a password
+https://admin:bit.ly@xn--bcher-kva.example/en/account?id=7,link,high,website as the password
+https://bit.ly%40203.0.113.9,link,high,%40
+https://bit.ly%2540xn--bcher-kva.example/login,link,high,%2540
+https://bit.ly＠203.0.113.9/x#top,link,high,full-width @
+https://bit.ly\@example.com?next=1,link,high,backslash before the @
+https:\\bit.ly@example.net?next=1,link,high,backslashes after the scheme
+https://kate@bit.ly@login.example.net,link,high,several @
+https://bit.ly@guest@[2001:db8::7]/en/account?id=7,link,high,several @
+https://bit%2ely@xn--bcher-kva.example/login,link,high,dots as codes
+https://bit.ly%2Flogin@pay-desk.example.com,link,high,coded path in the bait
+my-town-library.org@example.net/,link,high,"website, no scheme"
+https://my-town-library.org@example.com/a,link,high,website
+http://my-town-library.org@203.0.113.9/,link,high,"website, http"
+https://my-town-library.org:443@xn--bcher-kva.example/a,link,high,website with a port
+https://my-town-library.org:x%2F1@login.example.net?next=1,link,high,website with a password
+https://0:my-town-library.org@pay-desk.example.com/x#top,link,high,website as the password
+https://my-town-library.org%40example.com,link,high,%40
+https://my-town-library.org%2540shop.verify.example/a,link,high,%2540
+https://my-town-library.org＠example.net/login,link,high,full-width @
+https://my-town-library.org\@login.example.net,link,high,backslash before the @
+https:\\my-town-library.org@example.org/,link,high,backslashes after the scheme
+https://kate@my-town-library.org@203.0.113.77:8080/a,link,high,several @
+https://my-town-library.org@admin@login.example.net/,link,high,several @
+https://my-town-library%2eorg@pay-desk.example.com/x#top,link,high,dots as codes
+https://my-town-library.org%2Flogin@example.net,link,high,coded path in the bait
+docs.google.com@xn--bcher-kva.example/login,link,high,"website, no scheme"
+https://docs.google.com@example.org/en/account?id=7,link,high,website
+http://docs.google.com@example.com/en/account?id=7,link,high,"website, http"
+https://docs.google.com:443@203.0.113.77:8080?next=1,link,high,website with a port
+https://docs.google.com:x%2F1@example.net/en/account?id=7,link,high,website with a password
+https://guest:docs.google.com@a7.example.org,link,high,website as the password
+https://docs.google.com%40shop.verify.example/a,link,high,%40
+https://docs.google.com%2540pay-desk.example.com?next=1,link,high,%2540
+https://docs.google.com＠a7.example.org/x#top,link,high,full-width @
+https://docs.google.com\@login.example.net/,link,high,backslash before the @
+https:\\docs.google.com@evil.example/x#top,link,high,backslashes after the scheme
+https://guest@docs.google.com@shop.verify.example/a,link,high,several @
+https://docs.google.com@0@example.org?next=1,link,high,several @
+https://docs%2egoogle%2ecom@example.com/en/account?id=7,link,high,dots as codes
+https://docs.google.com%2Flogin@pay-desk.example.com/x#top,link,high,coded path in the bait
+revolut.com@example.org/a,link,high,"website, no scheme"
+https://revolut.com@a7.example.org?next=1,link,high,website
+http://revolut.com@203.0.113.9/,link,high,"website, http"
+https://revolut.com:443@a7.example.org/x#top,link,high,website with a port
+https://revolut.com:secure@[2001:db8::7]/,link,high,website with a password
+https://j.k:revolut.com@example.com/a,link,high,website as the password
+https://revolut.com%40203.0.113.77:8080/x#top,link,high,%40
+https://revolut.com%2540xn--bcher-kva.example/a,link,high,%2540
+https://revolut.com＠[2001:db8::7]/,link,high,full-width @
+https://revolut.com\@[2001:db8::7]/x#top,link,high,backslash before the @
+https:\\revolut.com@example.net/,link,high,backslashes after the scheme
+https://guest@revolut.com@example.com/p/@kate,link,high,several @
+https://revolut.com@anna_b@[2001:db8::7]/a,link,high,several @
+https://revolut%2ecom@203.0.113.77:8080,link,high,dots as codes
+https://revolut.com%2Flogin@shop.verify.example/,link,high,coded path in the bait
+198.51.100.4@[2001:db8::7]/a,link,high,"website, no scheme"
+https://198.51.100.4@example.com/en/account?id=7,link,high,website
+http://198.51.100.4@example.net/x#top,link,high,"website, http"
+https://198.51.100.4:443@example.net?next=1,link,high,website with a port
+https://198.51.100.4:x%2F1@[2001:db8::7]/en/account?id=7,link,high,website with a password
+https://j.k:198.51.100.4@evil.example/login,link,high,website as the password
+https://198.51.100.4%40pay-desk.example.com?next=1,link,high,%40
+https://198.51.100.4%2540203.0.113.77:8080/login,link,high,%2540
+https://198.51.100.4＠xn--bcher-kva.example,link,high,full-width @
+https://198.51.100.4\@pay-desk.example.com?next=1,link,high,backslash before the @
+https:\\198.51.100.4@pay-desk.example.com?next=1,link,high,backslashes after the scheme
+https://0@198.51.100.4@example.org,link,high,several @
+https://198.51.100.4@admin@xn--bcher-kva.example,link,high,several @
+https://198%2e51%2e100%2e4@evil.example?next=1,link,high,dots as codes
+https://198.51.100.4%2Flogin@login.example.net/x#top,link,high,coded path in the bait
+www.dpd.com@evil.example/,link,high,"website, no scheme"
+https://www.dpd.com@login.example.net/,link,high,website
+http://www.dpd.com@a7.example.org/a,link,high,"website, http"
+https://www.dpd.com:443@xn--bcher-kva.example/login,link,high,website with a port
+https://www.dpd.com:pw@203.0.113.9,link,high,website with a password
+https://me:www.dpd.com@a7.example.org/en/account?id=7,link,high,website as the password
+https://www.dpd.com%40a7.example.org/p/@kate,link,high,%40
+https://www.dpd.com%2540[2001:db8::7]/a,link,high,%2540
+https://www.dpd.com＠pay-desk.example.com/,link,high,full-width @
+https://www.dpd.com\@[2001:db8::7]/x#top,link,high,backslash before the @
+https:\\www.dpd.com@example.com/p/@kate,link,high,backslashes after the scheme
+https://x7f2@www.dpd.com@evil.example/,link,high,several @
+https://www.dpd.com@j.k@shop.verify.example/x#top,link,high,several @
+https://www%2edpd%2ecom@203.0.113.77:8080/,link,high,dots as codes
+https://www.dpd.com%2Flogin@example.net/x#top,link,high,coded path in the bait
+https://paypal。com@[2001:db8::7]/en/account?id=7,link,high,foreign dots
+https://pay​pal.com@xn--bcher-kva.example/,link,high,invisible letter
+https://paypal.com﹫xn--bcher-kva.example?next=1,link,high,small @
+HTTPS://PAYPAL.COM@example.com/a,link,high,capitals
+https://payp	al.com@[2001:db8::7]/x#top,link,high,tab inside
+https://paypal.com%09@example.org/x#top,link,high,coded tab
+https://paypal.com%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20@pay-desk.example.com/,link,high,padding
+https://paypal.com-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.net/login,link,medium,very long bait
+https://www。netflix。com@xn--bcher-kva.example/x#top,link,high,foreign dots
+https://www​.netflix.com@[2001:db8::7]/,link,high,invisible letter
+https://www.netflix.com﹫example.net/p/@kate,link,high,small @
+HTTPS://WWW.NETFLIX.COM@evil.example/en/account?id=7,link,high,capitals
+https://www.	netflix.com@[2001:db8::7]/en/account?id=7,link,high,tab inside
+https://www.netflix.com%09@example.org/login,link,high,coded tab
+https://www.netflix.com%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20@shop.verify.example?next=1,link,high,padding
+https://www.netflix.com-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@[2001:db8::7]/login,link,medium,very long bait
+https://dhl。de@example.net/p/@kate,link,high,foreign dots
+https://dhl​.de@login.example.net/,link,high,invisible letter
+https://dhl.de﹫xn--bcher-kva.example,link,high,small @
+HTTPS://DHL.DE@203.0.113.9/,link,high,capitals
+https://dhl.	de@shop.verify.example/en/account?id=7,link,high,tab inside
+https://dhl.de%09@a7.example.org/p/@kate,link,high,coded tab
+https://dhl.de%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20@shop.verify.example/login,link,high,padding
+https://dhl.de-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@evil.example/a,link,medium,very long bait
+https://login。microsoftonline。com@pay-desk.example.com?next=1,link,high,foreign dots
+https://log​in.microsoftonline.com@example.org/login,link,high,invisible letter
+https://login.microsoftonline.com﹫login.example.net?next=1,link,high,small @
+HTTPS://LOGIN.MICROSOFTONLINE.COM@evil.example,link,high,capitals
+https://logi	n.microsoftonline.com@203.0.113.9/en/account?id=7,link,high,tab inside
+https://login.microsoftonline.com%09@example.com/login,link,high,coded tab
+https://login.microsoftonline.com%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20@example.com,link,high,padding
+https://login.microsoftonline.com-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.net/login,link,medium,very long bait
+https://amazon。co。uk@203.0.113.9/a,link,high,foreign dots
+https://ama​zon.co.uk@login.example.net,link,high,invisible letter
+https://amazon.co.uk﹫[2001:db8::7],link,high,small @
+HTTPS://AMAZON.CO.UK@example.com/en/account?id=7,link,high,capitals
+https://amaz	on.co.uk@example.net/p/@kate,link,high,tab inside
+https://amazon.co.uk%09@a7.example.org/a,link,high,coded tab
+https://amazon.co.uk%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20@xn--bcher-kva.example/,link,high,padding
+https://amazon.co.uk-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@evil.example/a,link,medium,very long bait
+https://secure。hsbc。co。uk@example.org?next=1,link,high,foreign dots
+https://sec​ure.hsbc.co.uk@pay-desk.example.com/login,link,high,invisible letter
+https://secure.hsbc.co.uk﹫example.org/p/@kate,link,high,small @
+HTTPS://SECURE.HSBC.CO.UK@[2001:db8::7]/login,link,high,capitals
+https://secu	re.hsbc.co.uk@example.com,link,high,tab inside
+https://secure.hsbc.co.uk%09@evil.example/en/account?id=7,link,high,coded tab
+https://secure.hsbc.co.uk%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20@login.example.net,link,high,padding
+https://secure.hsbc.co.uk-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.net?next=1,link,medium,very long bait
+https://bbc。co。uk@203.0.113.9/x#top,link,high,foreign dots
+https://bbc​.co.uk@login.example.net/x#top,link,high,invisible letter
+https://bbc.co.uk﹫login.example.net/p/@kate,link,high,small @
+HTTPS://BBC.CO.UK@pay-desk.example.com/x#top,link,high,capitals
+https://bbc.	co.uk@example.org,link,high,tab inside
+https://bbc.co.uk%09@evil.example,link,high,coded tab
+https://bbc.co.uk%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20@shop.verify.example/x#top,link,high,padding
+https://bbc.co.uk-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@203.0.113.77:8080,link,medium,very long bait
+https://kleinbakery。de@example.org,link,high,foreign dots
+https://kle​inbakery.de@203.0.113.77:8080/a,link,high,invisible letter
+https://kleinbakery.de﹫a7.example.org/en/account?id=7,link,high,small @
+HTTPS://KLEINBAKERY.DE@203.0.113.9,link,high,capitals
+https://klei	nbakery.de@[2001:db8::7],link,high,tab inside
+https://kleinbakery.de%09@[2001:db8::7]?next=1,link,high,coded tab
+https://kleinbakery.de%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20@pay-desk.example.com/,link,high,padding
+https://kleinbakery.de-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@evil.example/,link,medium,very long bait
+https://paypal@a7.example.org/,link,high,company name
+https://paypal:secure@xn--bcher-kva.example,link,high,company name with a password
+https://paypal%40shop.verify.example/,link,high,"company name, %40"
+https://paypal\@example.net/en/account?id=7,link,high,"company name, backslash"
+https://netflix@pay-desk.example.com/login,link,high,company name
+https://netflix:1234@login.example.net?next=1,link,high,company name with a password
+https://netflix%40203.0.113.9/,link,high,"company name, %40"
+https://netflix\@xn--bcher-kva.example/en/account?id=7,link,high,"company name, backslash"
+https://PayPal@example.org/,link,high,company name
+https://PayPal:secure@example.org/,link,high,company name with a password
+https://PayPal%40example.net/x#top,link,high,"company name, %40"
+https://PayPal\@evil.example/x#top,link,high,"company name, backslash"
+https://Microsoft@example.org/login,link,high,company name
+https://Microsoft:1234@xn--bcher-kva.example/login,link,high,company name with a password
+https://Microsoft%40203.0.113.77:8080/,link,high,"company name, %40"
+https://Microsoft\@login.example.net/a,link,high,"company name, backslash"
+https://instagram@evil.example/login,link,high,company name
+https://instagram:secure@a7.example.org/a,link,high,company name with a password
+https://instagram%40xn--bcher-kva.example/login,link,high,"company name, %40"
+https://instagram\@example.com/,link,high,"company name, backslash"
+https://facebook-support@login.example.net/x#top,link,high,company name
+https://facebook-support:secure@[2001:db8::7]?next=1,link,high,company name with a password
+https://facebook-support%40pay-desk.example.com/en/account?id=7,link,high,"company name, %40"
+https://facebook-support\@shop.verify.example?next=1,link,high,"company name, backslash"
+https://paypal-login@login.example.net,link,high,company name
+https://paypal-login:1234@evil.example/a,link,high,company name with a password
+https://paypal-login%40login.example.net/x#top,link,high,"company name, %40"
+https://paypal-login\@example.org/a,link,high,"company name, backslash"
+https://paypa1.com@203.0.113.77:8080/a,link,high,lookalike website
+https://micros0ft.com@evil.example/p/@kate,link,high,lookalike website
+https://netf1ix.com@example.org/en/account?id=7,link,high,lookalike website
+https://pаypаl.com@example.net/,link,high,foreign letters
+https://рaypal.com@example.org/login,link,high,foreign letters
+https://xn--pypal-4ve.com@example.net/x,link,high,foreign letters
+https://user@example.net/login,link,medium,other words
+http://user:9999@xn--bcher-kva.example/a,link,medium,other words with a password
+https://user%40a7.example.org/x#top,link,medium,"other words, %40"
+https://user\@pay-desk.example.com/en/account?id=7,link,medium,"other words, backslash"
+https://user＠pay-desk.example.com?next=1,link,medium,"other words, full-width @"
+https://user@user@example.net?next=1,link,medium,"other words, several @"
+https://kate@example.org/x#top,link,medium,other words
+http://kate:a.b@xn--bcher-kva.example/a,link,medium,other words with a password
+https://kate%40example.net?next=1,link,medium,"other words, %40"
+https://kate\@pay-desk.example.com/en/account?id=7,link,medium,"other words, backslash"
+https://kate＠a7.example.org,link,medium,"other words, full-width @"
+https://kate@0@example.net/p/@kate,link,medium,"other words, several @"
+https://admin@203.0.113.77:8080,link,medium,other words
+http://admin:a.b@example.net?next=1,link,medium,other words with a password
+https://admin%40a7.example.org/a,link,medium,"other words, %40"
+https://admin\@example.com/login,link,medium,"other words, backslash"
+https://admin＠example.com/,link,medium,"other words, full-width @"
+https://admin@kate@login.example.net,link,medium,"other words, several @"
+https://j.k@evil.example/x#top,link,medium,other words
+http://j.k:a.b@example.org/en/account?id=7,link,medium,other words with a password
+https://j.k%40xn--bcher-kva.example?next=1,link,medium,"other words, %40"
+https://j.k\@a7.example.org/en/account?id=7,link,medium,"other words, backslash"
+https://j.k＠203.0.113.77:8080,link,medium,"other words, full-width @"
+https://j.k@me@203.0.113.9?next=1,link,medium,"other words, several @"
+https://x7f2@evil.example/,link,medium,other words
+http://x7f2:9999@pay-desk.example.com/en/account?id=7,link,medium,other words with a password
+https://x7f2%40example.net/en/account?id=7,link,medium,"other words, %40"
+https://x7f2\@xn--bcher-kva.example/en/account?id=7,link,medium,"other words, backslash"
+https://x7f2＠xn--bcher-kva.example/x#top,link,medium,"other words, full-width @"
+https://x7f2@admin@xn--bcher-kva.example?next=1,link,medium,"other words, several @"
+https://anna_b@example.com/a,link,medium,other words
+http://anna_b:a.b@203.0.113.9/p/@kate,link,medium,other words with a password
+https://anna_b%40xn--bcher-kva.example/en/account?id=7,link,medium,"other words, %40"
+https://anna_b\@shop.verify.example/x#top,link,medium,"other words, backslash"
+https://anna_b＠203.0.113.77:8080/login,link,medium,"other words, full-width @"
+https://anna_b@x7f2@example.com/en/account?id=7,link,medium,"other words, several @"
+https://guest@example.net?next=1,link,medium,other words
+http://guest:pw@login.example.net,link,medium,other words with a password
+https://guest%40[2001:db8::7]/a,link,medium,"other words, %40"
+https://guest\@example.org,link,medium,"other words, backslash"
+https://guest＠203.0.113.9,link,medium,"other words, full-width @"
+https://guest@guest@example.org,link,medium,"other words, several @"
+https://ticket-4471@example.com/en/account?id=7,link,medium,other words
+http://ticket-4471:pw@a7.example.org/,link,medium,other words with a password
+https://ticket-4471%40203.0.113.77:8080/en/account?id=7,link,medium,"other words, %40"
+https://ticket-4471\@203.0.113.77:8080/a,link,medium,"other words, backslash"
+https://ticket-4471＠shop.verify.example/x#top,link,medium,"other words, full-width @"
+https://ticket-4471@me@example.net,link,medium,"other words, several @"
+https://me@evil.example/p/@kate,link,medium,other words
+http://me:9999@a7.example.org/login,link,medium,other words with a password
+https://me%40evil.example/p/@kate,link,medium,"other words, %40"
+https://me\@example.org/,link,medium,"other words, backslash"
+https://me＠203.0.113.9?next=1,link,medium,"other words, full-width @"
+https://me@anna_b@login.example.net/p/@kate,link,medium,"other words, several @"
+https://0@evil.example/x#top,link,medium,other words
+http://0:pw@login.example.net/login,link,medium,other words with a password
+https://0%40pay-desk.example.com/en/account?id=7,link,medium,"other words, %40"
+https://0\@login.example.net/x#top,link,medium,"other words, backslash"
+https://0＠203.0.113.77:8080/p/@kate,link,medium,"other words, full-width @"
+https://0@ticket-4471@[2001:db8::7]?next=1,link,medium,"other words, several @"
+https://netflix.com@bit.ly/3xAmPle,link,high,in front of a known place
+https://kate@bit.ly/3xAmPle,link,medium,in front of a known place
+https://netflix.com@kate.github.io/,link,high,in front of a known place
+https://kate@kate.github.io/,link,medium,in front of a known place
+https://netflix.com@www.paypal.com/,link,high,in front of a known place
+https://kate@www.paypal.com/,link,medium,in front of a known place
+https://netflix.com@www.wikipedia.org/wiki/Bread,link,high,in front of a known place
+https://kate@www.wikipedia.org/wiki/Bread,link,medium,in front of a known place
+https://netflix.com@docs.google.com/forms/d/1a,link,high,in front of a known place
+https://kate@docs.google.com/forms/d/1a,link,medium,in front of a known place
+"Your parcel is waiting.
+Pay here: https://paypal.com@example.net/pay?id=2
+Thank you",message,high,in a message
+"<p>Hello,</p><p><a href=""https://paypal.com%40a7.example.org/login"">Open your account</a></p>",message,high,in a message
+Please [sign in](https://paypal.com\@example.org/a/b) today.,message,high,in a message
+"See https://paypal.com:443@login.example.net/a/b, then call us.",message,high,in a message
+Click <https://paypal.com＠example.net/login> now,message,high,in a message
+Pay at paypal.com@example.com/login today,message,high,"in a message, no scheme"
+"Your parcel is waiting.
+Pay here: https://www.netflix.com@example.com/pay?id=2
+Thank you",message,high,in a message
+"<p>Hello,</p><p><a href=""https://www.netflix.com%40pay-desk.example.com/pay?id=2"">Open your account</a></p>",message,high,in a message
+Please [sign in](https://www.netflix.com\@pay-desk.example.com/pay?id=2) today.,message,high,in a message
+"See https://www.netflix.com:443@example.org/a/b, then call us.",message,high,in a message
+Click <https://www.netflix.com＠example.net/pay?id=2> now,message,high,in a message
+Pay at www.netflix.com@login.example.net/login today,message,high,"in a message, no scheme"
+"Your parcel is waiting.
+Pay here: https://dhl.de@pay-desk.example.com/pay?id=2
+Thank you",message,high,in a message
+"<p>Hello,</p><p><a href=""https://dhl.de%40example.org/pay?id=2"">Open your account</a></p>",message,high,in a message
+Please [sign in](https://dhl.de\@pay-desk.example.com/pay?id=2) today.,message,high,in a message
+"See https://dhl.de:443@login.example.net/pay?id=2, then call us.",message,high,in a message
+Click <https://dhl.de＠login.example.net/a/b> now,message,high,in a message
+Pay at dhl.de@login.example.net/login today,message,high,"in a message, no scheme"
+"Your parcel is waiting.
+Pay here: https://login.microsoftonline.com@example.com/pay?id=2
+Thank you",message,high,in a message
+"<p>Hello,</p><p><a href=""https://login.microsoftonline.com%40example.org/login"">Open your account</a></p>",message,high,in a message
+Please [sign in](https://login.microsoftonline.com\@example.org/pay?id=2) today.,message,high,in a message
+"See https://login.microsoftonline.com:443@a7.example.org/pay?id=2, then call us.",message,high,in a message
+Click <https://login.microsoftonline.com＠pay-desk.example.com/pay?id=2> now,message,high,in a message
+Pay at login.microsoftonline.com@example.com/login today,message,high,"in a message, no scheme"
+"Your parcel is waiting.
+Pay here: https://amazon.co.uk@example.org/a/b
+Thank you",message,high,in a message
+"<p>Hello,</p><p><a href=""https://amazon.co.uk%40example.org/a/b"">Open your account</a></p>",message,high,in a message
+Please [sign in](https://amazon.co.uk\@login.example.net/pay?id=2) today.,message,high,in a message
+"See https://amazon.co.uk:443@example.com/pay?id=2, then call us.",message,high,in a message
+Click <https://amazon.co.uk＠login.example.net/a/b> now,message,high,in a message
+Pay at amazon.co.uk@example.com/login today,message,high,"in a message, no scheme"
+"Your parcel is waiting.
+Pay here: https://secure.hsbc.co.uk@login.example.net/a/b
+Thank you",message,high,in a message
+"<p>Hello,</p><p><a href=""https://secure.hsbc.co.uk%40pay-desk.example.com/login"">Open your account</a></p>",message,high,in a message
+Please [sign in](https://secure.hsbc.co.uk\@login.example.net/login) today.,message,high,in a message
+"See https://secure.hsbc.co.uk:443@login.example.net/login, then call us.",message,high,in a message
+Click <https://secure.hsbc.co.uk＠login.example.net/a/b> now,message,high,in a message
+Pay at secure.hsbc.co.uk@a7.example.org/login today,message,high,"in a message, no scheme"
+"Your parcel is waiting.
+Pay here: https://bbc.co.uk@example.net/a/b
+Thank you",message,high,in a message
+"<p>Hello,</p><p><a href=""https://bbc.co.uk%40login.example.net/a/b"">Open your account</a></p>",message,high,in a message
+Please [sign in](https://bbc.co.uk\@example.org/a/b) today.,message,high,in a message
+"See https://bbc.co.uk:443@example.net/a/b, then call us.",message,high,in a message
+Click <https://bbc.co.uk＠example.org/login> now,message,high,in a message
+Pay at bbc.co.uk@pay-desk.example.com/login today,message,high,"in a message, no scheme"
+"Your parcel is waiting.
+Pay here: https://kleinbakery.de@example.com/login
+Thank you",message,high,in a message
+"<p>Hello,</p><p><a href=""https://kleinbakery.de%40example.com/login"">Open your account</a></p>",message,high,in a message
+Please [sign in](https://kleinbakery.de\@login.example.net/a/b) today.,message,high,in a message
+"See https://kleinbakery.de:443@a7.example.org/login, then call us.",message,high,in a message
+Click <https://kleinbakery.de＠example.net/pay?id=2> now,message,high,in a message
+Pay at kleinbakery.de@example.net/login today,message,high,"in a message, no scheme"
+"Your parcel is waiting.
+Pay here: https://appleid.apple.com@example.org/a/b
+Thank you",message,high,in a message
+"<p>Hello,</p><p><a href=""https://appleid.apple.com%40example.com/a/b"">Open your account</a></p>",message,high,in a message
+Please [sign in](https://appleid.apple.com\@login.example.net/login) today.,message,high,in a message
+"See https://appleid.apple.com:443@example.net/login, then call us.",message,high,in a message
+Click <https://appleid.apple.com＠pay-desk.example.com/a/b> now,message,high,in a message
+Pay at appleid.apple.com@example.net/login today,message,high,"in a message, no scheme"
+"Your parcel is waiting.
+Pay here: https://gov.uk@example.net/a/b
+Thank you",message,high,in a message
+"<p>Hello,</p><p><a href=""https://gov.uk%40example.com/pay?id=2"">Open your account</a></p>",message,high,in a message
+Please [sign in](https://gov.uk\@login.example.net/login) today.,message,high,in a message
+"See https://gov.uk:443@example.net/pay?id=2, then call us.",message,high,in a message
+Click <https://gov.uk＠example.org/pay?id=2> now,message,high,in a message
+Pay at gov.uk@example.net/login today,message,high,"in a message, no scheme"
+"Your parcel is waiting.
+Pay here: https://bit.ly@example.net/pay?id=2
+Thank you",message,high,in a message
+"<p>Hello,</p><p><a href=""https://bit.ly%40example.org/a/b"">Open your account</a></p>",message,high,in a message
+Please [sign in](https://bit.ly\@example.org/login) today.,message,high,in a message
+"See https://bit.ly:443@example.net/pay?id=2, then call us.",message,high,in a message
+Click <https://bit.ly＠example.org/login> now,message,high,in a message
+Pay at bit.ly@login.example.net/login today,message,high,"in a message, no scheme"
+"Your parcel is waiting.
+Pay here: https://my-town-library.org@example.org/a/b
+Thank you",message,high,in a message
+"<p>Hello,</p><p><a href=""https://my-town-library.org%40pay-desk.example.com/a/b"">Open your account</a></p>",message,high,in a message
+Please [sign in](https://my-town-library.org\@pay-desk.example.com/login) today.,message,high,in a message
+"See https://my-town-library.org:443@login.example.net/pay?id=2, then call us.",message,high,in a message
+Click <https://my-town-library.org＠pay-desk.example.com/a/b> now,message,high,in a message
+Pay at my-town-library.org@a7.example.org/login today,message,high,"in a message, no scheme"
+"Your parcel is waiting.
+Pay here: https://user@pay-desk.example.com/login
+Thank you",message,medium,in a message
+"<p>Hello,</p><p><a href=""https://kate@login.example.net/login"">Open your account</a></p>",message,medium,in a message
+Please [sign in](https://admin@example.com/login) today.,message,medium,in a message
+"See https://j.k@example.org/login, then call us.",message,medium,in a message
+Click <https://x7f2@example.com/login> now,message,medium,in a message
+"Your parcel is waiting.
+Pay here: https://anna_b@pay-desk.example.com/login
+Thank you",message,medium,in a message
