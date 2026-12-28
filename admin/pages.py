@@ -280,6 +280,8 @@ def _change_account(form: Form, make: Callable, done: str):
         user = store.lock_user(session, me.open_user_id)
         if user is None:
             raise Refused(form="The account doesn't exist any more.")
+        if wrong := forms.reason_problem(form.typed[f"{form.name}_reason"], user.email):
+            raise Refused(**{f"{form.name}_reason": wrong})
         return make(session, user)
 
     if g.admin.open_user_id is not None and sent != str(g.admin.open_user_id):

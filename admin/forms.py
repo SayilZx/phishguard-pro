@@ -26,6 +26,11 @@ FIELD = "csrf_token"
 MAX_COOKIE = 128
 MAX_REASON, MIN_REASON = 200, 5
 
+# example.com, "example dot com", an IPv4 address.  A date such as 28.12.2026 is none of them.
+_ADDRESS_RE = re.compile(r"\w\.[^\W\d_]{2,}|\bdot\b|[(\[{]\s*(?:at|dot)\s*[)\]}]|\b\d{1,3}(?:\.\d{1,3}){3}\b")
+_RECOVERY_CODE_RE = re.compile(r"\b[A-Z2-7]{4}(?:-[A-Z2-7]{4}){3}\b")
+_LONG_RE = re.compile(r"[A-Za-z0-9_-]{20,}")
+
 
 # --- Cookies ----------------------------------------------------------------------
 
@@ -120,17 +125,29 @@ def _names(reason: str, searched: str) -> bool:
     return len(_squeezed(before)) >= 8 and _squeezed(before) in _squeezed(reason)
 
 
+def _has_key(text: str) -> bool:
+    """True for what looks like a key, a token or a recovery code.  Long words are none."""
+    return bool(_RECOVERY_CODE_RE.search(text)) or any(
+        re.search(r"[0-9]|[a-z][A-Z]", run) and re.search(r"[A-Za-z]", run) for run in _LONG_RE.findall(text))
+
+
 def reason_problem(reason: str, searched: str = "") -> Optional[str]:
-    """The log keeps a reason for good, so nothing may be in it that tells who somebody is."""
+    """
+    The log keeps a reason for good, so nothing should be in it that tells who somebody is.
+    This finds what is easily typed by mistake.  Free text can never be checked completely.
+    ``searched`` is the address of the account that it is about.
+    """
     if not MIN_REASON <= len(reason) <= MAX_REASON:
         return f"Write {MIN_REASON} to {MAX_REASON} characters."
     if not reason.isprintable():
         return "Use only letters, numbers and ordinary signs, in one line."
     plain = unicodedata.normalize("NFKC", reason).casefold()
-    if "@" in plain or "://" in plain or "www." in plain:
-        return "Leave out email addresses and links. The log keeps this for good."
+    if "@" in plain or "://" in plain or "www." in plain or _ADDRESS_RE.search(plain):
+        return "Leave out email addresses, links and names of sites. The log keeps this for good."
+    if _has_key(unicodedata.normalize("NFKC", reason)):
+        return "Leave out keys, tokens and codes. The log keeps this for good."
     if searched and _names(plain, unicodedata.normalize("NFKC", searched.strip()).casefold()):
-        return "Leave out what you searched for. The log keeps this for good."
+        return "Leave out the person's email address and any part of it. The log keeps this for good."
     return None
 
 

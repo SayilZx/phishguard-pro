@@ -11,6 +11,7 @@ from typing import Any, Optional
 from sqlalchemy import Date, and_, cast, func, select
 from sqlalchemy.orm import Session
 
+from admin.changes import RIGHT_PASSWORD
 from admin.models import Admin, AdminLog
 from backend.community_db.models import APIConsumer, LimitHits, PhishingReport, ScanRecord, User
 from backend.community_db.shared_link import shared_link
@@ -57,7 +58,9 @@ def overview(session: Session, days: int) -> dict[str, Any]:
     return {"accounts": dict(accounts._mapping), "checks": checks,
             "totals": {name: sum(row[name] for row in checks) for name in ("total", "low", "medium", "high")},
             "limits": [{"kind": kind, "count": int(hits.get(kind, 0))} for kind in KINDS],
-            "limits_since": session.scalar(select(func.min(LimitHits.day)))}
+            "limits_since": session.scalar(select(func.min(LimitHits.day))),
+            "wrong_codes": session.scalar(select(func.count(AdminLog.id)).where(
+                AdminLog.at >= start, AdminLog.action == "sign-in-failed", AdminLog.detail == RIGHT_PASSWORD))}
 
 
 # --- Accounts ---------------------------------------------------------------------------

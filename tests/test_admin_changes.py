@@ -231,7 +231,9 @@ def test_one_code_for_two_changes_at_once_works_once(admin, world):
 # --- Reasons -------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("reason", ["", "    ", "abcd", "x" * 201, "ask ada@example.com", "ada＠example", "see http://x.example",
-                                    "see www.x.example", "WWW.x", "two\nlines", "tab\there", "hidden \u202e text",
+                                    "see www.x.example", "WWW.x", "ada at example.com is a spammer",
+                                    "ben [at] example dot org asked", "See evil.example.com/login?x=1", "from 192.0.2.7",
+                                    "key RAym-XMySK6704uRsIjYl7EGC_X3mBlMOE8hAuI1sm4", "code ABCD-2345-EFGH-67AB", "two\nlines", "tab\there", "hidden \u202e text",
                                     "zero\u200bwidth"])
 def test_reasons_that_are_refused(admin, world, reason):
     before = everything()
@@ -246,8 +248,20 @@ def test_a_reason_must_not_say_who_was_searched_for(admin, reason):
     assert answer.status_code == 422 and len(entries()) == 1
 
 
+@pytest.mark.parametrize("path, fields", [("pause", {}), ("sign-out-everywhere", {}), ("limit", {"checks_per_minute": "20"}),
+                                          ("delete", {"sure": "yes"})])
+def test_a_reason_must_not_say_whose_account_it_is(admin, new_account, path, fields):
+    mary = new_account("mary.jones@example.org")
+    admin.open("mary.jones@example.org")
+    code, before = admin.code(), everything()
+    answer = admin.post(f"/account/{path}", account=mary.id, reason="Mary Jones wrote to us", code=code, **fields)
+    assert answer.status_code == 422 and "any part of it" in answer.text and everything() == before
+    # The code was not used up by the mistake
+    assert admin.post(f"/account/{path}", account=mary.id, reason=REASON, code=code, **fields).status_code == 303
+
+
 def test_a_reason_may_be_ordinary_text(admin, world):
-    for reason in ("Called us.", "x" * 200, "Frau Müller’s request #12, see letter 3/4"):
+    for reason in ("Called us.", "Since 28.12.2026, version 3.1", "Donaudampfschifffahrtsgesellschaft wrote", "e.g. too many", "x" * 200, "Frau Müller’s request #12, see letter 3/4"):
         assert admin.post("/account/sign-out-everywhere", account=world["account"], reason=reason).status_code == 303
 
 

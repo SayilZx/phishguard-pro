@@ -15,7 +15,7 @@
       {% for entry in entries %}
       <tr role="row">
         <th scope="row" role="rowheader">{{ cell("Time") }}{{ entry.at|when }}</th>
-        <td role="cell">{{ cell("Admin") }}<bdi class="outside">{{ entry.who|visible if entry.who else "Unknown" }}</bdi></td>
+        <td role="cell">{{ cell("Admin") }}{% if entry.who %}<bdi class="outside">{{ entry.who|visible }}</bdi>{% elif entry.detail == "in Terminal" %}Terminal{% else %}Unknown{% endif %}</td>
         <td role="cell">{{ cell("Action") }}{{ actions[entry.action] or entry.action|visible }}</td>
         <td role="cell">{{ cell("About") }}{% if entry.target_type %}{{ TARGETS[entry.target_type] or entry.target_type|visible }}{% if entry.target_id is not none %} {{ entry.target_id }}{% endif %}{% else %}–{% endif %}</td>
         <td role="cell">{{ cell("Detail") }}<bdi class="outside">{{ entry.detail|visible if entry.detail else "–" }}</bdi></td>

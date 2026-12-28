@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import http.client
 import json
-import time
 from typing import Any, Optional
 from urllib.parse import urlsplit
 
+from backend.url_extractor.time_limit import LookupFailed, run_in_time
 from backend.utils.logger import describe_exception, get_logger
 from config.settings import settings
 
@@ -24,12 +24,11 @@ _UNKNOWN = {"reachable": False, "status": None, "database": False, "link_model_v
 
 def _ask() -> Optional[bytes]:
     """
-    http.client follows no redirect and knows no proxy from the environment.  An answer that
-    comes in drops is given up as well.
+    http.client follows no redirect and knows no proxy from the environment.  Its time-out is
+    for each step only, so read_health() limits the whole of it.
     """
     parts = urlsplit(settings.site_origin)
     kind = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
-    until = time.monotonic() + TIMEOUT_SECONDS
     connection = kind(parts.hostname, parts.port, timeout=TIMEOUT_SECONDS)
     try:
         connection.request("GET", "/api/v1/health", headers={"Accept": "application/json"})
@@ -39,7 +38,7 @@ def _ask() -> Optional[bytes]:
         data = b""
         while part := response.read1(MAX_BYTES):
             data += part
-            if len(data) > MAX_BYTES or time.monotonic() > until:
+            if len(data) > MAX_BYTES:
                 return None
         return data
     finally:
@@ -62,7 +61,9 @@ def _flag(value: Any) -> bool:
 
 def read_health() -> dict[str, Any]:
     try:
-        data = _ask()
+        [data] = run_in_time(TIMEOUT_SECONDS, _ask)
+        if isinstance(data, Exception):
+            raise data
         if data is None:
             return dict(_UNKNOWN)
         answer = json.loads(data)
@@ -73,6 +74,6 @@ def read_health() -> dict[str, Any]:
                 "link_model_fallback": _flag(answer["link_model_fallback"]),
                 "link_rules_version": _version(answer["link_rules_version"]),
                 "link_rules_failed": _flag(answer["link_rules_failed"])}
-    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, RecursionError) as exc:
+    except (LookupFailed, OSError, http.client.HTTPException, ValueError, KeyError, TypeError, RecursionError) as exc:
         log.warning("The public site gave no usable answer: %s", describe_exception(exc))
         return dict(_UNKNOWN)

@@ -187,6 +187,12 @@ def test_production_starts_with_safe_settings_and_never_prints_a_key(start):
     assert SAFE_ADMIN["ADMIN_CODE_KEY"] not in repr(AdminSettings())
 
 
+@pytest.mark.parametrize("count", ["0", "1"])
+def test_production_warns_when_everybody_has_one_address(start, logs, count):
+    start(**SAFE_ADMIN, ADMIN_TRUSTED_PROXY_COUNT=count)
+    assert ("lock out every admin" in logs.text) is (count == "0")
+
+
 def admin_variables():
     text = (PROJECT_ROOT / "admin" / "settings.py").read_text(encoding="utf-8")
     return set(re.findall(r'_env\("(\w+)"', text))
@@ -389,6 +395,42 @@ def test_a_strange_health_answer_is_no_answer(admin, public_site, status, body):
     public_site(status, body)
     assert read_health()["reachable"] is False
     assert admin.get("/").status_code == 200
+
+
+def test_health_that_comes_in_drops_is_given_up(monkeypatch):
+    from admin import health
+    from config.settings import settings
+
+    monkeypatch.setattr(health, "TIMEOUT_SECONDS", 0.5)
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        def drip():
+            connection, _ = server.accept()
+            with connection:
+                connection.sendall(b"HTTP/1.1 200 OK\r\n")
+                for number in range(15):
+                    time.sleep(0.2)
+                    connection.sendall(b"X-%d: x\r\n" % number)
+
+        thread = threading.Thread(target=drip, daemon=True)
+        thread.start()
+        monkeypatch.setattr(settings, "SITE_URL", f"http://127.0.0.1:{server.getsockname()[1]}")
+        begin = time.monotonic()
+        assert health.read_health()["reachable"] is False and time.monotonic() - begin < 1.5
+        thread.join(10)
+
+
+def test_the_overview_tells_when_somebody_has_a_password(admin):
+    add = "INSERT INTO admin_log (action, admin_id, detail) VALUES ('sign-in-failed', :id, 'right password, wrong code')"
+    for _ in range(4):
+        run_sql(add, id=admin.id)
+    assert "right password of an admin" not in admin.get("/").text
+    admin.other_browser().sign_in(admin.wrong_code())
+    assert "with a wrong code 5 times" in admin.get("/").text
+
+
+def test_the_log_says_what_came_from_terminal(admin):
+    run_sql("INSERT INTO admin_log (action, detail) VALUES ('admin-phone', 'in Terminal')")
+    assert "Terminal</td>" in admin.get("/log").text
 
 
 def test_health_follows_no_redirect(public_site):

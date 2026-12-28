@@ -184,6 +184,9 @@ def create_app() -> Flask:
     if admin_settings.ADMIN_TRUSTED_PROXY_COUNT > 0:
         count = admin_settings.ADMIN_TRUSTED_PROXY_COUNT
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=count, x_proto=count, x_host=0, x_port=0, x_prefix=0)
+    elif settings.is_production:
+        log.warning("ADMIN_TRUSTED_PROXY_COUNT is 0. Behind a proxy everybody then has the same address, "
+                    "and ten wrong sign-ins by anybody lock out every admin for 15 minutes.")
     log.info("Admin site started, env=%s", settings.FLASK_ENV)
     return app
 

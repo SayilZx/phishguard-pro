@@ -58,6 +58,9 @@ ACTIONS = {
 # Anybody can type names that do not exist, and the log can never be emptied
 UNKNOWN_NAMES_PER_DAY = 500
 
+# Whoever causes this entry knows a password.  The overview counts them.
+RIGHT_PASSWORD = "right password, wrong code"
+
 WRONG_CODE = "That code isn't right, or it was used already. Wait for the next one."
 
 
@@ -189,7 +192,7 @@ def sign_in(name: str, password: str, code: str, old_session_id: Optional[str]) 
         used = codes.use(session, locked or 0, code, allow_recovery=True)
         if used is None:
             _note_failure(session, admin.id if admin else None,
-                          "right password, wrong code" if locked else None)
+                          RIGHT_PASSWORD if locked else None)
             return None
         sessions.end(session, old_session_id)
         session_id = sessions.create(session, locked)

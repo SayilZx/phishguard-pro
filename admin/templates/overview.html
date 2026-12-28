@@ -18,6 +18,7 @@
 {% block main %}
 <div class="page">
   <h1>Overview</h1>
+  {% if wrong_codes >= 5 %}<p class="error error--top">In the last {{ days }} days somebody entered the right password of an admin with a wrong code {{ wrong_codes }} times. The <a href="/log">log</a> says for which admin. If it wasn't that admin, give them a new password in Terminal.</p>{% endif %}
   <section aria-labelledby="health-title">
     <h2 id="health-title">Is the site working?</h2>
     <dl class="facts">
