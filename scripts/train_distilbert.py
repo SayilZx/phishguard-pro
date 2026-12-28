@@ -9,9 +9,8 @@ the fallback below) and was never tested on unseen sources.  It is saved to its
 own folder, models/distilbert_phishing/, which the app does not use, and the
 script stops if that folder already holds anything.
 
-Run from the project root:
-    source .venv311/bin/activate
-    python scripts/train_distilbert.py
+It no longer runs: Trainer needs the package accelerate, which was never listed, and the
+transformers version in requirements-training.txt has dropped options that it uses.
 
 Pipeline
 --------
