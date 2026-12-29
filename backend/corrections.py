@@ -156,6 +156,8 @@ def read_address(text: str) -> Address:
         raise Wrong("This is no name of a site.") from None
     if host != plain and ":" not in host:
         raise Wrong(f"Write the address as {host}.")
+    if ":" in host and (inside := ipaddress.ip_address(host).ipv4_mapped):
+        host = str(inside)          # the same address, see _places_of()
     if is_internal_host(host):
         raise Wrong("This address is only known inside a private network.")
     if len(host) > 253:
@@ -186,7 +188,7 @@ _MORE_PLACES = frozenset("""
     postimages.org gyazo.com prnt.sc flickr.com deviantart.com behance.net dribbble.com hackmd.io rentry.co rentry.org
     justpaste.it pastebin.pl paste.ee dpaste.com dpaste.org controlc.com hastebin.com write.as coda.io prezi.com
     slides.com vk.com ok.ru weibo.com twitch.tv steamcommunity.com disqus.com change.org producthunt.com yelp.com
-    tripadvisor.com quizlet.com goodreads.com roblox.com discourse.group smore.com
+    tripadvisor.com discordapp.com discordapp.net quizlet.com goodreads.com roblox.com discourse.group smore.com
 """.split())
 _LISTED = (_MORE_PLACES | _PLACES.keys() | _HOSTS | _PLATFORM_KIND.keys() | SHORT_LINKS | _SELLERS | _ONE_SERVICE.keys()
            | _ONLY_GOOGLE.keys() | set(_WITH_NAMES) | _RESOLD_ENDINGS
@@ -203,6 +205,8 @@ _CONTAINERS = _USERS_PARTS | frozenset("""
     organizations out payment payments permalink photo photos pin playlist prompt q question questions redirect reel
     reels reporting results search sharer shorts signin statuses status stories story tag tags topic topics translate
     url video videos viewform watch wiki ipfs ipns
+    addstickers attachments flx g gp gview identifier linkfilter mail product redirect.html signin static viewer
+    viewerng w warn webapps
 """.split()) | {
     part.lower() for place in (place for places in _PLACES.values() for place in places)
     for path in place.get("paths") or () for part in path.strip("/").split("/")} | {
@@ -210,24 +214,38 @@ _CONTAINERS = _USERS_PARTS | frozenset("""
     for path in paths for part in path.split("/")}
 
 
-# With these every name in front belongs to a customer.  With the others it may be one of the service
+# Kinds of places where the name in front is the site of one customer: ada.netlify.app, login.weebly.com
 _NAMES_OF_CUSTOMERS = ("builder", "cloud", "tunnel")
-# Storage: the bucket stands in the name of the site or in the path, and the names of regions change
+# The same on places of other kinds, but for a few names of the service itself
+_CUSTOMERS_TOO = frozenset("""
+    atlassian.net biz.nf co.nf fandom.com force.com freshdesk.com my.salesforce.com qualtrics.com salesforce-sites.com
+    typeform.com zendesk.com
+""".split())
+_SERVICE_NAMES = frozenset("admin api app community form forms help login m mobile support www".split())
+# Storage: the bucket stands in front of the name of the service, or in the path
 _STORAGE = frozenset("""
     amazonaws.com amazonaws.com.cn aliyuncs.com appdomain.cloud backblazeb2.com digitaloceanspaces.com
     firebasestorage.googleapis.com linodeobjects.com myqcloud.com oraclecloud.com storage.googleapis.com
     storage.cloud.google.com vultrobjects.com wasabisys.com windows.net
 """.split())
-_NO_CUSTOMER_RE = re.compile(r"(?:www|app|apps|web|my|api|cdn|static|assets|media|img|images|files?|forms?|share|go|link|"
-                             r"links|gateway|login|account|accounts|admin|dashboard|eu|us|uk|de|ap|[a-z]{1,2}\d+|"
-                             r"(?:[a-z]+-)+\d+)")
+_REGION = r"(?:us|eu|ap|sa|ca|me|af|il|cn|mx)(?:-gov|-iso[a-z]?)?-[a-z]+(?:-\d+)?"
+_STORAGE_NAME_RE = re.compile(rf"www|s3(?:-website|-external)?(?:-{_REGION}|-\d)?|{_REGION}|dualstack|oss(?:-[a-z]+)+(?:-\d+)?|"
+                              r"cos|core|blob|web|file|dfs|objectstorage|cloud-object-storage|f\d{3}|z\d+|[a-z]{3}\d")
+# Names of people there, for which capitals don't matter.  Elsewhere abc and ABC can be two pages
+_NAMED = frozenset("""
+    buymeacoffee.com cash.app facebook.com github.com gitlab.com gumroad.com instagram.com ko-fi.com linkedin.com
+    linktr.ee linktree.com medium.com patreon.com paypal.com paypal.me pinterest.com reddit.com revolut.me
+    soundcloud.com t.me telegram.me threads.com threads.net tiktok.com twitter.com venmo.com x.com
+""".split())
+_BEFORE_NAMES = frozenset("paypalme in company r u user groups".split())
+_COUNTRY_ANY_RE = re.compile(_COUNTRY_RE.pattern, re.IGNORECASE)
 # A program or a number: which page it shows stands after the ?
-_PROGRAM_RE = re.compile(r"[^/]*\.(?:php\d?|aspx?|ashx|jspx?|cgi|pl|do|action)|v\d[\d.]*")
+_PROGRAM_RE = re.compile(r"[^/]*\.(?:php\d?|aspx?|ashx|jspx?|cgi|pl|do|action|srf)|v\d[\d.]*")
 # The page would be told by what stands after the ?
-_BY_VALUES_RE = re.compile(r"[^/]*\.(?:php\d?|aspx?|ashx|jspx?|cgi|pl|do|action)|watch|url|search|playlist|results|"
+_BY_VALUES_RE = re.compile(r"[^/]*\.(?:php\d?|aspx?|ashx|jspx?|cgi|pl|do|action|srf)|watch|gview|linkfilter|url|search|playlist|results|"
                            r"translate|redirect|sharer|intent|dialog")
 # Kinds of link_signals.lookalike(): too close to a company for anybody to vouch for
-_IMITATIONS = ("foreign", "swap", "front", "pressed")
+_IMITATIONS = ("foreign", "swap", "typo", "front", "pressed")
 
 
 def _ends(host: str) -> Iterable[str]:
@@ -246,32 +264,44 @@ def _is_anyones(host: str) -> bool:
     return platform(read_link(f"https://{host}/x")) is not None or bool(owner and _is_all_users(owner[1]))
 
 
-def _shared_site(host: str) -> Optional[str]:
+def _place(host: str) -> tuple[Optional[str], bool]:
     """
-    The listed place whose pages of many people this host shows, None for the site of one customer.
-    In doubt it is a shared one: then the correction needs a path.
+    ``(the listed place that this host belongs to, True if the host is the site of one customer there)``.
+    In doubt it is not: then the correction needs a path.
     """
     ends = list(_ends(host))
     if storage := next((end for end in ends if end in _STORAGE), None):
-        return storage
+        front = host[:-len(storage) - 1]
+        return storage, any(not _STORAGE_NAME_RE.fullmatch(label) for label in front.split(".") if label)
     for end in ends:
         if end in _LISTED:
             front = host[:-len(end) - 1]
-            if not front or front in _SAME_PAGES or _LANGUAGE_RE.fullmatch(front) or _NO_CUSTOMER_RE.fullmatch(front):
-                return end
-            is_customers = _PLATFORM_KIND.get(end) in _NAMES_OF_CUSTOMERS or _SUFFIXES.extract_str(
-                host, include_psl_private_domains=True).is_private
-            return None if is_customers else end
-    return None
+            if not front or front == "www":
+                return end, False
+            if (_PLATFORM_KIND.get(end) in _NAMES_OF_CUSTOMERS
+                    or _SUFFIXES.extract_str(host, include_psl_private_domains=True).is_private):
+                return end, True
+            return end, end in _CUSTOMERS_TOO and front not in _SERVICE_NAMES
+    return None, False
+
+
+def _shared_by(host: str) -> Optional[str]:
+    """The listed place or the company whose pages of many people this host shows, None for the site of one owner."""
+    end, is_customers = _place(host)
+    if is_customers:
+        return None
+    return end or (proven_owner(host) or (None, None))[1]
 
 
 def _same_hosts(host: str) -> set[str]:
     """The names that show the same pages as this one on a place of many people."""
-    end = _shared_site(host) or (proven_owner(host) or (None, None))[1]
-    front = host[:-len(end) - 1] if end else None
-    if not end or front and front not in _SAME_PAGES or end in _STORAGE:
+    end = _shared_by(host)
+    if not end or end in _STORAGE:
         return {host}
-    return {end, *(f"{name}.{end}" for name in _SAME_PAGES)}
+    # Where names in front belong to customers, m is one of them
+    names = {"www"} if _PLATFORM_KIND.get(end) in _NAMES_OF_CUSTOMERS or end in _CUSTOMERS_TOO else _SAME_PAGES
+    same = {end, *(f"{name}.{end}" for name in names)}
+    return same if host in same else {host}
 
 
 def _imitates(host: str) -> Optional[str]:
@@ -305,8 +335,9 @@ def check(kind: str, address: Address) -> None:
         if imitation := _imitates(host):
             raise Wrong(f"{imitation} A site like this can't be marked as reviewed.")
         return
-    shared, owner = _shared_site(host), proven_owner(host)
-    if not shared and not owner:
+    shared, is_customers = _place(host)
+    owner = proven_owner(host)
+    if is_customers or not shared and not owner:
         return
     if not address.path:
         raise Wrong("Many people have pages there. Enter the path of the page too." if shared else
@@ -374,14 +405,29 @@ def _is_phishing(correction: SiteCorrection, places: dict[str, set[str]]) -> boo
         return False
     if not correction.path:
         return True
-    wanted, owner = _decoded_all(correction.path), proven_owner(correction.host)
-    if not owner and not _shared_site(correction.host):
+    wanted, place = _decoded_all(correction.path), _shared_by(correction.host)
+    if not place:
         # One owner: other capitals are more likely a way around the correction than another page
         return any(_is_at(path.casefold(), wanted.casefold()) for path in paths)
-    if owner and wanted.partition("/")[0].lower() in _CONTAINERS:
+    if proven_owner(correction.host):
         # paypal.com/us/paypalme/evil shows paypal.com/paypalme/evil
-        paths = paths | {_COUNTRY_RE.sub("", path, count=1) for path in paths}
-    return any(_is_at(path, wanted) for path in paths)
+        short = _COUNTRY_ANY_RE.sub("", wanted, count=1)
+        wanted = short if _starts_with_word(short) else wanted
+        if _starts_with_word(wanted):
+            paths = paths | {_COUNTRY_ANY_RE.sub("", path, count=1) for path in paths}
+    return any(_is_at(_same_letters(path, place), _same_letters(wanted, place)) for path in paths)
+
+
+def _starts_with_word(path: str) -> bool:
+    return path.partition("/")[0].lower() in _CONTAINERS
+
+
+def _same_letters(path: str, place: str) -> str:
+    """A path on a place of many people, in small letters as far as capitals don't matter there."""
+    first = path.partition("/")[0].lower()
+    if place in _NAMED and (first in _BEFORE_NAMES or first not in _CONTAINERS) and not first.startswith("+"):
+        return path.casefold()
+    return "/".join(part.lower() if part.lower() in _CONTAINERS else part for part in path.split("/"))
 
 
 def _has_visitors(path: str) -> bool:
