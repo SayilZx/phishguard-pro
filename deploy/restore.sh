@@ -38,6 +38,11 @@ rename() {
 
 # The database of before is in its place again and the sites run
 put_back() {
+    # An update can have restarted PostgreSQL just now
+    if ! (wait_for_database); then
+        say "The database does not answer. As soon as it does, the next check puts back the one of before."
+        return 0
+    fi
     if is_there "$OLD"; then
         systemctl stop tabbas-web tabbas-admin
         if is_there "$TABBAS_DB"; then rename "$TABBAS_DB" "$NEW"; fi
@@ -45,6 +50,10 @@ put_back() {
     fi
     in_postgres -c "ALTER DATABASE \"$TABBAS_DB\" ALLOW_CONNECTIONS true"
     if is_there "$NEW"; then in_postgres -c "DROP DATABASE \"$NEW\" WITH (FORCE)"; fi
+    if ! is_there "$TABBAS_DB"; then
+        say "The database of before could not be put back yet. The next check tries it again."
+        return 0
+    fi
     rm -f "${NOTE:?}"
     if [[ -n $(current_release) ]]; then systemctl start tabbas-web tabbas-admin; fi
     say "The backup is not in use. The database of before is in its place, with everything that is in it."
@@ -75,6 +84,7 @@ if [[ -s $NOTE ]]; then
     say "A restore was cut off."
     { read -r NEW; read -r OLD; } <"$NOTE"
     put_back
+    [[ ! -e $NOTE ]] || exit 1
     NEW=tabbas_new_$NOW OLD=tabbas_before_$NOW
 fi
 [[ ${1:-} != recover ]] || exit 0
