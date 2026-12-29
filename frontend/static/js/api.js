@@ -6,7 +6,7 @@
  * itself, and scripts cannot read it.
  *
  *   PhishAPI.scan(payload)        POST /api/v1/scan
- *   PhishAPI.report(scanId)       POST /api/v1/report
+ *   PhishAPI.report(id, answer)   POST /api/v1/report
  *   PhishAPI.getHistory(limit)    GET  /api/v1/history
  *   PhishAPI.getHealth()          GET  /api/v1/health
  */
@@ -107,17 +107,17 @@ async function scan(payload) {
 /**
  * POST /api/v1/report
  *
- * Confirms a scan result as a genuine phishing threat.
- * Saves to PhishingReport and updates the community embedding store.
+ * Saves what the person says about one of their own scans.  Sending it again changes it.
  *
- * @param {number}  scanId    - ID from a previous ScanResponse
- * @param {boolean} confirmed - True to confirm; False to mark as false positive
+ * @param {number}  scanId      - ID from a scan or a row of the history
+ * @param {string}  answer      - 'phishing' | 'genuine' | 'unsure'
+ * @param {boolean} mayImprove  - the person agreed that site and path may improve the checks
  * @returns {Promise<ReportResponse>}
  */
-async function report(scanId, confirmed = true) {
+async function report(scanId, answer, mayImprove = false) {
   return _request('/report', {
     method: 'POST',
-    body:   JSON.stringify({ scan_id: scanId, confirmed }),
+    body:   JSON.stringify({ scan_id: scanId, answer, may_improve: mayImprove }),
   });
 }
 

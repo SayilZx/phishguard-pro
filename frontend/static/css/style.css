@@ -527,6 +527,8 @@ h2 + .trick { border-top: 2px solid var(--navy); }
 .done { max-width: 640px; padding: 14px 18px; border-left: 5px solid var(--blue); background: var(--pale); font-weight: 600; }
 .band .done { background: #FFFFFF; }
 .typed { overflow-wrap: anywhere; }
+/* Big enough for a finger, also in the middle of a sentence */
+.facts a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
 .button-row { display: flex; flex-wrap: wrap; gap: 12px; }
 .button--danger { border: 1.5px solid var(--red); background: #FFFFFF; color: var(--red); font-weight: 600; }
 .button--danger:hover, .button--danger:hover:enabled { background: var(--red); color: #FFFFFF; }
@@ -581,7 +583,19 @@ h2 + .trick { border-top: 2px solid var(--navy); }
 .badge--medium { background: var(--amber); }
 .badge--low { background: var(--low); }
 .badge--partial { border: 1.5px solid var(--edge); padding-block: 2px; background: #FFFFFF; }
-.summary .report-status:empty { margin-top: -18px !important; }
+/* What a person decided about the site */
+.correction { padding: 14px 18px; border-left: 5px solid var(--blue); background: var(--pale); font-weight: 600; }
+.correction--phishing { border-color: var(--red); background: #FBECEE; }
+/* Was this right? */
+.feedback { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding-top: 22px; border-top: 1px solid var(--line); }
+.feedback__answers { min-width: 0; margin: 0; padding: 0; border: 0; }
+.feedback__answers legend { padding: 0 0 6px; font-size: 22px; line-height: 1.3; font-weight: 700; }
+.choice { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.choice input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--blue); cursor: inherit; }
+.feedback__sharing { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.feedback__sharing:empty, .feedback__status:empty { display: none; }
+.feedback a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+.feedback__link { padding: 10px 14px; border: 1.5px solid var(--edge); border-radius: 9px; letter-spacing: 0; }
 .advice { font-size: 21px; line-height: 1.4; font-weight: 600; }
 .link-note { max-width: 60ch; }
 .partial { padding: 12px 16px; border-left: 5px solid var(--amber); background: #FFF6E0; }

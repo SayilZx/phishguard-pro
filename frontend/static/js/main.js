@@ -9,10 +9,15 @@
  *   scan answer:  verdict, combined_score, url_result, nlp_result,
  *                 similarity_result, scan_id, partial, checks_failed, checks, reasons,
  *                 message_links, notices, link_note, destination_hidden, link_service,
- *                 link_company, link_site_of, link_rules, link_model_score, model_versions
+ *                 link_company, link_site_of, link_rules, link_model_score, model_versions,
+ *                 shares, correction
  *   history row:  id, url_scanned, message_scanned, url_score, nlp_score,
  *                 similarity_score, combined_score, scanned_at, partial, checks_failed,
- *                 reasons, link_note, destination_hidden, link_service, link_company, link_site_of
+ *                 reasons, link_note, destination_hidden, link_service, link_company, link_site_of,
+ *                 risk_level, shares, feedback, may_improve, correction
+ *
+ * A correction is what a person decided about a site.  It changes the level that is shown and
+ * never the score, which stays our own.
  *
  * What we noticed is worded by the server only (reasons), so that the API tells the same.
  */
@@ -94,9 +99,9 @@ function levelFromScore(score) {
   return 'high';
 }
 
-/** History rows only store "phishing" or "legitimate", so their score decides. */
+/** Rows of the history have their level in risk_level.  Without either the score decides. */
 function levelOf(scan) {
-  return VERDICT_LEVELS[scan.verdict] || levelFromScore(scan.combined_score || 0);
+  return VERDICT_LEVELS[scan.verdict] || VERDICT_LEVELS[scan.risk_level] || levelFromScore(scan.combined_score || 0);
 }
 
 /** "0.86 of 1".  More decimals only where rounding would suggest another level. */
@@ -139,6 +144,9 @@ function normaliseScan(data) {
     links: data.message_links || null,
     limits: data.notices || [],
     when: data.scanned_at || data.timestamp || '',
+    shares: data.shares || null,
+    answer: { value: data.feedback || '', mayImprove: data.may_improve === true },
+    correction: data.correction?.text ? { kind: data.correction.kind, text: String(data.correction.text) } : null,
   };
 }
 
@@ -157,7 +165,7 @@ const isBaited = link => Boolean(link?.bait && link.baitIsName && !link.isEmail)
 const isDisguised = link => Boolean(link?.otherSite || link?.isCoded);
 
 /** How to read the level of this kind of link.  Only if the level is that of the link. */
-const noteOf = scan => (scan.urlScore !== null && levelFromScore(scan.urlScore) === scan.level ? scan.linkNote : '');
+const noteOf = scan => (!scan.correction && scan.urlScore !== null && levelFromScore(scan.urlScore) === scan.level ? scan.linkNote : '');
 
 /** For these the server's sentence says what to do, so it is the advice itself. */
 const noteIsAdvice = scan => Boolean(noteOf(scan) && !scan.hasMessage
@@ -165,7 +173,11 @@ const noteIsAdvice = scan => Boolean(noteOf(scan) && !scan.hasMessage
 
 const noteLine = scan => (noteOf(scan) && !noteIsAdvice(scan) ? [make('p', 'link-note', noteOf(scan))] : []);
 
+const isKnownPhishing = scan => scan.correction?.kind === 'phishing';
+
 function titleOf(scan) {
+  if (isKnownPhishing(scan)) return 'This link is known phishing';
+  if (scan.correction) return 'Reviewed, no phishing found';
   const link = scan.url ? PhishLink.readLink(scan.url) : null;
   if (isDisguised(link)) return "This link hides where it goes";
   if (isBaited(link)) return "This link doesn't go where it says it does";
@@ -183,6 +195,12 @@ function titleOf(scan) {
 }
 
 function adviceOf(scan) {
+  if (isKnownPhishing(scan)) {
+    return scan.hasMessage ? "Don't open any of the links, reply or share any details." : "Don't open it or type in any details.";
+  }
+  if (scan.correction) {
+    return "That doesn't prove it's safe. A site can change, and it can send you on to another one. Take care before you sign in or pay.";
+  }
   if (noteIsAdvice(scan)) return noteOf(scan);
   if (isIncomplete(scan) && scan.level === 'low') {
     return "Not everything was checked, so don't rely on this result. Take care before you sign in or pay.";
@@ -269,48 +287,16 @@ function badgesOf(scan) {
   return scan.partial ? [badge('partial', 'Partial'), level] : [level];
 }
 
-/* ------------------------------------------------------------------
-   Reports
-   ------------------------------------------------------------------ */
-
-const reportedScans = new Set();
-
-function reportButton(scan) {
-  if (scan.level !== 'high' || !scan.id) return [];
-  const button = make('button', 'button button--dark', 'Confirm as phishing');
-  const status = make('p', 'report-status');
-  button.type = 'button';
-  button.id = 'report-button';
-  status.setAttribute('role', 'status');
-  if (reportedScans.has(scan.id)) {
-    button.textContent = 'Confirmed as phishing';
-    button.disabled = true;
+/** The level, the score and what a person decided.  With a correction the score is only our own. */
+function scoreNodes(scan) {
+  if (!scan.correction) {
+    return [make('div', 'score', badge(scan.level, LEVELS[scan.level].name, true),
+      make('span', '', `Score ${scoreText(scan.score)}`))];
   }
-  button.addEventListener('click', () => handleReport(scan.id, button, status));
-  return [button, status];
-}
-
-async function handleReport(scanId, button, status) {
-  const stopWaiting = startWaiting(button, 'Sending', 'Sending your report. Please wait.');
-  status.textContent = '';
-  try {
-    const answer = await PhishAPI.report(scanId, true);
-    reportedScans.add(scanId);
-    stopWaiting('Confirmed as phishing');
-    status.textContent = answer.report_id
-      ? 'Thank you. Your report was saved.'
-      : 'Thank you. We noted your answer. The scan has no link that we can share, so nothing was added to the community list.';
-  } catch (err) {
-    if (err.status === 409) {
-      reportedScans.add(scanId);
-      stopWaiting('Already confirmed');
-      status.textContent = 'You confirmed this scan before.';
-      return;
-    }
-    button.disabled = false;
-    stopWaiting('Confirm as phishing');
-    status.replaceChildren("Your report wasn't saved. ", ...problemNodes(err));
-  }
+  const own = levelFromScore(scan.score);
+  return [make('div', 'score', badge(scan.level, LEVELS[scan.level].name, true)),
+    make('p', `correction correction--${isKnownPhishing(scan) ? 'phishing' : 'reviewed'}`, scan.correction.text),
+    make('p', 'own-score', `Our own score is ${scoreText(scan.score)}, which on its own means ${LEVELS[own].name.toLowerCase()}.`)];
 }
 
 /* ------------------------------------------------------------------
@@ -487,13 +473,12 @@ function renderResultCard(data) {
   every.href = '/result';
   const summary = byId('summary');
   summary.replaceChildren(
-    make('div', 'score', badge(scan.level, LEVELS[scan.level].name, true),
-      make('span', '', `Score ${scoreText(scan.score)}`)),
+    ...scoreNodes(scan),
     ...(scan.partial ? [make('p', 'partial', partialNotice(scan))] : []),
     make('p', 'advice', adviceOf(scan)),
     ...noteLine(scan),
-    ...reportButton(scan),
     every,
+    ...feedbackBlock(scan),
   );
   summary.hidden = false;
   byId('noticed-list').replaceChildren(...noticesOf(scan).map(text => make('p', '', text)));
@@ -706,7 +691,7 @@ function scoreRows(scan) {
     typeof scan.checks.message_links?.score === 'number'
       ? ['Riskiest link in the message', scoreText(scan.checks.message_links.score)] : null,
     scan.similarity ? ['Likeness to confirmed phishing', scoreText(scan.similarity)] : null,
-    ['Overall', scoreText(scan.score)],
+    [scan.correction ? 'Overall, our own score' : 'Overall', scoreText(scan.score)],
     scan.linkModel && (scan.urlScore !== null || scan.links?.checked) ? ['Link model used', `Version ${scan.linkModel}`] : null,
     scan.linkRules && (scan.urlScore !== null || scan.links?.checked) ? ['Link rules used', `Version ${scan.linkRules}`] : null,
   ].filter(Boolean);
@@ -736,7 +721,8 @@ function checkPanel(scan) {
     return make('li', '', make('div', 'outcome', make('strong', '', title), make('span', '', outcomeOf(check))),
       ...(check.reasons || []).map(text => make('p', 'quiet', text)));
   });
-  const section = panel('Which checks ran', make('ul', 'outcomes', ...rows));
+  const section = panel('Which checks ran', make('ul', 'outcomes', ...rows),
+    scan.correction ? make('p', 'quiet', 'These are our own checks, without the review by a person.') : null);
   section.className = 'wide';
   return section;
 }
@@ -796,16 +782,16 @@ function renderResultPage(scan) {
   showSubject(scan);
 
   const summary = make('section', 'summary',
-    make('div', 'score', badge(scan.level, LEVELS[scan.level].name, true),
-      make('span', '', `Score ${scoreText(scan.score)}`)),
+    ...scoreNodes(scan),
     ...(scan.partial ? [make('p', 'partial', partialNotice(scan))] : []),
     make('p', 'advice', adviceOf(scan)),
     ...noteLine(scan),
-    ...reportButton(scan));
+    ...feedbackBlock(scan));
   summary.setAttribute('aria-label', 'Risk score');
 
   const panels = [summary, panel('Scores', checkList(scoreRows(scan)),
-    make('p', 'quiet', 'Below 0.40 is low risk, 0.40 to 0.70 is medium risk and above 0.70 is high risk.'))];
+    make('p', 'quiet', 'Below 0.40 is low risk, 0.40 to 0.70 is medium risk and above 0.70 is high risk.'),
+    scan.correction ? make('p', 'quiet', 'These are our own scores. A person reviewed this, and that decides the level at the top.') : null)];
   panels.push(panel('What we noticed', ...noticesOf(scan).map(text => make('p', '', text)),
     scan.url ? make('p', 'quiet', SIGNS_NOTE) : null));
 
