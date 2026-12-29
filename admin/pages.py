@@ -13,17 +13,19 @@ from __future__ import annotations
 from typing import Any, Callable, Optional
 
 from flask import Blueprint, abort, g, redirect, render_template, request
-from sqlalchemy import func, select
+from sqlalchemy import and_, delete, func, literal, select, update
 
 from admin import changes, forms, health, lookups, sessions, tries
 from admin.changes import ACTIONS, Entry, Refused, SessionOver, wait_text
 from admin.names import clean_name
+from backend import corrections
 from backend.accounts import mail, store
 from backend.accounts import sessions as user_sessions
 from backend.accounts.addresses import normalise
+from backend.community_db import feedback
 from backend.community_db.db_connector import get_db
-from backend.community_db.models import APIConsumer, PhishingReport, User, UserSession
-from backend.community_db.queries import create_api_consumer, lock_reported_url
+from backend.community_db.models import APIConsumer, PhishingReport, SiteCorrection, User, UserSession
+from backend.community_db.queries import create_api_consumer, lock_links
 from backend.extensions import client_ip
 from backend.utils.logger import get_logger
 from config.settings import settings
@@ -35,10 +37,14 @@ pages_bp = Blueprint("admin", __name__)
 PUBLIC = frozenset({"static", "admin.sign_in"})
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
-STANDARD_CHECKS = 10            # a minute, see scan() in backend/api/routes.py
+# The same numbers as in backend/api/routes.py, which would load the models of the public app
+STANDARD_CHECKS = 10            # a minute
 DAY_CHECKS = 100
 MAX_CHECKS_PER_MINUTE = 100
 MAX_KEY_LIMIT = 1000
+# Every check asks outside services about a site and is stored
+MAX_DAY_CHECKS = 1000           # of an account
+MAX_KEY_DAY_CHECKS = 5000
 MAX_NAME, MAX_NOTE = 100, 200
 
 OLD_FORM = ("This page was open for too long, or the form came from somewhere else. Open the page again and "
@@ -113,9 +119,13 @@ def _page(template: str, errors: Optional[dict] = None, status: Optional[int] = 
 _DONE = {
     "sign_in.html": ("signed-out", "session-ended"),
     "users.html": ("account-deleted",),
-    "account.html": ("paused", "unpaused", "signed-out-everywhere", "token-off", "limit-saved"),
-    "key.html": ("limit-saved", "key-off"),
+    "account.html": ("paused", "unpaused", "signed-out-everywhere", "token-off", "limit-saved",
+                     "day-limit-saved"),
+    "key.html": ("limit-saved", "day-limit-saved", "key-off"),
     "reports.html": ("report-removed",),
+    "report.html": ("report-reviewed",),
+    "corrections.html": ("correction-made",),
+    "correction.html": ("correction-ended",),
 }
 
 
@@ -256,7 +266,7 @@ def _account_page(form: Optional[Form] = None):
         tokens = lookups.tokens(session, shown["id"])
     return _page("account.html", form.errors if form else None, typed=form.typed if form else {},
                  person=shown, tokens=tokens, standard_checks=STANDARD_CHECKS,
-                 max_checks_per_minute=MAX_CHECKS_PER_MINUTE, day_checks=DAY_CHECKS)
+                 max_checks_per_minute=MAX_CHECKS_PER_MINUTE, day_checks=DAY_CHECKS, max_day_checks=MAX_DAY_CHECKS)
 
 
 @pages_bp.route("/account")
@@ -380,6 +390,27 @@ def account_limit():
     return _change_account(form, make, "limit-saved")
 
 
+@pages_bp.route("/account/day-limit", methods=["POST"])
+def account_day_limit():
+    """The limit counts under its amount, so after a change the count of today starts anew."""
+    form = Form("day")
+    limit = form.number("checks_per_day", MAX_DAY_CHECKS)
+    reason = form.reason()
+    form.fresh_code()
+
+    def make(session, user):
+        old = user.checks_per_day
+        if limit == old:
+            raise Refused(form=NOTHING_NEW)
+
+        def change():
+            user.checks_per_day = limit
+            session.flush()
+            return Entry("account-day-limit", "account", user.id, f"{_limit_text(old)} to {_limit_text(limit)}", reason)
+        return change
+    return _change_account(form, make, "day-limit-saved")
+
+
 @pages_bp.route("/account/delete", methods=["POST"])
 def delete_account():
     form, emails = Form("delete"), []
@@ -406,7 +437,7 @@ def delete_account():
 # Keys of organisations
 # ---------------------------------------------------------------------------
 
-_KEY_LIMITS = {"max_limit": MAX_KEY_LIMIT, "day_checks": DAY_CHECKS}
+_KEY_LIMITS = {"max_limit": MAX_KEY_LIMIT, "day_checks": DAY_CHECKS, "max_day_checks": MAX_KEY_DAY_CHECKS}
 
 
 def _keys_page(form: Optional[Form] = None, **values: Any):
@@ -429,16 +460,18 @@ def keys():
         form.wrong("name", "Enter the name of the organisation.")
     note = form.line("contact_note", MAX_NOTE)
     limit = form.number("limit", MAX_KEY_LIMIT)
+    day_limit = form.number("day_limit", MAX_KEY_DAY_CHECKS)
     reason = form.reason()
     form.fresh_code()
 
     def prepare(session, me):
         def change():
-            consumer, raw = create_api_consumer(session, org_name=name, rate_limit_rpm=limit)
+            consumer, raw = create_api_consumer(session, org_name=name, rate_limit_rpm=limit, checks_per_day=day_limit)
             consumer.contact_note = note or None
             session.flush()
             made.append((raw, consumer.id))
-            return Entry("key-create", "key", consumer.id, f"limit {_limit_text(limit)}", reason)
+            return Entry("key-create", "key", consumer.id,
+                         f"limit {_limit_text(limit)}, a day {_limit_text(day_limit)}", reason)
         return change
 
     if not form.run(prepare):
@@ -500,6 +533,26 @@ def key_limit(key_id: int):
     return _change_key(key_id, form, make, "limit-saved")
 
 
+@pages_bp.route("/keys/<int:key_id>/day-limit", methods=["POST"])
+def key_day_limit(key_id: int):
+    form = Form("day")
+    limit = form.number("day_limit", MAX_KEY_DAY_CHECKS)
+    reason = form.reason()
+    form.fresh_code()
+
+    def make(session, row):
+        old = row.checks_per_day
+        if limit == old:
+            raise Refused(form=NOTHING_NEW)
+
+        def change():
+            row.checks_per_day = limit
+            session.flush()
+            return Entry("key-day-limit", "key", key_id, f"{_limit_text(old)} to {_limit_text(limit)}", reason)
+        return change
+    return _change_key(key_id, form, make, "day-limit-saved")
+
+
 @pages_bp.route("/keys/<int:key_id>/turn-off", methods=["POST"])
 def turn_off_key(key_id: int):
     form = Form("off")
@@ -526,46 +579,191 @@ def reports():
     return _page("reports.html", reports=found, page=page, has_next=has_next)
 
 
-def _report_page(report_id: int, form: Optional[Form] = None):
+def _report_page(kind: str, report_id: int, form: Optional[Form] = None):
     with get_db() as session:
-        found = lookups.report(session, report_id)
+        found = lookups.report(session, kind, report_id)
     if found is None:
         abort(404)
     return _page("report.html", form.errors if form else None, typed=form.typed if form else {}, report=found)
 
 
-@pages_bp.route("/reports/<int:report_id>")
-def report(report_id: int):
-    return _report_page(report_id)
+@pages_bp.route("/reports/<int:report_id>", defaults={"kind": "phishing"})
+@pages_bp.route("/reports/genuine/<int:report_id>", defaults={"kind": "genuine"})
+def report(kind: str, report_id: int):
+    return _report_page(kind, report_id)
 
 
-@pages_bp.route("/reports/<int:report_id>/remove", methods=["POST"])
-def remove_report(report_id: int):
+# What the log calls a report of each kind
+_TARGETS = {"phishing": "report", "genuine": "genuine"}
+
+
+def _change_report(kind: str, report_id: int, form: Form, make: Callable, done: str):
+    """``make(session, url)`` gets the link, locked with both of its rows.  It is None for some old reports."""
     if report_id > lookups.MAX_ID:
         abort(404)
-    form = Form("remove")
-    reason = form.reason()
+    table = lookups.REPORTS[kind]
 
     def prepare(session, me):
         gone = Refused(form="This report doesn't exist any more.")
-        found = session.execute(select(PhishingReport.url).where(PhishingReport.id == report_id)).first()
+        found = session.execute(select(table.url).where(table.id == report_id)).first()
         if found is None:
             raise gone
         if found.url:
-            # As save_phishing_report(): the lock on the link first and its row second.  A new
-            # report of the link waits and then starts a row of its own.
-            lock_reported_url(session, found.url)
-        count = session.scalar(select(PhishingReport.report_count).where(PhishingReport.id == report_id)
-                               .with_for_update())
-        if count is None:
+            # As feedback.py: the lock on the link first and its rows second.  A new answer
+            # about the link waits.
+            lock_links(session, found.url)
+        if session.scalar(select(table.id).where(table.id == report_id).with_for_update()) is None:
             raise gone
+        return make(session, found.url)
+
+    if not form.run(prepare):
+        return _report_page(kind, report_id, form)
+    return to("/reports" if done == "report-removed" else _href(kind, report_id), done)
+
+
+def _href(kind: str, report_id: int) -> str:
+    return f"/reports/{'genuine/' if kind == 'genuine' else ''}{report_id}"
+
+
+@pages_bp.route("/reports/<int:report_id>/reviewed", methods=["POST"], defaults={"kind": "phishing"})
+@pages_bp.route("/reports/genuine/<int:report_id>/reviewed", methods=["POST"], defaults={"kind": "genuine"})
+def review_report(kind: str, report_id: int):
+    """Only a note that somebody looked at it.  It changes no result."""
+    form = Form("reviewed")
+    reason = form.reason()
+
+    def make(session, url):
+        if not lookups.report(session, kind, report_id)["is_new"]:
+            raise Refused(form="Nothing was changed: it is reviewed already, and nobody answered since.")
 
         def change():
-            session.execute(PhishingReport.__table__.delete().where(PhishingReport.id == report_id))
-            return Entry("report-remove", "report", report_id, f"reports: {count}", reason)
+            for name, table in lookups.REPORTS.items():
+                here = table.url == url if url else and_(table.id == report_id, literal(name == kind))
+                session.execute(update(table).where(here)
+                                .values(reviewed_at=func.clock_timestamp(), updated_at=table.updated_at)
+                                .execution_options(synchronize_session=False))
+            return Entry("feedback-reviewed", _TARGETS[kind], report_id, reason=reason)
+        return change
+    return _change_report(kind, report_id, form, make, "report-reviewed")
+
+
+@pages_bp.route("/reports/<int:report_id>/remove", methods=["POST"], defaults={"kind": "phishing"})
+@pages_bp.route("/reports/genuine/<int:report_id>/remove", methods=["POST"], defaults={"kind": "genuine"})
+def remove_report(kind: str, report_id: int):
+    form = Form("remove")
+    reason = form.reason()
+
+    def make(session, url):
+        said = lookups.report(session, kind, report_id)
+
+        def change():
+            if url:
+                feedback.remove_link(session, url)
+            else:
+                session.execute(delete(PhishingReport).where(PhishingReport.id == report_id)
+                                .execution_options(synchronize_session=False))
+            return Entry("report-remove", _TARGETS[kind], report_id,
+                         f"phishing: {said['said_phishing']}, genuine: {said['said_genuine']}", reason)
+        return change
+    return _change_report(kind, report_id, form, make, "report-removed")
+
+
+# ---------------------------------------------------------------------------
+# Corrections
+# ---------------------------------------------------------------------------
+
+def _reported_address() -> str:
+    """The address of a report that this page was opened from, for the form."""
+    for name, kind in (("report", "phishing"), ("genuine", "genuine")):
+        report_id, _ = forms.number(request.args.get(name, ""), lookups.MAX_ID)
+        if report_id is not None:
+            with get_db() as session:
+                found = lookups.report(session, kind, report_id)
+            return corrections.as_typed(found["address"]) if found and found["address"] else ""
+    return ""
+
+
+def _corrections_page(form: Optional[Form] = None):
+    page = forms.page_number()
+    with get_db() as session:
+        found, has_next = lookups.corrections(session, page)
+    return _page("corrections.html", form.errors if form else None,
+                 typed=form.typed if form else {"new_address": _reported_address()},
+                 corrections=found, page=page, has_next=has_next, reviewed_days=corrections.REVIEWED_DAYS)
+
+
+@pages_bp.route("/corrections", methods=["GET", "POST"])
+def all_corrections():
+    if request.method != "POST":
+        return _corrections_page()
+    form, address = Form("new"), None
+    kind = form.text("kind")
+    if kind not in corrections.KINDS:
+        form.wrong("kind", "Choose one.")
+    try:
+        address = corrections.read_address(form.text("address"))
+        if kind in corrections.KINDS:
+            corrections.check(kind, address)
+    except corrections.Wrong as wrong:
+        form.wrong("address", str(wrong))
+    reason = form.reason()
+    if address and address.host in reason.casefold():
+        form.wrong("reason", "Leave out the site. The log keeps this for good.")
+    form.fresh_code()
+
+    def prepare(session, me):
+        try:
+            corrections.need_room(session, kind, address)
+        except corrections.Wrong as wrong:
+            raise Refused(new_address=str(wrong)) from None
+
+        def change():
+            row = corrections.make(session, kind, address)
+            return Entry("correction-make", "correction", row.id, kind, reason)
         return change
 
-    return to("/reports", "report-removed") if form.run(prepare) else _report_page(report_id, form)
+    return to("/corrections", "correction-made") if form.run(prepare) else _corrections_page(form)
+
+
+def _correction_page(correction_id: int, form: Optional[Form] = None):
+    with get_db() as session:
+        found = lookups.correction(session, correction_id)
+    if found is None:
+        abort(404)
+    return _page("correction.html", form.errors if form else None, typed=form.typed if form else {}, correction=found)
+
+
+@pages_bp.route("/corrections/<int:correction_id>")
+def correction(correction_id: int):
+    return _correction_page(correction_id)
+
+
+@pages_bp.route("/corrections/<int:correction_id>/end", methods=["POST"])
+def end_correction(correction_id: int):
+    if correction_id > lookups.MAX_ID:
+        abort(404)
+    form = Form("end")
+    reason = form.reason()
+    form.fresh_code()
+
+    def prepare(session, me):
+        row = session.scalars(select(SiteCorrection).where(SiteCorrection.id == correction_id).with_for_update()).first()
+        if row is None:
+            raise Refused(form="This correction doesn't exist.")
+        if row.host in reason.casefold():
+            raise Refused(end_reason="Leave out the site. The log keeps this for good.")
+        has_ended = Refused(form="Nothing was changed: it has ended already.")
+        if lookups.correction(session, correction_id)["state"] != "active":
+            raise has_ended
+
+        def change():
+            if not corrections.end(session, correction_id):
+                raise has_ended
+            return Entry("correction-end", "correction", correction_id, row.kind, reason)
+        return change
+
+    return to(f"/corrections/{correction_id}", "correction-ended") if form.run(prepare) else (
+        _correction_page(correction_id, form))
 
 
 # ---------------------------------------------------------------------------

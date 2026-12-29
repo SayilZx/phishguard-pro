@@ -12,7 +12,8 @@ from tests.admin_help import REASON, entries
 from tests.conftest import count_rows, mails_to, run_sql
 
 FAIL_LOG = "ALTER TABLE admin_log ADD CONSTRAINT refuse CHECK (false) NOT VALID"
-PUBLIC_TABLES = ("users", "user_sessions", "api_consumers", "scan_records", "phishing_reports", "given_up_addresses",
+PUBLIC_TABLES = ("users", "user_sessions", "api_consumers", "scan_records", "phishing_reports", "genuine_reports",
+                 "site_corrections", "given_up_addresses",
                  "email_links", "known_browsers")
 
 
@@ -31,6 +32,8 @@ def world(admin, account):
             " VALUES (900, 'x', 'Kiwi Ltd', TRUE, 0)")
     run_sql("INSERT INTO phishing_reports (id, url, attack_types, confidence, report_count, source)"
             " VALUES (800, 'http://bad.example/login', '[]', 0.9, 3, 'community')")
+    run_sql("INSERT INTO genuine_reports (id, url, report_count) VALUES (700, 'good.example/', 2)")
+    run_sql("INSERT INTO site_corrections (id, kind, host) VALUES (600, 'phishing', 'wrong.example')")
     admin.open()
     return {"account": str(account.id), "token": str(token.id), "raw": token, "person": account}
 
@@ -48,7 +51,12 @@ CHANGES = {
     "admin.keys": ("/keys", ("name",), True, "key-create"),
     "admin.key_limit": ("/keys/900/limit", ("limit",), True, "key-limit"),
     "admin.turn_off_key": ("/keys/900/turn-off", (), False, "key-off"),
+    "admin.account_day_limit": ("/account/day-limit", ("account", "checks_per_day"), True, "account-day-limit"),
+    "admin.key_day_limit": ("/keys/900/day-limit", ("day_limit",), True, "key-day-limit"),
+    "admin.review_report": ("/reports/800/reviewed", (), False, "feedback-reviewed"),
     "admin.remove_report": ("/reports/800/remove", (), False, "report-remove"),
+    "admin.all_corrections": ("/corrections", ("kind", "address"), True, "correction-make"),
+    "admin.end_correction": ("/corrections/600/end", (), True, "correction-end"),
 }
 each_change = pytest.mark.parametrize("endpoint", CHANGES)
 
@@ -57,7 +65,8 @@ def request_for(endpoint, admin, world, with_code=True):
     """(address, fields) of a request that works."""
     address, names, needs_code, _ = CHANGES[endpoint]
     values = {"account": world["account"], "token": world["token"], "email": "ada@example.com", "sure": "yes",
-              "checks_per_minute": "25", "limit": "25", "name": "Fig Ltd"}
+              "checks_per_minute": "25", "limit": "25", "name": "Fig Ltd",
+              "checks_per_day": "250", "day_limit": "250", "kind": "phishing", "address": "worse.example"}
     fields = {name: values[name] for name in names}
     if endpoint != "admin.sign_out":
         fields["reason"] = REASON
@@ -449,7 +458,7 @@ def test_removing_a_report_while_it_is_reported_again(admin, new_account):
     left = run_sql("SELECT id, report_count FROM phishing_reports")
     assert len(left) <= 1 and row["id"] not in [one["id"] for one in left]
     [entry] = entries("report-remove")
-    assert int(entry["detail"].rsplit(" ", 1)[1]) + sum(one["report_count"] for one in left) == 4
+    assert int(re.search(r"phishing: (\d+)", entry["detail"]).group(1)) + sum(one["report_count"] for one in left) == 4
     assert admin.get(f"/reports/{row['id']}").status_code == 404
 
 

@@ -8,12 +8,15 @@ from __future__ import annotations
 from datetime import datetime, time, timedelta, timezone
 from typing import Any, Optional
 
-from sqlalchemy import Date, and_, cast, func, select
+from sqlalchemy import Date, and_, case, cast, func, literal, or_, select
 from sqlalchemy.orm import Session
 
 from admin.changes import RIGHT_PASSWORD
 from admin.models import Admin, AdminLog
-from backend.community_db.models import APIConsumer, LimitHits, PhishingReport, ScanRecord, User
+from backend import corrections as corrections_of
+from backend.community_db.models import (
+    APIConsumer, GenuineReport, LimitHits, PhishingReport, ScanRecord, SiteCorrection, User,
+)
 from backend.community_db.shared_link import shared_link
 from backend.limit_hits import KINDS
 from backend.url_extractor.url_risk import HIGH_ABOVE, MEDIUM_FROM
@@ -67,11 +70,12 @@ def overview(session: Session, days: int) -> dict[str, Any]:
 
 def person(session: Session, user_id: Optional[int]) -> Optional[dict[str, Any]]:
     row = session.execute(select(User.id, User.email, User.created_at, User.confirmed_at, User.paused_at,
-                                 User.checks_per_minute).where(User.id == (user_id or 0))).first()
+                                 User.checks_per_minute, User.checks_per_day).where(User.id == (user_id or 0))).first()
     if row is None:
         return None
     return {"id": row.id, "email": row.email, "joined": row.created_at, "confirmed": row.confirmed_at is not None,
             "paused": row.paused_at is not None, "checks_per_minute": row.checks_per_minute,
+            "checks_per_day": row.checks_per_day,
             "checks": session.scalar(select(func.count(ScanRecord.id)).where(ScanRecord.user_id == row.id)),
             "token_count": session.scalar(select(func.count(APIConsumer.id)).where(_tokens_of(row.id)))}
 
@@ -95,7 +99,7 @@ def _keys():
     return select(
         APIConsumer.id, APIConsumer.org_name.label("name"),
         func.coalesce(APIConsumer.contact_note, APIConsumer.email).label("contact"),
-        APIConsumer.rate_limit_rpm.label("limit"), APIConsumer.created_at,
+        APIConsumer.rate_limit_rpm.label("limit"), APIConsumer.checks_per_day.label("day_limit"), APIConsumer.created_at,
         APIConsumer.last_seen_at.label("last_used_at"), checks.label("checks"), APIConsumer.is_active,
     ).where(APIConsumer.user_id.is_(None))
 
@@ -112,8 +116,26 @@ def key(session: Session, key_id: int) -> Optional[dict[str, Any]]:
 
 # --- Reports --------------------------------------------------------------------------------
 
-_REPORTS = select(PhishingReport.id, PhishingReport.url, PhishingReport.report_count,
-                  PhishingReport.created_at, PhishingReport.updated_at)
+def _pairs(one, other):
+    """Rows of one table of reports, each with the row of the other one for the same link."""
+    phishing, genuine = (one, other) if one is PhishingReport else (other, one)
+    return select(
+        one.id.label("id"), literal(_KINDS[one]).label("kind"), one.url.label("url"),
+        func.coalesce(phishing.report_count, 0).label("said_phishing"),
+        func.coalesce(genuine.report_count, 0).label("said_genuine"),
+        func.coalesce(phishing.improve_count, 0).label("improve_phishing"),
+        func.coalesce(genuine.improve_count, 0).label("improve_genuine"),
+        # These two leave out a row that does not exist
+        func.least(one.created_at, other.created_at).label("first"),
+        func.greatest(one.updated_at, other.updated_at).label("last"),
+        func.greatest(one.reviewed_at, other.reviewed_at).label("reviewed"),
+        or_(*(and_(table.id.is_not(None), or_(table.reviewed_at.is_(None), table.updated_at > table.reviewed_at))
+              for table in (one, other))).label("is_new"),
+    ).select_from(one).outerjoin(other, other.url == one.url)
+
+
+_KINDS = {PhishingReport: "phishing", GenuineReport: "genuine"}
+REPORTS = {kind: table for table, kind in _KINDS.items()}
 
 
 def _address(url: Optional[str]) -> Optional[str]:
@@ -126,19 +148,57 @@ def _address(url: Optional[str]) -> Optional[str]:
 
 
 def _report(row) -> dict[str, Any]:
-    return {"id": row.id, "address": _address(row.url), "count": row.report_count, "first": row.created_at,
-            "last": row.updated_at}
+    found = dict(row._mapping)
+    found["address"] = _address(found.pop("url"))
+    found["href"] = f"/reports/{'genuine/' if row.kind == 'genuine' else ''}{row.id}"
+    return found
 
 
 def reports(session: Session, page: int) -> tuple[list[dict], bool]:
-    rows, has_next = _page(session, _REPORTS.order_by(PhishingReport.updated_at.desc(),
-                                                      PhishingReport.id.desc()), page)
+    """One entry for each link, whatever people said about it."""
+    only_genuine = _pairs(GenuineReport, PhishingReport).where(PhishingReport.id.is_(None))
+    found = _pairs(PhishingReport, GenuineReport).union_all(only_genuine).subquery()
+    rows, has_next = _page(session, select(found).order_by(found.c.last.desc(), found.c.kind, found.c.id.desc()), page)
     return [_report(row) for row in rows], has_next
 
 
-def report(session: Session, report_id: int) -> Optional[dict[str, Any]]:
-    row = session.execute(_REPORTS.where(PhishingReport.id == report_id)).first() if report_id <= MAX_ID else None
+def report(session: Session, kind: str, report_id: int) -> Optional[dict[str, Any]]:
+    if report_id > MAX_ID:
+        return None
+    one, other = ((PhishingReport, GenuineReport) if kind == "phishing" else (GenuineReport, PhishingReport))
+    row = session.execute(_pairs(one, other).where(one.id == report_id).limit(1)).first()
     return _report(row) if row else None
+
+
+# --- Corrections ------------------------------------------------------------------------------
+
+_HAS_EXPIRED = SiteCorrection.expires_at <= func.now()
+_CORRECTIONS = select(
+    SiteCorrection.id, SiteCorrection.kind, SiteCorrection.host, SiteCorrection.path,
+    SiteCorrection.created_at.label("started"), SiteCorrection.expires_at.label("ends"),
+    SiteCorrection.ended_at.label("ended"),
+    # One that expired gets the same time as its end when its address is used again
+    case((and_(SiteCorrection.expires_at.is_not(None), _HAS_EXPIRED,
+               or_(SiteCorrection.ended_at.is_(None), SiteCorrection.ended_at >= SiteCorrection.expires_at)), "expired"),
+         (SiteCorrection.ended_at.is_not(None), "ended"), else_="active").label("state"))
+
+
+def _correction(row) -> dict[str, Any]:
+    found = dict(row._mapping)
+    found["address"] = corrections_of.written(found.pop("host"), found.pop("path"))
+    found["href"] = f"/corrections/{row.id}"
+    return found
+
+
+def corrections(session: Session, page: int) -> tuple[list[dict], bool]:
+    rows, has_next = _page(session, _CORRECTIONS.order_by(SiteCorrection.id.desc()), page)
+    return [_correction(row) for row in rows], has_next
+
+
+def correction(session: Session, correction_id: int) -> Optional[dict[str, Any]]:
+    row = (session.execute(_CORRECTIONS.where(SiteCorrection.id == correction_id)).first()
+           if correction_id <= MAX_ID else None)
+    return _correction(row) if row else None
 
 
 # --- The log ----------------------------------------------------------------------------------
