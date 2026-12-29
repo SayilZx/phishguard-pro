@@ -15,8 +15,8 @@
   <section aria-labelledby="new-title">
     <h2 id="new-title">Make a correction</h2>
     <ul>
-      <li><strong>Known phishing</strong> shows high risk. It covers one host name on every port, or one host name with a path and the pages below it. For well-known companies and places where anyone can make a page it needs the path of the one page.</li>
-      <li><strong>Reviewed, no phishing found</strong> shows low risk and says that this proves nothing. It covers one exact host name, not the names in front of it, and ends by itself after {{ reviewed_days }} days. It isn't possible for a bare IP address, shared hosting, short links and other places where anyone can put up a page. It isn't used for a link with an @, an unusual port, a redirect or anything else out of the ordinary.</li>
+      <li><strong>Known phishing</strong> shows high risk. It covers one host name on every port, or one host name with a path and the pages below it. For well-known companies and places where anyone can make a page it needs the path of the one page. If only the part after a ? tells the pages there apart, it isn't possible.</li>
+      <li><strong>Reviewed, no phishing found</strong> shows low risk and says that this proves nothing. It covers one exact host name, not the names in front of it, and ends by itself after {{ reviewed_days }} days. It isn't possible for a bare IP address, a name that imitates a company, shared hosting, short links and other places where anyone can put up a page. It isn't used for a link with an @, an unusual port, a redirect, a path for what visitors upload or write, or anything else out of the ordinary.</li>
     </ul>
     <p>Look at the site only in a way that can't harm you. Never sign in there.</p>
     <form method="post" action="/corrections" class="form" novalidate>

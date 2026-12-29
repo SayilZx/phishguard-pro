@@ -17,6 +17,8 @@ Which links
 -----------
 "phishing" errs towards matching.  It holds for the site that a browser opens and for the site
 behind an @, on every port, and for a path and everything below it, however it is spelled.
+On a place of many people capitals in the path count, because abc and ABC can be the pages of two
+people there.  The names that show the same pages (www, m) count as one there.
 
 "reviewed" errs towards not matching.  It holds for a link without a message, to exactly this
 site on its usual port, if nothing in the link can lead to another place or to a page that
@@ -28,11 +30,14 @@ What an admin may enter
 An address in plain letters: a site, or a site and a path.  Names with foreign letters go in as
 xn--..., so that nobody mistakes a lookalike for the real one.  A place where anyone can make a
 page is never "reviewed", and for "phishing" it needs the path of the one page that is meant.
+Where only the part after the ? tells the pages apart (youtube.com/watch), neither is possible.
+A name that imitates a listed company is never "reviewed" either.
 Both kinds cannot hold for one site at the same time.
 """
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from datetime import timedelta, timezone
 from typing import Any, Iterable, NamedTuple, Optional, Sequence
@@ -51,7 +56,7 @@ from backend.link_rules.places import (
 )
 from backend.message_checks.user_pages import _COUNTRY_RE, _HOSTS, _LISTS, _SAME_PAGES
 from backend.url_extractor.feature_extractor import _SUFFIXES, _is_ip_address
-from backend.url_extractor.link_signals import _PLATFORM_KIND, _RESOLD_ENDINGS, platform, read_link
+from backend.url_extractor.link_signals import _PLATFORM_KIND, _RESOLD_ENDINGS, lookalike, platform, read_link
 from backend.utils.helpers import extract_hostname, is_internal_host
 from config.product import PRODUCT_NAME
 
@@ -173,7 +178,17 @@ def read_address(text: str) -> Address:
 # Which addresses are refused
 # ---------------------------------------------------------------------------
 
-_LISTED = (_PLACES.keys() | _HOSTS | _PLATFORM_KIND.keys() | SHORT_LINKS | _SELLERS | _ONE_SERVICE.keys()
+# Places where strangers write that the approved lists don't have.  Only for corrections.
+_MORE_PLACES = frozenset("""
+    wikipedia.org wikimedia.org wiktionary.org wikibooks.org fandom.com stackoverflow.com stackexchange.com
+    superuser.com serverfault.com askubuntu.com sourceforge.net codeberg.org launchpad.net npmjs.com pypi.org
+    codepen.io jsfiddle.net jsbin.com codesandbox.io stackblitz.com kaggle.com imgur.com ibb.co imgbb.com postimg.cc
+    postimages.org gyazo.com prnt.sc flickr.com deviantart.com behance.net dribbble.com hackmd.io rentry.co rentry.org
+    justpaste.it pastebin.pl paste.ee dpaste.com dpaste.org controlc.com hastebin.com write.as coda.io prezi.com
+    slides.com vk.com ok.ru weibo.com twitch.tv steamcommunity.com disqus.com change.org producthunt.com yelp.com
+    tripadvisor.com quizlet.com goodreads.com roblox.com discourse.group smore.com
+""".split())
+_LISTED = (_MORE_PLACES | _PLACES.keys() | _HOSTS | _PLATFORM_KIND.keys() | SHORT_LINKS | _SELLERS | _ONE_SERVICE.keys()
            | _ONLY_GOOGLE.keys() | set(_WITH_NAMES) | _RESOLD_ENDINGS
            | {domain for name in ("user_paths", "official_paths", "request_paths", "official_names")
               for domain in _LISTS[name]})
@@ -182,11 +197,37 @@ _CONTAINERS = _USERS_PARTS | frozenset("""
     view d e s sh scl fi fo l t p r a u o v i c site sites document spreadsheets presentation presentations drawings
     forms form file files folder folders drive open uc share shared blob tree raw object objects download downloads
     public user users people page pages post posts groups in company pub viewer preview edit embed amp web app apps
+    accounts addlist all all-users answers article articles auth authorize b boost callback comment comments common
+    consent consumers dialog discover explore gallery gaming go hashtag home index intent iv joinchat latest link
+    links listing listings live login macros main marketplace message messages messaging new ncp oauth oauth2 orgs
+    organizations out payment payments permalink photo photos pin playlist prompt q question questions redirect reel
+    reels reporting results search sharer shorts signin statuses status stories story tag tags topic topics translate
+    url video videos viewform watch wiki ipfs ipns
 """.split()) | {
     part.lower() for place in (place for places in _PLACES.values() for place in places)
     for path in place.get("paths") or () for part in path.strip("/").split("/")} | {
     part for paths in (*_LISTS["user_paths"].values(), *_LISTS["request_paths"].values())
     for path in paths for part in path.split("/")}
+
+
+# With these every name in front belongs to a customer.  With the others it may be one of the service
+_NAMES_OF_CUSTOMERS = ("builder", "cloud", "tunnel")
+# Storage: the bucket stands in the name of the site or in the path, and the names of regions change
+_STORAGE = frozenset("""
+    amazonaws.com amazonaws.com.cn aliyuncs.com appdomain.cloud backblazeb2.com digitaloceanspaces.com
+    firebasestorage.googleapis.com linodeobjects.com myqcloud.com oraclecloud.com storage.googleapis.com
+    storage.cloud.google.com vultrobjects.com wasabisys.com windows.net
+""".split())
+_NO_CUSTOMER_RE = re.compile(r"(?:www|app|apps|web|my|api|cdn|static|assets|media|img|images|files?|forms?|share|go|link|"
+                             r"links|gateway|login|account|accounts|admin|dashboard|eu|us|uk|de|ap|[a-z]{1,2}\d+|"
+                             r"(?:[a-z]+-)+\d+)")
+# A program or a number: which page it shows stands after the ?
+_PROGRAM_RE = re.compile(r"[^/]*\.(?:php\d?|aspx?|ashx|jspx?|cgi|pl|do|action)|v\d[\d.]*")
+# The page would be told by what stands after the ?
+_BY_VALUES_RE = re.compile(r"[^/]*\.(?:php\d?|aspx?|ashx|jspx?|cgi|pl|do|action)|watch|url|search|playlist|results|"
+                           r"translate|redirect|sharer|intent|dialog")
+# Kinds of link_signals.lookalike(): too close to a company for anybody to vouch for
+_IMITATIONS = ("foreign", "swap", "front", "pressed")
 
 
 def _ends(host: str) -> Iterable[str]:
@@ -206,12 +247,37 @@ def _is_anyones(host: str) -> bool:
 
 
 def _shared_site(host: str) -> Optional[str]:
-    """The listed place whose pages of many people this host shows, None for the site of one customer."""
-    for end in _ends(host):
+    """
+    The listed place whose pages of many people this host shows, None for the site of one customer.
+    In doubt it is a shared one: then the correction needs a path.
+    """
+    ends = list(_ends(host))
+    if storage := next((end for end in ends if end in _STORAGE), None):
+        return storage
+    for end in ends:
         if end in _LISTED:
             front = host[:-len(end) - 1]
-            return end if not front or front in _SAME_PAGES or _LANGUAGE_RE.fullmatch(front) else None
+            if not front or front in _SAME_PAGES or _LANGUAGE_RE.fullmatch(front) or _NO_CUSTOMER_RE.fullmatch(front):
+                return end
+            is_customers = _PLATFORM_KIND.get(end) in _NAMES_OF_CUSTOMERS or _SUFFIXES.extract_str(
+                host, include_psl_private_domains=True).is_private
+            return None if is_customers else end
     return None
+
+
+def _same_hosts(host: str) -> set[str]:
+    """The names that show the same pages as this one on a place of many people."""
+    end = _shared_site(host) or (proven_owner(host) or (None, None))[1]
+    front = host[:-len(end) - 1] if end else None
+    if not end or front and front not in _SAME_PAGES or end in _STORAGE:
+        return {host}
+    return {end, *(f"{name}.{end}" for name in _SAME_PAGES)}
+
+
+def _imitates(host: str) -> Optional[str]:
+    """What a reader is told if this name looks like that of a company, else None."""
+    found = lookalike(read_link(f"https://{host}/"))
+    return found.reason if found and found.kind in _IMITATIONS else None
 
 
 def _is_official(domain: str, path: str) -> bool:
@@ -236,6 +302,8 @@ def check(kind: str, address: Address) -> None:
             raise Wrong("Anyone can put up a page or a link there, so it can't be marked as reviewed.")
         if address.path:
             raise Wrong("A review holds for the whole site. Leave out the path.")
+        if imitation := _imitates(host):
+            raise Wrong(f"{imitation} A site like this can't be marked as reviewed.")
         return
     shared, owner = _shared_site(host), proven_owner(host)
     if not shared and not owner:
@@ -247,8 +315,12 @@ def check(kind: str, address: Address) -> None:
     path = _COUNTRY_RE.sub("", path, count=1) or path
     if _is_official(shared or owner[1], path):
         raise Wrong("This is a page of the service itself, not of one of its users.")
+    parts = path.split("/")
     if all(part in _CONTAINERS or part.isdigit() and len(part) <= 2 or _LANGUAGE_RE.fullmatch(part)
-           for part in path.split("/")):
+           or _PROGRAM_RE.fullmatch(part) for part in parts):
+        if _BY_VALUES_RE.fullmatch(parts[-1]):
+            raise Wrong("Many pages have this path, and only what follows the ? tells them apart. A correction would "
+                        "reach pages of other people, so it isn't possible.")
         raise Wrong("Pages of many people start like this. Enter the whole path of the one that is meant.")
 
 
@@ -257,10 +329,10 @@ def check(kind: str, address: Address) -> None:
 # ---------------------------------------------------------------------------
 
 def _spellings(path: str) -> set[str]:
-    """What different programs may take this path for, in small letters."""
+    """What different programs may take this path for."""
     found: set[str] = set()
     for _ in range(_MOST_CODES):
-        found.update(_tidy(text).casefold() for text in (path, re.split(r"[?#]", path, maxsplit=1)[0]))
+        found.update(_tidy(text) for text in (path, re.split(r"[?#]", path, maxsplit=1)[0]))
         plain = unquote(path)
         if plain == path:
             break
@@ -283,6 +355,12 @@ def _places_of(url: str) -> dict[str, set[str]]:
         # After a backslash: paypal.com\@site.example/login, or with codes
         behind = re.split(r"@", unquote(re.split(r"[?#]", readable(text), maxsplit=1)[0]).replace("\\", "/"))[-1]
         places[found.site] = _spellings(behind.partition("/")[2])
+    for host in list(places):
+        for other in _same_hosts(host) - {host}:
+            places.setdefault(other, set()).update(places[host])
+        # [::ffff:203.0.113.9] is 203.0.113.9
+        if ":" in host and (inside := ipaddress.ip_address(host).ipv4_mapped):
+            places.setdefault(str(inside), set()).update(places[host])
     return places
 
 
@@ -296,8 +374,20 @@ def _is_phishing(correction: SiteCorrection, places: dict[str, set[str]]) -> boo
         return False
     if not correction.path:
         return True
-    wanted = _decoded_all(correction.path).casefold()
+    wanted, owner = _decoded_all(correction.path), proven_owner(correction.host)
+    if not owner and not _shared_site(correction.host):
+        # One owner: other capitals are more likely a way around the correction than another page
+        return any(_is_at(path.casefold(), wanted.casefold()) for path in paths)
+    if owner and wanted.partition("/")[0].lower() in _CONTAINERS:
+        # paypal.com/us/paypalme/evil shows paypal.com/paypalme/evil
+        paths = paths | {_COUNTRY_RE.sub("", path, count=1) for path in paths}
     return any(_is_at(path, wanted) for path in paths)
+
+
+def _has_visitors(path: str) -> bool:
+    """True for a path under which sites often keep what their visitors wrote or sent."""
+    return any(part in _USERS_PARTS or part == "wp-content"
+               for spelling in _spellings(path) for part in spelling.casefold().split("/"))
 
 
 def _is_reviewed(correction: SiteCorrection, url: str) -> bool:
@@ -307,7 +397,8 @@ def _is_reviewed(correction: SiteCorrection, url: str) -> bool:
         return False
     usual = {"https": 443, "http": 80}.get(url.strip().partition(":")[0].lower(), 80)
     return not (parts.host != correction.host or parts.port not in (None, usual) or find(url) or has_trick(url, parts)
-                or hides_destination(parts) or service_at(url, parts) or platform(parts) or _is_anyones(parts.host))
+                or hides_destination(parts) or service_at(url, parts) or platform(parts) or _has_visitors(parts.path)
+                or _is_anyones(parts.host) or _imitates(parts.host))
 
 
 def _open():
