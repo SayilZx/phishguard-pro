@@ -1540,8 +1540,9 @@ WHOIS and DNS results are shown to the user but do not change the score.
 Anyone can answer about their own scans, and the answer may be wrong or a lie. So no answer changes a score or a level. An admin sees the counts and decides. That takes a person's time, and admins can be mistaken too:
 
 - A site marked as reviewed can be hacked, sold or change its pages the next day, and its links still show as low risk until the review is ended or runs out after 90 days.
-- A site is refused as reviewed if it is on one of our lists of places where anyone can put up a page. A place that is on none of the lists is not recognised, so the admin has to look.
-- A correction for `site.example` does not hold for `www.site.example` or any other name below it. Each one is entered on its own.
+- A site is refused as reviewed if it is on one of our lists of places where anyone can put up a page. A place that is on none of the lists is not recognised, so the admin has to look. The same goes for a name that only resembles a company we don't list.
+- Pages of a known place that are told apart in a way we don't know could share one path. "Known phishing" would then hold for all of them.
+- A correction for `site.example` does not hold for `www.site.example` or any other name below it. Each one is entered on its own. Only on places of many people do `www` and `m` belong to the same page.
 
 One account or key counts once for a link. Only the site and the path count, so a link with a harmless page behind another `?` is the same report. Counts from before the update of 2026-12-29 cannot be put right: answers of accounts and scans that were deleted before it are still in them.
 
@@ -1559,7 +1560,7 @@ The pages and the backend each have their own copy of the list, both from April 
 
 ### L10 — A user can find out that something was already reported
 
-`/report` returns the number of the report, and links that somebody reported before have a lower number than a new one. That shows neither who reported it nor how often. People who mark a scan as phishing or genuine see no counts.
+`/report` returns the number of the report, and links that somebody reported before have a lower number than a new one. Somebody who answers, takes the answer back and answers again sees from the number whether anybody else stands behind the report. That shows neither who reported it nor how often. People who mark a scan as phishing or genuine see no counts.
 
 ### L11 — One person can have several accounts
 
@@ -1607,11 +1608,11 @@ Accounts whose address is not confirmed within 7 days are deleted when the site 
 | | Known phishing | Reviewed, no phishing found |
 |---|---|---|
 | People see | `HIGH_RISK`, with the date and that a person decided it | `LOW_RISK`, with the date and that this does not prove it is safe |
-| Holds for | the site a browser opens or a site behind an @, on every port; the path and everything below it, however it is written | a link to exactly this site on its usual port, checked without a message, that has no trick in it and leads to no other address |
+| Holds for | the site a browser opens or a site behind an @, on every port; the path and everything below it, however it is written | a link to exactly this site on its usual port, checked without a message, that has no trick in it, leads to no other address and is not under a path where sites keep what visitors wrote or sent (`/users/`, `/uploads/`, `/forum/`) |
 | Ends | when an admin ends it | after 90 days, or when an admin ends it |
-| Refused for | a place of many people, or a company's own site, without the path of one page; pages of the service itself | IP addresses, short links, company sites, and every place we know where anyone can put up a page |
+| Refused for | a place of many people, or a company's own site, without the path of one page; pages of the service itself | IP addresses, short links, names that imitate a listed company, and every place we know where anyone can put up a page |
 
-Addresses are entered in plain ASCII without `https://`, `?` or `#`. A name with foreign letters goes in as `xn--…`, so that a lookalike cannot pass for the real one. An @ is refused in the name of the site, but not in a path such as `medium.com/@name`. The two kinds cannot hold for one site at the same time. A correction changes only what is shown, also for older scans: scores, our own level and everything saved stay as they are. The address stands only in `site_corrections`, never in the action log or a log file.
+Addresses are entered in plain ASCII without `https://`, `?` or `#`. A name with foreign letters goes in as `xn--…`, so that a lookalike cannot pass for the real one. An @ is refused in the name of the site, but not in a path such as `medium.com/@name`. On a place of many people capitals in the path count, because `abc` and `ABC` can be the pages of two people, and the names that show the same pages (`www`, `m`) count as one. Where only the part after the `?` tells the pages apart, as in `youtube.com/watch`, no correction is possible, because it would hold for every page there. The two kinds cannot hold for one site at the same time. A correction changes only what is shown, also for older scans: scores, our own level and everything saved stay as they are. The address stands only in `site_corrections`, never in the action log or a log file.
 
 **Paused accounts.** The person can sign in, see and delete their scans and delete the account, but not check, report or create a token. Tokens of the account get the answer of an unknown token. A check that is running when the pause begins is not saved. A pause does not stop the person from deleting the account and signing up again; the new account is not paused.
 

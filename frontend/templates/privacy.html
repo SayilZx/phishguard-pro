@@ -51,7 +51,7 @@
       <p>Your answer never changes a score, and nothing is trained with it by itself. The people who look after {{ product_name }} read the list, and may decide to correct a result.</p>
       <p>The list doesn't keep whether the link had http or https, a user name before an @, or anything after a ? or #. The path can still hold something personal, and then that is on the list too. If you checked an email address instead of a link, we don't add it. Reports made with an earlier version of this site may hold the full link. Your own scan always keeps the full link.</p>
       <p>We never add a message to the list, or anything made from its text except the names of its warning signs. Earlier versions could save a set of numbers that describes a message. We don't do that any more. If you sent a link and a message together and say it's phishing, we add the link only when it had warning signs of its own.</p>
-      <p>You can send 20 answers an hour and 50 a day. If you delete your scans or your account, your answers are taken out of the counts. A link that nobody else reported then leaves the list.</p>
+      <p>You can send 20 answers an hour and 50 a day. If you delete your scans or your account, your answers are taken out of the counts. A link that nobody else reported then leaves the list. If others called it phishing too, the scores and warning signs on the list stay, also if they came from your scan.</p>
     </div>
   </section>
   <section id="corrections">
@@ -78,7 +78,7 @@
   <section>
     <h2>Server logs</h2>
     <div>
-      <p>For each check, the server's log file notes the site's name, the length of the message, the result and your IP address. It doesn't note the full link or the text. For your account it notes when you sign in, reset your password, change your email address or delete the account, and when we refuse a request because the account is paused, with a number instead of your email address. It never notes your password, your tokens or the links in our emails. Old log entries are overwritten as the file fills up.</p>
+      <p>For each check, the server's log file notes the site's name, the length of the message, the result and your IP address. It doesn't note the full link or the text. For your account it notes when you sign in, reset your password, change your email address or delete the account, and when we refuse a request because the account is paused, with a number instead of your email address. When you answer whether a result was right, it notes that an answer was saved, but not which one, by whom or about what. It never notes your password, your tokens or the links in our emails. Old log entries are overwritten as the file fills up.</p>
     </div>
   </section>
   <section>
@@ -121,7 +121,7 @@
       </ul>
       <p>They can also mark a report as reviewed or remove it, make and end corrections, and make tokens without an account, change their limits or turn them off.</p>
       <p>While your account is paused you can't check links, report them or create tokens, and your tokens don't work. You can still sign in, see your scans, delete them or your account, and change your password and email address.</p>
-      <p><strong>These pages never show</strong> the links and messages you checked, the result of a single check, your IP address, your password or a token you made. If you said that a link is phishing or genuine, its site and path are on the list, without a hint that it was you. An admin can't sign in as you or set a password for you.</p>
+      <p><strong>These pages never show</strong> the links and messages you checked, the result of a single check, your IP address, your password or a token you made. If you said that a link is phishing or genuine, its site and path are on the list with the days of the first and the last answer. The list doesn't say that it was you. An admin can't sign in as you or set a password for you.</p>
       <p>Each search for an account and each change goes into the admin log: when, which admin, what they did, their reason, and the number of the account instead of its email address. For a report or a correction it has the number and not the site. The admin writes the reason in their own words. The pages refuse one with an email address, a link or a key in it as far as they can recognise it. Nobody can change or delete these entries on the admin pages, and they stay after an account is deleted.</p>
       <p>All this is about the admin pages. The person who runs the server can still read the database itself, with your saved scans in it.</p>
     </div>
