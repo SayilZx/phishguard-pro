@@ -31,7 +31,7 @@ def gunicorn_file(monkeypatch):
     """Read a file as gunicorn does, and put back what it changed in this process."""
     root, gunicorn = logging.getLogger(), logging.getLogger("gunicorn.error")
     before = list(root.handlers), list(gunicorn.filters), logging.raiseExceptions
-    for owner, name in ((threading, "excepthook"), (sys, "unraisablehook"), (__import__("warnings"), "showwarning")):
+    for owner, name in ((sys, "excepthook"), (threading, "excepthook"), (sys, "unraisablehook"), (__import__("warnings"), "showwarning")):
         monkeypatch.setattr(owner, name, getattr(owner, name))
     monkeypatch.setattr(sys, "path", list(sys.path))
 
@@ -171,6 +171,28 @@ print("HANDLERS", kinds, type(wsgi.app).__name__)
 """
 
 
+@pytest.mark.parametrize("error, shown", [
+    ("ValueError('ada@example.com')", "ValueError at <string>:"),
+    ("ConfigurationError('SITE_URL must be set.')", "SITE_URL must be set.")])
+def test_last_words_of_a_program(error, shown):
+    """What ends a program says no words, except why the settings were refused."""
+    result = subprocess.run(
+        [sys.executable, "-B", "-c", "from config.private_log import set_up; set_up()\n"
+         f"from config.settings import ConfigurationError\nraise {error}"],
+        cwd=PROJECT_ROOT, env={**os.environ, **TEST_ENV}, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 1 and shown in result.stderr
+    assert "ada@example.com" not in result.stderr and "Traceback" not in result.stderr
+
+
+def test_gunicorn_says_why_the_settings_were_refused():
+    from config.settings import ConfigurationError
+
+    try:
+        raise ConfigurationError("SITE_URL must be set.")
+    except ConfigurationError as exc:
+        assert "SITE_URL must be set." in gunicorn_says([], "Exception in worker process", error=exc)
+
+
 @pytest.mark.parametrize("module, kind", [("backend.wsgi", "PhishGuardFlask"), ("admin.wsgi", "AdminFlask")])
 def test_nothing_quotes_anybody_in_the_output(app, module, kind):
     """A process as gunicorn starts it, in which everything that prints on its own has something to say."""
@@ -273,6 +295,15 @@ def test_lock_script_finds_a_missing_package():
              "two==2.1": ["Five_Six"]}
     assert missing_packages(needs) == ["two==2.1 needs Five_Six"]
     assert missing_packages({"one==1.0": ["two>=3"], "two==2.1": []}) == ["one==1.0 needs two>=3"]
+
+
+def test_lock_script_follows_extras():
+    from scripts.lock_server_requirements import missing_packages
+
+    needs = {"a==1": ["b[X]"], "b==1": ["c; extra == 'x'", "d; extra == 'other'"]}
+    assert missing_packages(needs) == ["b==1 needs c; extra == \"x\""]
+    assert missing_packages({**needs, "c==1": ["b[other]"]}) == ["b==1 needs d; extra == \"other\""]
+    assert missing_packages({**needs, "a==1": ["b"]}) == []
 
 
 def test_lock_script_takes_only_wheels_that_fit():

@@ -33,7 +33,9 @@ _DOTS_RE = re.compile(r"\u3002|(?<=\w)[\u00b7\u2022\u2027\u2219\u22c5\u30fb](?=\
 _WRITTEN_DOT_RE = re.compile(r"\s*[(\[{<]\s*(?:\.|dot)\s*[)\]}>]\s*|\s+\.\s*(?=\w)")
 # Sign-in takes them in small letters and without dashes too
 _RECOVERY_CODE_RE = re.compile(r"\b(?:[A-Z2-7]{4}(?:-[A-Z2-7]{4}){3}|(?=[A-Z]*[2-7])[A-Z2-7]{16})\b", re.IGNORECASE)
-_LONG_RE = re.compile(r"[A-Za-z0-9_-]{30,}")
+# Half of a key is enough to be noticed.  An ordinary word or number is all letters or all digits.
+_LONG_RE = re.compile(r"[A-Za-z0-9_-]{20,}")
+_ORDINARY_RE = re.compile(r"[A-Za-z]?[a-z]*|[A-Z]+|[0-9]+")
 
 
 # --- Cookies ----------------------------------------------------------------------
@@ -158,9 +160,12 @@ def _names(reason: str, searched: str) -> bool:
 
 
 def _has_key(text: str) -> bool:
-    """True for what looks like a key, a token or a recovery code.  Long words are none."""
+    """
+    True for what looks like a key, a token or a recovery code, or like a longer piece of one.
+    Long words are none, nor are words and numbers with dashes between them.
+    """
     return bool(_RECOVERY_CODE_RE.search(text)) or any(
-        re.search(r"[0-9]|[a-z][A-Z]", run) and re.search(r"[A-Za-z]", run) for run in _LONG_RE.findall(text))
+        not _ORDINARY_RE.fullmatch(part) for run in _LONG_RE.findall(text) for part in re.split("[_-]", run))
 
 
 def reason_problem(reason: str, searched: str = "") -> Optional[str]:

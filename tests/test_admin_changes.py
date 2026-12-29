@@ -272,6 +272,37 @@ def test_a_reason_must_not_say_whose_account_it_is(admin, new_account, path, fie
     assert admin.post(f"/account/{path}", account=mary.id, reason=REASON, code=code, **fields).status_code == 303
 
 
+CODE = "Zk3vR9_xQ2mLw8TbYc-7NfHs5JdPa1GeUoKi4VrXq6E"
+
+
+@pytest.mark.parametrize("reason", [
+    f"Sent {CODE}", f"Sent {CODE[:22]} {CODE[22:]}", f"Code starts {CODE[:25]}", f"Ends with {CODE[-20:]}",
+    "Sent kqZvTmWbXcRnYpLsDhGf", "Sent abcdefghij0123456789"])
+def test_a_code_cut_in_two_is_no_reason(app, reason):
+    from admin.forms import reason_problem
+
+    assert "Leave out keys, tokens and codes" in reason_problem(reason)
+
+
+@pytest.mark.parametrize("reason", [
+    "Follow-up-with-customer-2026-12", "Internationalisierung der Seite", "Donaudampfschifffahrtsgesellschaft",
+    "Ticket_2026_000123_Example-School", "INTERNATIONALISATION", "Order 20261229000123456789", "----------------------",
+    "For the second-semester-workshop in Room 5b", "Test group of the class 10b, asked by phone on 28.12.2026",
+    "Version 3.1 and rules 1.1 give another result", "Paused: 1500 checks in 20 minutes"])
+def test_ordinary_reasons_pass(app, reason):
+    from admin.forms import reason_problem
+
+    assert reason_problem(reason) is None
+
+
+def test_random_codes_are_noticed_also_in_two_pieces(app):
+    from admin.forms import reason_problem
+    from backend.accounts.keyed import new_secret
+
+    codes = [new_secret() for _ in range(2000)]
+    assert all(reason_problem(f"Sent {code[:22]} {code[22:]}") and reason_problem(f"Sent {code[:25]}") for code in codes)
+
+
 def test_a_reason_may_be_ordinary_text(admin, world):
     for reason in ("Called us.", "Since 28.12.2026, version 3.1", "Donaudampfschifffahrtsgesellschaft wrote", "e.g. too many", "Am 28.Dezember angerufen",
                    "3.Mahnung ohne Antwort", "Kunden-Anfrage-2026-12-28", "Polka dot spam campaign", "x" * 200, "Frau Müller’s request #12, see letter 3/4"):

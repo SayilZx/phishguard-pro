@@ -105,22 +105,36 @@ def checksums(pin: str, files: Iterable[dict[str, Any]]) -> list[str]:
     return sorted(found)
 
 
+def _needed_on(server: dict[str, str], needs: dict[str, list[str]]) -> list[tuple[str, Requirement]]:
+    """(who asks, what for).  "b[x]" also asks for what b wants for its extra x."""
+    wanted = {pin: [Requirement(line) for line in lines] for pin, lines in needs.items()}
+    extras = {canonicalize_name(pin.split("==")[0]): {""} for pin in needs}
+    while True:
+        found = [(pin, requirement) for pin, lines in wanted.items() for requirement in lines
+                 if requirement.marker is None or any(requirement.marker.evaluate({**server, "extra": extra})
+                                                      for extra in extras[canonicalize_name(pin.split("==")[0])])]
+        before = sum(map(len, extras.values()))
+        for _, requirement in found:
+            extras.setdefault(canonicalize_name(requirement.name), {""}).update(
+                map(canonicalize_name, requirement.extras))
+        if sum(map(len, extras.values())) == before:
+            return found
+
+
 def missing_packages(needs: dict[str, list[str]]) -> list[str]:
     """What the listed packages ask for on such a server and the list lacks, or has in a wrong version."""
     listed = {canonicalize_name(pin.split("==")[0]): pin.split("==")[1] for pin in needs}
-    problems = []
-    for pin, wanted in needs.items():
-        for processor in PROCESSORS:
-            server = {"python_version": "3.11", "python_full_version": "3.11.9", "os_name": "posix",
-                      "sys_platform": "linux", "platform_system": "Linux", "platform_machine": processor,
-                      "implementation_name": "cpython", "platform_python_implementation": "CPython", "extra": ""}
-            for requirement in map(Requirement, wanted):
-                name = canonicalize_name(requirement.name)
-                if name in NOT_NEEDED or (requirement.marker and not requirement.marker.evaluate(server)):
-                    continue
-                if name not in listed or not requirement.specifier.contains(listed[name], prereleases=True):
-                    problems.append(f"{pin} needs {requirement}")
-    return sorted(set(problems))
+    problems = set()
+    for processor in PROCESSORS:
+        server = {"python_version": "3.11", "python_full_version": "3.11.9", "os_name": "posix",
+                  "sys_platform": "linux", "platform_system": "Linux", "platform_machine": processor,
+                  "implementation_name": "cpython", "platform_python_implementation": "CPython"}
+        for pin, requirement in _needed_on(server, needs):
+            name = canonicalize_name(requirement.name)
+            if name not in NOT_NEEDED and (
+                    name not in listed or not requirement.specifier.contains(listed[name], prereleases=True)):
+                problems.add(f"{pin} needs {requirement}")
+    return sorted(problems)
 
 
 def make_file() -> str:

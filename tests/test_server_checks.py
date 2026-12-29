@@ -2,11 +2,13 @@
 
 import json
 import shutil
+import socket
 import socketserver
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler
 
 import pytest
@@ -173,11 +175,45 @@ def test_app_is_ready(serve, capsys, prefix):
     (200, {**READY, "status": "degraded", "link_model_version": "2.1"}), (200, {**READY, "status": "degraded"}),
     (200, {**READY, "link_model_version": "2.1"}), (200, {**READY, "link_rules_version": None}),
     (200, {**READY, "link_rules_version": "1.1 (preview, not approved)"}), (503, READY), (302, READY),
-    (200, []), (200, b"<html>"), (200, b"\xff"), (200, b"")])
+    (200, []), (200, b"<html>"), (200, b"\xff"), (200, b"[" * 99_000), (200, b"")])
 def test_app_is_not_ready(serve, capsys, code, body):
     assert check_health.main(["--socket", serve(code, body)[0]]) == 1
     printed = capsys.readouterr()
     assert printed.out == "" and printed.err
+
+
+def test_a_slow_answer_has_one_deadline(tmp_path, monkeypatch, capsys):
+    """Every byte comes in time, but the whole answer does not."""
+    monkeypatch.setattr(check_health, "SECONDS", 0.4)
+    folder = tempfile.mkdtemp(prefix="tabbas")
+    try:
+        for number, start in enumerate((b"HTTP/1.1 200 OK\r\n\r\n", b"HTTP/1.1 200 OK\r\nX-A: ")):
+            server = socket.socket(socket.AF_UNIX)
+            server.bind(f"{folder}/{number}")
+            server.listen(1)
+
+            def drip():
+                connection, _ = server.accept()
+                try:
+                    connection.sendall(start)
+                    for _ in range(40):
+                        connection.sendall(b" ")
+                        time.sleep(0.05)
+                except OSError:
+                    pass
+                finally:
+                    connection.close()
+
+            thread = threading.Thread(target=drip)
+            thread.start()
+            began = time.monotonic()
+            assert check_health.main(["--socket", f"{folder}/{number}"]) == 1
+            assert time.monotonic() - began < 1
+            assert "No usable answer" in capsys.readouterr().err
+            thread.join()
+            server.close()
+    finally:
+        shutil.rmtree(folder)
 
 
 def test_no_app_at_all(tmp_path, capsys):

@@ -18,6 +18,7 @@ import http.client
 import json
 import socket
 import sys
+import time
 from pathlib import Path
 from typing import Any, Optional
 
@@ -26,20 +27,37 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from scripts.check_models import PROJECT_ROOT, approved_versions  # noqa: E402
 
 ADDRESS = "/api/v1/health"
-SECONDS = 20
+SECONDS = 20                # for the whole answer
 MOST_BYTES = 100_000
+
+
+class SocketWithDeadline(socket.socket):
+    """One time limit for everything.  An ordinary one starts anew with every byte that comes in."""
+
+    ends = 0.0
+
+    def wait_no_longer(self) -> None:
+        left = self.ends - time.monotonic()
+        if left <= 0:
+            raise TimeoutError("The answer took too long.")
+        self.settimeout(left)
+
+    def recv_into(self, *arguments: Any) -> int:        # what http.client reads with
+        self.wait_no_longer()
+        return super().recv_into(*arguments)
 
 
 class SocketConnection(http.client.HTTPConnection):
     """HTTP over a Unix socket."""
 
     def __init__(self, path: str, host: str) -> None:
-        super().__init__(host, timeout=SECONDS)
+        super().__init__(host)
         self.path = path
 
     def connect(self) -> None:
-        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.sock.settimeout(self.timeout)
+        self.sock = SocketWithDeadline(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.ends = time.monotonic() + SECONDS
+        self.sock.wait_no_longer()
         self.sock.connect(self.path)
 
 
@@ -67,7 +85,7 @@ def main(arguments: Optional[list[str]] = None, root: Path = PROJECT_ROOT) -> in
         return 1
     try:
         code, health = ask(options.socket[5:] if options.socket.startswith("unix:") else options.socket, options.host)
-    except (OSError, http.client.HTTPException, ValueError) as exc:
+    except Exception as exc:  # noqa: BLE001 - whatever it is, the app is not ready
         print(f"No usable answer from the app ({type(exc).__name__}).", file=sys.stderr)
         return 1
 

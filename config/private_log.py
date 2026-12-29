@@ -41,6 +41,14 @@ def describe_exception(exc: BaseException) -> str:
     return f"{description} at {Path(tb.tb_frame.f_code.co_filename).name}:{tb.tb_lineno}"
 
 
+def _with_reason(exc: BaseException) -> str:
+    """The same, but for refused settings also why.  Those words are ours: names of settings, never a secret."""
+    kind = type(exc)
+    if (kind.__module__, kind.__name__) == ("config.settings", "ConfigurationError"):
+        return f"{describe_exception(exc)}: {exc}"
+    return describe_exception(exc)
+
+
 class _TypeAndPlace(logging.Formatter):
     """Who wrote a line, where, and the type of the error: never the words, they may quote somebody."""
 
@@ -64,7 +72,13 @@ def _say(text: str) -> None:
 
 
 def set_up() -> None:
-    """Replace every way in which Python prints the words of an error.  Twice is fine."""
+    """
+    Shorten what Python prints on its own: an error that ends the program or a thread, one that
+    can't be raised, a warning, and log lines of libraries.  Twice is fine.
+
+    Code that prints by itself, such as traceback.print_exc() or a library with a handler of
+    its own, is not covered.
+    """
     root = logging.getLogger()
     if not any(isinstance(handler.formatter, _TypeAndPlace) for handler in root.handlers):
         handler = logging.StreamHandler()
@@ -73,6 +87,9 @@ def set_up() -> None:
         root.addHandler(handler)
     # Otherwise a log line that can't be written is printed with everything that belongs in it
     logging.raiseExceptions = False
+
+    def at_the_end(kind, exc, traceback) -> None:
+        _say(f"The program ended: {_with_reason(exc)}")
 
     def in_thread(failed) -> None:
         if failed.exc_value is not None and failed.exc_type is not SystemExit:
@@ -85,6 +102,7 @@ def set_up() -> None:
     def show_warning(message, category, filename, lineno, file=None, line=None) -> None:
         _say(f"{category.__name__} at {Path(filename).name}:{lineno}")
 
+    sys.excepthook = at_the_end
     threading.excepthook = in_thread
     sys.unraisablehook = unraisable
     warnings.showwarning = show_warning
@@ -118,7 +136,7 @@ class GunicornFilter(logging.Filter):
                 words = "Another message of gunicorn, left out because it may quote a request."
             record.msg, record.args = words, ()
         if error is not None:
-            record.msg = f"{record.getMessage()} {describe_exception(error)}"
+            record.msg = f"{record.getMessage()} {_with_reason(error)}"
             record.args = ()
         record.exc_info = record.exc_text = record.stack_info = None
         return True
