@@ -1,7 +1,7 @@
 # Tabbas — Technical Documentation Summary
 
 **Project:** Final Year Project — AI-Powered Phishing Detection System  
-**Generated:** 2026-06-05 · **Updated:** 2026-12-28 (email change, shorter reports)  
+**Generated:** 2026-06-05 · **Updated:** 2026-12-29 (feedback on results, corrections, daily limits)  
 **Stack:** Python 3.11 · Flask · XGBoost · DistilBERT · Sentence Transformers · PostgreSQL 16
 
 ---
@@ -42,7 +42,7 @@ POST /api/v1/scan   (token check → rate limit → Pydantic validation)
                     │    (from the text alone: not opened, no WHOIS, no DNS)
                     ├──► rules: misleading link, claimed company, job message
                     └──► Sentence Transformer, if approved:
-                         confirmed reports and attack stories
+                         seeded examples and attack stories
           │
           ▼
 combined_score = highest of all these scores,
@@ -52,7 +52,13 @@ combined_score = highest of all these scores,
 < 0.40 → LOW_RISK     0.40–0.70 → MEDIUM_RISK     > 0.70 → HIGH_RISK
           │
           ▼
-Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
+Save ScanRecord to PostgreSQL
+          │
+          ▼
+a correction by an admin can show another level (nothing saved changes)
+          │
+          ▼
+return ScanResponse (JSON)
 ```
 
 ---
@@ -123,8 +129,10 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | File | Purpose |
 |------|---------|
 | `backend/community_db/db_connector.py` | Database engine and sessions. Connects on demand with a 3 s connect timeout, so the app can start without a database and recovers when it returns. `get_db()` commits on success and rolls back on any error. `init_db()` creates missing tables, one process at a time, and reports when an older schema needs migrating. |
-| `backend/community_db/models.py` | ORM table definitions: `PhishingReport`, `ScanRecord`, `APIConsumer`, `User`, `UserSession`, `EmailLink`, `KnownBrowser`, `GivenUpAddress`, `LimitHits`. |
-| `backend/community_db/queries.py` | Database queries. Tokens: `hash_api_token()`, `create_api_consumer()`, `validate_api_token()` (looks up the SHA-256 hash). Ownership: `get_recent_scans()` and `get_owned_scan()` return only the caller's scans; `claim_scan_report()` records the answer on a scan in one atomic update. `save_phishing_report()` adds a report. If the same site and path are already stored, it raises the count once per token owner and never replaces a stored embedding. |
+| `backend/community_db/models.py` | ORM table definitions: `PhishingReport`, `GenuineReport`, `SiteCorrection`, `ScanRecord`, `APIConsumer`, `User`, `UserSession`, `EmailLink`, `KnownBrowser`, `GivenUpAddress`, `LimitHits`. |
+| `backend/community_db/queries.py` | Database queries. Tokens: `hash_api_token()`, `create_api_consumer()`, `validate_api_token()` (looks up the SHA-256 hash). Ownership: `get_recent_scans()` and `get_owned_scan()` return only the caller's scans. `save_phishing_report()` adds the seeded examples. |
+| `backend/community_db/feedback.py` | What people answer about their own scans: `save_answer()` saves or changes an answer, counts each person once for a link, and `take_back_all()` takes the answers back when scans or an account are deleted. |
+| `backend/corrections.py` | What an admin decided about a site: which addresses can be entered, which links a correction holds for, and the words that people see. Used by the API and by the admin site. |
 
 ### API Layer
 
@@ -133,12 +141,12 @@ Save ScanRecord to PostgreSQL → return ScanResponse (JSON)
 | `backend/api/schemas.py` | Pydantic v2 request and response models. Unknown fields are rejected, and so are URLs without a usable host. |
 | `backend/api/routes.py` | The five API routes and their rate limits. `_check_url()` and `_check_message()` return a result only when a trained model ran. A link inside a message is scored from its text only. |
 | `backend/api/reasons.py` | Words everything that is told about a scan, for `reasons` in `/scan` and `/history`. The pages show that list as it is. |
-| `backend/community_db/shared_link.py` | Shortens a confirmed link to its site and path. |
+| `backend/community_db/shared_link.py` | Shortens a reported link to its site and path. |
 | `backend/api/combine.py` | The combined score and the floors of the warning rules, with their reasons. |
 | `backend/api/auth.py` | Finds out who sent a request, before the rate limiter and before the body is read. A bearer token or a session is accepted. Every API route is protected unless listed as public; only `/health` is. |
 | `backend/extensions.py` | The shared rate limiter. Counts per account or token on protected routes and per IP address on public ones. |
 | `backend/limit_hits.py` | Counts for each day how often a limit refused a request. Collected in memory and written in the background at most every 5 seconds. |
-| `backend/open_pages.py` | Keeps the landing page and the privacy page open while the rate-limit store or the database is down, and counts their visitors in memory for that time. |
+| `backend/open_pages.py` | Keeps the landing page, About, Credits and the privacy page open while the rate-limit store or the database is down, and counts their visitors in memory for that time. |
 | `backend/app.py` | Application factory `create_app()`: checks the settings, then sets up CORS, the proxy setting, authentication, rate limiting, security headers, database, models, routes and error handlers. |
 
 ### Accounts
@@ -277,9 +285,12 @@ If a request has an `Authorization` header, its cookies are ignored. A `POST` wi
 | Limit | Applies to |
 |-------|------------|
 | `rate_limit_rpm` of the token, or `RATE_LIMIT_PER_MINUTE` (default 30) if it is not set. For an account, at least the checks per minute that an admin set | All protected routes together |
-| `RATE_LIMIT_PER_DAY` (default 500) | All protected routes together |
-| 10 per minute, or what an admin set for the account (only when the token has no `rate_limit_rpm`) and 100 per day | `/scan` |
-| 20 per hour | `/report` |
+| `RATE_LIMIT_PER_DAY` (default 500), plus every check a day above 100 that an admin allowed | All protected routes together |
+| 10 per minute, or what an admin set for the account (only when the token has no `rate_limit_rpm`) | `/scan` |
+| 100 per day, or what an admin set for the account or the key | `/scan` |
+| 20 per hour and 50 per day | `/report` |
+
+The limits per minute and per day do not depend on each other. A check that one of them refuses does not count for the other limit of `/scan`. When an admin changes a daily limit, the checks of that day are counted from zero again.
 
 Failed token checks are limited per IP address (`AUTH_FAILURE_LIMIT`, default 20 per minute). A valid token keeps working from an address that is over that limit.
 
@@ -395,7 +406,13 @@ Checks a URL, a message, or both.
   "link_company": null,
   "link_site_of": null,
   "link_model_score": 0.9993,
-  "link_rules": []
+  "link_rules": [],
+  "own_verdict": "HIGH_RISK",
+  "correction": null,
+  "shares": {
+    "phishing": "paypal-secure-login.tk/verify",
+    "genuine": "paypal-secure-login.tk/verify"
+  }
 }
 ```
 
@@ -454,44 +471,59 @@ What could not be checked is `null` in `has_a_record`, `has_mx_record`, `has_ns_
 
 **Other error codes:** `413` (body over 1 MB), `422` (empty, invalid or non-JSON body), `500` (internal error).
 
+**Fields added for feedback and corrections**
+
+| Field | Meaning |
+|-------|---------|
+| `verdict` | The level that people see. It is another one than our own only if `correction` is not `null`. |
+| `own_verdict` | The level of our own result. `combined_score`, `url_score` and the reasons always belong to this one. |
+| `correction` | What an admin decided about the submitted link (section 9): `kind` (`phishing` or `reviewed`), `reviewed_on` (a date in UTC) and `text`, the sentence to show with it. Otherwise `null`. Links inside a message are not corrected. |
+| `shares` | What the answers `phishing` and `genuine` would count for: the site and path of the submitted link, or `null` if nothing would be shared. |
+
 ---
 
 ### `POST /api/v1/report`
 
-Records your answer on one of your own scans. `confirmed: true` adds the threat to the community store.
+Saves what you say about one of your own scans. Send it again to change the answer.
 
 **Request Body**
 
 ```json
 {
   "scan_id": 42,
-  "confirmed": true
+  "answer": "phishing",
+  "may_improve": false
 }
 ```
 
-**Response — 201 Created**
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `scan_id` | int | Yes | One of your own scans. An unknown scan and another user's scan both return `404`. |
+| `answer` | string | Yes | `"phishing"`, `"genuine"` or `"unsure"`. |
+| `may_improve` | bool | No | Your consent to use this answer to improve the checks. `false` if it is left out. Only `true` and `false` are accepted. |
+
+**Response — 201 Created** if the answer is counted for a link where yours did not count before, otherwise **200 OK**
 
 ```json
 {
   "success": true,
   "message": "Report saved. Thank you for helping protect the community.",
-  "report_id": 21
+  "report_id": 21,
+  "answer": "phishing",
+  "may_improve": false,
+  "shared_link": "paypal-secure-login.tk/verify"
 }
 ```
 
-`confirmed: false` returns `200` and adds nothing to the community store.
+**What is counted.** `phishing` and `genuine` count for the site and the path of the submitted link, each in a table of its own. The tables hold that address and two numbers: how many people said so, and how many of them gave their consent. They do not say who it was. One account with all of its tokens counts once for a link, however many scans of it were answered, and so does a key without an account. `unsure` counts for nothing. A row whose last answer is changed or taken back is deleted; a seeded example stays.
 
-If a confirmed scan has nothing to share (no link that may be shared, and no message embedding), the answer is also `200`, with `"success": true` and `"report_id": null`. The scan is marked as confirmed, but no row is added and `total_confirmed_threats` does not change.
+**Taking it back.** Deleting your scans or your account, also when an admin deletes the account, takes your answers out of the counts.
 
-Each scan can be answered once, whichever answer was given; a second attempt returns `409`. An unknown scan and another user's scan both return `404`.
+`https://ada:pw@Site.example/Login?id=1#top` is counted as `site.example/Login`: without `https://`, a user name before an @, and everything after a `?` or `#`. The path can still hold something personal. The caller's own scan keeps the full link. An email address is not shared, because the list would then name the site of the mail service. Reports made with an earlier version were not changed and may hold full links.
 
-A confirmed report stores the site and the path of the link, the scores, the cue labels and the message embedding in the community store. The embedding is included only if the message check completed for that scan. The message text is not included, and neither are the links found in it.
+**When nothing is shared.** If a scan had a link and a message, `phishing` counts for the link only if its own score was at least 0.40. Otherwise a harmless link sent with a dangerous message would be listed as phishing. A scan without a link, or with one that cannot be shared, counts for nothing either. The answer stays with the scan, `shared_link` and `report_id` are `null`, and the code is `200`. Nothing from a message is ever shared, and no fingerprint (embedding) of it is saved.
 
-When the scan had a URL and a message, the URL is shared only if its own score was at least 0.40, and with that score as its confidence. Otherwise a harmless link sent with a dangerous message would be listed as phishing.
-
-`https://ada:pw@Site.example/Login?id=1#top` is stored as `site.example/Login`: without `https://`, a user name before an @, and everything after a `?` or `#`. The path can still hold something personal. The caller's own scan keeps the full link. An email address is not shared, because the list would then name the site of the mail service. Reports made with an earlier version were not changed and may hold full links.
-
-If the same site and path are already stored, the existing report is updated and its `report_id` is returned. `report_count` goes up only the first time an account or token confirms that site and path, so `http` and `https`, or two queries, count as one link. A stored embedding is never replaced; only a missing one is filled in.
+**The older form** `{"scan_id": 42, "confirmed": true}` still works, once for each scan; a second attempt returns `409`. `true` means `phishing`. `false` stays with the scan and is not counted. `answer` and `confirmed` cannot be sent together, and `may_improve` does not go with `confirmed`.
 
 ---
 
@@ -525,7 +557,15 @@ Returns the caller's own recent scans. Scans made before tokens had owners are n
       "scan_type": "url",
       "scanned_at": "2026-06-05T10:00:00+00:00",
       "checks_failed": [],
-      "partial": false
+      "partial": false,
+      "feedback": "phishing",
+      "may_improve": false,
+      "shares": {
+        "phishing": "paypal-secure-login.tk/verify",
+        "genuine": "paypal-secure-login.tk/verify"
+      },
+      "correction": null,
+      "risk_level": "HIGH_RISK"
     }
   ]
 }
@@ -534,6 +574,8 @@ Returns the caller's own recent scans. Scans made before tokens had owners are n
 The example leaves out `link_note`, `reasons`, `destination_hidden`, `link_service`, `link_company` and `link_site_of`. They mean the same as in `/scan`, are not saved, and are worked out again from the saved scan.
 
 `checks_failed` lists the checks (`"url"`, `"message"`) that were asked for but not completed, and `partial` is `true` when there is one. `verdict` has only two values here: `"phishing"` when the combined score is above 0.70, otherwise `"legitimate"`. For a partial scan it covers only the part that was checked.
+
+`feedback` is your answer (`phishing`, `genuine`, `unsure`, or `null` if there is none), and `may_improve` your consent. `correction` and `risk_level` are those of now, not of the day of the scan: when an admin makes or ends a correction, older scans show it too. `verdict` and the scores stay as they were saved.
 
 ---
 
@@ -600,25 +642,49 @@ If the store of the rate limits cannot be reached, this address answers `503` li
 
 ### Table: `phishing_reports`
 
-Confirmed phishing threats reported by users or inserted by `scripts/seed_database.py`. The `message_embedding` column powers the real-time similarity pipeline.
+Links that people called phishing, and the examples of `scripts/seed_database.py`. The similarity check compares messages with the embeddings of the examples only.
 
 | Column | Type | Nullable | Description |
 |--------|------|----------|-------------|
 | `id` | INTEGER PK | No | Auto-increment primary key. |
 | `url` | VARCHAR(2048) | Yes | Site and path of the phishing link, such as `site.example/login` (null for text-only reports). Seeded rows and reports made with an earlier version may hold the full link. |
 | `message_text` | TEXT | Yes | Text of the seeded samples. Empty for new user reports; reports made by older versions may still hold text, which the API never returns. |
-| `message_embedding` | JSON | Yes | 384-dim float list from Sentence Transformer. |
+| `message_embedding` | JSON | Yes | 384-dim float list from Sentence Transformer, for the seeded examples. New reports have none. Those of older reports stay stored but are not used any more. |
 | `attack_types` | JSON | No | List of cue labels e.g. `["URGENCY", "FEAR"]`. |
 | `url_score` | FLOAT | Yes | Risk score of the URL, 0–1. |
 | `nlp_score` | FLOAT | Yes | Risk score of the message text, 0–1. |
 | `combined_score` | FLOAT | Yes | Combined score of the scan, 0–1. |
 | `confidence` | FLOAT | No | Overall phishing confidence. |
-| `report_count` | INTEGER | No | Number of different accounts and tokens that confirmed this site and path. Seeded rows and reports made with an earlier version keep the full link, so a new report of the same page gets its own row beside them. Counts carried over from older versions may be higher, because repeated reports were counted. A report without a URL always gets its own row. |
+| `report_count` | INTEGER | No | Number of different accounts, and keys without an account, that called this site and path phishing. A seeded example counts as one more. Seeded rows and reports made with an earlier version keep the full link, so a new report of the same page gets its own row beside them. Counts carried over from older versions may be higher, because repeated reports were counted. |
+| `improve_count` | INTEGER | No | How many of them agreed that it may be used to improve the checks. |
+| `reviewed_at` | TIMESTAMPTZ | Yes | When an admin marked it as reviewed. Null = not yet. |
 | `source` | VARCHAR(32) | No | `"scan"` \| `"community"` \| `"seed"`. |
 | `created_at` | TIMESTAMPTZ | No | Set by PostgreSQL `now()`. |
 | `updated_at` | TIMESTAMPTZ | No | Updated by SQLAlchemy when the row changes. |
 
 **Indexes:** `ix_phishing_reports_url`, `ix_phishing_reports_confidence`
+
+---
+
+### Table: `genuine_reports`
+
+Links that people called genuine: `url` (site and path, unique), `report_count`, `improve_count`, `reviewed_at`, `created_at` and `updated_at`, with the same meaning as above. Nothing else is stored, and nothing about who it was.
+
+### Table: `site_corrections`
+
+What admins decided about a site (section 9).
+
+| Column | Type | Nullable | Description |
+|--------|------|----------|-------------|
+| `id` | INTEGER PK | No | Auto-increment primary key. The action log names only this number. |
+| `kind` | VARCHAR(16) | No | `"phishing"` or `"reviewed"`. |
+| `host` | VARCHAR(255) | No | The site, in small letters; foreign names in their `xn--` form. |
+| `path` | VARCHAR(2048) | Yes | The part of the site it holds for. Null = the whole site. |
+| `created_at` | TIMESTAMPTZ | No | When it was made. |
+| `expires_at` | TIMESTAMPTZ | Yes | When it ends by itself: after 90 days for `reviewed`, null for `phishing`. |
+| `ended_at` | TIMESTAMPTZ | Yes | When it ended. Rows are kept. |
+
+**Index:** `uq_site_corrections_open` allows one open correction for each site and path.
 
 ---
 
@@ -642,10 +708,12 @@ Every completed scan. The owner can read it through `/history`. Rows are not del
 | `scanned_at` | TIMESTAMPTZ | No | Set by PostgreSQL `now()`. |
 | `consumer_id` | INTEGER FK | Yes | Token owner (`api_consumers.id`) if the token has no account. Null for scans made before owners existed. |
 | `user_id` | INTEGER FK | Yes | Account that made the scan (`users.id`), on the website or with a token. Deleted with the account. |
-| `reported_at` | TIMESTAMPTZ | Yes | When the owner answered the report question. Null = not yet. |
-| `report_confirmed` | BOOLEAN | Yes | The owner's answer: true = phishing, false = false alarm. Null = not answered yet. |
+| `reported_at` | TIMESTAMPTZ | Yes | When the owner last answered what the scan really was. Null = not yet. |
+| `report_confirmed` | BOOLEAN | Yes | The owner's answer: true = phishing, false = genuine. Null = not sure, or not answered yet (then `reported_at` is null too). |
+| `feedback_link` | VARCHAR(2048) | Yes | The site and path that this answer is counted for. Null = it counts for nothing. |
+| `feedback_may_improve` | BOOLEAN | Yes | The owner's consent to use the answer to improve the checks. |
 
-**Indexes:** `ix_scan_records_scanned_at`, `ix_scan_records_verdict`, `ix_scan_records_url`, `ix_scan_records_consumer_scanned`
+**Indexes:** `ix_scan_records_scanned_at`, `ix_scan_records_verdict`, `ix_scan_records_url`, `ix_scan_records_consumer_scanned`, `ix_scan_records_feedback_link`
 
 ---
 
@@ -663,6 +731,7 @@ Token owners. The tokens themselves are not stored.
 | `user_id` | INTEGER FK | Yes | Account that the token belongs to (`users.id`). Null for tokens without an account. Deleted with the account. |
 | `is_active` | BOOLEAN | No | Set `false` to revoke without deleting. |
 | `rate_limit_rpm` | INTEGER | Yes | Requests per minute for this owner (null = global defaults). |
+| `checks_per_day` | INTEGER | Yes | Checks a day for a key without an account, set by an admin (null = 100). |
 | `total_requests` | BIGINT | No | Running count, incremented on each valid request. |
 | `created_at` | TIMESTAMPTZ | No | Set by PostgreSQL `now()`. |
 | `last_seen_at` | TIMESTAMPTZ | Yes | Updated on each valid authenticated request. |
@@ -678,7 +747,7 @@ Rows of `user_sessions`, `email_links` and `known_browsers` belong to an account
 
 | Table | Holds |
 |--------|-------------|
-| `users` | Email address in lower case (unique), scrypt hash of the password, when the address was confirmed (null = not yet), when the account was made. `limit_key` and `limit_key_until`: the count that the account uses, if that is not its own number (section 9). `paused_at`: when an admin paused the account (null = not paused). `checks_per_minute`: set by an admin (null = the standard). |
+| `users` | Email address in lower case (unique), scrypt hash of the password, when the address was confirmed (null = not yet), when the account was made. `limit_key` and `limit_key_until`: the count that the account uses, if that is not its own number (section 9). `paused_at`: when an admin paused the account (null = not paused). `checks_per_minute` and `checks_per_day`: set by an admin (null = the standard). |
 | `user_sessions` | SHA-256 hash of the session id, when it began, when it was last used and when it ends. |
 | `email_links` | SHA-256 hash of the code in the link, its purpose (`confirm`, `reset` or `change`), when it ends and when it was used. For `change` also the new address (`new_email`). |
 | `known_browsers` | SHA-256 hash of a random id of a browser that has signed in to this account, and when it ends. |
@@ -955,7 +1024,7 @@ The raw output is converted to the app's risk scale with the cut-offs in the rec
 | Embedding dimensions | 384 |
 | Similarity metric | Cosine similarity via vectorised matrix multiplication |
 | Threat threshold | 0.80 (configurable via `SIMILARITY_THRESHOLD` in `.env`) |
-| Embedding store | Loaded from `phishing_reports.message_embedding` at scan time |
+| Embedding store | Loaded from `phishing_reports.message_embedding` at scan time, without the reports of users |
 | Seeded threats | 20 sample phishing messages (covering all 4 cue types) |
 | Attack stories | `data/attack_stories_v1.json`, invented examples of 8 kinds of attack and of genuine messages that resemble them |
 
@@ -1094,7 +1163,7 @@ combined = max(combined, 0.40)   if a rule or a comparison found something
 
 An average would hide danger: a link at 0.90 and a message at 0.10 gave about 0.54. Now they give 0.90, whichever part is the dangerous one.
 
-The rules, the community reports and the attack stories lift the score to the start of `MEDIUM_RISK` and no further, also when several of them agree. All of them also occur in genuine messages, and anyone with a token can add a report. The floors are in `backend/api/combine.py`.
+The rules, the seeded examples and the attack stories lift the score to the start of `MEDIUM_RISK` and no further, also when several of them agree. All of them also occur in genuine messages. What users report changes no score. The floors are in `backend/api/combine.py`.
 
 A similarity below the threshold has no effect. A similarity of exactly 0 means "no result" and is not shown or saved.
 
@@ -1466,11 +1535,15 @@ The recorded result should not be compared with published models such as Atawneh
 
 WHOIS and DNS results are shown to the user but do not change the score.
 
-### L6 — Community reports are trusted
+### L6 — Feedback is not proof, and corrections depend on a person
 
-Anyone can confirm their own scan as phishing, and nobody reviews it. A false report can lift similar messages of other users to `MEDIUM_RISK`, but not to `HIGH_RISK`. This needs the Sentence Transformer, which is off at the moment.
+Anyone can answer about their own scans, and the answer may be wrong or a lie. So no answer changes a score or a level. An admin sees the counts and decides. That takes a person's time, and admins can be mistaken too:
 
-A report cannot replace the message embedding another user stored for the same URL, and one account or token cannot raise the count of a URL more than once. Only the site and the path of a link count, so a link with a harmless page behind another `?` is the same report. Reports carry no owner, so somebody who deletes their scans and confirms the same link again is counted again. The first stored embedding for a link is kept. If it came from a misleading message, a later genuine message for that URL is not stored, although the later user's report still counts.
+- A site marked as reviewed can be hacked, sold or change its pages the next day, and its links still show as low risk until the review is ended or runs out after 90 days.
+- A site is refused as reviewed if it is on one of our lists of places where anyone can put up a page. A place that is on none of the lists is not recognised, so the admin has to look.
+- A correction for `site.example` does not hold for `www.site.example` or any other name below it. Each one is entered on its own.
+
+One account or key counts once for a link. Only the site and the path count, so a link with a harmless page behind another `?` is the same report. Counts from before the update of 2026-12-29 cannot be put right: answers of accounts and scans that were deleted before it are still in them.
 
 ### L7 — Links in a message are judged by their text only
 
@@ -1486,11 +1559,11 @@ The pages and the backend each have their own copy of the list, both from April 
 
 ### L10 — A user can find out that something was already reported
 
-`/report` returns the existing `report_id` when the URL is already stored, so an unexpectedly low number shows that the URL was reported before. A `similarity_score` of 1.0 suggests that the same text was already reported. Neither shows who reported it.
+`/report` returns the number of the report, and links that somebody reported before have a lower number than a new one. That shows neither who reported it nor how often. People who mark a scan as phishing or genuine see no counts.
 
 ### L11 — One person can have several accounts
 
-Each address gets its own limits, and `ada+1@example.com` is another address than `ada@example.com`. Only the limits per IP address slow this down.
+Each address gets its own limits, and `ada+1@example.com` is another address than `ada@example.com`. Only the limits per IP address slow this down. The same person can then also count more than once for a link, so the counts that admins see are not proof of that many people.
 
 ### L12 — A waiting email is lost if the server stops
 
@@ -1523,9 +1596,22 @@ Accounts whose address is not confirmed within 7 days are deleted when the site 
 
 **Signing in** needs a name, a password of at least 16 characters and a 6-digit code from an authenticator app (TOTP, RFC 6238). Each code works once. One of 10 recovery codes can replace it, also once, but only to sign in. Every failure gives the same answer. There are 10 tries in 15 minutes for each network and for each name. Somebody who already has the password could still guess codes slowly, with even odds after about 240 days, so the overview says when the right password came with a wrong code 5 times or more. A session ends after 30 minutes without use and after 8 hours in any case.
 
-**What admins see.** Numbers about the site, one account at a time by its whole email address, keys of organisations, and confirmed reports. Never the links or messages that somebody checked, and no IP addresses, passwords or tokens. An account stays open for 10 minutes after a search.
+**What admins see.** Numbers about the site, one account at a time by its whole email address, keys of organisations, and the sites and paths that people reported, with the number of answers of each kind. Never the links or messages that somebody checked, and no IP addresses, passwords or tokens. An account stays open for 10 minutes after a search.
 
-**What admins can change.** They can pause an account or end the pause, sign it out everywhere, turn off a token, set its checks per minute (1 to 100), or delete it. They can also make, limit and turn off keys, and remove a report. Making a key, changing a limit and deleting an account need a fresh code. Five wrong ones in 15 minutes end the session.
+**What admins can change.** They can pause an account or end the pause, sign it out everywhere, turn off a token, set its checks per minute (1 to 100) and per day (1 to 1,000), or delete it. They can also make, limit (up to 5,000 checks a day) and turn off keys, mark a report as reviewed, remove one, and make and end corrections. Making a key, changing a limit, deleting an account, and making or ending a correction need a fresh code. Five wrong ones in 15 minutes end the session.
+
+**Reports.** Each reported site and path has one row, with how many people called it phishing and how many genuine. A row is marked as new until an admin has reviewed it, and again after a new answer. Removing one deletes both counts for that address. The people keep their scans and their answers there, but these count for nothing any more, unless they answer again.
+
+**Corrections.** An admin can enter a site, or for phishing also a site with a path, of two kinds:
+
+| | Known phishing | Reviewed, no phishing found |
+|---|---|---|
+| People see | `HIGH_RISK`, with the date and that a person decided it | `LOW_RISK`, with the date and that this does not prove it is safe |
+| Holds for | the site a browser opens or a site behind an @, on every port; the path and everything below it, however it is written | a link to exactly this site on its usual port, checked without a message, that has no trick in it and leads to no other address |
+| Ends | when an admin ends it | after 90 days, or when an admin ends it |
+| Refused for | a place of many people, or a company's own site, without the path of one page; pages of the service itself | IP addresses, short links, company sites, and every place we know where anyone can put up a page |
+
+Addresses are entered in plain ASCII without `https://`, `?` or `#`. A name with foreign letters goes in as `xn--…`, so that a lookalike cannot pass for the real one. An @ is refused in the name of the site, but not in a path such as `medium.com/@name`. The two kinds cannot hold for one site at the same time. A correction changes only what is shown, also for older scans: scores, our own level and everything saved stay as they are. The address stands only in `site_corrections`, never in the action log or a log file.
 
 **Paused accounts.** The person can sign in, see and delete their scans and delete the account, but not check, report or create a token. Tokens of the account get the answer of an unknown token. A check that is running when the pause begins is not saved. A pause does not stop the person from deleting the account and signing up again; the new account is not paused.
 
@@ -1549,11 +1635,11 @@ The app then answers only to that host name. Set `ADMIN_TRUSTED_PROXY_COUNT` to 
 
 **Advice for a real deployment.** Put the admin site behind a VPN, or let the proxy accept only a list of known addresses. That also keeps strangers from using up the sign-in tries of an admin whose name they know. Later, give the admin site a database login of its own that does not own `admin_log` and may only read and add entries there. Copy the log regularly to a place that the server cannot change.
 
-**To set it up,** stop the public app, back up the database, run `python scripts/migrate_database.py`, then `python scripts/admin_accounts.py create`. `python scripts/migrate_database.py --undo-admin delete-admin-log` takes the database part back. It deletes every admin and the whole log, and paused accounts are active again. Accounts, scans, tokens and reports stay.
+**To set it up,** stop the public app, back up the database, run `python scripts/migrate_database.py`, then `python scripts/admin_accounts.py create`. `python scripts/migrate_database.py --undo-admin delete-admin-log` takes the database part back. It deletes every admin and the whole log, and paused accounts are active again. It also takes back the update for feedback, with everything described under "Updating an existing database". Accounts, scans, tokens and reports of phishing stay.
 
 ### When Redis or the database is down
 
-Without the rate-limit store, only the landing page, the privacy page and the static files still open. Without the database, empty forms such as sign-in open too for people who are not signed in. Everything that signs in, checks, saves or sends answers `503` in both cases, and so does `/health`. The two pages are then counted in the memory of each server process, with the same 60 a minute for each IP address. After a failure they wait a few seconds before they try the store or the database again, so that many page loads cannot tie up the server with waiting. A database that keeps the connection open but says nothing is given up after about 15 seconds at most, on every page: 12 for the answer and 3 for a new connection. While the database is down they are shown as if nobody were signed in. With several processes, each one counts for itself during that time.
+Without the rate-limit store, only the landing page, About, Credits, the privacy page and the static files still open. Without the database, empty forms such as sign-in open too for people who are not signed in. Everything that signs in, checks, saves or sends answers `503` in both cases, and so does `/health`. These pages are then counted in the memory of each server process, with the same 60 a minute for each IP address. After a failure they wait a few seconds before they try the store or the database again, so that many page loads cannot tie up the server with waiting. A database that keeps the connection open but says nothing is given up after about 15 seconds at most, on every page: 12 for the answer and 3 for a new connection. While the database is down they are shown as if nobody were signed in. With several processes, each one counts for itself during that time.
 
 ### Tokens
 
@@ -1568,6 +1654,7 @@ Tokens are random (32 bytes) and shown once, on the account page or by `scripts/
 - `FLASK_DEBUG` is on
 - `CORS_ALLOWED_ORIGINS` contains `*`
 - `SITE_URL` is not an `https://` address, or `SMTP_HOST` or `MAIL_FROM` is missing
+- `CONTACT_EMAIL` is missing or is not one plain email address. The pages show it as "Contact", so use one that you read. In development it may be empty, and the pages then show no contact
 
 The error message names the setting but never shows the key. The app checks only the length, not whether the key is random, so create a random one.
 
@@ -1612,13 +1699,17 @@ For changing an email address it adds the columns `limit_key` and `limit_key_unt
 
 For the admin site it adds `paused_at` and `checks_per_minute` to `users`, `contact_note` to `api_consumers`, and the tables `limit_hits`, `admins`, `admin_authenticators`, `admin_recovery_codes`, `admin_sessions` and `admin_log`. No existing value changes. The version before it also works on the updated database, but it does not know what a pause is: paused accounts can check again there. How to take this back is described under "Admin site".
 
-**To go back to a version without accounts,** first run `python scripts/migrate_database.py --undo-accounts delete-all-accounts`. It deletes every account with its scans and tokens, and the admins with their log. An older version would also start without that, but it would accept the tokens of accounts as ordinary tokens.
+For feedback, corrections and daily limits it adds the tables `genuine_reports` and `site_corrections`, `improve_count` and `reviewed_at` to `phishing_reports`, `feedback_link` and `feedback_may_improve` to `scan_records`, and `checks_per_day` to `users` and `api_consumers`. No existing value changes. It notes on older scans that were confirmed as phishing which report they counted for, so that deleting them takes them out of the count. They count as given without consent. The version before it also works on the updated database, but there deleted scans stay counted and corrections are not shown. Run the script again after using that version, so that the answers from that time can be taken back too.
+
+`python scripts/migrate_database.py --undo-feedback delete-feedback` takes this back. It deletes the answers "genuine" from the counts, all corrections, the consents and the daily limits. Accounts, scans, tokens, admins and reports of phishing stay.
+
+**To go back to a version without accounts,** first run `python scripts/migrate_database.py --undo-accounts delete-all-accounts`. It deletes every account with its scans and tokens, the admins with their log, and what the update for feedback added. An older version would also start without that, but it would accept the tokens of accounts as ordinary tokens.
 
 **Backups and PostgreSQL archives made before the migration still contain the old tokens in plain text.** Older log files can contain the last 8 characters of rejected tokens and the start of submitted messages. Delete or protect these files, and replace the old tokens if others could have read them.
 
 ### What is stored and logged
 
-New confirmed reports hold only the site and the path of a link. Scans are stored with the full URL, the first 1,000 characters of the message and the client's IP address. Only the account or token that made them can read them; anyone with database access can read them all. Message text is not written to the log. A submitted URL is logged as a hostname only, and links found in a message are not logged at all. An unhandled error is logged by type and place only, but `FLASK_DEBUG` is for local use only: with it on, Flask shows or prints full error details, which can include submitted text.
+New reports hold only the site and the path of a link, and numbers. Scans are stored with the full URL, the first 1,000 characters of the message and the client's IP address. The answer about a scan and the consent are stored with it. Only the account or token that made them can read them; anyone with database access can read them all. Message text is not written to the log. A submitted URL is logged as a hostname only, reported addresses and corrections are not logged at all, and links found in a message are not logged at all. An unhandled error is logged by type and place only, but `FLASK_DEBUG` is for local use only: with it on, Flask shows or prints full error details, which can include submitted text.
 
 ---
 
