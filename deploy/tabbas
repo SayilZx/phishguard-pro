@@ -14,7 +14,7 @@ sudo tabbas ...
 
   Looking
     status                is everything well?
-    logs [web|admin|caddy|database|backup|watch|try]
+    logs [web|admin|caddy|database|backup|watch|try|release|restore]
                           the last lines of a log, without a name: of both sites
     versions              the versions of the app on this server
     backups               the backups on this server
@@ -36,9 +36,12 @@ sudo tabbas ...
 
   Doing
     restart               restart both sites
-    back                  go back to the version before
+    back                  go to the version that was in use before; a second time: here again
     use VERSION           go to a certain version
     backup                make a backup now
+    forget-old-database NAME
+                          remove a database that a restore left behind
+    new-keys              only if the secret keys are lost and there is no copy
 
 These are run by the scripts in deploy/mac on your Mac:
     install-models, install-release, send-backup, export-keys, import-keys, restore-test, restore
@@ -48,7 +51,7 @@ TEXT
 need_current() { [[ -n $(current_release) ]] || stop "there is no version of the app here yet. On your Mac run: deploy/mac/release.sh"; }
 
 status() {
-    local confirm
+    local confirm name
     say "Site:     https://$DOMAIN"
     say "Version:  $(current_release)"
     if [[ -s $TABBAS_STATE/last-restore-test ]]; then
@@ -61,6 +64,14 @@ status() {
     "$TABBAS_LIB/watch.sh" show
     [[ -s $TABBAS_ETC/email.env ]] || say "Note: there is no email password yet. Run: sudo tabbas email-password"
     [[ -s $TABBAS_ETC/watch.env ]] || say "Note: nobody is told about problems. Run: sudo tabbas watch-address"
+    # So that nobody looks for a fault here
+    if curl -s -m 10 --unix-socket /run/tabbas-web/web.sock -H 'X-Forwarded-Proto: https' "http://$DOMAIN/api/v1/health" |
+        grep '"distilbert_loaded": *false' >/dev/null; then
+        say "Note: checks of messages are off in this version, the site says \"Coming soon\". The code 503 for them is no fault."
+    fi
+    for name in $(old_databases); do
+        say "Note: the database $name is $(age_in_days "$name") days old and has people's data in it. When you do not need it: sudo tabbas forget-old-database $name"
+    done
     for confirm in ssh firewall; do
         if [[ -e $TABBAS_STATE/unconfirmed-$confirm ]]; then say "Note: still waiting for: sudo tabbas keep-$confirm"; fi
     done
@@ -74,6 +85,10 @@ logs() {
         try) units=(-u 'tabbas-try-*') ;;
         caddy) units=(-u caddy) ;;
         database) units=(-u 'postgresql*' -t postgres) ;;
+        release | restore)
+            cat "$TABBAS_STATE/last-$1.log" 2>/dev/null || say "There was none yet."
+            return 0
+            ;;
         *) stop "there is no log with this name. See: sudo tabbas help" ;;
     esac
     journalctl "${units[@]}" -n 80 --no-pager
@@ -101,8 +116,17 @@ settings() {
         say "Nothing was changed."
         return 0
     fi
+    cat "$TABBAS_CONF" >"$TABBAS_CONF.before"
     mv "$copy" "$TABBAS_CONF"
-    exec "$TABBAS_LIB/setup.sh"
+    if "$TABBAS_LIB/setup.sh"; then
+        rm -f "${TABBAS_CONF:?}.before"
+        return 0
+    fi
+    mv "$TABBAS_CONF" "$TABBAS_CONF.not-used"
+    mv "$TABBAS_CONF.before" "$TABBAS_CONF"
+    say "That did not work, so the settings of before are put back ..."
+    "$TABBAS_LIB/setup.sh" >/dev/null || stop "the settings of before are back, but there is another problem. See: sudo tabbas setup"
+    stop "the settings of before are in use again. What you typed is in $TABBAS_CONF.not-used"
 }
 
 # ask_unseen QUESTION: the answer is in ANSWER and never on the screen
@@ -128,6 +152,7 @@ use_settings() {
     . "$TABBAS_LIB/parts/services.sh"
     write_settings >/dev/null
     restart_sites
+    need_answers
 }
 
 email-password() {
@@ -184,22 +209,54 @@ export-keys() {
     tar -C "$TABBAS_ETC" -c "${files[@]}" | age -r "$BACKUP_PUBLIC_KEY"
 }
 
-# For a new server, before the backup is read.  The old keys are only taken by an empty one.
+# For a new server, before the backup is read, or for one that lost a file with keys.  Keys that
+# are here and belong to people's data are never replaced.
 import-keys() {
-    local work file
+    local work file only_lost=
     [[ -z $(psql_as tabbas-owner -d "$TABBAS_DB" -Atc "SELECT 1 FROM pg_tables WHERE schemaname = 'public' LIMIT 1" </dev/null) ]] ||
+        only_lost=yes
+    if [[ -n $only_lost && -s $TABBAS_ETC/shared-keys.env && -s $TABBAS_ETC/admin-keys.env ]]; then
         stop "this server has data already, which belongs to the keys that are here. Nothing was changed."
+    fi
     [[ ! -t 0 ]] || stop "run this from your Mac: deploy/mac/restore-keys.sh"
+    run_folder
     # /run is in memory, so the open keys are not on the disk before they are in their place
-    work=$(mktemp -d /run/tabbas-keys.XXXXXX)
+    work=$(mktemp -d "$TABBAS_RUN/keys.XXXXXX")
     tar -x --no-same-owner --no-same-permissions -C "$work"
     [[ -s $work/shared-keys.env && -s $work/admin-keys.env ]] || stop "these are not the keys of Tabbas."
     for file in "${KEY_FILES[@]}"; do
+        if [[ -n $only_lost && -s $TABBAS_ETC/$file ]]; then continue; fi
         if [[ -f $work/$file && ! -L $work/$file ]]; then put "$TABBAS_ETC/$file" 600 root:root <"$work/$file"; fi
     done
     rm -rf "${work:?}"
     use_settings
-    say "The keys of the old server are here."
+    say "The keys are here."
+}
+
+new-keys() {
+    local answer
+    [[ -t 0 ]] || stop "run this in a Terminal window."
+    say "This makes new secret keys in the place of lost ones. Keys that are here stay."
+    say "After that no admin can sign in: use \"sudo tabbas admin reset-phone\" for each. Limits, invitations"
+    say "that somebody is just using, and addresses that may not be used again start from nothing."
+    read -r -p "Type yes if there is no copy of the old keys anywhere: " answer
+    [[ $answer == yes ]] || stop "nothing was changed."
+    "$TABBAS_LIB/make-secrets.sh" anyway
+    use_settings
+    say "Done."
+}
+
+# Only ever a copy that a restore left behind, never the database in use
+forget-old-database() {
+    local name=${1:-} answer
+    [[ -n $name ]] || stop "say which one. There are: $(old_databases | paste -sd ' ')"
+    old_databases | grep -xF -- "$name" >/dev/null || stop "there is no old database with this name."
+    [[ -t 0 ]] || stop "run this in a Terminal window."
+    say "This removes the database $name, $(age_in_days "$name") days old. It cannot be undone."
+    read -r -p "Type its name again to go on: " answer
+    [[ $answer == "$name" ]] || stop "nothing was changed."
+    psql_as postgres -d postgres -c "DROP DATABASE \"$name\" WITH (FORCE)" </dev/null
+    say "It is gone."
 }
 
 install-models() {
@@ -221,7 +278,7 @@ esac
 load_conf
 case $command in
     status | logs | admin | settings | email-password | test-email | watch-address | backup-place | \
-        export-keys | import-keys | install-models) "$command" "$@" ;;
+        export-keys | import-keys | install-models | new-keys | forget-old-database) "$command" "$@" ;;
     setup) exec "$TABBAS_LIB/setup.sh" ;;
     versions) exec "$TABBAS_LIB/release.sh" list ;;
     back) exec "$TABBAS_LIB/release.sh" back ;;

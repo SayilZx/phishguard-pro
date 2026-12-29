@@ -59,13 +59,21 @@ restart_sites() {
     systemctl restart tabbas-web tabbas-admin
 }
 
+# A wrong setting can keep a site from starting
+need_answers() {
+    local id
+    id=$(current_release)
+    [[ -n $id ]] || return 0
+    wait_until_well "$id" || stop "the sites do not answer with these settings. See: sudo tabbas logs"
+}
+
 set_up_services() {
     local before=${#CHANGES[@]}
     "$TABBAS_LIB/make-secrets.sh"
     write_settings
     install_units
     if since "$before"; then
-        systemctl restart tabbas-egress
+        systemctl reload-or-restart tabbas-egress
         restart_sites
     fi
     systemctl enable --quiet --now tabbas-egress

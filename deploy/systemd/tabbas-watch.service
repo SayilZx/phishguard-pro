@@ -5,7 +5,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/local/lib/tabbas/watch.sh report
-TimeoutStartSec=5min
+TimeoutStartSec=10min
 PrivateTmp=true
 ProtectHome=true
 LimitCORE=0

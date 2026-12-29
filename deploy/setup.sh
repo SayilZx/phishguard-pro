@@ -59,7 +59,7 @@ TEXT
 need_root
 first_settings
 load_conf
-[[ $DOMAIN != *.example.com ]] || stop "$TABBAS_CONF still has the settings of the example. Fill it in: sudo nano $TABBAS_CONF"
+need_own_settings
 one_at_a_time setup
 TABBAS_CHANGE_LIST=$(mktemp)
 export TABBAS_CHANGE_LIST
@@ -72,8 +72,9 @@ step "Programs and automatic updates (a few minutes the first time)"
 set_up_packages
 step "Users and folders"
 set_up_users
-step "Logs: 14 days in the journal"
+step "Logs: 14 days in the journal, and no copies of a program's memory"
 set_up_logs
+no_crash_dumps
 step "Database: only on this server, no passwords"
 set_up_database
 step "Redis: counts tries and checks"
@@ -88,6 +89,8 @@ step "Firewall: only SSH, http and https from outside"
 "$TABBAS_LIB/firewall.sh"
 step "SSH: only with a key, never as root"
 set_up_ssh
+step "Do both sites answer?"
+need_answers
 
 CURRENT_STEP="the end"
 printf '\n'
