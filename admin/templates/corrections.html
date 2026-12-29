@@ -2,7 +2,7 @@
 {% from "_parts.html" import csrf, field, reason, code, form_error, done_note, first_of, cell, notes, state, pager %}
 {% set active = "corrections" %}
 {% block title %}Corrections{% endblock %}
-{% set DONE = {"correction-made": "The correction was made. It counts from now on."} %}
+{% set DONE = {"correction-made": "The correction was made. It counts from now on. A review does not reach every link of the site: the list below says which ones it leaves out."} %}
 {% set KINDS = {"phishing": "Known phishing", "reviewed": "Reviewed, no phishing found"} %}
 {% set STATES = {"active": "Active", "ended": "Ended by an admin", "expired": "Ended by itself"} %}
 {% block main %}
@@ -15,8 +15,17 @@
   <section aria-labelledby="new-title">
     <h2 id="new-title">Make a correction</h2>
     <ul>
-      <li><strong>Known phishing</strong> shows high risk. It covers one host name on every port, or one host name with a path and the pages below it. For well-known companies and places where anyone can make a page it needs the path of the one page. If only the part after a ? tells the pages there apart, it isn't possible.</li>
-      <li><strong>Reviewed, no phishing found</strong> shows low risk and says that this proves nothing. It covers one exact host name, not the names in front of it, and ends by itself after {{ reviewed_days }} days. It isn't possible for a bare IP address, a name that imitates a company, shared hosting, short links and other places where anyone can put up a page. It isn't used for a link with an @, an unusual port, a redirect, a path for what visitors upload or write, or anything else out of the ordinary.</li>
+      <li><strong>Known phishing</strong> shows high risk. It covers one host name on every port, or one host name with a path and the pages below it. For a site with one owner it covers the name with and without www, whichever you enter. Other names in front, such as shop.news.example, are sites of their own. For well-known companies and places where anyone can make a page it needs the path of the one page. If only the part after a ? tells the pages there apart, it isn't possible.</li>
+      <li><strong>Reviewed, no phishing found</strong> shows low risk and says that this proves nothing. It covers exactly the host name you enter, and ends by itself after {{ reviewed_days }} days. It isn't possible for a bare IP address, a name that imitates a company, shared hosting, short links and other places where anyone can put up a page.</li>
+    </ul>
+    <p>A review reaches ordinary links of the site, also with an email address, a usual code such as token=abc123, or a next page on the same site after the ?. People see our own result, as if there were no review, for:</p>
+    <ul>
+      <li>the other of the two names with and without www, and every other name in front. Each name needs a review of its own</li>
+      <li>a link that is checked together with a message, and links inside a message</li>
+      <li>files, folders and pages of visitors, such as /files/…, /uploads/…, /forum/… or /user/ada</li>
+      <li>an address that leads somewhere else or may do so, such as next=other.example, or a path with redirect in it</li>
+      <li>numbers with more than 7 digits, numbers with a dot, and unusual codes. Now and then an ordinary code looks like a hidden address and is left out too</li>
+      <li>a name that stands twice after the ?, an @ in front of the site, an unusual port, and anything else out of the ordinary</li>
     </ul>
     <p>Look at the site only in a way that can't harm you. Never sign in there.</p>
     <form method="post" action="/corrections" class="form" novalidate>

@@ -669,6 +669,13 @@ def test_which_reasons_name_a_site():
     assert time.perf_counter() - start < 0.5
 
 
+def test_the_page_says_what_a_correction_reaches(admin):
+    text = admin.get("/corrections?done=correction-made").text
+    for words in ("A review does not reach every link of the site", "with and without www", "together with a message",
+                  "/uploads/", "more than 7 digits", "stands twice"):
+        assert words in text
+
+
 def test_two_that_do_not_go_together(admin):
     assert post_new(admin, "phishing", "news.example/login").status_code == 303
     assert post_new(admin, "phishing", "news.example/%6cogin/").status_code == 422      # the same one
