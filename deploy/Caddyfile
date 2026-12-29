@@ -68,6 +68,10 @@ https://{$DOMAIN} {
 			response_header_timeout 75s
 		}
 	}
+	handle_errors 413 {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "That is too long. Tabbas takes at most 1 MB at once."
+	}
 	handle_errors {
 		header Retry-After 60
 		header Content-Type "text/plain; charset=utf-8"

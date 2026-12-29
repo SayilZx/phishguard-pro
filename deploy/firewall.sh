@@ -11,6 +11,9 @@
 # After 10 minutes the added rules go away again, unless "sudo tabbas keep-firewall" was run
 # from a new connection.  Only that saves them for the next start of the server.
 # Safe to repeat.  Never use ufw together with this.
+#
+#   firewall.sh          sets it up
+#   firewall.sh check    says what is wrong, and nothing if all is well
 # shellcheck source=deploy/common.sh
 . "$(dirname "$(readlink -f "$0")")/common.sh"
 catch_errors
@@ -86,9 +89,25 @@ name_other_ports() {
         grep -Ev -- '--dport (22|80|443|546) ' | while read -r rule; do warn "$1 also lets this in: $rule"; done || true
 }
 
+check() {
+    local command port
+    for command in iptables ip6tables; do
+        if [[ $(place_of_refusal "$command") == 0 ]] && ! refuses_by_default "$command"; then
+            printf '%s lets everything in. ' "$command"
+        fi
+        for port in 22 80 443; do
+            is_open "$command" "$port" || printf 'Port %s is not open (%s). ' "$port" "$command"
+        done
+    done
+}
+
 need_root
+if [[ ${1:-} == check ]]; then
+    check
+    exit 0
+fi
 one_at_a_time firewall
-if [[ -e $TABBAS_STATE/unconfirmed-firewall ]]; then
+if [[ -e $TABBAS_STATE/unconfirmed-firewall && -z $("$TABBAS_LIB/way-back.sh" lost firewall) ]]; then
     say "The rules of before still wait for: sudo tabbas keep-firewall"
     exit 0
 fi

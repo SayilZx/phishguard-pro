@@ -2,6 +2,8 @@
 # Caddy: https for the public site, and the admin site for this server only.  Sourced by setup.sh.
 
 CADDY_ENV=/etc/caddy/tabbas.env
+# Not the file that comes with the package: if that one is changed, updates of Caddy wait for an answer
+CADDY_FILE=/etc/caddy/tabbas.Caddyfile
 
 caddy_settings() {
     cat <<CONF
@@ -15,6 +17,10 @@ caddy_service() {
     cat <<CONF
 [Service]
 EnvironmentFile=$CADDY_ENV
+ExecStart=
+ExecStart=/usr/bin/caddy run --config $CADDY_FILE --adapter caddyfile
+ExecReload=
+ExecReload=/usr/bin/caddy reload --config $CADDY_FILE --adapter caddyfile --address unix//run/caddy/admin.sock --force
 RuntimeDirectory=caddy
 RuntimeDirectoryMode=0700
 Restart=always
@@ -76,7 +82,7 @@ set_up_caddy() {
     caddy_settings | put "$CADDY_ENV" 644 root:root
     folder /etc/systemd/system/caddy.service.d 755 root:root
     caddy_service | put /etc/systemd/system/caddy.service.d/tabbas.conf 644 root:root
-    put /etc/caddy/Caddyfile 644 root:root <"$TABBAS_LIB/Caddyfile"
+    put "$CADDY_FILE" 644 root:root <"$TABBAS_LIB/Caddyfile"
     if since "$before"; then
         systemctl daemon-reload
         systemctl restart caddy

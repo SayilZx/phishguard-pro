@@ -18,13 +18,25 @@ maxmemory-policy noeviction
 # Counts outlive a restart.  A disk that is full must not stop the counting.
 save 60 1
 stop-writes-on-bgsave-error no
+# Only what counting needs.  Above all nothing that connects to another address (MIGRATE,
+# REPLICAOF) or changes the settings: a site could get out through that, past egress.sh.
+user default on nopass ~* resetchannels -@all +ping +hello +select +client|setname +get +set +del +exists +expire +ttl +pttl +incrby +lindex +lpush +ltrim +rename +evalsha +eval +script|load +script|exists
 CONF
     folder "/etc/systemd/system/redis-server@$1.service.d" 755 root:root
     put "/etc/systemd/system/redis-server@$1.service.d/tabbas.conf" 644 root:root <<CONF
+[Unit]
+StartLimitIntervalSec=0
+
 [Service]
+RestartSec=2
 Group=redis-$1
 RuntimeDirectoryMode=0750
 MemoryMax=$3
+LimitCORE=0
+# It is only reached through its socket and has no network at all
+PrivateNetwork=yes
+RestrictAddressFamilies=
+RestrictAddressFamilies=AF_UNIX
 CONF
 }
 

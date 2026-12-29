@@ -7,6 +7,8 @@ Before=tabbas-web.service tabbas-admin.service
 Type=oneshot
 RemainAfterExit=true
 ExecStart=/usr/local/lib/tabbas/egress.sh
+# A reload writes the rules again without stopping the sites, which need this service
+ExecReload=/usr/local/lib/tabbas/egress.sh
 
 [Install]
 WantedBy=multi-user.target

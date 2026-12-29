@@ -21,6 +21,9 @@ AllowTcpForwarding local
 GatewayPorts no
 MaxAuthTries 4
 LoginGraceTime 30
+# A connection that is really gone ends after 5 minutes, and with it what waits for its input
+ClientAliveInterval 60
+ClientAliveCountMax 5
 CONF
 }
 
@@ -43,7 +46,8 @@ check_owner_key() {
     sudo -l -U "$user" 2>/dev/null | grep -q '(ALL' || stop "$user may not use sudo, so nobody could manage the server any more."
 }
 
-effective_ssh() { sshd -T -C "user=$1,host=localhost,addr=127.0.0.1" 2>/dev/null; }
+# As somebody from outside would see it
+effective_ssh() { sshd -T -C "user=$1,host=outside.example,addr=203.0.113.9" 2>/dev/null; }
 
 ssh_is_strict() {
     local now
@@ -52,19 +56,38 @@ ssh_is_strict() {
         grep -qix 'kbdinteractiveauthentication no' <<<"$now" && grep -qix 'pubkeyauthentication yes' <<<"$now"
 }
 
+# A "Match" block of somebody else can allow passwords again, for one user or one address
+name_other_ways_in() {
+    local name file
+    mkdir -p /run/sshd
+    while IFS=: read -r name _; do
+        ssh_is_strict "$name" || warn "SSH still has weaker rules for the user $name. See: sudo sshd -T -C user=$name,host=x,addr=203.0.113.9"
+    done < <(getent passwd | awk -F: '$1 == "root" || ($3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/)')
+    for file in /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf; do
+        [[ -f $file ]] || continue
+        if grep -Eiq '^[[:space:]]*Match[[:space:]]' "$file"; then
+            warn "$file has a Match block, with rules that only count for some connections. Look at it: is a password allowed there?"
+        fi
+    done
+}
+
 set_up_ssh() {
-    local user=${SUDO_USER:-} before=${#CHANGES[@]}
-    if [[ -f $SSH_FILE ]] && cmp -s "$SSH_FILE" <(ssh_settings); then return 0; fi
+    local user=${SUDO_USER:-}
+    if [[ -f $SSH_FILE ]] && cmp -s "$SSH_FILE" <(ssh_settings); then
+        name_other_ways_in
+        return 0
+    fi
     check_owner_key "$user"
+    # First the way back, then the change
+    "$TABBAS_LIB/way-back.sh" start ssh
     ssh_settings | put "$SSH_FILE" 644 root:root
-    since "$before" || return 0
     mkdir -p /run/sshd
     if ! sshd -t || ! ssh_is_strict "$user"; then
-        rm -f "${SSH_FILE:?}"
+        "$TABBAS_LIB/way-back.sh" undo ssh
         stop "the new SSH settings do not work together with the others on this server. Nothing was changed."
     fi
-    "$TABBAS_LIB/way-back.sh" start ssh
     # Reload, not restart: connections that are open stay open.  If the service is not running,
     # ssh.socket starts it with the new settings at the next connection.
     if is_running ssh.service; then systemctl reload ssh.service; fi
+    name_other_ways_in
 }
