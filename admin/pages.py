@@ -597,6 +597,9 @@ def report(kind: str, report_id: int):
 _TARGETS = {"phishing": "report", "genuine": "genuine"}
 
 
+LEAVE_OUT_SITE = "Leave out the site and the page. The log keeps this for good."
+
+
 def _change_report(kind: str, report_id: int, form: Form, make: Callable, done: str):
     """``make(session, url)`` gets the link, locked with both of its rows.  It is None for some old reports."""
     if report_id > lookups.MAX_ID:
@@ -614,6 +617,9 @@ def _change_report(kind: str, report_id: int, form: Form, make: Callable, done: 
             lock_links(session, found.url)
         if session.scalar(select(table.id).where(table.id == report_id).with_for_update()) is None:
             raise gone
+        address = lookups.report(session, kind, report_id)["address"]
+        if address and forms.names_site(form.typed[f"{form.name}_reason"], address):
+            raise Refused(**{f"{form.name}_reason": LEAVE_OUT_SITE})
         return make(session, found.url)
 
     if not form.run(prepare):
@@ -707,8 +713,8 @@ def all_corrections():
     except corrections.Wrong as wrong:
         form.wrong("address", str(wrong))
     reason = form.reason()
-    if address and address.host in reason.casefold():
-        form.wrong("reason", "Leave out the site. The log keeps this for good.")
+    if address and forms.names_site(reason, address.text):
+        form.wrong("reason", LEAVE_OUT_SITE)
     form.fresh_code()
 
     def prepare(session, me):
@@ -750,8 +756,8 @@ def end_correction(correction_id: int):
         row = session.scalars(select(SiteCorrection).where(SiteCorrection.id == correction_id).with_for_update()).first()
         if row is None:
             raise Refused(form="This correction doesn't exist.")
-        if row.host in reason.casefold():
-            raise Refused(end_reason="Leave out the site. The log keeps this for good.")
+        if forms.names_site(reason, corrections.written(row.host, row.path)):
+            raise Refused(end_reason=LEAVE_OUT_SITE)
         has_ended = Refused(form="Nothing was changed: it has ended already.")
         if lookups.correction(session, correction_id)["state"] != "active":
             raise has_ended

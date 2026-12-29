@@ -16,8 +16,8 @@
     <div><dt>Of these, said we may use it to improve the checks</dt><dd>{{ report.improve_phishing }}</dd></div>
     <div><dt>Said it's genuine</dt><dd>{{ report.said_genuine }}</dd></div>
     <div><dt>Of these, said we may use it to improve the checks</dt><dd>{{ report.improve_genuine }}</dd></div>
-    <div><dt>First answer</dt><dd>{{ report.first|when }}</dd></div>
-    <div><dt>Last answer</dt><dd>{{ report.last|when }}</dd></div>
+    <div><dt>First answer</dt><dd>{{ report.first|day }}</dd></div>
+    <div><dt>Last answer</dt><dd>{{ report.last|day }}</dd></div>
     <div><dt>Reviewed</dt><dd>{% if report.reviewed %}{{ report.reviewed|when }}{% if report.is_new %}, with new answers since{% endif %}{% else %}No{% endif %}</dd></div>
   </dl>
   {% if not (report.improve_phishing or report.improve_genuine) %}

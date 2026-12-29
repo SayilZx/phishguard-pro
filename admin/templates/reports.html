@@ -21,8 +21,8 @@
         <td role="cell">{{ cell("Link, as text") }}{% if text %}<bdi class="outside address">{{ text[:200] }}</bdi>{% if text|length > 200 %} <span class="hint">… cut here, the report has all of it</span>{% endif %}{% else %}No link that can be shown{% endif %}</td>
         <td role="cell">{{ cell("Said phishing") }}{{ report.said_phishing }}</td>
         <td role="cell">{{ cell("Said genuine") }}{{ report.said_genuine }}</td>
-        <td role="cell">{{ cell("First") }}{{ report.first|when }}</td>
-        <td role="cell">{{ cell("Last") }}{{ report.last|when }}</td>
+        <td role="cell">{{ cell("First") }}{{ report.first|day }}</td>
+        <td role="cell">{{ cell("Last") }}{{ report.last|day }}</td>
         <td role="cell">{{ cell("Reviewed") }}{% if not report.reviewed %}No{% elif report.is_new %}New answers since {{ report.reviewed|day }}{% else %}{{ report.reviewed|day }}{% endif %}</td>
       </tr>
       {% endfor %}

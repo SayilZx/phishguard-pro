@@ -28,6 +28,9 @@ MAX_REASON, MIN_REASON = 200, 5
 
 # example.com, "example dot com", an IPv4 address.  28.12.2026 and 28.Dezember are none of them.
 _ADDRESS_RE = re.compile(r"[^\W\d_][\w-]*\.[^\W\d_]{2,}|\bdot\s+(?:com|org|net|info|edu|gov|io|co|app|[a-z]{2})\b|\bat\s+\S+\s+dot\b|[(\[{]\s*(?:at|dot)\s*[)\]}]|\b\d{1,3}(?:\.\d{1,3}){3}\b")
+_DOTS = str.maketrans(dict.fromkeys("\u3002\u00b7\u2022\u2027\u2024\u2219\u22c5\u30fb", "."))
+# news[.]example, news (dot) example, news . example.  "is it. No" has a space on one side only.
+_WRITTEN_DOT_RE = re.compile(r"\s*[(\[{<]\s*(?:\.|dot)\s*[)\]}>]\s*|\s+\.\s*(?=\w)")
 # Sign-in takes them in small letters and without dashes too
 _RECOVERY_CODE_RE = re.compile(r"\b(?:[A-Z2-7]{4}(?:-[A-Z2-7]{4}){3}|(?=[A-Z]*[2-7])[A-Z2-7]{16})\b", re.IGNORECASE)
 _LONG_RE = re.compile(r"[A-Za-z0-9_-]{30,}")
@@ -116,6 +119,25 @@ def _squeezed(text: str) -> str:
     return re.sub(r"[\W_]+", "", text)
 
 
+def _plain(text: str) -> str:
+    """In small letters and with ordinary dots, however they were written."""
+    return _WRITTEN_DOT_RE.sub(".", unicodedata.normalize("NFKC", text).translate(_DOTS).casefold())
+
+
+def names_site(reason: str, address: str) -> bool:
+    """True if the reason has this site in it, or a part of its path that only fits this page."""
+    host, _, path = address.casefold().partition("/")
+    host = host.strip("[]") if host.startswith("[") else host.partition(":")[0]
+    plain = _plain(reason)
+    if host in plain or host in re.sub(r"\s+dot\s+", ".", plain):
+        return True
+    squeezed = _squeezed(plain)
+    # Short names turn up inside ordinary words: t.co in "not cool"
+    if len(_squeezed(host)) >= 8 and (_squeezed(host) in squeezed or _squeezed(host.replace(".", "dot")) in squeezed):
+        return True
+    return any(len(part) >= 8 and re.search(r"[\d_-]", part) and part in plain for part in path.split("/"))
+
+
 def _names(reason: str, searched: str) -> bool:
     """True if the reason tells whose address was searched for, or a part of it that says so."""
     if searched in reason:
@@ -142,7 +164,7 @@ def reason_problem(reason: str, searched: str = "") -> Optional[str]:
         return f"Write {MIN_REASON} to {MAX_REASON} characters."
     if not reason.isprintable():
         return "Use only letters, numbers and ordinary signs, in one line."
-    plain = unicodedata.normalize("NFKC", reason).casefold()
+    plain = _plain(reason)
     if "@" in plain or "://" in plain or "www." in plain or _ADDRESS_RE.search(plain):
         return "Leave out email addresses, links and names of sites. The log keeps this for good."
     if _has_key(unicodedata.normalize("NFKC", reason)):
