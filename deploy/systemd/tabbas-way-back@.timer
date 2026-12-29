@@ -1,0 +1,11 @@
+[Unit]
+Description=Tabbas, 10 minutes to confirm the new %i settings
+# Also counts again after a restart of the server, as long as nobody has confirmed them
+ConditionPathExists=/var/lib/tabbas/unconfirmed-%i
+
+[Timer]
+OnActiveSec=10min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

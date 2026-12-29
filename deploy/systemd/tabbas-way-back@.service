@@ -1,0 +1,6 @@
+[Unit]
+Description=Tabbas, put the old %i settings back unless they were confirmed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/tabbas/way-back.sh undo %i

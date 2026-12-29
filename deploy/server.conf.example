@@ -1,0 +1,34 @@
+# Settings of the server.  setup.sh copies this file to /etc/tabbas/server.conf.
+# Change them there with:  sudo tabbas settings
+#
+# No passwords and no private keys in here.  One setting in each line, NAME=value.
+
+# The name of your site, in small letters and without https://
+DOMAIN=tabbas.example.com
+
+# Where people can write to you.  Everybody can see it on the pages.
+# Let's Encrypt gets it too, for messages about the certificate.
+CONTACT_EMAIL=hello@example.com
+
+# Sender of the emails, and the mail server of your email provider.
+# The password is asked for with:  sudo tabbas email-password
+MAIL_FROM=Tabbas <hello@example.com>
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+# starttls (usually port 587) or tls (usually port 465)
+SMTP_SECURITY=starttls
+SMTP_USER=hello@example.com
+
+# Who can sign up.  invite = only people with an invitation.
+SIGN_UP=invite
+
+# The PUBLIC half of your backup key.  It starts with age1.
+# Without it the server makes no backups and takes no new versions.
+BACKUP_PUBLIC_KEY=
+
+# Optional second place for backups, for example b2:name-of-your-bucket
+# Then also run:  sudo tabbas backup-place
+BACKUP_REMOTE=
+
+# Leave this empty.  Only a test machine without a real address uses: internal
+DOMAIN_TLS=

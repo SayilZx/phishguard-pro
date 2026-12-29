@@ -1,0 +1,12 @@
+[Unit]
+Description=Tabbas, where the two sites may connect to
+After=netfilter-persistent.service
+Before=tabbas-web.service tabbas-admin.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=true
+ExecStart=/usr/local/lib/tabbas/egress.sh
+
+[Install]
+WantedBy=multi-user.target

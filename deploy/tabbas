@@ -1,0 +1,239 @@
+#!/bin/bash
+# The owner's one command on the server:  sudo tabbas help
+# shellcheck source=deploy/common.sh
+. /usr/local/lib/tabbas/common.sh
+catch_errors
+
+SITE_FILES="web-settings.env shared-keys.env email.env"
+ADMIN_FILES="admin-settings.env shared-keys.env admin-keys.env email.env"
+KEY_FILES=(shared-keys.env admin-keys.env email.env rclone.conf watch.env)
+
+help() {
+    cat <<'TEXT'
+sudo tabbas ...
+
+  Looking
+    status                is everything well?
+    logs [web|admin|caddy|database|backup|watch|try]
+                          the last lines of a log, without a name: of both sites
+    versions              the versions of the app on this server
+    backups               the backups on this server
+
+  Settings
+    settings              change the settings file and use it
+    setup                 check the whole server and put right what is not
+    email-password        enter the password of the mail server
+    test-email            send yourself an email
+    watch-address         enter the address from healthchecks.io
+    backup-place          enter the key of the second place for backups
+    keep-ssh              confirm the new SSH settings, from a second window
+    keep-firewall         confirm the new firewall, from a second window
+
+  Admins
+    admin create | list | reset-password | reset-phone | turn-off
+    admin-certificate     shows the certificate for your Mac
+    new-admin-certificate makes a new one, once a year
+
+  Doing
+    restart               restart both sites
+    back                  go back to the version before
+    use VERSION           go to a certain version
+    backup                make a backup now
+
+These are run by the scripts in deploy/mac on your Mac:
+    install-models, install-release, send-backup, export-keys, import-keys, restore-test, restore
+TEXT
+}
+
+need_current() { [[ -n $(current_release) ]] || stop "there is no version of the app here yet. On your Mac run: deploy/mac/release.sh"; }
+
+status() {
+    local confirm
+    say "Site:     https://$DOMAIN"
+    say "Version:  $(current_release)"
+    if [[ -s $TABBAS_STATE/last-restore-test ]]; then
+        say "Restore:  tested on $(date -d "@$(cat "$TABBAS_STATE/last-restore-test")" +%Y-%m-%d)"
+    else
+        say "Restore:  never tested. On your Mac run: deploy/mac/restore-test.sh"
+    fi
+    say "Restart:  $([[ -e /run/reboot-required ]] && echo "planned for 04:30, for updates" || echo "none needed")"
+    printf 'Load:     %s\n\n' "$(uptime | sed 's/.*up/up/')"
+    "$TABBAS_LIB/watch.sh" show
+    [[ -s $TABBAS_ETC/email.env ]] || say "Note: there is no email password yet. Run: sudo tabbas email-password"
+    [[ -s $TABBAS_ETC/watch.env ]] || say "Note: nobody is told about problems. Run: sudo tabbas watch-address"
+    for confirm in ssh firewall; do
+        if [[ -e $TABBAS_STATE/unconfirmed-$confirm ]]; then say "Note: still waiting for: sudo tabbas keep-$confirm"; fi
+    done
+}
+
+logs() {
+    local units
+    case ${1:-} in
+        '') units=(-u tabbas-web -u tabbas-admin) ;;
+        web | admin | backup | watch) units=(-u "tabbas-$1") ;;
+        try) units=(-u 'tabbas-try-*') ;;
+        caddy) units=(-u caddy) ;;
+        database) units=(-u 'postgresql*' -t postgres) ;;
+        *) stop "there is no log with this name. See: sudo tabbas help" ;;
+    esac
+    journalctl "${units[@]}" -n 80 --no-pager
+}
+
+admin() {
+    need_current
+    in_app "$(current_release)" tabbas-admin "$ADMIN_FILES" \
+        "$TABBAS_OPT/current/venv/bin/python" scripts/admin_accounts.py "$@"
+}
+
+settings() {
+    local copy
+    [[ -t 0 ]] || stop "run this in a Terminal window."
+    copy=$(mktemp "$TABBAS_ETC/.server.conf.XXXXXX")
+    cat "$TABBAS_CONF" >"$copy"
+    "${EDITOR:-nano}" "$copy"
+    # In a shell of its own: a mistake must not end this before the old file is safe
+    if ! (load_conf "$copy"); then
+        mv "$copy" "$TABBAS_CONF.not-used"
+        stop "nothing was changed. What you typed is in $TABBAS_CONF.not-used"
+    fi
+    if cmp -s "$copy" "$TABBAS_CONF"; then
+        rm -f "${copy:?}"
+        say "Nothing was changed."
+        return 0
+    fi
+    mv "$copy" "$TABBAS_CONF"
+    exec "$TABBAS_LIB/setup.sh"
+}
+
+# ask_unseen QUESTION: the answer is in ANSWER and never on the screen
+ask_unseen() {
+    [[ -t 0 ]] || stop "run this in a Terminal window, where it can be typed unseen."
+    IFS= read -r -s -p "$1 (you see nothing while you type or paste): " ANSWER
+    printf '\n'
+    [[ -n $ANSWER && ! $ANSWER =~ [[:cntrl:]] ]] || stop "nothing was changed: that was empty or cannot be used."
+}
+
+# As a value in double quotes for systemd
+quoted() {
+    local text=$1
+    text=${text//\\/\\\\}
+    text=${text//\"/\\\"}
+    text=${text//\$/\\\$}
+    text=${text//\`/\\\`}
+    printf '"%s"' "$text"
+}
+
+use_settings() {
+    # shellcheck source=deploy/parts/services.sh
+    . "$TABBAS_LIB/parts/services.sh"
+    write_settings >/dev/null
+    restart_sites
+}
+
+email-password() {
+    [[ -n $SMTP_USER ]] || stop "enter SMTP_USER first: sudo tabbas settings"
+    ask_unseen "Password of $SMTP_USER at $SMTP_HOST"
+    printf 'SMTP_PASSWORD=%s\n' "$(quoted "$ANSWER")" | put "$TABBAS_ETC/email.env" 600 root:root >/dev/null
+    ANSWER=
+    use_settings
+    say "Saved. Try it with: sudo tabbas test-email"
+}
+
+test-email() {
+    # With the program of the system, so that it also works before the first version
+    local files=() file
+    for file in $SITE_FILES; do
+        if [[ -e $TABBAS_ETC/$file ]]; then files+=(-p "EnvironmentFile=$TABBAS_ETC/$file"); fi
+    done
+    systemd-run --quiet --collect --wait --pipe -p User=tabbas-web "${files[@]}" -p ProtectSystem=strict -p PrivateTmp=true \
+        python3 -I "$TABBAS_LIB/test_email.py"
+}
+
+watch-address() {
+    ask_unseen "Ping address from healthchecks.io"
+    [[ $ANSWER =~ ^https?://[A-Za-z0-9.:-]+/[A-Za-z0-9/_-]+$ ]] || stop "this does not look like https://hc-ping.com/..."
+    printf 'PING_URL=%s\n' "${ANSWER%/}" | put "$TABBAS_ETC/watch.env" 600 root:root >/dev/null
+    ANSWER=
+    "$TABBAS_LIB/watch.sh" report
+    say "Saved, and a first message was sent."
+}
+
+backup-place() {
+    local place=${BACKUP_REMOTE%%:*} id
+    [[ -n $BACKUP_REMOTE ]] || stop "enter BACKUP_REMOTE first, such as b2:name-of-your-bucket, with: sudo tabbas settings"
+    read -r -p "keyID of the application key: " id
+    [[ $id =~ ^[A-Za-z0-9]+$ ]] || stop "this does not look like a keyID."
+    ask_unseen "applicationKey"
+    [[ $ANSWER =~ ^[A-Za-z0-9+/=]+$ ]] || stop "this does not look like an applicationKey."
+    printf '[%s]\ntype = b2\naccount = %s\nkey = %s\nhard_delete = false\n' "$place" "$id" "$ANSWER" |
+        put "$TABBAS_ETC/rclone.conf" 600 root:root >/dev/null
+    ANSWER=
+    say "Saved. This makes a backup and copies it there:"
+    exec "$TABBAS_LIB/backup.sh" make manual
+}
+
+# --- Keys ----------------------------------------------------------------------------------
+
+export-keys() {
+    local files=() file
+    [[ -n $BACKUP_PUBLIC_KEY ]] || stop "there is no BACKUP_PUBLIC_KEY yet. Enter it with: sudo tabbas settings"
+    [[ ! -t 1 ]] || stop "run this from your Mac: deploy/mac/fetch-backups.sh gets the encrypted keys too."
+    for file in "${KEY_FILES[@]}" server.conf; do
+        if [[ -e $TABBAS_ETC/$file ]]; then files+=("$file"); fi
+    done
+    tar -C "$TABBAS_ETC" -c "${files[@]}" | age -r "$BACKUP_PUBLIC_KEY"
+}
+
+# For a new server, before the backup is read.  The old keys are only taken by an empty one.
+import-keys() {
+    local work file
+    [[ -z $(psql_as tabbas-owner -d "$TABBAS_DB" -Atc "SELECT 1 FROM pg_tables WHERE schemaname = 'public' LIMIT 1" </dev/null) ]] ||
+        stop "this server has data already, which belongs to the keys that are here. Nothing was changed."
+    [[ ! -t 0 ]] || stop "run this from your Mac: deploy/mac/restore-keys.sh"
+    # /run is in memory, so the open keys are not on the disk before they are in their place
+    work=$(mktemp -d /run/tabbas-keys.XXXXXX)
+    tar -x --no-same-owner --no-same-permissions -C "$work"
+    [[ -s $work/shared-keys.env && -s $work/admin-keys.env ]] || stop "these are not the keys of Tabbas."
+    for file in "${KEY_FILES[@]}"; do
+        if [[ -f $work/$file && ! -L $work/$file ]]; then put "$TABBAS_ETC/$file" 600 root:root <"$work/$file"; fi
+    done
+    rm -rf "${work:?}"
+    use_settings
+    say "The keys of the old server are here."
+}
+
+install-models() {
+    local home
+    home=$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)
+    exec "$TABBAS_LIB/release.sh" models "$home/tabbas-models"
+}
+
+keep-ssh() { exec "$TABBAS_LIB/way-back.sh" keep ssh; }
+keep-firewall() { exec "$TABBAS_LIB/way-back.sh" keep firewall; }
+
+need_root
+command=${1:-help}
+shift || true
+case $command in
+    help) help; exit 0 ;;
+    keep-ssh | keep-firewall) "$command"; exit 0 ;;
+esac
+load_conf
+case $command in
+    status | logs | admin | settings | email-password | test-email | watch-address | backup-place | \
+        export-keys | import-keys | install-models) "$command" "$@" ;;
+    setup) exec "$TABBAS_LIB/setup.sh" ;;
+    versions) exec "$TABBAS_LIB/release.sh" list ;;
+    back) exec "$TABBAS_LIB/release.sh" back ;;
+    use) exec "$TABBAS_LIB/release.sh" use "$@" ;;
+    install-release) exec "$TABBAS_LIB/release.sh" install "$@" ;;
+    restart) need_current; systemctl restart tabbas-web tabbas-admin; say "Restarted." ;;
+    backup) exec "$TABBAS_LIB/backup.sh" make manual ;;
+    backups) exec "$TABBAS_LIB/backup.sh" list ;;
+    send-backup) exec "$TABBAS_LIB/backup.sh" send "$@" ;;
+    restore-test) exec "$TABBAS_LIB/restore-test.sh" "$@" ;;
+    restore) exec "$TABBAS_LIB/restore.sh" "$@" ;;
+    admin-certificate) exec "$TABBAS_LIB/admin-certificate.sh" show ;;
+    new-admin-certificate) exec "$TABBAS_LIB/admin-certificate.sh" renew ;;
+    *) stop "there is no \"$command\". See: sudo tabbas help" ;;
+esac
