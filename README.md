@@ -199,11 +199,11 @@ curl -X POST http://127.0.0.1:5000/api/v1/scan \
 
 **Changed:** `reasons` in the answer used to be empty for `LOW_RISK`. It now holds everything that the pages show, also for a low score, so use `verdict` to tell the level. `link_signs` has only what we noticed in the address, and `checks` has only why each check gave its level.
 
-You can see and report only your own scans. Requests are rate limited per account, for the website and all its tokens together, or per token if it has no account. See [the technical summary](docs/technical_summary.md) for all routes, limits and error codes.
+You can see only your own scans, and say only about those if the result was right: `POST /api/v1/report` takes `scan_id`, `answer` (`phishing`, `genuine` or `unsure`) and `may_improve`. If a person corrected the result of a site, `correction` in the answer says so, `verdict` follows it, and the scores and `own_verdict` stay those of our own check. Requests are rate limited per account, for the website and all its tokens together, or per token if it has no account. See [the technical summary](docs/technical_summary.md) for all routes, limits and error codes.
 
 ## Admin site
 
-A separate app for the people who run Tabbas. The public site has no link to it and none of its pages. It shows numbers about the site, finds one account by its whole email address, and can pause, limit or delete it. It also looks after keys for organisations and confirmed reports. Every search and every change goes into a log that the site can't edit. Admins never see there what people checked.
+A separate app for the people who run Tabbas. The public site has no link to it and none of its pages. It shows numbers about the site, finds one account by its whole email address, and can pause, limit or delete it. It also looks after keys for organisations, shows what people said about links, and can correct the result of a site. Every search and every change goes into a log that the site can't edit. Admins never see there what people checked.
 
 ```bash
 # 1. Stop the public app, back up the database, then update it
@@ -228,11 +228,11 @@ On your own computer the keys of the admin site are made for you and saved in `.
 
 ## Production
 
-Set `FLASK_ENV=production`. This is also the default when `FLASK_ENV` is missing or empty; development must be chosen explicitly. In production the app refuses to start with a placeholder secret key, a key shorter than 32 characters, in-memory rate limits, debug mode, `CORS_ALLOWED_ORIGINS=*`, or without the https address of the site (`SITE_URL`) and a mail server (`SMTP_HOST`, `MAIL_FROM`). It cannot tell whether a long key is random, so create one with `python -c "import secrets; print(secrets.token_hex(32))"`.
+Set `FLASK_ENV=production`. This is also the default when `FLASK_ENV` is missing or empty; development must be chosen explicitly. In production the app refuses to start with a placeholder secret key, a key shorter than 32 characters, in-memory rate limits, debug mode, `CORS_ALLOWED_ORIGINS=*`, or without the https address of the site (`SITE_URL`), a mail server (`SMTP_HOST`, `MAIL_FROM`) and an address where people can reach you (`CONTACT_EMAIL`). The admin site needs these settings too. It cannot tell whether a long key is random, so create one with `python -c "import secrets; print(secrets.token_hex(32))"`.
 
 Production also marks session cookies as secure and sends an HSTS header on HTTPS requests, which tells browsers to use only HTTPS for this host for a year. The app does not redirect HTTP to HTTPS; your proxy should do that.
 
-Rate limits need a shared store such as Redis. If it cannot be reached, only `/`, `/privacy` and the static files still open. If the database cannot be reached, empty forms such as sign-in open too, but whatever signs in, checks, saves or sends answers `503`. Read [Security and Operation](docs/technical_summary.md#9-security-and-operation) first.
+Rate limits need a shared store such as Redis. If it cannot be reached, only `/`, `/about`, `/privacy`, `/credits` and the static files still open. If the database cannot be reached, empty forms such as sign-in open too, but whatever signs in, checks, saves or sends answers `503`. Read [Security and Operation](docs/technical_summary.md#9-security-and-operation) first.
 
 ## Running the tests
 
@@ -305,7 +305,7 @@ WHOIS and DNS details are looked up and shown, but do not change the score. The 
 The result also lists what can be seen in the address in plain words, for example that a name looks like a known company's or that anyone can make a page there. These are facts and not proof: the model does not tell which of them mattered for the score. For short links, shared hosting and shared files the app adds that genuine ones often get a warning too. The lists of companies and shared places are not complete, and a name that is only one letter off a short company name is often missed.
 
 ### NLP Engine
-DistilBERT classifies message text as phishing or legitimate, and Sentence Transformers compare a message with confirmed reports and with invented attack stories. Both load only with a committed approval record, and both are off at the moment. Nothing is downloaded when the app starts.
+DistilBERT classifies message text as phishing or legitimate, and Sentence Transformers compare a message with known phishing messages and with invented attack stories. Both load only with a committed approval record, and both are off at the moment. Nothing is downloaded when the app starts.
 
 ### Message checks
 Rules that need no model: they find the links in a message (up to 300 are scored, from their text alone; they are never opened or looked up), compare what a link says with where it goes, compare each well-known company the message claims to come from with the links, and notice job messages that ask to download, install, paste or run something. Pages that anyone can make, such as Google Sites, never count as proof of a company. If a link could not be checked, the result is partial and at least `MEDIUM_RISK`. Tabbas does not scan code or files. The rules are made for English, are not measured on real mail, and miss cases.
@@ -314,7 +314,7 @@ Rules that need no model: they find the links in a message (up to 300 are scored
 The highest score of the completed checks counts, so one dangerous result is never averaged away. Warnings can lift the result to `MEDIUM_RISK`, and nothing lowers it. A message with many links has more chances of a false alarm. "Low risk" does not prove that something is harmless.
 
 ### Community DB
-PostgreSQL store for reported phishing links (only the site and the path), accounts, each user's scan history, and hashes of passwords, sessions and tokens. The text of a reported message is not shared with other users.
+PostgreSQL store for links that people called phishing or genuine (only the site and the path, and how many people said so), corrections made by an admin, accounts, each user's scan history, and hashes of passwords, sessions and tokens. Of a reported message only the names of its warning signs are added to that list, never its text. What people say never changes a score by itself.
 
 ## License
 MIT. The lists of links behind the link model have their own terms. The authors of PhreshPhish ask that it "should only be used for anti-phishing research". The terms of Common Crawl make the user cover its costs if a third party makes a claim about the use, and name training a model as such a use. See [CREDITS.md](CREDITS.md) and [`data/link_sources_v3.json`](data/link_sources_v3.json).
