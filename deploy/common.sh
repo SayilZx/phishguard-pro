@@ -83,14 +83,23 @@ finish_alone() {
     trap '' HUP PIPE
     exec > >(trap '' INT; exec tee --output-error=warn-nopipe "$1" 2>/dev/null) 2>&1
     TABBAS_TEE=$!
+    exec {TABBAS_OUT}>&1
 }
 
 # At the very end, so that the last lines still reach the window
 last_words() {
     [[ -n ${TABBAS_TEE:-} ]] || return 0
-    exec >&- 2>&-
-    wait "$TABBAS_TEE" || true
+    exec >&- 2>&- {TABBAS_OUT}>&-
+    # Not for ever: after a signal bash may still hold the other end itself
+    local try
+    for try in {1..20}; do
+        kill -0 "$TABBAS_TEE" 2>/dev/null || break
+        sleep 0.1
+    done
 }
+
+# After a signal the output can still be the one of the command that was interrupted
+speak_again() { if [[ -n ${TABBAS_OUT:-} ]]; then exec >&"$TABBAS_OUT" 2>&1; fi; }
 
 # put PATH MODE OWNER:GROUP < CONTENT
 # Writes a file in one move, and only if something about it is different.

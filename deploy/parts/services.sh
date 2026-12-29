@@ -69,7 +69,7 @@ need_answers() {
 
 set_up_services() {
     local before=${#CHANGES[@]}
-    "$TABBAS_LIB/make-secrets.sh"
+    "$TABBAS_LIB/make-secrets.sh" || exit 1      # it has said why
     write_settings
     install_units
     if since "$before"; then

@@ -208,6 +208,7 @@ remove_unfinished() {
 clean_up() {
     local status=$? current
     trap - EXIT ERR
+    speak_again
     set +e
     if ((status)); then
         remove_unfinished
@@ -265,6 +266,7 @@ start_change() {
     # The first time with this list: what is in use now
     if [[ -n $OLD && ! -f $HISTORY ]]; then remember "$OLD"; fi
     trap clean_up EXIT
+    trap 'exit 143' TERM INT      # or nothing is cleaned up
 }
 
 # --- Commands -----------------------------------------------------------------------------------------

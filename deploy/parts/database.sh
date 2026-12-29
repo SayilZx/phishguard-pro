@@ -67,6 +67,8 @@ set_up_database() {
     if since "$before"; then systemctl restart postgresql@16-main; fi
     systemctl enable --quiet --now postgresql
     wait_for_database
+    # Or an empty database would take the place of the real one, if a restore was cut off
+    "$TABBAS_LIB/restore.sh" recover </dev/null || exit 1
 
     pg_role tabbas-owner
     pg_role tabbas-web

@@ -172,6 +172,7 @@ tell() {
 report() {
     local failed again
     # What a change of the version left behind when it was cut off.  Nothing, if one runs now.
+    "$TABBAS_LIB/restore.sh" recover </dev/null || true
     "$TABBAS_LIB/release.sh" recover </dev/null || true
     run_checks "${CHECKS[@]}" >"$TABBAS_STATE/.status.new"
     again=$(sed -n 's/^PROBLEM \([a-z-]*\):.*/\1/p' "$TABBAS_STATE/.status.new")

@@ -84,7 +84,8 @@ set_up_ssh() {
     mkdir -p /run/sshd
     if ! sshd -t || ! ssh_is_strict "$user"; then
         "$TABBAS_LIB/way-back.sh" undo ssh
-        stop "the new SSH settings do not work together with the others on this server. Nothing was changed."
+        name_other_ways_in
+        stop "the new SSH settings do not work together with the others on this server, see the notes above. The old ones are back."
     fi
     # Reload, not restart: connections that are open stay open.  If the service is not running,
     # ssh.socket starts it with the new settings at the next connection.

@@ -5,6 +5,9 @@
 #
 # A database that has something in it is only replaced with --keep-old, and even then it stays
 # on the server under another name.
+#
+#   restore.sh recover    puts right what a restore left behind that was cut off, for example by a
+#                         loss of power.  Run by the setup and by the watch.
 # shellcheck source=deploy/common.sh
 . "$(dirname "$(readlink -f "$0")")/common.sh"
 # shellcheck source=deploy/restore-common.sh
@@ -14,6 +17,8 @@ catch_errors
 NOW=$(date -u +%Y%m%d_%H%M%S)
 NEW=tabbas_new_$NOW
 OLD=tabbas_before_$NOW
+NOTE=$TABBAS_STATE/unfinished-restore     # both names, while the databases change
+DONE=
 
 has_tables() {
     [[ -n $(psql_as tabbas-owner -d "$TABBAS_DB" -Atc "SELECT 1 FROM pg_tables WHERE schemaname = 'public' LIMIT 1" </dev/null) ]]
@@ -31,21 +36,29 @@ rename() {
     in_postgres -c "ALTER DATABASE \"$2\" ALLOW_CONNECTIONS true"
 }
 
-# Whatever goes wrong: the database of before is in its place again and the sites run
+# The database of before is in its place again and the sites run
 put_back() {
+    if is_there "$OLD"; then
+        systemctl stop tabbas-web tabbas-admin
+        if is_there "$TABBAS_DB"; then rename "$TABBAS_DB" "$NEW"; fi
+        rename "$OLD" "$TABBAS_DB"
+    fi
+    in_postgres -c "ALTER DATABASE \"$TABBAS_DB\" ALLOW_CONNECTIONS true"
+    if is_there "$NEW"; then in_postgres -c "DROP DATABASE \"$NEW\" WITH (FORCE)"; fi
+    rm -f "${NOTE:?}"
+    if [[ -n $(current_release) ]]; then systemctl start tabbas-web tabbas-admin; fi
+    say "The backup is not in use. The database of before is in its place, with everything that is in it."
+}
+
+# Whatever goes wrong
+clean_up() {
     local status=$?
     trap - EXIT ERR
-    set +e
-    if ((status)); then
-        if is_there "$OLD"; then
-            systemctl stop tabbas-web tabbas-admin
-            if is_there "$TABBAS_DB"; then rename "$TABBAS_DB" "$NEW"; fi
-            rename "$OLD" "$TABBAS_DB"
-        fi
-        in_postgres -c "ALTER DATABASE \"$TABBAS_DB\" ALLOW_CONNECTIONS true"
-        if is_there "$NEW"; then in_postgres -c "DROP DATABASE \"$NEW\" WITH (FORCE)"; fi
-        if [[ -n $(current_release) ]]; then systemctl start tabbas-web tabbas-admin; fi
-        say "The backup is not in use. The database of before is in its place, with everything that is in it."
+    speak_again
+    if [[ -z $DONE ]]; then
+        set +e
+        ((status)) || status=1
+        put_back
     fi
     last_words
     exit "$status"
@@ -53,9 +66,18 @@ put_back() {
 
 need_root
 load_conf
+# The usual case, without waiting for anybody
+if [[ ${1:-} == recover && ! -s $NOTE ]]; then exit 0; fi
 one_at_a_time release
 # No backup may read the database while it changes its name
 one_at_a_time backup
+if [[ -s $NOTE ]]; then
+    say "A restore was cut off."
+    { read -r NEW; read -r OLD; } <"$NOTE"
+    put_back
+    NEW=tabbas_new_$NOW OLD=tabbas_before_$NOW
+fi
+[[ ${1:-} != recover ]] || exit 0
 WAS_EMPTY=yes
 if has_tables; then WAS_EMPTY=no; fi
 if [[ $WAS_EMPTY == no && ${1:-} != --keep-old ]]; then
@@ -63,7 +85,8 @@ if [[ $WAS_EMPTY == no && ${1:-} != --keep-old ]]; then
 fi
 read_info
 finish_alone "$TABBAS_STATE/last-restore.log"
-trap put_back EXIT
+trap clean_up EXIT
+trap 'exit 143' TERM INT      # or nothing is put back
 # Everything is read and checked first.  Until then the old database stays in use.
 CURRENT_STEP="reading the backup"
 new_database "$NEW" </dev/null
@@ -72,6 +95,8 @@ compare_rows "$NEW"
 check_log_triggers "$NEW"
 
 CURRENT_STEP="changing the databases"
+printf '%s\n%s\n' "$NEW" "$OLD" >"$NOTE"
+sync -f "$NOTE"
 systemctl stop tabbas-web tabbas-admin
 rename "$TABBAS_DB" "$OLD"
 rename "$NEW" "$TABBAS_DB"
@@ -82,6 +107,8 @@ if [[ -n $(current_release) ]]; then
 else
     say "Next: send the models and the first version, see docs/hosting.md."
 fi
+rm -f "${NOTE:?}"
+DONE=yes
 if [[ $WAS_EMPTY == yes ]]; then
     in_postgres -c "DROP DATABASE \"$OLD\" WITH (FORCE)"
     say "The backup is in use now."
