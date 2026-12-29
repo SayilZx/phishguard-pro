@@ -1,6 +1,6 @@
 # Credits
 
-Everything in the first table is stored in this repository. The pages load nothing from other websites.
+Everything in the first table is stored in this repository. The pages load nothing from other websites. The page `/credits` of the site shows the same credits, so change both.
 
 | What | Source | Licence | Files |
 |--|--|--|--|

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Credits | {{ product_name }}{% endblock %}
+{% block description %}The photo, font, software and data that {{ product_name }} uses, with their licences.{% endblock %}
+{% block page %}credits{% endblock %}
+{% block main %}
+<section class="band band--history">
+  <h1>Credits</h1>
+  <p class="verdict__text">{{ product_name }} uses the work of other people. Here is what we use, who made it and under which licence.</p>
+</section>
+<div class="facts">
+  <section>
+    <h2>On our pages</h2>
+    <div>
+      <ul>
+        <li><strong>Photo on the front page:</strong> “A man sitting on a woman's lap with a cell phone” by <a href="https://unsplash.com/photos/a-man-sitting-on-a-womans-lap-with-a-cell-phone-Q4TM8vV2OSk" rel="noopener noreferrer">Ninthgrid on Unsplash</a>, <a href="https://unsplash.com/license" rel="noopener noreferrer">Unsplash License</a>. Made smaller.</li>
+        <li><strong>Font:</strong> Schibsted Grotesk, Copyright 2023 <a href="https://github.com/schibsted/schibsted-grotesk" rel="noopener noreferrer">The Schibsted Grotesk Project Authors</a>, <a href="/static/fonts/LICENSE-schibsted-grotesk.txt">SIL Open Font License 1.1</a>.</li>
+        <li><strong>Finding the real site in a link:</strong> tldts-icann 7.0.0 by <a href="https://github.com/remusao/tldts" rel="noopener noreferrer">Rémi Berson and Thomas Parisot</a>, <a href="/static/vendor/tldts-icann-7.0.0/LICENSE.txt">MIT License</a>.</li>
+      </ul>
+    </div>
+  </section>
+  <section>
+    <h2>On our server</h2>
+    <div>
+      <ul>
+        <li><strong>Public Suffix List:</strong> <a href="https://publicsuffix.org/" rel="noopener noreferrer">publicsuffix.org</a>, <a href="https://www.mozilla.org/MPL/2.0/" rel="noopener noreferrer">Mozilla Public License 2.0</a>. It is part of tldts-icann and of the Python package tldextract.</li>
+        <li><strong>Common passwords that we refuse:</strong> from <a href="https://github.com/danielmiessler/SecLists" rel="noopener noreferrer">SecLists</a>, Copyright (c) 2018 Daniel Miessler, MIT License. Only entries of 12 or more characters.</li>
+      </ul>
+    </div>
+  </section>
+  <section>
+    <h2>Data behind the link model</h2>
+    <div>
+      <p>We used these lists to train, check or test the link model. We cleaned, filtered and sampled the links, so the data is a changed version of each source. None of these sources has approved or endorsed {{ product_name }}.</p>
+      <ul>
+        <li><strong><a href="https://huggingface.co/datasets/phreshphish/phreshphish" rel="noopener noreferrer">PhreshPhish</a></strong> By Thomas Dalton, Hemanth Gowda, Girish Rao, Sachin Pargi, Alireza Hadj Khodabakhshi, Joseph Rombs, Stephan Jou and Manish Marwah (<a href="https://arxiv.org/abs/2507.10854" rel="noopener noreferrer">paper</a>, 2025). <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a>. Changed: a filtered sample of the links, no page contents. Part of its phishing comes from PhishTank.</li>
+        <li><strong><a href="https://commoncrawl.org" rel="noopener noreferrer">Common Crawl</a></strong> <a href="https://commoncrawl.org/terms-of-use" rel="noopener noreferrer">Terms of use</a>. Only addresses from its index, no page contents.</li>
+        <li><strong><a href="https://github.com/0xDanielLopez/TweetFeed" rel="noopener noreferrer">TweetFeed</a></strong> By 0xDanielLopez. <a href="https://creativecommons.org/publicdomain/zero/1.0/" rel="noopener noreferrer">CC0 1.0</a>.</li>
+        <li><strong><a href="https://cert.pl/en/warning-list/" rel="noopener noreferrer">CERT Polska Warning List</a></strong> Free for any use under its data usage policy.</li>
+        <li><strong><a href="https://github.com/Phishing-Database/Phishing.Database" rel="noopener noreferrer">Phishing.Database</a></strong> Copyright (c) 2018-2026 Mitchell Krog, Nissar Chababy and Phishing.Database Contributors. MIT License.</li>
+        <li><strong><a href="https://dumps.wikimedia.org" rel="noopener noreferrer">Wikipedia</a></strong> And its contributors. <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener noreferrer">CC BY-SA 4.0</a>. Changed: only links that articles cite.</li>
+        <li><strong><a href="https://www.wikidata.org/wiki/Property:P856" rel="noopener noreferrer">Wikidata</a></strong> <a href="https://creativecommons.org/publicdomain/zero/1.0/" rel="noopener noreferrer">CC0 1.0</a>.</li>
+        <li><strong><a href="https://data.gov.tw/dataset/176455" rel="noopener noreferrer">National Police Agency, Ministry of the Interior, Taiwan (警政署), 2026</a></strong> Data sets <a href="https://data.gov.tw/dataset/176455" rel="noopener noreferrer">176455</a> and <a href="https://data.gov.tw/dataset/160055" rel="noopener noreferrer">160055</a>. This open data is released under the <a href="https://data.gov.tw/license" rel="noopener noreferrer">Open Government Data License, version 1.0</a>.</li>
+        <li><strong><a href="https://majestic.com/reports/majestic-million" rel="noopener noreferrer">Majestic Million</a></strong> By Majestic. <a href="https://creativecommons.org/licenses/by/3.0/" rel="noopener noreferrer">CC BY 3.0</a>. Changed: only the first 100,000 names were used.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+{% endblock %}

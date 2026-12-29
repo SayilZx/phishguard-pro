@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}About | {{ product_name }}{% endblock %}
+{% block description %}What {{ product_name }} does, why it exists and what it can miss.{% endblock %}
+{% block page %}about{% endblock %}
+{% block main %}
+<section class="band band--history">
+  <h1>About {{ product_name }}</h1>
+  <p class="verdict__text">{{ product_name }} helps you check a link before you open it. It shows the real site, gives a risk score and tells you what it noticed. It never opens the link.</p>
+</section>
+<div class="facts">
+  <section>
+    <h2>Why it exists</h2>
+    <div>
+      <p>Phishing links are made to look like ones you trust. {{ product_name }} gives you a moment to look twice.</p>
+    </div>
+  </section>
+  <section>
+    <h2>The name</h2>
+    <div>
+      <p>Tabbas is Hausa for "certainly".</p>
+    </div>
+  </section>
+  <section>
+    <h2>What it can miss</h2>
+    <div>
+      <p>{{ product_name }} misses some phishing links and warns about some genuine ones. It reads the address, not the page behind it. A low score doesn't prove that a link is safe. If you're unsure, contact the sender another way.</p>
+    </div>
+  </section>
+  <section>
+    <h2>Who built it</h2>
+    <div>
+      <p>{{ product_name }} is built by Sayilnen Gerlong, a cybersecurity graduate from Nigeria.</p>
+      {% if contact_email %}<p>You can write to <a class="typed" href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>{% endif %}
+      <p><a href="/credits">Credits for the photo, the font, the software and the data we use</a></p>
+    </div>
+  </section>
+</div>
+{% endblock %}
