@@ -1,0 +1,11 @@
+[Unit]
+Description=Tabbas, checks of the server
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/tabbas/watch.sh report
+TimeoutStartSec=5min
+PrivateTmp=true
+ProtectHome=true
+LimitCORE=0
