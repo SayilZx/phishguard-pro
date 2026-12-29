@@ -264,7 +264,7 @@ def reviewed(address, host=SITE):
     """Does a review of this site hold for the link?  Without the database, because there are many."""
     from backend.corrections import _is_reviewed
 
-    url = address if "://" in address else f"https://{host}{address}"
+    url = f"https://{host}{address}" if address.startswith("/") else address
     return _is_reviewed(SimpleNamespace(kind="reviewed", host=host, path=None), url)
 
 
@@ -281,7 +281,7 @@ def coded(text, how):
     "/login?next=/account", "/login?next=%2Faccount%2Forders", "/login?return=https://news.example/account", "/login?next=/",
     "/login?redirect=https%3A%2F%2Fnews.example%2Faccount", "/login?return_url=https://news.example", "/login?go=/news/today.html",
     "/login?next=/orders?page=2", "/login?next=%2Forders%3Fpage%3D2%26sort%3Ddate", "/login?next=/user/settings",
-    "/?ref=newsletter", "/?from=home", "/stores?location=New+York", "/?code=welcome", "/?code=SPRING25", "/?code=ab12",
+    "/?ref=newsletter", "/?from=home", "/stores?location=New+York", "/stores?location=a+bc,def+g", "/?code=welcome", "/?code=SPRING25", "/?code=ab12",
     "/?token=abc123", "/?token=welcome", "/?sid=", "/?session_id=8f14e45fceea167a5a36dedd4bea2543", "/?csrf_token=Zk3-x_9QpL2vT7",
     "/?token=3f2b8c1e-5d47-4a9b-8e6f-1c2d3e4f5a6b", f"/?sig={hashlib.sha256(b'ada').hexdigest()}",
     f"/?token={base64.urlsafe_b64encode(hashlib.sha256(b'ben').digest()).decode().rstrip('=')}",
@@ -308,7 +308,7 @@ OUTSIDE = ["https://evil.example/", "http://evil.example", "//evil.example", "ev
                                   "csrf_token", "gclid", "email", "q", "utm_source", "state", "key"])
 def test_a_review_holds_for_no_address_after_the_question_mark(name):
     # Words and short numbers stay possible where the name says nothing about another page
-    words = ("203-0-113-9", "localhost", *(["CB007109"] if name == "utm_source" else []))
+    words = ("203-0-113-9", "localhost", *(["CB007109", "cb007109", "031300070411"] if name == "utm_source" else []))
     outside = [address for address in OUTSIDE if name not in ("q", "email", "utm_source", "state", "key") or address not in words]
     for spell in (str, quote, lambda text: quote(text, safe=""), lambda text: quote(quote(text, safe=""), safe="")):
         assert [address for address in outside if reviewed(f"/a?{name}={spell(address)}")] == []
@@ -365,6 +365,16 @@ def test_no_address_hides_in_a_code(name, how):
     if how == "base64":
         for padded in ("=", "%3D", "=="):
             assert not reviewed(f"/a?{name}={coded('evil.example', how)}{padded}")
+
+
+@pytest.mark.parametrize("code", [
+    "68747470733a2f2f6576696c2e6578616d706c65", "68-74-74-70-73-3a-2f-2f-65-76-69-6c-2e-65", "6576696c-2e65-7861-6d70-6c6500000000",
+    "aAB0AHQAcABzADoALwAvAGUAdgBpAGwALgBlAHgAYQBtAHAAbABlAA", "0065002e0063006f006d", "NB2HI4dTHIXS6ZLWnFWC4ZLYmFWXA3DF",
+    "x9_mUxgg33nf4", "aHR0cHM6WzIwMDE6ZGI4OjoxXQ-9Fjfkb", "aHR0cHM6WzIwMDE6ZGI4OjoxXQ", "D1IN6P1T74NMIPR5EHNM2T35DLM6A", "HEXAMPLElocalhost",
+    "cb-00-71-09", "203-0-113-9", "203_0_113_9", "2f2f652e636f6d", "bW9jLmUvLzpzcHR0aA", "CAESFGh0dHBzOi8vZXZpbC5leGFtcGxlGAE"])
+def test_more_ways_to_hide_an_address(code):
+    """The site in small and capital letters, by two bytes a letter, with - between, from behind, and among other bytes."""
+    assert not reviewed(f"/a?token={code}") and not reviewed(f"/a?gclid={code}")
 
 
 def test_random_codes_are_rarely_taken_for_an_address():

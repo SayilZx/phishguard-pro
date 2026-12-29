@@ -22,8 +22,17 @@ people there.  The names that show the same pages (www, m) count as one there.
 
 "reviewed" errs towards not matching.  It holds for a link without a message, to exactly this
 site on its usual port, if nothing in the link can lead to another place or to a page that
-somebody else made.  The same tests as for the sites of companies are used, see
-link_rules/places.py.
+somebody else made.  The tests are those for the sites of companies in link_rules/places.py,
+but for what follows the ?: there an ordinary site has more than those tests let through.
+_is_ordinary_query() knows what a name may have as its value:
+
+    next, return, url ...       an address of this very site
+    email                       one plain email address
+    token, sid, gclid ...       a code, unless an address can be read out of it
+    all others                  a few plain words and short numbers
+
+What no test can see: a code, a number or a word can stand for another site in a list that only
+the reviewed site has, and a page of the site can send people on by itself.
 
 What an admin may enter
 -----------------------
@@ -37,6 +46,7 @@ Both kinds cannot hold for one site at the same time.
 
 from __future__ import annotations
 
+import base64
 import ipaddress
 import re
 from datetime import timedelta, timezone
@@ -51,12 +61,13 @@ from backend.community_db.shared_link import _seen
 from backend.link_rules.before_at import find, readable
 from backend.link_rules.names import proven_owner
 from backend.link_rules.places import (
-    _LANGUAGE_RE, _OF_THE_SERVICE, _ONE_SERVICE, _ONLY_GOOGLE, _PLACES, _SELLERS, _USERS_PARTS, _WITH_NAMES, SHORT_LINKS,
-    _is_all_users, has_trick, hides_destination, service_at,
+    _CAMPAIGN, _LANGUAGE_RE, _OF_THE_SERVICE, _ONE_SERVICE, _ONLY_GOOGLE, _PLACES, _PLAIN_START_RE, _SELLERS,
+    _USERS_PARTS, _WITH_NAMES, SHORT_LINKS, _is_all_users, _is_plain_code, _is_plain_path, _is_plain_query,
+    _is_plain_value, _sends_on, hides_destination, service_at,
 )
-from backend.message_checks.user_pages import _COUNTRY_RE, _HOSTS, _LISTS, _SAME_PAGES
+from backend.message_checks.user_pages import _COUNTRY_RE, _HOSTS, _LISTS, _SAME_PAGES, is_request_page
 from backend.url_extractor.feature_extractor import _SUFFIXES, _is_ip_address
-from backend.url_extractor.link_signals import _PLATFORM_KIND, _RESOLD_ENDINGS, lookalike, platform, read_link
+from backend.url_extractor.link_signals import _PLATFORM_KIND, _RESOLD_ENDINGS, Parts, lookalike, platform, read_link
 from backend.utils.helpers import extract_hostname, is_internal_host
 from config.product import PRODUCT_NAME
 
@@ -446,15 +457,185 @@ def _has_visitors(path: str) -> bool:
                for spelling in _spellings(path) for part in spelling.casefold().split("/"))
 
 
+# The visitor's own account, and nothing below it.  /user/ada is somebody's page
+_ACCOUNT_PAGE_RE = re.compile(r"/(?:users?|account|profile)/(?:settings|login|logout|register|password|orders|"
+                              r"preferences|notifications)/?")
+
+
+def _is_ordinary_path(path: str) -> bool:
+    return _is_plain_path(path) and (bool(_ACCOUNT_PAGE_RE.fullmatch(path)) or not _has_visitors(path))
+
+
+# What may follow the ?, by its name in small letters and with _ for -
+_EMAILS = frozenset("email mail e_mail user_email login_email".split())
+_WORDS_ONLY = frozenset("ref from location code".split())       # of the names that _sends_on() knows
+# Codes that a site makes for itself -> the most characters.  Not "state", in which sign-in pages keep where to go
+# next, and not "key" or "id", which can name a file or a page of somebody
+_CODES = {**dict.fromkeys("token sid session sessionid session_id csrf csrf_token nonce sig signature hash".split(), 64),
+          **dict.fromkeys("gclid fbclid msclkid".split(), 200)}
+_NAME_RE = re.compile(r"[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*")
+_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+_EMAIL_RE = re.compile(rf"(?=[^@]{{1,64}}@.{{1,253}}$)[A-Za-z0-9_-]+(?:[.+][A-Za-z0-9_-]+)*@(?:{_LABEL}\.)+[A-Za-z]{{2,24}}")
+_CODE_RE = re.compile(r"[A-Za-z0-9_-]*")
+_OWN_PATH_RE = re.compile(r"/[A-Za-z0-9/._-]*")
+
+
+def _is_ordinary_query(query: str, host: str, is_inside: bool = False) -> bool:
+    """
+    True if nothing after the ? can name another site, as far as the text shows.
+
+    Args:
+        query:     As it stands in the link.
+        host:      The site of the link.
+        is_inside: It belongs to an address that is itself a value.  No name there may lead on.
+    """
+    seen: set[str] = set()
+    for pair in filter(None, query.split("&")):
+        name, _, value = pair.partition("=")
+        name, value = unquote(name), unquote(value)     # once, as the site does.  A % that is left is refused below
+        if not _NAME_RE.fullmatch(name) or not _is_plain_value(name):
+            return False
+        # Programs differ in which of two they take, and in how they read a - in a name
+        same = re.sub(r"[-_]", "", name.lower())
+        if same in seen:
+            return False
+        seen.add(same)
+        if not _is_plain_query(pair) if name.lower() in _CAMPAIGN else not _is_ordinary_value(name, value, host, is_inside):
+            return False
+    return True
+
+
+def _is_ordinary_value(name: str, value: str, host: str, is_inside: bool) -> bool:
+    kind = name.lower().replace("-", "_")
+    if is_inside and _sends_on(name, any_word=True):
+        return False
+    if kind in _EMAILS:
+        return _is_plain_value(value) or bool(_EMAIL_RE.fullmatch(value))
+    if kind in _CODES:
+        return (len(value) <= _CODES[kind] and bool(_CODE_RE.fullmatch(value))
+                and not _may_be_number(value) and not _hides_address(value))
+    if kind in _WORDS_ONLY:
+        return ((_is_plain_value(value) or kind == "code" and _is_plain_code(value) and not _may_be_number(value))
+                and not _FOUR_NUMBERS_RE.fullmatch(value) and not _hides_address(value))
+    if _sends_on(name, any_word=True):
+        return _is_own_address(value, host)
+    return _is_plain_value(value)
+
+
+def _is_own_address(value: str, host: str) -> bool:
+    """``/account`` or ``https://site.example/account``, for the site that the link itself leads to."""
+    own = f"https://{host}"
+    if value == own:
+        return True
+    path, _, query = value.removeprefix(own).partition("?")
+    return (bool(_OWN_PATH_RE.fullmatch(path)) and _is_ordinary_path(path)
+            and _is_ordinary_query(query, host, is_inside=True))
+
+
+# 203-0-113-9 is read as an IP address by some services
+_FOUR_NUMBERS_RE = re.compile(r"\d{1,3}(?:[-_]\d{1,3}){3}")
+
+
+def _may_be_number(code: str) -> bool:
+    """True for every way to write an IP address as one number: 3405803785, 0xCB007109, 031300070411, CB007109."""
+    plain = re.sub(r"[-_]", "", code)
+    return bool(re.match(r"0x", plain, re.I) or re.fullmatch(r"\d{8,}|[0-9a-f]{8}", plain, re.I)
+                or _FOUR_NUMBERS_RE.fullmatch(code))
+
+
+_CODES_IN_CODES = 4
+_SHORT_TEXT, _LONG_TEXT = 8, 12      # random codes seldom give so many letters: as a whole, in a part
+_READABLE_RES = {least: re.compile(rb"[ -~]{%d,}" % least) for least in (4, 7, 10)}
+# Part of an address in a longer text: evil.example, //, %2F, https:, 2001:db8::1, 203.0.113.9
+_ADDRESS_RE = re.compile(rb"[a-z0-9-]{2,}\.[a-z]{2,}|[a-z0-9-]\.[a-z]{3,}|[/\\]{2}[a-z0-9\[]|[a-z0-9\]][/\\]{2}|"
+                         rb"%[2-7][0-9a-f]|localhost|https?:|:s?ptth|::[0-9a-f]|\d{1,3}(?:\.\d{1,3}){3}", re.I)
+_SHORT_ADDRESS_RE = re.compile(rb"[a-z0-9-]+\.[a-z0-9-]+", re.I)          # t.co, also from behind
+_MAYBE_CODE_RE = re.compile(rb"[A-Za-z0-9_+/-]{7,}")
+# Two alphabets.  Hex digits alone are read as hex
+_BASE32 = ((r"[A-Za-z2-7]{7,}", base64.b32decode), (r"(?=[0-9A-Fa-f]*[G-Vg-v])[0-9A-Va-v]{7,}", base64.b32hexdecode))
+
+
+def _readings(code: str) -> Iterable[tuple[bytes, bool, bool]]:
+    """
+    What a code of letters, numbers, - and _ stands for as hex, base32 and base64, wherever it begins in the text.
+    With it True if that is nearly all of the text, and True if it is written in a way that nobody uses:
+    base32 in capitals and small letters.
+    """
+    for text in dict.fromkeys((code, re.sub(r"[-_]", "", code))):
+        for run in re.findall(r"[0-9A-Fa-f]{8,}", text):
+            for start in range(2):
+                yield bytes.fromhex(run[start:len(run) - (len(run) - start) % 2]), len(run) > len(text) - 4, False
+        for letters, read in _BASE32:
+            for run in re.findall(letters, text):
+                is_mixed, run = not (run.isupper() or run.islower()), run.upper()
+                for start in range(min(8, len(run) - 6)):
+                    part = run[start:]
+                    part = part[:len(part) - {1: 1, 3: 1, 6: 1}.get(len(part) % 8, 0)]      # no whole letter
+                    yield read(part + "=" * (-len(part) % 8)), len(run) > len(text) - 4, is_mixed
+        for start in range(min(4, max(0, len(text) - 5))):
+            part = text[start:]
+            part = part[:len(part) - (len(part) % 4 == 1)]
+            yield base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)), True, False
+
+
+def _hides_address(code: str, depth: int = _CODES_IN_CODES) -> bool:
+    """
+    True if an address or any other text can be read out of a code, forwards or backwards, also if it was coded
+    several times.  What a random code gives is no text.
+    """
+    code = re.sub(r"[^A-Za-z0-9_-]", "-", code)                  # the spaces between plain words
+    if re.search("localhost|tsohlacol", code, re.I):
+        return True
+    for text in (code, code[::-1]):
+        for data, is_all, is_mixed in _readings(text):
+            data = data.replace(b"\0", b"")                     # letters of two bytes
+            if len(data) < 6 and _SHORT_ADDRESS_RE.fullmatch(data):
+                return True
+            if len(data) >= (_SHORT_TEXT if is_all else _LONG_TEXT) and _is_text(data):
+                return True
+            # A long random code has more of everything, so there a part must be longer to count
+            least = 10 if is_mixed and not (is_all and len(data) < 16) else 4 if len(data) < 12 else 7
+            runs = _READABLE_RES[least].findall(data)
+            if any(_ADDRESS_RE.search(run) or len(data) < 24 and _ADDRESS_RE.search(run[::-1]) for run in runs):
+                return True
+            if depth > 1 and any(_hides_address(run.decode().replace("+", "-").replace("/", "_"), depth - 1)
+                                 for run in _MAYBE_CODE_RE.findall(data)):
+                return True
+    return False
+
+
+def _is_text(data: bytes) -> bool:
+    """True for letters and signs of any language.  The last byte may be half of something."""
+    for part in (data, data[:-1] if len(data) > _SHORT_TEXT else b"\0"):
+        try:
+            if re.sub(r"[\t\r\n]", "", part.decode()).isprintable():
+                return True
+        except UnicodeDecodeError:
+            pass
+    return False
+
+
+def _has_trick(url: str, parts: Parts) -> bool:
+    """As has_trick() in link_rules/places.py, with more that may follow the ?."""
+    query = url.strip().partition("#")[0].partition("?")[2]     # read_link() has undone double codes in parts.query
+    return (not _PLAIN_START_RE.match(url.strip())          # words before an @, backslashes, a broken start
+            or parts.written_host.lower() != parts.host     # codes or foreign letters in the name
+            or is_request_page(url, parts.host)
+            or any(_sends_on(label) for label in parts.host.split(".")[:-2])
+            or not _is_ordinary_path(parts.path)
+            or not _is_ordinary_query(query, parts.host)
+            or not _is_plain_value(unquote(parts.fragment)))
+
+
 def _is_reviewed(correction: SiteCorrection, url: str) -> bool:
     try:
         parts = read_link(url)
     except ValueError:
         return False
     usual = {"https": 443, "http": 80}.get(url.strip().partition(":")[0].lower(), 80)
-    return not (parts.host != correction.host or parts.port not in (None, usual) or find(url) or has_trick(url, parts)
-                or hides_destination(parts) or service_at(url, parts) or platform(parts) or _has_visitors(parts.path)
-                or _is_anyones(parts.host) or _imitates(parts.host))
+    return not (parts.host != correction.host or parts.port not in (None, usual) or find(url) or _has_trick(url, parts)
+                or hides_destination(parts) or service_at(url, parts) or platform(parts) or _is_anyones(parts.host)
+                or _imitates(parts.host))
 
 
 def _open():
