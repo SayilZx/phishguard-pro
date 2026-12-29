@@ -39,6 +39,7 @@ set_up_users() {
     system_group redis-admin
 
     folder "$TABBAS_ETC" 700 root:root
+    server_id >/dev/null
     folder "$TABBAS_STATE" 700 root:root
     folder "$TABBAS_BACKUPS" 700 root:root
     folder "$TABBAS_OPT" 755 root:root

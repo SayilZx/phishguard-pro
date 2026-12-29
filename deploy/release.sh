@@ -5,7 +5,7 @@
 #   release.sh use ID               go to a version that is here already
 #   release.sh back                 the same with the version that was in use before
 #   release.sh list
-#   release.sh refresh              check tables and rights again and restart
+#   release.sh refresh              check tables and rights again and restart, for restore.sh
 #   release.sh recover              clean up after a change that was cut off, if there was one
 #   release.sh models FOLDER < SUMS a new set of model files, sent by deploy/mac/send-models.sh
 #
@@ -66,6 +66,7 @@ remove_version() {
 remove_old() {
     local current keep id
     current=$(current_release)
+    [[ -n $current ]] || stop "no version is in use, so no older one is removed."
     keep=$(printf '%s\n' "$current"; in_order | awk -v current="$current" -v most="$((KEEP - 1))" '$0 != current && ++n <= most')
     ids | while IFS= read -r id; do
         if grep -qxF "$id" <<<"$keep"; then continue; fi
@@ -76,11 +77,13 @@ remove_old() {
 
 # Sets of models that no version uses any more
 remove_old_models() {
-    local set latest
+    local set latest used
+    # First the whole list: if it cannot be read, no set may look unused
+    used=$(find "$RELEASES" -mindepth 3 -maxdepth 3 -name models -type l -printf '%l\n')
     latest=$(readlink "$MODELS/latest")
     find "$MODELS" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -printf '%f\n' | while IFS= read -r set; do
         [[ $set == "$latest" || ! $set =~ ^[0-9a-f]{16}$ ]] && continue
-        if ! find "$RELEASES" -mindepth 3 -maxdepth 3 -name models -type l -printf '%l\n' | grep -x "$MODELS/$set" >/dev/null; then
+        if ! grep -xF "$MODELS/$set" >/dev/null <<<"$used"; then
             rm -rf "${MODELS:?}/${set:?}"
         fi
     done
@@ -231,13 +234,25 @@ clean_up() {
 # A change that was killed or lost its power leaves files, services that were only for trying,
 # and perhaps the rights of the other version.  This puts it right, with the lock held.
 recover() {
-    local new='' current
+    local new='' current used
     remove_unfinished
     [[ -f $CHANGE ]] || return 0
     { IFS= read -r OLD && IFS= read -r new; } <"$CHANGE" || true
     current=$(current_release)
     say "A change to the version ${new:-?} was cut off."
-    if [[ -n $current && $current == "$new" ]]; then
+    if [[ -n $current && $current == "$new" && -z $OLD ]]; then
+        # The first version of all, so there is none to go back to.  If it does not work it has to
+        # go, or it would be in the way of every other one.
+        give_rights "$new"
+        if restart_and_wait "$new"; then
+            end_change "$new"
+        else
+            systemctl stop tabbas-web tabbas-admin
+            rm -f "${TABBAS_OPT:?}/current"
+            current=
+            say "It does not answer, so it is removed. There is no version in use yet."
+        fi
+    elif [[ -n $current && $current == "$new" ]]; then
         # It was tried before it got its place.  Now it has to answer, or the old one comes back.
         give_rights "$new"
         switch_to "$new"
@@ -245,7 +260,8 @@ recover() {
     elif [[ -n $current ]]; then
         give_rights "$current"
     fi
-    if [[ -n $new && $new != "$current" && -d $RELEASES/$new ]] && ! in_order | grep -xF "$new" >/dev/null; then
+    used=$(in_order)
+    if [[ -n $new && $new != "$current" && -d $RELEASES/$new ]] && ! grep -xF "$new" >/dev/null <<<"$used"; then
         remove_version "$new"
     fi
     rm -f "${CHANGE:?}"
@@ -255,6 +271,11 @@ recover() {
 needs_recovery() {
     [[ -f $CHANGE ]] || compgen -G "$RELEASES/.building-*" >/dev/null ||
         [[ -n $(systemctl list-units --plain --no-legend 'tabbas-try-*') ]]
+}
+
+# The tables may be the wrong ones then
+need_no_unfinished_restore() {
+    [[ ! -s $TABBAS_STATE/unfinished-restore ]] || stop "a restore was cut off. Run first: sudo tabbas setup"
 }
 
 start_change() {
@@ -274,6 +295,7 @@ start_change() {
 install_version() {
     local id=$1 building=.building-$1
     need_id "$id"
+    need_no_unfinished_restore
     start_change
     [[ ! -e $RELEASES/$id ]] || stop "this version is here already. To use it: sudo tabbas use $id"
     step "Files of $id"
@@ -305,6 +327,7 @@ install_version() {
 use() {
     local id=$1
     need_id "$id"
+    need_no_unfinished_restore
     start_change
     [[ -d $RELEASES/$id/venv ]] || stop "there is no version $id here. See: sudo tabbas versions"
     [[ $id != "$OLD" ]] || stop "this version is in use already."
@@ -345,6 +368,8 @@ refresh() {
     give_rights "$OLD"
     SWITCHED=yes
     restart_and_wait "$OLD" || stop "the version $OLD does not answer. See: sudo tabbas logs"
+    # From here on people save new data, so restore.sh must not go back any more
+    rm -f "${TABBAS_STATE:?}/unfinished-restore"
     say "The version $OLD is running."
 }
 

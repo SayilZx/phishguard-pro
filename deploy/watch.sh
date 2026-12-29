@@ -21,9 +21,12 @@ LOOK_AGAIN=30           # seconds, before a problem is one
 
 # Each check says what is wrong, and nothing if all is well
 
+# A check that fails without a word has not been done: run_checks says so for the last command
+# only, so each one before it needs "|| return 1".
+
 check_disk() {
     df -P / "$TABBAS_BACKUPS" /var/lib/postgresql | awk -v full="$DISK_FULL" \
-        'NR > 1 && $5 + 0 > full && !seen[$6]++ { printf "The disk is %s full (%s). ", $5, $6 }'
+        'NR > 1 && $5 + 0 > full && !seen[$6]++ { printf "The disk is %s full (%s). ", $5, $6 }' || return 1
     df -Pi / "$TABBAS_BACKUPS" /var/lib/postgresql | awk -v full="$DISK_FULL" \
         'NR > 1 && $5 + 0 > full && !seen[$6]++ { printf "The disk has room for few more files (%s used, %s). ", $5, $6 }'
 }
@@ -100,13 +103,13 @@ check_admin-certificate() {
 
 check_firewall() {
     local words
-    words=$("$TABBAS_LIB/firewall.sh" check)
+    words=$("$TABBAS_LIB/firewall.sh" check) || return 1
     if [[ -n $words ]]; then say "${words}Run: sudo tabbas setup"; fi
 }
 
 check_egress() {
     local words
-    words=$("$TABBAS_LIB/egress.sh" check)
+    words=$("$TABBAS_LIB/egress.sh" check) || return 1
     if [[ -n $words ]]; then say "${words}Run: sudo systemctl reload tabbas-egress"; fi
 }
 
@@ -128,8 +131,9 @@ check_updates() {
 }
 
 check_old-database() {
-    local name age
-    for name in $(old_databases); do
+    local name age names
+    names=$(old_databases) || return 1
+    for name in $names; do
         age=$(age_in_days "$name")
         if ((age >= KEEP_DAYS)); then printf '%s is %s days old. Run: sudo tabbas forget-old-database %s ' "$name" "$age" "$name"; fi
     done

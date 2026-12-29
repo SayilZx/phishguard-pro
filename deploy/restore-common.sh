@@ -6,7 +6,7 @@
 # connection straight into PostgreSQL and is never saved as a file.
 
 # shellcheck source=deploy/parts/database.sh
-. "$TABBAS_LIB/parts/database.sh"
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/parts/database.sh"
 
 INFO=
 

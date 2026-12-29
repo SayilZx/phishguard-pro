@@ -55,9 +55,10 @@ check_caddyfile() {
 # The admin site asks the public one how it is, under its real name.  Not every network lets a
 # server reach itself from outside, so the name leads straight back here.
 own_name() {
-    local line="127.0.0.1 $DOMAIN # tabbas"
+    local line="127.0.0.1 $DOMAIN # tabbas" others
     if ! grep -qxF "$line" /etc/hosts; then
-        { grep -v '# tabbas$' /etc/hosts; printf '%s\n' "$line"; } | put /etc/hosts 644 root:root
+        others=$(sed '/# tabbas$/d' /etc/hosts)
+        printf '%s\n' "$others" "$line" | put /etc/hosts 644 root:root
     fi
     if [[ -d /etc/cloud/cloud.cfg.d ]]; then
         # Some images write /etc/hosts anew at every start

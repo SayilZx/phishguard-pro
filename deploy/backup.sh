@@ -6,6 +6,8 @@
 #   backup.sh list         what there is
 #   backup.sh send NAME    writes one file to the output, for the Mac
 #
+# A name says the kind, when (UTC) and on which server: nightly-20260131-023000-1a2b3c4d.
+#
 # The server only knows the PUBLIC key of the owner.  It can lock a backup and not open it, so
 # whoever steals the files or the server gets nothing from them.  Next to each backup there is a
 # file NAME.info with the number of rows in each table at the same moment, for the restore test.
@@ -69,12 +71,12 @@ clean_up() {
 }
 
 make() {
-    local kind=$1 name file
+    local kind=$1 name file sum
     [[ $kind =~ ^(nightly|manual|release)$ ]] || stop "say nightly, manual or release."
     [[ -n $BACKUP_PUBLIC_KEY ]] ||
         stop "there is no backup key yet. Put the PUBLIC key (age1...) into BACKUP_PUBLIC_KEY with: sudo tabbas settings"
     one_at_a_time backup
-    name=$kind-$(date -u +%Y%m%d-%H%M%S)
+    name=$kind-$(date -u +%Y%m%d-%H%M%S)-$(server_id)
     file=$TABBAS_BACKUPS/$name.dump.age
     PART=$file.part
     remove_unfinished
@@ -86,9 +88,9 @@ make() {
     close_snapshot
     check_file "$PART"
     CURRENT_STEP="saving the backup"
+    sum=$(sha256sum "$PART" | cut -d' ' -f1)
     {
-        printf 'made %s\nrelease %s\nsha256 %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(current_release)" \
-            "$(sha256sum "$PART" | cut -d' ' -f1)"
+        printf 'made %s\nrelease %s\nsha256 %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(current_release)" "$sum"
         cat "$WORK/rows"
     } | put "$TABBAS_BACKUPS/$name.info" 600 root:root >/dev/null
     sync "$PART"
@@ -168,7 +170,7 @@ list() {
 }
 
 send() {
-    [[ ${1:-} =~ ^(nightly|manual|release)-[0-9]{8}-[0-9]{6}\.(dump\.age|info)$ && -f $TABBAS_BACKUPS/$1 ]] ||
+    [[ ${1:-} =~ ^(nightly|manual|release)-[0-9]{8}-[0-9]{6}(-[0-9a-f]{8})?\.(dump\.age|info)$ && -f $TABBAS_BACKUPS/$1 ]] ||
         stop "there is no such backup."
     cat "$TABBAS_BACKUPS/$1"
 }

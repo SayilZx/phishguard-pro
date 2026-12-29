@@ -74,6 +74,8 @@ own_rules() {
 
 set_up_rules() {
     local command=$1 port
+    # Rules that cannot be read are not the same as no rules
+    rules_of "$command" INPUT >/dev/null || stop "the rules of $command cannot be read. Nothing about them was changed."
     if [[ $(place_of_refusal "$command") != 0 ]] || refuses_by_default "$command"; then
         for port in 22 80 443; do open_port "$command" "$port"; done
     elif has_rules "$command"; then

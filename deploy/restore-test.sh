@@ -30,8 +30,9 @@ remove_database() {
 need_root
 need_test_name
 one_at_a_time restore-test
-[[ -z $(psql_as postgres -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname = '$NAME'" </dev/null) ]] ||
+if database_exists "$NAME"; then
     stop "there is a database $NAME already. This test only uses one that it makes itself."
+fi
 read_info
 trap remove_database EXIT
 new_database "$NAME" </dev/null

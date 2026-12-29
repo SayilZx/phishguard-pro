@@ -32,18 +32,9 @@ CONF
 pg_answer() { psql_as postgres -d "${2:-postgres}" -Atc "$1"; }
 
 pg_role() {
-    [[ $(pg_answer "SELECT 1 FROM pg_roles WHERE rolname = '$1'") == 1 ]] && return 0
+    database_says postgres "SELECT EXISTS (SELECT FROM pg_roles WHERE rolname = '$1')" && return 0
     pg_answer "CREATE ROLE \"$1\" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 20"
     changed "database user $1"
-}
-
-wait_for_database() {
-    local _
-    for _ in {1..30}; do
-        as postgres pg_isready -q && return 0
-        sleep 1
-    done
-    stop "the database does not start. See: sudo journalctl -u postgresql@16-main -n 50"
 }
 
 # Every user of a database may store large objects, unless told otherwise.  Nothing here uses
@@ -73,7 +64,7 @@ set_up_database() {
     pg_role tabbas-owner
     pg_role tabbas-web
     pg_role tabbas-admin
-    if [[ $(pg_answer "SELECT 1 FROM pg_database WHERE datname = '$TABBAS_DB'") != 1 ]]; then
+    if ! database_exists "$TABBAS_DB"; then
         pg_answer "CREATE DATABASE \"$TABBAS_DB\" OWNER \"tabbas-owner\" TEMPLATE template0 ENCODING 'UTF8' LOCALE 'C.UTF-8'"
         changed "database $TABBAS_DB"
     fi

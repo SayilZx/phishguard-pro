@@ -204,6 +204,33 @@ psql_as() {
     as "$user" psql -X -q -v ON_ERROR_STOP=1 "$@"
 }
 
+wait_for_database() {
+    local _
+    for _ in {1..30}; do
+        as postgres pg_isready -q && return 0
+        sleep 1
+    done
+    stop "the database does not start. See: sudo journalctl -u postgresql@16-main -n 50"
+}
+
+# database_says DATABASE QUESTION: yes or no.  There is a third answer, "I do not know", when
+# PostgreSQL is just being restarted or the disk is full.  That one ends the script, because
+# "not there" or "empty" often means that something is removed or replaced next.
+# Never call it inside $(...): there the end of the script would only be the end of that.
+database_says() {
+    local answer
+    wait_for_database
+    answer=$(psql_as postgres -d "$1" -Atc "$2" </dev/null) || answer="no answer"
+    case $answer in
+        t) return 0 ;;
+        f) return 1 ;;
+    esac
+    stop "the database $1 did not answer a question, so nothing more was done. Try it again in a minute."
+}
+
+database_exists() { database_says postgres "SELECT EXISTS (SELECT FROM pg_database WHERE datname = '$1')"; }
+has_tables() { database_says "$1" "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public')"; }
+
 # in_app RELEASE USER ENV-FILES COMMAND...
 # Runs a program of a release as this user, with the settings of a site.  systemd reads the
 # files with the secrets, so they are in no command line.
@@ -248,8 +275,10 @@ is_running() { systemctl is-active --quiet "$1"; }
 
 # Databases that a restore or a restore test left behind.  People's data is in them.
 old_databases() {
-    psql_as postgres -d postgres -Atc "SELECT datname FROM pg_database WHERE datname LIKE 'tabbas\_%' ORDER BY datname" </dev/null |
-        grep -Ex "$OLD_DATABASE" || true
+    local names
+    names=$(psql_as postgres -d postgres -Atc \
+        "SELECT datname FROM pg_database WHERE datname LIKE 'tabbas\_%' ORDER BY datname" </dev/null) || return 1
+    grep -Ex "$OLD_DATABASE" <<<"$names" || true
 }
 
 # age_in_days NAME-OF-AN-OLD-DATABASE
@@ -258,6 +287,20 @@ age_in_days() {
     local made
     made=$(date -u -d "${BASH_REMATCH[1]} ${BASH_REMATCH[2]}:${BASH_REMATCH[3]}:${BASH_REMATCH[4]}" +%s)
     printf '%s' "$((($(date +%s) - made) / 86400))"
+}
+
+# Says which server a file came from: 8 random signs, made once and no secret.  The name in the
+# SSH settings of the Mac stays the same after a move, and this does not.  So it is in no backup
+# and not among the keys: a new server that gets the data of the old one is still another server.
+server_id() {
+    local file=$TABBAS_ETC/server-id id
+    if [[ ! -s $file ]]; then
+        id=$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')
+        put "$file" 600 root:root <<<"$id" >/dev/null
+    fi
+    id=$(<"$file")
+    [[ $id =~ ^[0-9a-f]{8}$ ]] || stop "$file is damaged. Remove it and run: sudo tabbas setup"
+    printf '%s' "$id"
 }
 
 current_release() {
