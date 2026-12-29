@@ -575,6 +575,7 @@ For people who want to know more, or who help you.
 
 - **Caddy** is the only program that listens to the outside. It passes requests on over Unix sockets that only it can open. It replaces every `X-Forwarded-For` that a visitor sends, and keeps no log of requests.
 - **Two sites, three users.** `tabbas-web` and `tabbas-admin` run the sites and `tabbas-owner` owns the tables. Nobody can log in as one of them. The services see the system read-only.
+- **One process and 16 threads** for the public site, one process and 2 threads for the admin site. One process, because the order of emails is kept inside it and a second one would load the models again. A check mostly waits for the answers of WHOIS and DNS, up to 4 seconds, and a waiting thread needs almost no memory. So the number of threads decides how many checks fit in at the same time. The measurements are below.
 - **PostgreSQL** listens to no network and has no passwords. It asks the system who is there. `deploy/sql/grants.sql` lists what each site may do. The public site has no right to any table of the admins. The admin site can add to the action log and not change it, and it cannot read the links, messages or IP addresses of checks.
 - **Redis** runs twice, once for each site. It has no network at all and only knows the few commands that counting needs. When it is full it refuses to count, and the site answers `503`.
 - **Crashed programs** leave no copy of their memory behind, because the secret keys would be in it.
@@ -582,6 +583,16 @@ For people who want to know more, or who help you.
 - **Secrets** are in `/etc/tabbas/*.env`, readable by root only. systemd gives them to the services.
 - **Python 3.11** comes from the PPA of "deadsnakes" and Caddy from its own package source, each checked by the fingerprint of its key. Nothing else can be installed from these two. The PPA is run by volunteers: you trust them with the Python that runs the app.
 - **Whoever has `root` on the server** can do everything, including reading the keys and changing the action log.
+
+**How much it can do.** Measured on the virtual machine from section 20, with invented addresses, 20 people who each send the next check as soon as the last one is answered, and the usual limits for each person switched off. WHOIS and DNS were stand-ins that always answer.
+
+| Threads | WHOIS answers at once | WHOIS takes 1 second |
+|---|---|---|
+| 4 | 44 checks a second, half of them within 0.45 s | 3.8 checks a second, half of them within 5.2 s |
+| 8 | 94 checks a second, half of them within 0.20 s | 7.3 checks a second, half of them within 2.2 s |
+| **16** | **198 checks a second, half of them within 0.10 s** | **14.1 checks a second, half of them within 1.1 s** |
+
+With 16 threads and a WHOIS that never answers in time, it was 5 checks a second, half of them within 4.1 seconds and the slowest after 8.2. An account may make 10 checks a minute, so 20 people at their limit are 3.3 checks a second. The public site used about 325 MB, the admin site about 200 MB, and the whole machine about 880 MB of its 6 GB. That machine ran on a fast Mac: the core of a rented server is slower, so expect smaller numbers there where WHOIS answers at once.
 
 ## 20. What was tested, and what was not
 

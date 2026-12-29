@@ -46,7 +46,7 @@ def gunicorn_file(monkeypatch):
     root.handlers[:], gunicorn.filters[:], logging.raiseExceptions = before
 
 
-@pytest.mark.parametrize("name, threads", [("web", 8), ("admin", 2)])
+@pytest.mark.parametrize("name, threads", [("web", 16), ("admin", 2)])
 def test_each_app_is_one_process_behind_a_socket(gunicorn_file, name, threads):
     values = gunicorn_file(name)
     assert (values["workers"], values["worker_class"], values["threads"]) == (1, "gthread", threads)

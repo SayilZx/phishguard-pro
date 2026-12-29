@@ -16,7 +16,7 @@ WorkingDirectory=/opt/tabbas/current/app
 ExecStart=/opt/tabbas/current/venv/bin/python -m gunicorn -c deploy/gunicorn_web.py backend.wsgi:app
 RuntimeDirectory=tabbas-web
 RuntimeDirectoryMode=0750
-Environment=TABBAS_SOCKET=unix:/run/tabbas-web/web.sock TABBAS_THREADS=8
+Environment=TABBAS_SOCKET=unix:/run/tabbas-web/web.sock TABBAS_THREADS=16
 Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OMP_NUM_THREADS=1
 EnvironmentFile=/etc/tabbas/web-settings.env
 EnvironmentFile=/etc/tabbas/shared-keys.env

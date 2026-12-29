@@ -16,4 +16,4 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.web_server import *  # noqa: E402,F401,F403
 
 bind = os.environ.get("TABBAS_SOCKET", "").strip() or "unix:/run/tabbas-web/web.sock"
-threads = int(os.environ.get("TABBAS_THREADS", "").strip() or "8")
+threads = int(os.environ.get("TABBAS_THREADS", "").strip() or "16")
