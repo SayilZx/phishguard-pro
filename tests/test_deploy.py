@@ -8,6 +8,8 @@ anything or changes the computer outside a temporary folder.
 
 from __future__ import annotations
 
+import hashlib
+import os
 import re
 import subprocess
 from datetime import datetime, timedelta, timezone
@@ -309,7 +311,7 @@ def _backups(folder: Path, names: str) -> set[str]:
     folder.mkdir(exist_ok=True)
     for name in names.split():
         for ending in ("dump.age", "info"):
-            (folder / f"{name}.{ending}").write_text("invented")
+            (folder / f"{name}.{ending}").write_text("rows users 3\n")
     return set(names.split())
 
 
@@ -410,3 +412,291 @@ def test_lost_keys_are_not_replaced_next_to_data(tmp_path, has_people, there, re
                             capture_output=True, text=True, timeout=20)
     assert (result.returncode == 1) == refused
     assert ("restore-keys.sh" in result.stderr) == refused
+
+
+# --- "I do not know" is neither yes nor no ----------------------------------------------------------
+# When PostgreSQL is just restarting, nothing may look empty, or it is removed or replaced next.
+
+def _run(script: str, *arguments: object, **environment: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["bash", "-euo", "pipefail", "-c", script, "test", *map(str, arguments)],
+                          capture_output=True, text=True, timeout=20, env={**os.environ, **environment})
+
+
+AWAY = "wait_for_database() { :; }; psql_as() { echo 'the database system is starting up' >&2; return 2; }\n"
+
+
+@pytest.mark.parametrize("answer, status", [("echo t", 0), ("echo f", 1), ("return 2", 3), ("echo", 3), ("echo 1", 3)])
+def test_only_a_clear_answer_of_the_database_counts(answer, status):
+    script = (f'. "$1/common.sh"; wait_for_database() {{ :; }}; psql_as() {{ {answer}; }}\n'
+              'if has_tables tabbas; then exit 0; else exit 1; fi')
+    result = _run(script, DEPLOY)
+    assert result.returncode == min(status, 1)
+    assert ("did not answer" in result.stderr) == (status == 3)
+
+
+def test_a_restore_stops_if_nobody_knows_whether_the_database_is_empty():
+    script = f'. "$1/restore.sh"\n{AWAY}read_info() {{ echo went on; }}; restore'
+    result = _run(script, DEPLOY)
+    assert result.returncode == 1 and "went on" not in result.stdout and "did not answer" in result.stderr
+
+
+@pytest.mark.parametrize("answer, dropped", [("echo f", True), ("echo t", False), ("return 2", False), ("echo", False)])
+def test_the_database_of_before_only_goes_if_it_says_that_it_is_empty(answer, dropped):
+    script = (f'. "$1/restore.sh"; wait_for_database() {{ :; }}; psql_as() {{ {answer}; }}\n'
+              'in_postgres() { echo "ran: $*"; }; OLD=tabbas_before_20260101_120000; forget_if_empty')
+    result = _run(script, DEPLOY)
+    assert result.returncode == 0 and ("DROP DATABASE" in result.stdout) == dropped
+    assert ("still there as tabbas_before_20260101_120000" in result.stdout) != dropped
+
+
+@pytest.mark.parametrize("note, dropped", [("new\nold\n", True), ("new\nold\nused\n", False)])
+def test_a_restored_database_that_the_sites_ran_on_is_never_dropped(tmp_path, note, dropped):
+    (tmp_path / "note").write_text(note)
+    script = """. "$1/restore.sh"; NOTE=$2/note NOTED=yes NEW=new OLD=old
+    database_exists() { [[ $1 != old ]]; }; current_release() { :; }
+    in_postgres() { echo "ran: $*"; }; (put_back)"""
+    result = _run(script, DEPLOY, tmp_path)
+    assert result.returncode == 0 and ("DROP DATABASE" in result.stdout) == dropped
+    assert not (tmp_path / "note").exists()
+
+
+def test_putting_back_is_tried_again_if_the_database_does_not_answer(tmp_path):
+    (tmp_path / "note").write_text("new\nold\n")
+    script = f'. "$1/restore.sh"; NOTE=$2/note NOTED=yes NEW=new OLD=old\n{AWAY}try_to_put_back'
+    result = _run(script, DEPLOY, tmp_path)
+    assert result.returncode == 1 and (tmp_path / "note").exists() and "tried again" in result.stdout
+
+
+def test_no_new_keys_while_the_database_does_not_answer(tmp_path):
+    script = f'. "$1/make-secrets.sh"; TABBAS_ETC=$2\n{AWAY}refuse_if_lost; echo went on'
+    result = _run(script, DEPLOY, tmp_path)
+    assert result.returncode == 1 and "went on" not in result.stdout
+
+
+OLD_KEYS = {"shared-keys.env": "FLASK_SECRET_KEY=old\n", "admin-keys.env": "ADMIN_SECRET_KEY=old\nADMIN_CODE_KEY=old\n"}
+
+
+def _import_keys(folder: Path, database: str) -> subprocess.CompletedProcess:
+    """tabbas import-keys, with the keys of another server and this answer of the database."""
+    (folder / "sent").mkdir()
+    for name, text in OLD_KEYS.items():
+        (folder / "sent" / name).write_text(text.replace("old", "sent"))
+    script = f"""COMMAND=$2/tabbas
+    . "$1/make-secrets.sh"
+    TABBAS_ETC=$2/etc TABBAS_RUN=$2
+    need_root() {{ :; }}; catch_errors() {{ :; }}; run_folder() {{ :; }}; use_settings() {{ :; }}; put() {{ cat >"$1"; }}
+    wait_for_database() {{ :; }}
+    psql_as() {{ {database}; }}
+    if ! declare -F import >/dev/null; then
+        # Where it was before
+        eval "$(sed -n '/^KEY_FILES=/p; /^import-keys() {{/,/^}}/p' "$1/tabbas")"
+        import-keys
+    else
+        import
+    fi"""
+    with subprocess.Popen(["tar", "-c", "-C", str(folder / "sent"), *OLD_KEYS], stdout=subprocess.PIPE) as tar:
+        return subprocess.run(["bash", "-euo", "pipefail", "-c", script, "test", str(DEPLOY), str(folder)],
+                              stdin=tar.stdout, capture_output=True, text=True, timeout=20)
+
+
+def _key_files(folder: Path) -> dict[str, str]:
+    return {path.name: path.read_text() for path in (folder / "etc").iterdir()}
+
+
+@pytest.mark.parametrize("database", ["return 2", "echo t"])
+def test_keys_that_belong_to_data_are_not_replaced(tmp_path, database):
+    (tmp_path / "etc").mkdir()
+    for name, text in OLD_KEYS.items():
+        (tmp_path / "etc" / name).write_text(text)
+    assert _import_keys(tmp_path, database).returncode == 1
+    assert _key_files(tmp_path) == OLD_KEYS
+
+
+def test_on_an_empty_server_the_keys_of_before_stay_as_a_copy(tmp_path):
+    (tmp_path / "etc").mkdir()
+    for name, text in OLD_KEYS.items():
+        (tmp_path / "etc" / name).write_text(text)
+    result = _import_keys(tmp_path, "echo f")
+    assert result.returncode == 0, result.stderr
+    found = _key_files(tmp_path)
+    for name, text in OLD_KEYS.items():
+        assert found.pop(name) == text.replace("old", "sent")
+        copy = next(other for other in found if other.startswith(f"{name}.before-"))
+        assert found.pop(copy) == text and copy in result.stdout
+    assert not found
+
+
+def test_only_the_file_that_lacks_a_key_comes_back_next_to_data(tmp_path):
+    (tmp_path / "etc").mkdir()
+    (tmp_path / "etc" / "shared-keys.env").write_text(OLD_KEYS["shared-keys.env"])
+    (tmp_path / "etc" / "admin-keys.env").write_text("ADMIN_SECRET_KEY=old\n")
+    assert _import_keys(tmp_path, "echo t").returncode == 0
+    found = _key_files(tmp_path)
+    assert found["shared-keys.env"] == OLD_KEYS["shared-keys.env"]
+    assert found["admin-keys.env"] == OLD_KEYS["admin-keys.env"].replace("old", "sent")
+
+
+# --- Backups and keys of more than one server, on the Mac -------------------------------------------
+
+def _copy(folder: Path, name: str, accounts: int | None) -> str:
+    (folder / f"{name}.dump.age").write_text("invented")
+    (folder / f"{name}.info").write_text("made x\n" + (f"rows users {accounts}\n" if accounts is not None else ""))
+    return name
+
+
+REMOVE_OLD = 'export TABBAS_BACKUP_FOLDER=$2; . "$1/mac/fetch-backups.sh"; remove_old'
+
+
+def test_backups_of_an_empty_new_server_do_not_push_out_the_real_ones(tmp_path):
+    """Without ids in the names, as they were first."""
+    real = _copy(tmp_path, f"nightly-{_ago(20)}", 12)
+    gone = _copy(tmp_path, f"nightly-{_ago(21)}", 12)
+    empty = _copy(tmp_path, f"nightly-{_ago(0.1)}", 0)
+    out = _bash(REMOVE_OLD, DEPLOY, tmp_path)
+    assert _left(tmp_path) == {real, empty}
+    assert f"removed from this Mac: {gone}" in out and real in out
+
+
+def test_the_newest_backup_of_each_server_stays(tmp_path):
+    keep = {_copy(tmp_path, f"nightly-{_ago(30)}-aaaaaaaa", 3), _copy(tmp_path, f"nightly-{_ago(16)}-bbbbbbbb", 5),
+            _copy(tmp_path, f"manual-{_ago(15)}-bbbbbbbb", 0), _copy(tmp_path, f"nightly-{_ago(1)}-cccccccc", 7),
+            _copy(tmp_path, f"release-{_ago(40)}-cccccccc", None)}      # nobody knows what is in it
+    for name in (f"nightly-{_ago(31)}-aaaaaaaa", f"nightly-{_ago(17)}-bbbbbbbb", f"nightly-{_ago(15)}-cccccccc"):
+        _copy(tmp_path, name, 9)
+    _bash(REMOVE_OLD, DEPLOY, tmp_path)
+    assert _left(tmp_path) == keep
+
+
+def test_the_newest_backup_for_a_restore_has_accounts_in_it(tmp_path):
+    script = 'export TABBAS_BACKUP_FOLDER=$2; . "$1/mac/common.sh"; newest_backup'
+    empty = _copy(tmp_path, f"nightly-{_ago(0.1)}-bbbbbbbb", 0)
+    assert _bash(script, DEPLOY, tmp_path).strip().split(".")[0] == empty
+    real = _copy(tmp_path, f"nightly-{_ago(5)}-aaaaaaaa", 4)
+    assert _bash(script, DEPLOY, tmp_path).strip().split(".")[0] == real
+
+
+@pytest.fixture
+def mac(tmp_path):
+    """run(SCRIPT, ARGUMENTS): a script for the Mac, with stand-ins for ssh and age."""
+    programs, folder = tmp_path / "bin", tmp_path / "backups"
+    programs.mkdir()
+    folder.mkdir()
+    (tmp_path / "key").write_text("invented")
+    data = tmp_path / "server"
+    data.mkdir()
+    (programs / "ssh").write_text(f"""#!/bin/bash
+echo "${{*:2}}" >>"{tmp_path}/asked"
+case "${{*:2}}" in
+    *server-id) cat "{data}/id" ;;
+    *backups) cd "{data}" && ls | sed -n 's/\\.dump\\.age$/  9 bytes/p' ;;
+    *send-backup*) cat "{data}/${{@: -1}}" ;;
+    *export-keys) printf age-encryption.org/v1 ;;
+    *import-keys) cat >"{tmp_path}/imported" ;;
+esac
+""")
+    (programs / "age").write_text('#!/bin/bash\ncat "${@: -1}"\n')
+    for path in programs.iterdir():
+        path.chmod(0o755)
+
+    def run(script: str, *arguments: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["bash", str(DEPLOY / "mac" / script), *arguments], capture_output=True, text=True, timeout=20,
+                              env={**os.environ, "PATH": f"{programs}:{os.environ['PATH']}", "TABBAS_KEY": str(tmp_path / "key"),
+                                   "TABBAS_BACKUP_FOLDER": str(folder)})
+
+    run.folder, run.server, run.imported = folder, data, tmp_path / "imported"
+    return run
+
+
+def test_two_servers_behind_the_same_name_get_their_own_files(mac):
+    for server in ("aaaaaaaa", "bbbbbbbb"):
+        (mac.server / "id").write_text(server + "\n")
+        name = f"nightly-{_ago(1)}-{server}"
+        (mac.server / f"{name}.dump.age").write_text("invented")
+        (mac.server / f"{name}.info").write_text(f"sha256 {hashlib.sha256(b'invented').hexdigest()}\nrows users 2\n")
+        result = mac("fetch-backups.sh", "tabbas")
+        assert result.returncode == 0, result.stderr
+        assert [path for path in mac.folder.iterdir() if re.fullmatch(rf"keys-tabbas-{server}-\d{{8}}-\d{{6}}\.tar\.age", path.name)]
+    result = mac("restore-keys.sh", "tabbas")
+    assert result.returncode == 1 and "more than one server" in result.stderr and not mac.imported.exists()
+    assert "server aaaaaaaa" in result.stderr and "server bbbbbbbb" in result.stderr and " UTC " in result.stderr
+
+
+def test_a_damaged_copy_is_not_kept(mac):
+    (mac.server / "id").write_text("aaaaaaaa\n")
+    name = f"nightly-{_ago(1)}-aaaaaaaa"
+    (mac.server / f"{name}.dump.age").write_text("half")
+    (mac.server / f"{name}.info").write_text("sha256 0\nrows users 2\n")
+    for _ in range(2):
+        assert mac("fetch-backups.sh", "tabbas").returncode == 1
+    assert not list(mac.folder.glob("nightly-*"))
+
+
+@pytest.mark.parametrize("names, used", [
+    (["keys-20260101.tar.age", "keys-20260301.tar.age"], "keys-20260301.tar.age"),
+    (["keys-tabbas-20260101-120000.tar.age", "keys-tabbas-20260301-120000.tar.age"], "keys-tabbas-20260301-120000.tar.age"),
+    (["keys-tabbas-1a2b3c4d-20260101-120000.tar.age", "keys-other-1a2b3c4d-20260301-120000.tar.age"],
+     "keys-other-1a2b3c4d-20260301-120000.tar.age"),
+    (["keys-tabbas-1a2b3c4d-20260101-120000.tar.age", "keys-tabbas-12345678-20260301-120000.tar.age"], None),
+    (["keys-20260101.tar.age", "keys-tabbas-1a2b3c4d-20260301-120000.tar.age"], None),
+])
+def test_the_newest_keys_are_only_taken_if_all_are_of_one_server(mac, names, used):
+    for name in names:
+        (mac.folder / name).write_text(name)
+    result = mac("restore-keys.sh", "tabbas")
+    assert (mac.imported.read_text() if mac.imported.exists() else None) == used
+    if used is None:
+        assert result.returncode == 1 and all(name in result.stderr for name in names)
+    assert mac("restore-keys.sh", "tabbas", names[0]).returncode == 0
+    assert mac.imported.read_text() == names[0]
+
+
+# --- Ways out that must stay open ------------------------------------------------------------------
+
+def _owner_command(folder: Path, before: str, after: str) -> tuple[int, str]:
+    """sudo tabbas settings, on a terminal, with an editor that writes AFTER into the file."""
+    (folder / "server.conf").write_text(before)
+    (folder / "after").write_text(after)
+    (folder / "editor").write_text(f'#!/bin/bash\ncat "{folder}/after" >"$1"\n')
+    (folder / "setup.sh").write_text(f'#!/bin/bash\necho "setup ran" >>"{folder}/ran"\n')
+    for name in ("editor", "setup.sh"):
+        (folder / name).chmod(0o755)
+    text = _read("tabbas")
+    line = ". /usr/local/lib/tabbas/common.sh\n"
+    assert text.count(line) == 1
+    (folder / "tabbas").write_text(text.replace(line, f'. "{DEPLOY}/common.sh"\n'
+                                   "need_root() { :; }; catch_errors() { set -euo pipefail; }\n"
+                                   f'TABBAS_ETC="{folder}" TABBAS_CONF="{folder}/server.conf" TABBAS_LIB="{folder}"\n'))
+    ours, theirs = os.openpty()
+    try:
+        result = subprocess.run(["bash", str(folder / "tabbas"), "settings"], stdin=theirs, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, timeout=20,
+                                env={**os.environ, "EDITOR": str(folder / "editor")})
+    finally:
+        os.close(ours)
+        os.close(theirs)
+    return result.returncode, result.stdout
+
+
+GOOD_TEXT = "".join(f"{name}={value}\n" for name, value in GOOD.items())
+
+
+def test_a_mistake_in_the_settings_can_be_put_right_with_the_command_for_it(tmp_path):
+    status, words = _owner_command(tmp_path, GOOD_TEXT + "oops\n", GOOD_TEXT)
+    assert status == 0, words
+    assert (tmp_path / "server.conf").read_text() == GOOD_TEXT and (tmp_path / "ran").exists()
+
+
+def test_settings_that_are_still_wrong_are_named_and_not_used(tmp_path):
+    status, words = _owner_command(tmp_path, GOOD_TEXT + "oops\n", GOOD_TEXT + "SIGN_UP=opne\n")
+    assert status == 1 and "still a mistake" in words and "SIGN_UP" in words
+    assert (tmp_path / "server.conf").read_text() == GOOD_TEXT + "oops\n" and not (tmp_path / "ran").exists()
+
+
+@pytest.mark.parametrize("works", [False, True])
+def test_a_first_version_that_was_cut_off_is_not_in_the_way_of_the_next(releases, tmp_path, works):
+    (tmp_path / "unfinished-change").write_text(f"\n{VERSIONS[0]}\n")
+    releases("a", "", 'CHANGE=$2/unfinished-change; systemctl() { :; }; give_rights() { :; }; sync() { :; }; stop_tries() { :; }\n'
+             f'restart_and_wait() {{ {str(works).lower()}; }}; TABBAS_STATE=$2; recover')
+    assert not (tmp_path / "unfinished-change").exists()
+    assert (tmp_path / "opt" / "current").is_symlink() == works
+    assert ("a" in releases.left()) == works
