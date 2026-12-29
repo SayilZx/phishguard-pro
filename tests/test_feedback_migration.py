@@ -7,7 +7,7 @@ from tests.old_schema import ADMIN_BEFORE_FEEDBACK
 from tests.test_accounts_migration import (  # noqa: F401
     ADMIN_TABLES, before_accounts, before_email_change, describe, drop_everything, everything, history, script, table_names,
 )
-from tests.test_admin_migration import FEEDBACK_NAMES, before_admin  # noqa: F401
+from tests.test_admin_migration import FEEDBACK_NAMES, INVITATIONS, before_admin  # noqa: F401
 
 UNDO = ["--undo-feedback", "delete-feedback"]
 
@@ -50,7 +50,7 @@ def test_update_undo_and_update_again(client, before_feedback, script, capsys): 
     schema, before, names = describe(), everything(), table_names()
     for _ in range(2):
         assert script.main([]) == 0
-        assert everything() == before and table_names() == names | FEEDBACK_NAMES and links() == FILLED
+        assert everything() == before and table_names() == names | FEEDBACK_NAMES | INVITATIONS and links() == FILLED
     updated = describe()
     assert history(client, "a-token-of-ada")[0] is None
     before = everything()
@@ -62,7 +62,8 @@ def test_update_undo_and_update_again(client, before_feedback, script, capsys): 
     out = capsys.readouterr().out
     assert "1 links reported as genuine, 2 corrections and 1 daily limits" in out
     for _ in range(2):
-        assert describe() == schema and everything() == before
+        left = {table: found for table, found in describe().items() if table not in INVITATIONS}
+        assert left == schema and everything() == before
         assert script.main(UNDO) == 0                   # twice is harmless
     assert script.main([]) == 0
     assert describe() == updated and everything() == before and links() == FILLED

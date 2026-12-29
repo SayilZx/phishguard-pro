@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_parts.html" import csrf, reason, code, form_error, first_of, cell, pager %}
+{% set active = "invitations" %}
+{% block title %}{{ "New invitation" if new_link else "Invitations" }}{% endblock %}
+{% set STATES = {"open": "Open", "reserved": "Reserved", "used": "Used", "cancelled": "Cancelled", "expired": "Expired"} %}
+{% block main %}
+{% set first = first_of(errors, ["new_reason", "new_code"]) %}
+<div class="page">
+  <h1>Invitations</h1>
+  {{ form_error(errors) }}
+  {% if new_link %}
+  <section class="new-key" aria-labelledby="new-link-title" tabindex="-1" autofocus>
+    <h2 id="new-link-title">The link of invitation {{ new_id }}</h2>
+    <p><strong>Copy it now. It is shown only this once.</strong> We keep a scrambled form only, so nobody can look it up later. If it gets lost, cancel the invitation and make a new one.</p>
+    <label for="new-link-value">Link for one person</label>
+    <textarea id="new-link-value" class="field new-key__value" rows="2" readonly autocomplete="off" spellcheck="false" aria-describedby="new-link-hint">{{ new_link }}</textarea>
+    <p class="hint" id="new-link-hint">Click into the field, select everything with Ctrl+A or Command+A, and copy it. Send it only to the person it is for: whoever has it first can use it. It works for {{ days }} days and for one account.</p>
+    <p><a href="/invitations/{{ new_id }}">I have copied it, open invitation {{ new_id }}</a></p>
+  </section>
+  {% endif %}
+  {% if is_needed %}
+  <p id="sign-up-mode"><strong>Signing up needs an invitation at the moment.</strong> The setting SIGN_UP on the server is “invite”.</p>
+  {% else %}
+  <p id="sign-up-mode"><strong>Everybody can sign up at the moment,</strong> so nobody is asked for an invitation. The setting SIGN_UP on the server is “open”.</p>
+  {% endif %}
+  <section aria-labelledby="all-title">
+    <h2 id="all-title">All invitations</h2>
+    {% if invitations %}
+    <p class="hint">Reserved means that somebody signed up with it and hasn't confirmed the email address yet. That holds for 24 hours. We don't show who it is.</p>
+    <table class="list" role="table">
+      <caption class="visually-hidden">Invitations, newest first</caption>
+      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Invitation</th><th scope="col" role="columnheader">State</th><th scope="col" role="columnheader">Made</th><th scope="col" role="columnheader">Ends</th><th scope="col" role="columnheader">Used</th></tr></thead>
+      <tbody role="rowgroup">
+        {% for invitation in invitations %}
+        <tr role="row">
+          <th scope="row" role="rowheader">{{ cell("Invitation") }}<a href="/invitations/{{ invitation.id }}">Open {{ invitation.id }}</a></th>
+          <td role="cell">{{ cell("State") }}{{ STATES[invitation.state] }}</td>
+          <td role="cell">{{ cell("Made") }}{{ invitation.created_at|when }}</td>
+          <td role="cell">{{ cell("Ends") }}{{ invitation.expires_at|when }}</td>
+          <td role="cell">{{ cell("Used") }}{% if invitation.used_at %}{{ invitation.used_at|when }}{% else %}–{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>{{ "There are no invitations yet." if page == 1 else "There are no more invitations." }}</p>
+    {% endif %}
+    {{ pager("/invitations", page, has_next) }}
+  </section>
+  <section aria-labelledby="new-title">
+    <h2 id="new-title">Make an invitation</h2>
+    <p>The link is shown once, right after you make it. Making it goes into the log with your name, the reason and the number of the invitation.</p>
+    <form method="post" action="/invitations" class="form" novalidate>
+      {{ csrf(csrf_token) }}
+      {{ reason("new", errors, typed, first) }}
+      {{ code("new", errors, first) }}
+      <button type="submit" class="button button--main">Make invitation</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

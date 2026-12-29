@@ -19,7 +19,7 @@ TURNED = "invoice\u202egnp.exe\u200b"
 READABLE = "invoice[U+202E]gnp.exe[U+200B]"
 LONG = "site.example/" + "a" * 1987
 REASON = "a check after a question"
-OPEN = ["/", "/?days=30", "/users", "/account", "/keys", "/reports", "/corrections", "/log"]
+OPEN = ["/", "/?days=30", "/users", "/account", "/invitations", "/keys", "/reports", "/corrections", "/log"]
 
 
 @pytest.fixture
@@ -294,6 +294,30 @@ def test_new_key_is_shown_once(admin_site, visit):
     assert "Example School" in page.inner_text("main") and key not in page.content()
     page.goto(admin_site.url + "/keys")
     assert key not in page.content()
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_new_invitation_is_shown_once(admin_site, visit, width):
+    page = visit("/invitations", width=width)
+    page.fill("#new-reason", REASON)
+    page.fill("#new-code", admin_site.code())
+    press(page, "Make invitation")
+    link = page.input_value("#new-link-value")
+    assert re.fullmatch(r"http://localhost/sign-up#[\w-]{43}", link)
+    assert page.locator(".new-key").evaluate("node => node === document.activeElement")
+    assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
+    page.click(".new-key a")
+    assert "Open" in page.inner_text(".facts") and link not in page.content()
+    assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
+    press(page, "Cancel invitation")
+    assert_marked(page, ["cancel-reason", "cancel-code"])
+    page.fill("#cancel-reason", REASON)
+    page.fill("#cancel-code", admin_site.code())
+    press(page, "Cancel invitation")
+    assert page.inner_text(".done") == "The invitation was cancelled."
+    page.goto(admin_site.url + "/invitations")
+    assert link not in page.content() and "Cancelled" in page.inner_text("table")
+    assert page.evaluate(LAYOUT) == []
 
 
 def test_pages_say_what_an_action_does(full, account, admin_site, visit):

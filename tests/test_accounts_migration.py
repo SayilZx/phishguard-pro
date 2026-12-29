@@ -10,7 +10,7 @@ from tests.old_schema import ACCOUNTS_BEFORE_EMAIL_CHANGE, SCHEMA_BEFORE_ACCOUNT
 from tests.test_tokens_and_migration import columns, load_script, stats_status
 
 ADMIN_TABLES = "admin_log, admin_sessions, admin_recovery_codes, admin_authenticators, admins"
-TABLES = ("genuine_reports, site_corrections, limit_hits, given_up_addresses, known_browsers, email_links, user_sessions, scan_records, phishing_reports,"
+TABLES = ("invitations, genuine_reports, site_corrections, limit_hits, given_up_addresses, known_browsers, email_links, user_sessions, scan_records, phishing_reports,"
           " api_consumers, users")
 TOKENS = {"first": "a-token-from-before-accounts-111", "second": "a-token-from-before-accounts-222",
           "off": "a-token-from-before-accounts-333"}

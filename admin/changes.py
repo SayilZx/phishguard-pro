@@ -54,6 +54,8 @@ ACTIONS = {
     "report-remove": "Removed a report",
     "correction-make": "Made a correction",
     "correction-end": "Ended a correction",
+    "invite-create": "Made an invitation",
+    "invite-cancel": "Cancelled an invitation",
     "admin-create": "Made an admin",
     "admin-password": "Gave an admin a new password",
     "admin-phone": "Gave an admin a new authenticator",

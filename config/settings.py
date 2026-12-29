@@ -48,6 +48,7 @@ MIN_SECRET_KEY_LENGTH: int = 32
 LINK_MODEL_CHOICES: frozenset[str] = frozenset({"auto", "2.1"})
 SMTP_SECURITY_CHOICES: frozenset[str] = frozenset({"starttls", "tls"})
 LINK_RULES_CHOICES: frozenset[str] = frozenset({"auto", "off", "preview"})
+SIGN_UP_CHOICES: frozenset[str] = frozenset({"invite", "open"})
 LOG_TO_FILE_CHOICES: frozenset[str] = frozenset({"on", "off"})
 
 _TRUE_VALUES: frozenset[str] = frozenset({"1", "true", "yes", "on"})
@@ -235,6 +236,14 @@ class Settings:
         default_factory=lambda: PROJECT_ROOT / (os.getenv("MAIL_FOLDER", "").strip() or "dev_emails")
     )
 
+    # Who may create an account.  "invite": only with an invitation from the admin site.
+    # "open": everybody.  Missing = "invite" in production and "open" elsewhere, see __post_init__.
+    SIGN_UP: str = field(default_factory=lambda: os.getenv("SIGN_UP", "").strip().lower())
+
+    def __post_init__(self) -> None:
+        if not self.SIGN_UP:
+            self.SIGN_UP = "invite" if self.is_production else "open"
+
     @property
     def site_origin(self) -> str:
         """SITE_URL, or this computer during development."""
@@ -298,6 +307,8 @@ class Settings:
             problems.append("LINK_MODEL must be 'auto' or '2.1'.")
         if self.LINK_RULES not in LINK_RULES_CHOICES:
             problems.append("LINK_RULES must be 'auto', 'off' or 'preview'.")
+        if self.SIGN_UP not in SIGN_UP_CHOICES:
+            problems.append("SIGN_UP must be 'invite' or 'open'.")
         if self.LOG_TO_FILE not in LOG_TO_FILE_CHOICES:
             problems.append("LOG_TO_FILE must be 'on' or 'off'.")
 

@@ -85,6 +85,7 @@ TEST_ENV = {
     "SMTP_PASSWORD": "",
     "SMTP_SECURITY": "starttls",
     "CONTACT_EMAIL": "",
+    "SIGN_UP": "open",
     "MAIL_FOLDER": tempfile.mkdtemp(prefix="tabbas_test_mail_"),
     "ADMIN_PORT": "5002",
     "ADMIN_SECRET_KEY": "only-for-tests-forms",
@@ -479,7 +480,7 @@ def app(_session_app):
     background.wait_until_idle()
     limit_hits.reset()
     run_sql("TRUNCATE phishing_reports, genuine_reports, site_corrections, scan_records, api_consumers, users,"
-            " given_up_addresses, limit_hits CASCADE")
+            " given_up_addresses, invitations, limit_hits CASCADE")
     for saved in saved_mails():
         saved.unlink()
     _reset_rate_limits()

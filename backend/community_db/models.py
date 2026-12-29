@@ -25,11 +25,12 @@ Tables
                     the address.
   KnownBrowser    — a browser that has signed in to an account before.
   GivenUpAddress  — for 2 days: whose limits a given-up address counts for.
+  Invitation      — lets one person sign up while that needs an invitation.
   LimitHits       — how often a limit refused a request, by day and kind.
 
 The tables of the admin site are in admin/models.py.
 
-Session ids, link codes and browser ids are random; only their SHA-256 is stored.
+Session ids, link codes, invitations and browser ids are random; only their SHA-256 is stored.
 
 Design conventions
 ------------------
@@ -615,6 +616,27 @@ class GivenUpAddress(Base):
     address_hash = Column(String(64), nullable=False)
     limit_key    = Column(String(64), nullable=False)
     expires_at   = Column(DateTime(timezone=True), nullable=False)
+
+
+class Invitation(Base):
+    """
+    Lets one person sign up while SIGN_UP is "invite".  See backend/accounts/invitations.py.
+
+    reserved_hash   Keyed hash of the address that somebody signed up with, until it is confirmed
+                    or reserved_until has passed.  Which account used an invitation is not stored.
+    """
+
+    __tablename__ = "invitations"
+    __table_args__ = (UniqueConstraint("code_hash", name="uq_invitations_code_hash"),)
+
+    id             = Column(Integer, primary_key=True, autoincrement=True)
+    code_hash      = Column(String(64), nullable=False)
+    created_at     = _now_column()
+    expires_at     = Column(DateTime(timezone=True), nullable=False)
+    reserved_hash  = Column(String(64), nullable=True)
+    reserved_until = Column(DateTime(timezone=True), nullable=True)
+    used_at        = Column(DateTime(timezone=True), nullable=True)
+    cancelled_at   = Column(DateTime(timezone=True), nullable=True)
 
 
 class LimitHits(Base):

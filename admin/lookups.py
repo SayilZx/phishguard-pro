@@ -14,8 +14,9 @@ from sqlalchemy.orm import Session
 from admin.changes import RIGHT_PASSWORD
 from admin.models import Admin, AdminLog
 from backend import corrections as corrections_of
+from backend.accounts import invitations as invitations_of
 from backend.community_db.models import (
-    APIConsumer, GenuineReport, LimitHits, PhishingReport, ScanRecord, SiteCorrection, User,
+    APIConsumer, GenuineReport, Invitation, LimitHits, PhishingReport, ScanRecord, SiteCorrection, User,
 )
 from backend.community_db.shared_link import shared_link
 from backend.limit_hits import KINDS
@@ -199,6 +200,24 @@ def correction(session: Session, correction_id: int) -> Optional[dict[str, Any]]
     row = (session.execute(_CORRECTIONS.where(SiteCorrection.id == correction_id)).first()
            if correction_id <= MAX_ID else None)
     return _correction(row) if row else None
+
+
+# --- Invitations ------------------------------------------------------------------------------
+
+# Without the hashes: nobody needs them to look after invitations
+_INVITATIONS = select(Invitation.id, invitations_of.STATE.label("state"), Invitation.created_at,
+                      Invitation.expires_at, Invitation.used_at, Invitation.cancelled_at)
+
+
+def invitations(session: Session, page: int) -> tuple[list[dict], bool]:
+    rows, has_next = _page(session, _INVITATIONS.order_by(Invitation.id.desc()), page)
+    return [dict(row._mapping) for row in rows], has_next
+
+
+def invitation(session: Session, invitation_id: int) -> Optional[dict[str, Any]]:
+    row = (session.execute(_INVITATIONS.where(Invitation.id == invitation_id)).first()
+           if invitation_id <= MAX_ID else None)
+    return dict(row._mapping) if row else None
 
 
 # --- The log ----------------------------------------------------------------------------------

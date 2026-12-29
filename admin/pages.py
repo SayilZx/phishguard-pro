@@ -19,12 +19,13 @@ from admin import changes, forms, health, lookups, sessions, tries
 from admin.changes import ACTIONS, Entry, Refused, SessionOver, wait_text
 from admin.names import clean_name
 from backend import corrections
+from backend.accounts import invitations as invites
 from backend.accounts import mail, store
 from backend.accounts import sessions as user_sessions
 from backend.accounts.addresses import normalise
 from backend.community_db import feedback
 from backend.community_db.db_connector import get_db
-from backend.community_db.models import APIConsumer, PhishingReport, SiteCorrection, User, UserSession
+from backend.community_db.models import APIConsumer, Invitation, PhishingReport, SiteCorrection, User, UserSession
 from backend.community_db.queries import create_api_consumer, lock_links
 from backend.extensions import client_ip
 from backend.utils.logger import get_logger
@@ -126,6 +127,7 @@ _DONE = {
     "report.html": ("report-reviewed",),
     "corrections.html": ("correction-made",),
     "correction.html": ("correction-ended",),
+    "invitation.html": ("invitation-cancelled",),
 }
 
 
@@ -770,6 +772,79 @@ def end_correction(correction_id: int):
 
     return to(f"/corrections/{correction_id}", "correction-ended") if form.run(prepare) else (
         _correction_page(correction_id, form))
+
+
+# ---------------------------------------------------------------------------
+# Invitations
+# ---------------------------------------------------------------------------
+
+def _invitations_page(form: Optional[Form] = None, **values: Any):
+    page = forms.page_number()
+    with get_db() as session:
+        found, has_next = lookups.invitations(session, page)
+    return _page("invitations.html", form.errors if form else None, **{
+        "typed": form.typed if form else {}, "invitations": found, "page": page, "has_next": has_next,
+        "is_needed": invites.are_needed(), "days": invites.LIFE.days, "new_link": "", "new_id": None, **values})
+
+
+@pages_bp.route("/invitations", methods=["GET", "POST"])
+def invitations():
+    if request.method != "POST":
+        return _invitations_page()
+    form, made = Form("new"), []
+    reason = form.reason()
+    form.fresh_code()
+
+    def prepare(session, me):
+        def change():
+            made.append(invites.create(session))
+            return Entry("invite-create", "invitation", made[0][0], None, reason)
+        return change
+
+    if not form.run(prepare):
+        return _invitations_page(form)
+    [(invitation_id, code)] = made
+    return _invitations_page(new_link=invites.link(code), new_id=invitation_id)
+
+
+def _invitation_page(invitation_id: int, form: Optional[Form] = None):
+    with get_db() as session:
+        found = lookups.invitation(session, invitation_id)
+    if found is None:
+        abort(404)
+    return _page("invitation.html", form.errors if form else None, typed=form.typed if form else {}, invitation=found)
+
+
+@pages_bp.route("/invitations/<int:invitation_id>")
+def invitation(invitation_id: int):
+    return _invitation_page(invitation_id)
+
+
+@pages_bp.route("/invitations/<int:invitation_id>/cancel", methods=["POST"])
+def cancel_invitation(invitation_id: int):
+    if invitation_id > lookups.MAX_ID:
+        abort(404)
+    form = Form("cancel")
+    reason = form.reason()
+    form.fresh_code()
+
+    def prepare(session, me):
+        # The lock makes somebody who is just confirming wait, or this wait for them
+        row = session.scalars(select(Invitation).where(Invitation.id == invitation_id).with_for_update()).first()
+        if row is None:
+            raise Refused(form="This invitation doesn't exist.")
+        if row.used_at is not None:
+            raise Refused(form="Nothing was changed: it was used already.")
+        if row.cancelled_at is not None:
+            raise Refused(form="Nothing was changed: it is cancelled already.")
+
+        def change():
+            invites.cancel(session, invitation_id)
+            return Entry("invite-cancel", "invitation", invitation_id, None, reason)
+        return change
+
+    return to(f"/invitations/{invitation_id}", "invitation-cancelled") if form.run(prepare) else (
+        _invitation_page(invitation_id, form))
 
 
 # ---------------------------------------------------------------------------

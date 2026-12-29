@@ -107,7 +107,7 @@ class AdminLog(AdminBase):
     at          = _now_column()
     admin_id    = Column(Integer, nullable=True)
     action      = Column(String(32), nullable=False)
-    target_type = Column(String(16), nullable=True, comment='"account" | "key" | "report" | "genuine" | "correction" | "admin"')
+    target_type = Column(String(16), nullable=True, comment='"account" | "key" | "report" | "genuine" | "correction" | "invitation" | "admin"')
     target_id   = Column(Integer, nullable=True)
     detail      = Column(String(100), nullable=True)
     reason      = Column(String(200), nullable=True)

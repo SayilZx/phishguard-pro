@@ -23,7 +23,7 @@
     </div>
     {% if admin %}
     <nav class="menu" aria-label="Main">
-      {% for name, address, label in [("overview", "/", "Overview"), ("users", "/users", "Accounts"), ("keys", "/keys", "Keys"), ("reports", "/reports", "Reports"), ("corrections", "/corrections", "Corrections"), ("log", "/log", "Log")] %}
+      {% for name, address, label in [("overview", "/", "Overview"), ("users", "/users", "Accounts"), ("invitations", "/invitations", "Invitations"), ("keys", "/keys", "Keys"), ("reports", "/reports", "Reports"), ("corrections", "/corrections", "Corrections"), ("log", "/log", "Log")] %}
       <a href="{{ address }}"{% if active == name %} aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_parts.html" import csrf, reason, code, form_error, done_note, first_of %}
+{% set active = "invitations" %}
+{% block title %}Invitation {{ invitation.id }}{% endblock %}
+{% set DONE = {"invitation-cancelled": "The invitation was cancelled."} %}
+{% set STATES = {"open": "Open", "reserved": "Reserved for somebody who hasn't confirmed yet", "used": "Used", "cancelled": "Cancelled", "expired": "Expired"} %}
+{% block main %}
+{% set first = first_of(errors, ["cancel_reason", "cancel_code"]) %}
+<div class="page">
+  <h1>Invitation {{ invitation.id }}</h1>
+  {{ done_note(DONE[done] if not errors else "") }}
+  {{ form_error(errors) }}
+  <dl class="facts">
+    <div><dt>State</dt><dd>{{ STATES[invitation.state] }}</dd></div>
+    <div><dt>Made</dt><dd>{{ invitation.created_at|when }}</dd></div>
+    <div><dt>Ends</dt><dd>{{ invitation.expires_at|when }}</dd></div>
+    <div><dt>Used</dt><dd>{% if invitation.used_at %}{{ invitation.used_at|when }}{% else %}Never{% endif %}</dd></div>
+    {% if invitation.cancelled_at %}<div><dt>Cancelled</dt><dd>{{ invitation.cancelled_at|when }}</dd></div>{% endif %}
+  </dl>
+  <p class="hint">The link can't be shown again, and we don't show who used it.</p>
+  {% if invitation.state in ("open", "reserved", "expired") %}
+  <section aria-labelledby="cancel-title">
+    <h2 id="cancel-title">Cancel the invitation</h2>
+    <p>From then on nobody can sign up with it. Somebody who has signed up with it and hasn't confirmed the email address yet can't confirm any more and needs another invitation. This can't be undone. It goes into the log with your name and the reason.</p>
+    <form method="post" action="/invitations/{{ invitation.id }}/cancel" class="form" novalidate>
+      {{ csrf(csrf_token) }}
+      {{ reason("cancel", errors, typed, first) }}
+      {{ code("cancel", errors, first) }}
+      <button type="submit" class="button button--danger">Cancel invitation</button>
+    </form>
+  </section>
+  {% elif invitation.state == "used" %}
+  <p>It was used, so it can't be cancelled any more. The account stays as it is.</p>
+  {% endif %}
+  <p><a href="/invitations">Back to all invitations</a></p>
+</div>
+{% endblock %}

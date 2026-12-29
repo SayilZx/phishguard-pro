@@ -13,7 +13,7 @@ from tests.conftest import count_rows, mails_to, run_sql
 
 FAIL_LOG = "ALTER TABLE admin_log ADD CONSTRAINT refuse CHECK (false) NOT VALID"
 PUBLIC_TABLES = ("users", "user_sessions", "api_consumers", "scan_records", "phishing_reports", "genuine_reports",
-                 "site_corrections", "given_up_addresses",
+                 "site_corrections", "given_up_addresses", "invitations",
                  "email_links", "known_browsers")
 
 
@@ -34,6 +34,7 @@ def world(admin, account):
             " VALUES (800, 'http://bad.example/login', '[]', 0.9, 3, 'community')")
     run_sql("INSERT INTO genuine_reports (id, url, report_count) VALUES (700, 'good.example/', 2)")
     run_sql("INSERT INTO site_corrections (id, kind, host) VALUES (600, 'phishing', 'wrong.example')")
+    run_sql("INSERT INTO invitations (id, code_hash, expires_at) VALUES (500, 'x', now() + interval '7 days')")
     admin.open()
     return {"account": str(account.id), "token": str(token.id), "raw": token, "person": account}
 
@@ -57,6 +58,8 @@ CHANGES = {
     "admin.remove_report": ("/reports/800/remove", (), False, "report-remove"),
     "admin.all_corrections": ("/corrections", ("kind", "address"), True, "correction-make"),
     "admin.end_correction": ("/corrections/600/end", (), True, "correction-end"),
+    "admin.invitations": ("/invitations", (), True, "invite-create"),
+    "admin.cancel_invitation": ("/invitations/500/cancel", (), True, "invite-cancel"),
 }
 each_change = pytest.mark.parametrize("endpoint", CHANGES)
 
@@ -102,7 +105,7 @@ def test_a_change_writes_exactly_one_entry(admin, world, endpoint):
     address, fields = request_for(endpoint, admin, world)
     before, log_before = everything(), entries()
     answer = admin.post(address, **fields)
-    assert answer.status_code == (200 if endpoint == "admin.keys" else 303), answer.text
+    assert answer.status_code == (200 if endpoint in ("admin.keys", "admin.invitations") else 303), answer.text
     after, log = everything(), entries()
     assert log[:-1] == log_before and log[-1]["action"] == CHANGES[endpoint][3]
     assert log[-1]["admin_id"] == admin.id
