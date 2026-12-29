@@ -1,7 +1,14 @@
 """What an admin may correct, which links it holds for, and what people see then."""
 
+import base64
+import hashlib
+import random
 import re
 import threading
+import time
+import uuid
+from types import SimpleNamespace
+from urllib.parse import quote
 
 import pytest
 
@@ -175,7 +182,7 @@ def test_phishing_matches_every_spelling(fast, app, url):
 
 @pytest.mark.parametrize("url", [
     "https://news.example/", "https://news.example/login2", "https://news.example/loginx/y", "https://news.example/a/login",
-    "https://www.news.example/login", "https://news.example.org/login", "https://other.example/news.example/login",
+    "https://m.news.example/login", "https://news.example.org/login", "https://other.example/news.example/login",
     "https://other.example/?u=https://news.example/login", "https://news.example@other.example/login", "https://news.example/login/../x"])
 def test_phishing_leaves_other_pages_alone(fast, app, url):
     attach_models(app, FakeUrlModel(0.05))
@@ -249,6 +256,277 @@ def test_a_stored_review_does_not_open_a_shared_place(fast):
             " ('reviewed', 'docs.google.com'), ('reviewed', 'www.paypal.com')")
     for url in ("https://ada.github.io/", "https://bit.ly/3xAmple", "https://docs.google.com/document/d/x", "https://www.paypal.com/"):
         assert level(fast, url)[1] is None
+
+
+# --- What may follow the ? in a link to a reviewed site ------------------------------------------------------
+
+def reviewed(address, host=SITE):
+    """Does a review of this site hold for the link?  Without the database, because there are many."""
+    from backend.corrections import _is_reviewed
+
+    url = address if "://" in address else f"https://{host}{address}"
+    return _is_reviewed(SimpleNamespace(kind="reviewed", host=host, path=None), url)
+
+
+def coded(text, how):
+    """The text as a code of letters, numbers, - and _"""
+    data = text.encode()
+    return {"base64": lambda: base64.urlsafe_b64encode(data), "base32": lambda: base64.b32encode(data),
+            "hex": lambda: data.hex().encode()}[how]().decode().rstrip("=")
+
+
+@pytest.mark.parametrize("address", [
+    "/?email=ada@example.org", "/?email=ada%40example.org", "/?e-mail=ada.lovelace%2Bnews@mail.example.org", "/?user_email=ada",
+    "/?mail=", "/?login_email=ada_l@example.org&page=2",
+    "/login?next=/account", "/login?next=%2Faccount%2Forders", "/login?return=https://news.example/account", "/login?next=/",
+    "/login?redirect=https%3A%2F%2Fnews.example%2Faccount", "/login?return_url=https://news.example", "/login?go=/news/today.html",
+    "/login?next=/orders?page=2", "/login?next=%2Forders%3Fpage%3D2%26sort%3Ddate", "/login?next=/user/settings",
+    "/?ref=newsletter", "/?from=home", "/stores?location=New+York", "/?code=welcome", "/?code=SPRING25", "/?code=ab12",
+    "/?token=abc123", "/?token=welcome", "/?sid=", "/?session_id=8f14e45fceea167a5a36dedd4bea2543", "/?csrf_token=Zk3-x_9QpL2vT7",
+    "/?token=3f2b8c1e-5d47-4a9b-8e6f-1c2d3e4f5a6b", f"/?sig={hashlib.sha256(b'ada').hexdigest()}",
+    f"/?token={base64.urlsafe_b64encode(hashlib.sha256(b'ben').digest()).decode().rstrip('=')}",
+    "/?utm_source=mail&utm_campaign=spring-sale&gclid=EAIaIQobChMI7d2V9rTq-gIVhYxoCR0q7wJtEAAYASAAEgKq3PD_BwE",
+    "/user/settings", "/user/settings/", "/users/login", "/users/logout", "/account/orders", "/profile/preferences",
+    "/users/register", "/user/password", "/profile/notifications", "/user/settings?token=abc123",
+    "/shop?size=12&color=red", "/?a=1&b=1", "/news?a=1&&b=2"])
+def test_a_review_reaches_ordinary_links(address):
+    assert reviewed(address)
+
+
+OUTSIDE = ["https://evil.example/", "http://evil.example", "//evil.example", "evil.example", "/\\evil.example", "\\\\evil.example",
+           "/%5Cevil.example", "https:/evil.example", "https:evil.example", "https:///evil.example", "https:\\evil.example",
+           "https://news.example@evil.example/", "https://news.example:443@evil.example", "https://news.example.evil.example/",
+           "https://evil.example/news.example", "https://news.example\\@evil.example", "https://evil.example#news.example",
+           "203.0.113.9", "3405803785", "0xCB007109", "0xCB.0.113.9", "031300070411", "cb007109", "CB007109", "[2001:db8::1]",
+           "https://[2001:db8::1]/", "//[::ffff:203.0.113.9]", "2001:db8::1", "203-0-113-9", "localhost", "evil%2Eexample", "%2F%2Fevil.example",
+           "/%2Fevil.example", "/%09/evil.example", "/\t/evil.example", "/\n/evil.example", " //evil.example", "javascript:alert", "data:text/html,x",
+           "ftp://news.example/", "evil\u3002example", "\uff0f\uff0fevil.example", "//\u0435vil.example", "evil.example/", "e vil.example",
+           "a;next=//evil.example", "//news.example/", "/account/../..//evil.example", "/a//evil.example", "/./evil.example", "@evil.example"]
+
+
+@pytest.mark.parametrize("name", ["next", "return_url", "url", "to", "login_redirect", "code", "ref", "from", "location", "token", "sid",
+                                  "csrf_token", "gclid", "email", "q", "utm_source", "state", "key"])
+def test_a_review_holds_for_no_address_after_the_question_mark(name):
+    # Words and short numbers stay possible where the name says nothing about another page
+    words = ("203-0-113-9", "localhost", *(["CB007109"] if name == "utm_source" else []))
+    outside = [address for address in OUTSIDE if name not in ("q", "email", "utm_source", "state", "key") or address not in words]
+    for spell in (str, quote, lambda text: quote(text, safe=""), lambda text: quote(quote(text, safe=""), safe="")):
+        assert [address for address in outside if reviewed(f"/a?{name}={spell(address)}")] == []
+
+
+@pytest.mark.parametrize("address", [
+    # Not exactly this site
+    "/?next=http://news.example/", "/?next=https://news.example:443/", "/?next=https://news.example./", "/?next=https://ada@news.example/",
+    "/?next=https://www.news.example/", "/?next=https://NEWS.example/", "/?next=HTTPS://news.example/", "/?next=https://news.example?x=1",
+    "/?next=https://news.example//evil", "/?next=https://news.example/redirect",
+    # A bare word, or nothing
+    "/?next=account", "/?url=evil", "/?host=evil", "/?next=", "/?next", "/?next=..", "/?next=1",
+    # Inside it: visitors' pages, another address, dots, a fragment, codes
+    "/?next=/uploads/x", "/?next=/user/ada", "/?next=/redirect", "/?next=/a/../b", "/?next=/./a", "/?next=/a%23b", "/?next=/%252Fevil",
+    "/?next=/%2561ccount", "/?next=/a?next=/b", "/?next=/a?url=evil", "/?next=/a%3Fnext%3D%2F%2Fevil.example",
+    "/?next=/a%3Furl%3Dhttps://evil.example", "/?next=/a%3Fx%3D1%26x%3D2", "/?next=/a%3Ftoken%3Dabc123", "/?next=/+/evil", "/?next=/%20/evil",
+    "/?next=/a?b?c", "/?next=/evil.example", "/?next=/a;b", "/?next=/@evil", "/?next=/~ada", "/?next=%2Fa%0D%0Ax", "/?next=/" + "a" * 400])
+def test_only_an_address_of_this_very_site_may_follow_next(address):
+    assert not reviewed(address)
+
+
+@pytest.mark.parametrize("query", [
+    "a=1&a=2", "a=1&A=2", "a=1&%61=2", "next=/a&next=/b", "user-id=1&user_id=2", "userid=1&user_id=2", "email=a@example.org&e-mail=b@example.org",
+    "a[]=1", "a%5B%5D=1", "a[x]=1", "a=1;b=2", "a=1;next=//evil.example", "a;b=1", "=x", "=", "%20=1", "+next=evil", "%20next=evil",
+    "next%00=evil", "ne%09xt=evil", "n%65xt=evil", "a.b=1", "amp;next=/a&x=1", "%26next=evil", "q=a%26next=evil", "n\u0435xt=evil"])
+def test_names_that_are_given_twice_or_unclear(query):
+    assert not reviewed(f"/a?{query}")
+
+
+@pytest.mark.parametrize("query", [
+    "email=ada@evil", "email=ada@203.0.113.9", "email=ada@example.org/x", "email=ada@example.org@evil.example", "email=//ada@example.org",
+    "email=ada@example.org,ben@example.org", "email=ada@example.org%0A", "email=ada%2540example.org", "email=ada:x@example.org",
+    "email=ada@example.org.", "email=ada@.example.org", "email=.ada@example.org", "email=%22ada%22@example.org", "email=mailto:ada@example.org",
+    "email=ada@ex%C3%A4mple.org", "email=" + "a" * 65 + "@example.org", "email=a@" + "b." * 130 + "org", "email=example.org",
+    "x=ada@example.org", "next=ada@example.org", "token=ada@example.org",
+    "x=12345678", "price=12.50", "v=1.2.3", "code=12345678", "code=SPRING-25-%2F", "code=0x7f000001", "code=7f000001", "code=7F000001",
+    "ref=evil.example", "from=/account", "ref=a1b2c3", "location=//evil", "token=a.b", "token=a/b", "token=a+b", "token=abc%3D", "token=~a",
+    "token=" + "ab1" * 22, "gclid=" + "ab1" * 67, "token=12345678", "token=0x7f", "token=20261229-1", "token=1-2-3-4",
+    "state=abc123xyz", "key=abc123xyz", "id=abc123xyz", "access_token=abc123"])
+def test_values_that_a_review_does_not_reach(query):
+    assert not reviewed(f"/a?{query}")
+
+
+@pytest.mark.parametrize("how", ["base64", "base32", "hex"])
+@pytest.mark.parametrize("name", ["token", "gclid", "sig", "code"])
+def test_no_address_hides_in_a_code(name, how):
+    for text in ("https://evil.example", "//evil.example/x", "evil.example", "e.com", "203.0.113.9", "%2F%2Fevil", "localhost", "localhost:80",
+                 "{\"u\":\"evil\"}", "3405803785", "/\\evil.example", "elpmaxe.live", "b\u00fccher.example"):
+        code = coded(text, how)
+        for spelled in (code, code[::-1], "a" + code, "ab-" + code, "x7_" + code, code + "x", code.lower() if how != "base64" else code,
+                        code.upper() if how != "base64" else code, coded(code, "base64"), coded(code, "hex"),
+                        coded(code[::-1], "base32"), coded(coded(code, "base64"), "base64")):
+            assert not reviewed(f"/a?{name}={spelled}"), (text, spelled)
+    if how == "base64":
+        for padded in ("=", "%3D", "=="):
+            assert not reviewed(f"/a?{name}={coded('evil.example', how)}{padded}")
+
+
+def test_random_codes_are_rarely_taken_for_an_address():
+    chance = random.Random(5)
+    letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+    makers = {"token": [lambda: base64.urlsafe_b64encode(chance.randbytes(32)).decode().rstrip("="),
+                        lambda: chance.randbytes(32).hex(), lambda: chance.randbytes(16).hex(),
+                        lambda: str(uuid.UUID(bytes=chance.randbytes(16), version=4)),
+                        lambda: "".join(chance.choices(letters, k=20))],
+              "gclid": [lambda: base64.urlsafe_b64encode(chance.randbytes(70)).decode().rstrip("=")]}
+    for name, kinds in makers.items():
+        for number, kind in enumerate(kinds):
+            refused = sum(not reviewed(f"/a?{name}={kind()}") for _ in range(400))
+            assert refused <= 8, (name, number, refused)
+
+
+@pytest.mark.parametrize("path", [
+    "/user/ada", "/users/ada/settings", "/user/settings/ada", "/user", "/users/", "/files/settings", "/uploads/login", "/x/user/settings",
+    "/user//settings", "/user/settings.html", "/user/x/../settings", "/User/Settings", "/user/%73ettings", "/profile/ada", "/u/settings",
+    "/users/evil", "/user\\settings"])
+def test_what_visitors_made_stays_out(path):
+    assert not reviewed(path)
+
+
+@pytest.mark.parametrize("url", [
+    "https://redirect.news.example/?a=1", "https://go.news.example/", "https://click.news.example/?token=abc123"])
+def test_a_name_in_front_that_sends_on_stays_out(url):
+    assert not reviewed(url, url.split("/")[2])
+
+
+def test_long_links_are_read_quickly():
+    code = base64.urlsafe_b64encode(random.Random(1).randbytes(150)).decode()
+    links = ["/a?" + "&".join(f"a{'b' * (number % 20)}c={number}" for number in range(200)), "/a?token=" + "a" * 1990,
+             "/a?email=" + "a." * 990 + "@b", "/a?next=/" + "a/" * 990, "/a?next=" + "%25" * 660,
+             "/a?" + "&".join(f"{name}={code[:200]}" for name in ("gclid", "fbclid", "msclkid"))
+             + "".join(f"&{name}={code[:64]}" for name in ("token", "sid", "session", "csrf", "nonce", "sig", "hash", "signature"))]
+    for link in links:
+        reviewed(link)
+        start = time.perf_counter()
+        for _ in range(10):
+            reviewed(link)
+        assert (time.perf_counter() - start) / 10 < 0.05, link[:40]
+
+
+def test_people_see_a_review_for_these_links(fast):
+    make("reviewed", SITE)
+    for path in ("?email=ada@example.org", "login?next=/account", "?token=abc123", "user/settings"):
+        assert level(fast, f"https://news.example/{path}") == ("LOW_RISK", "reviewed")
+    for path in ("login?next=//evil.example", f"?token={coded('https://evil.example', 'base64')}", "user/ada"):
+        assert level(fast, f"https://news.example/{path}") == ("HIGH_RISK", None)
+
+
+# --- With and without www ---------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("site", ["evil.example", "example.com", "example.co.uk", "shop.example.com", "xn--bcher-kva.example"])
+def test_www_is_the_same_site_for_phishing(fast, app, site):
+    attach_models(app, FakeUrlModel(0.05))
+    for entered, other in ((site, f"www.{site}"), (f"www.{site}", site)):
+        run_sql("DELETE FROM site_corrections")
+        make("phishing", entered)
+        for host in (entered, other, f"{other}:8443", f"ada@{other}"):
+            assert level(fast, f"https://{host}/a") == ("HIGH_RISK", "phishing"), (entered, host)
+        for host in (f"m.{site}", f"shop.{site}", f"www.shop.{site}", f"www.www.{site}", f"www2.{site}", f"www-{site}", f"www{site}"):
+            assert level(fast, f"https://{host}/a")[1] is None, (entered, host)
+
+
+def test_www_with_a_path(fast, app):
+    attach_models(app, FakeUrlModel(0.05))
+    make("phishing", "www.evil.example/login")
+    assert level(fast, "https://evil.example/LOGIN/2") == ("HIGH_RISK", "phishing")
+    assert level(fast, "https://evil.example/")[1] is None
+    make("phishing", "example.com/a")
+    assert level(fast, "https://www.example.com/x/../a") == ("HIGH_RISK", "phishing")
+    assert level(fast, "https://www.example.com/b")[1] is None
+
+
+@pytest.mark.parametrize("address, other", [
+    ("ada.github.io", "www.ada.github.io"), ("www.ada.github.io", "ada.github.io"), ("ada.netlify.app", "www.ada.netlify.app"),
+    ("evil.weebly.com", "www.evil.weebly.com"), ("evil.fandom.com", "www.evil.fandom.com"), ("evil.s3.amazonaws.com", "www.evil.s3.amazonaws.com"),
+    ("www.co.uk", "co.uk"), ("www.com", "com"), ("www.www.example.com", "www.example.com"),
+    ("www.www.example.com", "example.com"), ("mail.paypal.com/invoice/x1", "www.mail.paypal.com/invoice/x1"), ("203.0.113.9", "www.203.0.113.9")])
+def test_names_that_www_does_not_join(address, other):
+    from backend.corrections import _places_of
+
+    host, _, _ = address.partition("/")
+    try:
+        assert host not in _places_of(f"https://{other}/")
+    except ValueError:
+        pass                    # no name of a site at all
+
+
+def test_a_company_keeps_its_names(fast, app):
+    attach_models(app, FakeUrlModel(0.05))
+    make("phishing", "paypal.com/paypalme/evil")
+    assert level(fast, "https://www.paypal.com/paypalme/evil")[1] == "phishing"
+    assert level(fast, "https://www.paypal.com/paypalme/other")[1] is None
+
+
+def test_a_review_is_for_exactly_the_entered_name(fast):
+    make("reviewed", "www.news.example")
+    assert level(fast, "https://news.example/")[1] is None
+    assert level(fast, "https://www.news.example/")[1] == "reviewed"
+    make("reviewed", SITE)                  # both names can have one
+    assert level(fast, "https://news.example/")[1] == "reviewed"
+
+
+@pytest.mark.parametrize("first, second", [(SITE, f"www.{SITE}"), (f"www.{SITE}", SITE)])
+def test_room_for_both_names(app, first, second):
+    from backend.corrections import Wrong
+
+    make("phishing", first)
+    make("phishing", f"{first}/login")
+    for kind, address in (("phishing", second), ("phishing", f"{second}/login"), ("reviewed", second), ("reviewed", first)):
+        with pytest.raises(Wrong):
+            make(kind, address)
+    make("phishing", f"{second}/other")
+    run_sql("DELETE FROM site_corrections")
+    make("reviewed", first)
+    with pytest.raises(Wrong):
+        make("phishing", f"{second}/login")
+    run_sql("UPDATE site_corrections SET expires_at = now() - interval '1 minute'")
+    make("phishing", second)
+    with pytest.raises(Wrong):
+        make("reviewed", first)
+
+
+def test_old_rows_for_both_names(fast, app):
+    """Phishing wins, then the newest.  They can stand there from the time when the two names were apart."""
+    run_sql("INSERT INTO site_corrections (kind, host, created_at) VALUES ('phishing', 'www.news.example', '2026-12-03 12:00+00'),"
+            " ('phishing', 'news.example', '2026-12-04 12:00+00'), ('reviewed', 'www.example.com', '2026-12-05 12:00+00'),"
+            " ('phishing', 'example.com', '2026-12-02 12:00+00'), ('phishing', 'www.other.example', '2026-12-07 12:00+00'),"
+            " ('phishing', 'other.example', '2026-12-06 12:00+00')")
+    run_sql("UPDATE site_corrections SET id = id + 100 WHERE host = 'www.other.example'")
+    for site, day in ((SITE, "2026-12-04"), ("example.com", "2026-12-02"), ("other.example", "2026-12-07")):
+        for host in (site, f"www.{site}"):
+            found = fast.scan(url=f"https://{host}/").get_json()
+            assert (found["verdict"], found["correction"]["reviewed_on"]) == ("HIGH_RISK", day), host
+
+
+def test_both_names_at_the_same_moment(app):
+    from backend.corrections import Wrong
+
+    for number, kinds in enumerate((("phishing", "phishing"), ("phishing", "reviewed"), ("reviewed", "phishing"), ("reviewed", "reviewed")) * 2):
+        results, start = [], threading.Barrier(6)
+
+        def attempt(kind, site):
+            start.wait()
+            try:
+                make(kind, site)
+                results.append(site)
+            except Wrong:
+                results.append(None)
+
+        sites = (f"s{number}.example", f"www.s{number}.example")
+        threads = [threading.Thread(target=attempt, args=pair) for pair in list(zip(kinds, sites)) * 3]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        made = [site for site in results if site]
+        # A review holds for one name only, so there can be one for each
+        assert len(results) == 6 and (sorted(made) == sorted(sites) if set(kinds) == {"reviewed"} else len(made) == 1), kinds
 
 
 # --- What people see ------------------------------------------------------------------------------------------
