@@ -124,11 +124,12 @@ def test_delete_all_scans(account, user):
     assert user.history().get_json()["count"] == 1 and script.stats().status_code == 200
 
 
-def test_delete_account_removes_everything_except_the_anonymous_report(app, account, new_account):
+def test_delete_account_removes_everything(app, account, new_account):
     ben = new_account(BEN)
     ben.scan()
     token = account.new_token("Adas own script")
     account.report(account.scan("http://bad.example/").get_json()["scan_id"])
+    account.answer(account.scan("http://good.example/").get_json()["scan_id"], "genuine")
     Visitor(app).forgot()
     mails_to(ADA)
     assert account.post("/account/delete", password="wrong password").status_code == 422
@@ -143,7 +144,7 @@ def test_delete_account_removes_everything_except_the_anonymous_report(app, acco
         for row in rows:
             assert row.get("user_id", ben.id) == ben.id
     assert ADA not in everything and "Adas own script" not in everything
-    assert [row["url"] for row in run_sql("SELECT url FROM phishing_reports")] == ["bad.example/"]
+    assert count_rows("phishing_reports") == count_rows("genuine_reports") == 0      # nobody else said so
     assert subjects()[-1] == "Your Tabbas account was deleted"
     assert ben.history().get_json()["count"] == 1
     assert Visitor(app).sign_in().status_code == 422

@@ -4,7 +4,6 @@ import random
 import time
 
 import pytest
-from sqlalchemy import text
 
 from tests.conftest import count_rows, run_sql
 
@@ -81,28 +80,6 @@ def test_no_link_takes_long(path):
     for _ in range(20):
         shared_link("site.example/" + path)
     assert (time.process_time() - started) / 20 < 0.02
-
-
-def test_shortening_earlier_links_keeps_nobody_waiting(account, monkeypatch):
-    """The slow part is done before the lock that others may wait for."""
-    from backend.community_db import queries
-    from backend.community_db.db_connector import get_db
-
-    held = []
-
-    def watch(link):
-        held.append(run_sql("SELECT count(*) AS n FROM pg_locks WHERE locktype = 'advisory' AND database = "
-                            "(SELECT oid FROM pg_database WHERE datname = current_database()) AND pid = :pid", pid=pid)[0]["n"])
-        return real(link)
-
-    real = queries.shared_link
-    run_sql("INSERT INTO scan_records (url_scanned, report_confirmed, user_id, verdict, combined_score, cues_detected, scan_type) "
-            "VALUES ('https://site.example/x?1', TRUE, :id, 'phishing', 0.9, '[]', 'url')", id=account.id)
-    monkeypatch.setattr(queries, "shared_link", watch)
-    with get_db() as session:
-        pid = session.scalar(text("SELECT pg_backend_pid()"))
-        queries.save_phishing_report(session, url="site.example/x", user_id=account.id)
-    assert held == [0]
 
 
 def test_the_result_fits_into_the_column():

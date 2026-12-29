@@ -84,6 +84,7 @@ TEST_ENV = {
     "SMTP_USER": "",
     "SMTP_PASSWORD": "",
     "SMTP_SECURITY": "starttls",
+    "CONTACT_EMAIL": "",
     "MAIL_FOLDER": tempfile.mkdtemp(prefix="tabbas_test_mail_"),
     "ADMIN_PORT": "5002",
     "ADMIN_SECRET_KEY": "only-for-tests-forms",
@@ -267,6 +268,12 @@ def count_rows(table):
 # ---------------------------------------------------------------------------
 # 7. Fake models
 # ---------------------------------------------------------------------------
+def columns_of(table):
+    return {row["name"] for row in run_sql(
+        "SELECT column_name AS name FROM information_schema.columns"
+        " WHERE table_schema = current_schema() AND table_name = :table", table=table)}
+
+
 class FakeUrlModel:
     def __init__(self, score=0.9):
         self.score = score
@@ -470,7 +477,8 @@ def app(_session_app):
 
     background.wait_until_idle()
     limit_hits.reset()
-    run_sql("TRUNCATE phishing_reports, scan_records, api_consumers, users, given_up_addresses, limit_hits CASCADE")
+    run_sql("TRUNCATE phishing_reports, genuine_reports, site_corrections, scan_records, api_consumers, users,"
+            " given_up_addresses, limit_hits CASCADE")
     for saved in saved_mails():
         saved.unlink()
     _reset_rate_limits()
@@ -540,6 +548,10 @@ class ApiUser:
     def report(self, scan_id, confirmed=True):
         return self.client.post("/api/v1/report", headers=self.headers,
                                 json={"scan_id": scan_id, "confirmed": confirmed})
+
+    def answer(self, scan_id, answer="phishing", **more):
+        return self.client.post("/api/v1/report", headers=self.headers,
+                                json={"scan_id": scan_id, "answer": answer, **more})
 
     def history(self, query=""):
         return self.client.get(f"/api/v1/history{query}", headers=self.headers)
@@ -637,6 +649,9 @@ class Account:
 
     def report(self, scan_id, confirmed=True):
         return self.api_post("report", {"scan_id": scan_id, "confirmed": confirmed})
+
+    def answer(self, scan_id, answer="phishing", **more):
+        return self.api_post("report", {"scan_id": scan_id, "answer": answer, **more})
 
     def history(self, query=""):
         return self.client.get(f"/api/v1/history{query}")

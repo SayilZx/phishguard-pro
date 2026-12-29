@@ -116,6 +116,70 @@ def test_r6_scan_limit_is_100_per_day(new_user, monkeypatch):
     assert user.scan(url="http://example.com/").status_code == 429
 
 
+# --- Another number of checks a day --------------------------------------------------------------
+
+def scans(person, times):
+    return codes(lambda: person.scan(url="http://example.com/"), times)
+
+
+def set_limits(table, owner_id, **limits):
+    for name, value in limits.items():
+        run_sql(f"UPDATE {table} SET {name} = :value WHERE id = :id", value=value, id=owner_id)
+
+
+def test_day_limit_of_a_key(new_user):
+    key, other = new_user(rpm=1000), new_user(rpm=1000)
+    set_limits("api_consumers", key.id, checks_per_day=3)
+    assert scans(key, 5) == [200] * 3 + [429] * 2 and scans(other, 5) == [200] * 5
+    assert key.stats().status_code == 200           # only checks are used up
+
+
+def test_day_limit_may_be_higher_than_usual(new_user):
+    key = new_user(rpm=1000)
+    set_limits("api_consumers", key.id, checks_per_day=102)
+    assert scans(key, 103) == [200] * 102 + [429]
+
+
+def test_day_limit_of_an_account_is_one_for_the_site_and_its_tokens(account):
+    set_limits("users", account.id, checks_per_day=3)
+    token = account.new_token()
+    # What stands at a token of a person counts for nothing
+    set_limits("api_consumers", token.id, checks_per_day=50)
+    assert scans(account, 2) + scans(token, 2) + scans(account, 1) == [200, 200, 200, 429, 429]
+
+
+def test_minute_and_day_limits_do_not_depend_on_each_other(account, monkeypatch):
+    set_limits("users", account.id, checks_per_day=5, checks_per_minute=2)
+    assert scans(account, 3) == [200, 200, 429]
+    real_time = time.time
+    for minutes, expected in ((1.1, [200, 200, 429]), (2.2, [200, 429, 429])):
+        monkeypatch.setattr(time, "time", lambda: real_time() + minutes * 60)
+        # A check that the limit of the minute refuses is not one of the day
+        assert scans(account, 3) == expected
+
+
+def test_a_changed_day_limit_counts_anew(new_user):
+    key = new_user(rpm=1000)
+    for limit in (2, 3):
+        set_limits("api_consumers", key.id, checks_per_day=limit)
+        assert scans(key, limit + 1) == [200] * limit + [429]
+
+
+@pytest.mark.parametrize("checks, requests", [(None, 2), (50, 2), (100, 2), (103, 5)])
+def test_more_checks_a_day_are_requests_on_top(make_app, new_user, checks, requests):
+    """Otherwise the allowance for all requests would end first."""
+    key = new_user(rpm=1000).with_client(make_app(RATE_LIMIT_PER_DAY="2").test_client())
+    set_limits("api_consumers", key.id, checks_per_day=checks)
+    assert codes(key.stats, requests + 1) == [200] * requests + [429]
+
+
+def test_answers_are_limited_to_50_per_day(new_user, monkeypatch):
+    user, real_time = new_user(rpm=1000), time.time
+    for hours, expected in ((0, [404] * 20 + [429]), (1.1, [404] * 20 + [429]), (2.2, [404] * 10 + [429])):
+        monkeypatch.setattr(time, "time", lambda: real_time() + hours * 3600)
+        assert codes(lambda: user.answer(1), len(expected)) == expected
+
+
 def test_r6_report_limit_is_20_per_hour(new_user, monkeypatch):
     user = new_user(rpm=1000)
     assert codes(lambda: user.report(1), 21) == [404] * 20 + [429]

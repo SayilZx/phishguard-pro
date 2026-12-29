@@ -287,7 +287,8 @@ OLD_PARTS = {
     "similarity_result": {"similarity_score": float, "is_known_threat": bool, "best_match_text": type(None)},
 }
 NEW_FIELDS = {"checks", "reasons", "warnings", "message_links", "notices", "model_versions", "link_signs",
-              "link_note", "destination_hidden", "link_service", "link_company", "link_site_of", "link_model_score", "link_rules"}
+              "link_note", "destination_hidden", "link_service", "link_company", "link_site_of", "link_model_score", "link_rules",
+              "own_verdict", "correction", "shares"}
 
 
 def test_older_clients_find_every_field_they_know(app, user):
@@ -311,10 +312,11 @@ def test_history_keeps_its_fields(app, user):
     assert set(row) == {
         "id", "url_scanned", "message_scanned", "url_score", "nlp_score", "similarity_score",
         "combined_score", "verdict", "cues_detected", "scan_type", "scanned_at", "checks_failed", "partial",
-        "link_note", "reasons", "destination_hidden", "link_service", "link_company", "link_site_of"}
+        "link_note", "reasons", "destination_hidden", "link_service", "link_company", "link_site_of",
+        "shares", "feedback", "may_improve", "correction", "risk_level"}
     # The danger was in the message, so it is not written down for the submitted link
     assert (row["url_score"], row["nlp_score"], row["combined_score"]) == (0.05, 0.1, 0.95)
-    assert row["verdict"] == "phishing"
+    assert row["verdict"] == "phishing" and row["risk_level"] == "HIGH_RISK"
 
 
 def test_model_versions(app, user):
@@ -375,11 +377,9 @@ def test_message_without_anything_to_share_adds_no_empty_report(app, user):
     assert_nothing_is_added(user, user.scan(message=TEXT).get_json())
 
 
-def test_message_with_a_vector_is_shared_without_its_link(app, user):
+def test_no_fingerprint_of_a_message_is_shared(app, user):
     attach_models(app, only_evil(), FakeClassifier(0.9), FakeEncoder())
-    row = report_of(user, user.scan(url=URL, message=EVIL_TEXT).get_json())
-    assert row["url"] is None and row["url_score"] is None
-    assert (row["nlp_score"], row["combined_score"], row["confidence"]) == (0.9, 0.95, 0.95)
+    assert_nothing_is_added(user, user.scan(url=URL, message=EVIL_TEXT).get_json())
 
 
 def test_risky_link_is_shared_with_its_own_score(app, user):

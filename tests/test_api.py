@@ -15,9 +15,9 @@ MARKER = "Marker5e81"
 
 
 def store_known_threat(user):
-    """Put one report with an embedding in the community store."""
+    """Put one seeded example with an embedding in the store."""
     run_sql("INSERT INTO phishing_reports (message_embedding, attack_types, confidence,"
-            " report_count, source) VALUES (:vector, '[]', 0.9, 1, 'community')",
+            " report_count, source) VALUES (:vector, '[]', 0.9, 1, 'seed')",
             vector=json.dumps([1.0] * 384))
 
 
@@ -429,7 +429,7 @@ def test_r8_unexpected_error_logs_no_message(app, user, logs, monkeypatch):
 
 @pytest.mark.parametrize("function, send", [
     ("save_scan_record", lambda user, scan: user.scan(url=URL)),
-    ("claim_scan_report", lambda user, scan: user.report(scan)),
+    ("_thanks", lambda user, scan: user.report(scan)),
     ("get_recent_scans", lambda user, scan: user.history()),
     ("get_stats", lambda user, scan: user.stats()),
 ], ids=["scan", "report", "history", "stats"])

@@ -153,10 +153,10 @@ def test_a_check_with_a_token_that_was_running(app, account, pause_during_a_chec
 
 
 def test_a_report_that_was_running_saves_nothing(account, monkeypatch):
-    from backend.api import routes
+    from backend.community_db import feedback
 
-    scan, real = account.scan().get_json()["scan_id"], routes.get_owned_scan
-    monkeypatch.setattr(routes, "get_owned_scan", lambda *values, **more: (real(*values, **more), pause())[0])
+    scan, real = account.scan().get_json()["scan_id"], feedback.lock_owner
+    monkeypatch.setattr(feedback, "lock_owner", lambda *values, **more: (pause(), real(*values, **more))[1])
     assert account.report(scan).status_code == 403
     assert count_rows("phishing_reports") == 0
     assert run_sql("SELECT reported_at FROM scan_records") == [{"reported_at": None}]

@@ -150,8 +150,10 @@ def test_r3_failed_report_can_be_sent_again(alice):
 
 
 def test_r3_match_with_another_users_message_does_not_reveal_it(alice, bob):
-    alices = scan_id(alice, message=SECRET)
+    alices = scan_id(alice, url=URL, message=SECRET)
     assert alice.report(alices).status_code == 201
+    assert bob.scan(message="A similar message").get_json()["similarity_result"] is None
+    insert_report("seed", json.dumps([1.0] * 384), url=None)
 
     response = bob.scan(message="A similar message")
     body = response.get_json()
@@ -166,7 +168,7 @@ def test_r3_text_stored_by_an_older_version_is_not_returned_either(bob):
     """Older versions kept the message text in phishing_reports."""
     run_sql("INSERT INTO phishing_reports (message_text, message_embedding, attack_types,"
             " confidence, report_count, source)"
-            " VALUES (:text, :vector, '[]', 0.9, 1, 'community')",
+            " VALUES (:text, :vector, '[]', 0.9, 1, 'seed')",
             text=SECRET, vector=json.dumps([1.0] * 384))
     response = bob.scan(message="A similar message")
     assert response.get_json()["similarity_result"]["best_match_text"] is None
@@ -202,10 +204,10 @@ def confirm(user, url=URL, **body):
     assert response.status_code == 201
 
 
-def insert_report(source, embedding, count=1):
+def insert_report(source, embedding, count=1, url="shared.example/"):
     run_sql("INSERT INTO phishing_reports (url, message_embedding, attack_types, confidence,"
             " report_count, source) VALUES (:url, :vector, '[]', 0.5, :count, :source)",
-            url=STORED_URL, vector=embedding, count=count, source=source)
+            url=url, vector=embedding, count=count, source=source)
 
 
 def test_r3_message_text_is_not_copied_to_the_community_table(alice):
@@ -215,50 +217,18 @@ def test_r3_message_text_is_not_copied_to_the_community_table(alice):
     assert "Marker-7c1f" not in str(run_sql("SELECT t::text AS row FROM phishing_reports t"))
 
 
-def test_another_user_cannot_replace_an_embedding(app, alice, bob):
-    app.config["SENTENCE_ENCODER"] = FakeEncoder(value=1.0)
-    confirm(alice, message="first")
-    app.config["SENTENCE_ENCODER"] = FakeEncoder(value=2.0)
-    confirm(bob, message="second")
-    confirm(alice, message="third")
-    assert [row["first"] for row in stored_reports()] == [1.0]
+def test_no_report_adds_an_embedding(app, alice, bob):
+    for person, value in ((alice, 1.0), (bob, 2.0)):
+        app.config["SENTENCE_ENCODER"] = FakeEncoder(value=value)
+        confirm(person, message="mine")
+    assert [row["no_vector"] for row in stored_reports()] == [True]     # a real NULL, not a JSON null
 
 
-def test_a_user_cannot_replace_the_embedding_of_a_seed_row(app, alice):
-    insert_report("seed", json.dumps([3.0] * 384))
+@pytest.mark.parametrize("stored, first", [(json.dumps([3.0] * 384), 3.0), (None, None), ("null", None)])
+def test_a_report_leaves_the_embedding_of_a_seed_row_as_it_is(alice, stored, first):
+    insert_report("seed", stored)
     confirm(alice, message="mine")
-    assert [row["first"] for row in stored_reports()] == [3.0]
-
-
-@pytest.mark.parametrize("missing", [None, "null"], ids=["sql_null", "json_null"])
-def test_a_missing_embedding_is_filled(app, alice, missing):
-    insert_report("seed", missing)
-    app.config["SENTENCE_ENCODER"] = FakeEncoder(value=2.0)
-    confirm(alice, message="mine")
-    assert [row["first"] for row in stored_reports()] == [2.0]
-
-
-@pytest.mark.parametrize("classifier", [None, FakeClassifier(0.9, mode="keyword_baseline")],
-                         ids=["missing", "keywords_only"])
-def test_message_that_was_not_analysed_is_not_embedded(app, alice, classifier):
-    app.config["NLP_CLASSIFIER"] = classifier
-    own = scan_id(alice, url=URL, message=SECRET)
-    app.config["NLP_CLASSIFIER"] = FakeClassifier()     # working again by now
-    assert alice.report(own).status_code == 201
-    assert [row["no_vector"] for row in stored_reports()] == [True]
-
-
-def test_embedding_of_only_zeros_is_not_stored(app, alice):
-    """The encoder returns zeros when it failed."""
-    app.config["SENTENCE_ENCODER"] = FakeEncoder(value=0.0)
-    confirm(alice, message="mine")
-    assert [row["no_vector"] for row in stored_reports()] == [True]
-
-
-def test_report_without_a_message_stores_a_real_null(alice):
-    """Not the JSON value null, which "IS NULL" does not find."""
-    confirm(alice)
-    assert [row["no_vector"] for row in stored_reports()] == [True]
+    assert [row["first"] for row in stored_reports()] == [first]
 
 
 def test_json_null_from_an_older_version_is_ignored_silently(alice, logs):
