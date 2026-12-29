@@ -210,15 +210,18 @@ def _migrate_feedback(conn: Connection) -> None:
     # This app always writes feedback_may_improve with an answer, so without it the answer is
     # from an older version.  One that was handled here gets it too and is never looked at again.
     older = conn.execute(text(
-        "SELECT id, url_scanned, message_scanned, url_score FROM scan_records "
+        "SELECT id, url_scanned, message_scanned, url_score, reported_at FROM scan_records "
         "WHERE report_confirmed AND feedback_may_improve IS NULL ORDER BY id")).all()
     if not older:
         return
-    reported = set(conn.execute(text("SELECT url FROM phishing_reports WHERE url IS NOT NULL")).scalars())
+    reported = dict(conn.execute(text(
+        "SELECT url, min(created_at) FROM phishing_reports WHERE url IS NOT NULL GROUP BY url")).all())
     for row in older:
         shared = link_to_share(PHISHING, row.url_scanned, row.message_scanned, row.url_score)
         # Before shared links there were rows with the full link.  Without a row it counts for nothing.
-        link = next((link for link in (shared, row.url_scanned) if shared and link in reported), None)
+        # One that is newer than the answer replaces a row that an admin removed: the answer isn't in it.
+        link = next((link for link in (shared, row.url_scanned) if shared and link in reported
+                     and row.reported_at and row.reported_at >= reported[link]), None)
         conn.execute(text("UPDATE scan_records SET feedback_link = :link, feedback_may_improve = FALSE "
                           "WHERE id = :id"), {"link": link, "id": row.id})
 

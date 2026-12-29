@@ -55,6 +55,7 @@ class Saved(NamedTuple):
     link: Optional[str]         # what the answer counts for
     report_id: Optional[int]
     is_new: bool                # somebody who did not count before counts now
+    may_improve: bool
 
 
 class AlreadyAnswered(Exception):
@@ -172,6 +173,7 @@ def save_answer(session: Session, scan_id: int, owner: dict[str, Any], answer: s
     if scan is None:
         return None
     link = (link_to_share(answer, scan.url_scanned, scan.message_scanned, scan.url_score) if counts else None)
+    may_improve = may_improve and link is not None      # without a link there is nothing to use
     # Because of the lock on the owner the old link can only be forgotten now, not become another
     links = {found for found in (scan.feedback_link, link) if found}
     lock_links(session, *links)
@@ -195,8 +197,9 @@ def save_answer(session: Session, scan_id: int, owner: dict[str, Any], answer: s
                         int(after.get(key, False)) - int(before.get(key, False)), scan)
         if link_of == link and kind == answer:
             report_id, is_new = number, people > 0
-    log.info("Answer %r on scan #%d saved.", answer, scan_id)
-    return Saved(link, report_id, is_new)
+    # Without the answer and the scan: next to the line about the check they would tell who said what
+    log.info("An answer about a result was saved.")
+    return Saved(link, report_id, is_new, may_improve)
 
 
 # --- Taking back ----------------------------------------------------------------------------

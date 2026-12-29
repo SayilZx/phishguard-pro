@@ -734,7 +734,7 @@ def report():
             message     = _thanks(answer, saved.link, is_older),
             report_id   = saved.report_id,
             answer      = answer,
-            may_improve = report_req.may_improve,
+            may_improve = saved.may_improve,
             shared_link = saved.link,
         )
         is_new = bool(saved.link) if is_older else saved.is_new
