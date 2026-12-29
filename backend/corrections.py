@@ -18,7 +18,8 @@ Which links
 "phishing" errs towards matching.  It holds for the site that a browser opens and for the site
 behind an @, on every port, and for a path and everything below it, however it is spelled.
 On a place of many people capitals in the path count, because abc and ABC can be the pages of two
-people there.  The names that show the same pages (www, m) count as one there.
+people there.  The names that show the same pages (www, m) count as one there.  For a site with
+one owner site.example and www.site.example are one, but every other name in front is another site.
 
 "reviewed" errs towards not matching.  It holds for a link without a message, to exactly this
 site on its usual port, if nothing in the link can lead to another place or to a page that
@@ -41,7 +42,8 @@ xn--..., so that nobody mistakes a lookalike for the real one.  A place where an
 page is never "reviewed", and for "phishing" it needs the path of the one page that is meant.
 Where only the part after the ? tells the pages apart (youtube.com/watch), neither is possible.
 A name that imitates a listed company is never "reviewed" either.
-Both kinds cannot hold for one site at the same time.
+Both kinds cannot hold for one site at the same time, with or without www.  A review holds for
+exactly the name that was entered, so each of the two names can have one.
 """
 
 from __future__ import annotations
@@ -311,10 +313,27 @@ def _shared_by(host: str) -> Optional[str]:
     return end or (proven_owner(host) or (None, None))[1]
 
 
+def _with_and_without_www(host: str) -> set[str]:
+    """
+    ``{"site.example", "www.site.example"}`` for either of the two, if the site has one owner.  Only the host itself
+    where names in front belong to customers, for the sites of companies, and if nothing in it can be registered.
+    """
+    bare = host.removeprefix("www.")
+    if "." not in bare or bare.startswith("www.") or _is_ip_address(host):
+        return {host}
+    both = {bare, f"www.{bare}"}
+    suffix = _SUFFIXES.extract_str(bare, include_psl_private_domains=True)
+    if not suffix.domain or suffix.is_private or any(_place(name)[0] or proven_owner(name) for name in both):
+        return {host}
+    return both
+
+
 def _same_hosts(host: str) -> set[str]:
-    """The names that show the same pages as this one on a place of many people."""
+    """The names that show the same pages as this one."""
     end = _shared_by(host)
-    if not end or end in _STORAGE:
+    if not end:
+        return _with_and_without_www(host)
+    if end in _STORAGE:
         return {host}
     # Where names in front belong to customers, m is one of them
     names = {"www"} if _PLATFORM_KIND.get(end) in _NAMES_OF_CUSTOMERS or end in _CUSTOMERS_TOO else _SAME_PAGES
@@ -662,7 +681,7 @@ def find_for(session: Session, links: Sequence[tuple[Optional[str], bool]]) -> l
         by_host.setdefault(row.host, []).append(row)
     answers: list[Optional[SiteCorrection]] = []
     for (url, has_message), found in zip(links, places):
-        near = [row for host in found for row in by_host.get(host, ())]
+        near = sorted((row for host in found for row in by_host.get(host, ())), key=lambda row: -row.id)
         answers.append(
             next((row for row in near if row.kind == PHISHING and _is_phishing(row, found)), None)
             or next((row for row in near if row.kind == REVIEWED and not has_message and _is_reviewed(row, url)), None))
@@ -699,13 +718,16 @@ def need_room(session: Session, kind: str, address: Address) -> None:
         Wrong: If this one is not possible, or if there is one that does not go with it.
     """
     check(kind, address)
-    # One change at a time for a site, until the transaction ends
-    session.execute(select(func.pg_advisory_xact_lock(_LOCK_SPACE, func.hashtext(address.host))))
-    for row in session.scalars(select(SiteCorrection).where(SiteCorrection.host == address.host, _open())):
+    names = _with_and_without_www(address.host)
+    # One change at a time for a site, until the transaction ends.  Both names have the same lock
+    session.execute(select(func.pg_advisory_xact_lock(_LOCK_SPACE, func.hashtext(min(names, key=len)))))
+    for row in session.scalars(select(SiteCorrection).where(SiteCorrection.host.in_(names), _open())):
+        # As it was entered, if that was the other of the two names
+        entered = "" if row.host == address.host else f" It was entered as {written(row.host, row.path)}."
         if row.kind != kind:
-            raise Wrong("There is a correction of the other kind for this site. End that one first.")
-        if row.path == address.path:
-            raise Wrong("There is a correction for this address already.")
+            raise Wrong(f"There is a correction of the other kind for this site.{entered} End that one first.")
+        if row.path == address.path and (kind == PHISHING or not entered):
+            raise Wrong(f"There is a correction for this address already.{entered}")
 
 
 def make(session: Session, kind: str, address: Address) -> SiteCorrection:
