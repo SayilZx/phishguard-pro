@@ -78,7 +78,7 @@
   <section>
     <h2>Server logs</h2>
     <div>
-      <p>For each check, the server's log file notes the site's name, the length of the message, the result and your IP address. It doesn't note the full link or the text. For your account it notes when you sign in, reset your password, change your email address or delete the account, and when we refuse a request because the account is paused, with a number instead of your email address. When you answer whether a result was right, it notes that an answer was saved, but not which one, by whom or about what. It never notes your password, your tokens or the links in our emails. Old log entries are overwritten as the file fills up.</p>
+      <p>For each check, the server's log file notes the site's name, the length of the message, the result and your IP address. It doesn't note the full link or the text. For your account it notes when you sign in, reset your password, change your email address or delete the account, and when we refuse a request because the account is paused, with a number instead of your email address. When you answer whether a result was right, it notes that an answer was saved, but not which one, by whom or about what. It never notes your password, your tokens or the links in our emails. Log entries are kept for 14 days.</p>
     </div>
   </section>
   <section>
@@ -175,7 +175,7 @@
         <li><strong>Delete all scans.</strong> Your account and tokens stay.</li>
         <li><strong>Delete your account.</strong> This removes your email address, password, scans, answers, sessions, known browsers, tokens and email links from our database. A scrambled form of the address stays for 2 days, as described under “Limits”. Entries about your account in the admin log stay too, with its number and not its address.</li>
       </ul>
-      <p>Both take your answers about results out of our counts, as described above. If other people gave the same answer about a link, its site and path stay on the list. Server logs and any backups are separate and aren't changed by these buttons.</p>
+      <p>Both take your answers about results out of our counts, as described above. If other people gave the same answer about a link, its site and path stay on the list. Server logs and backups are separate and aren't changed by these buttons. We keep both for 14 days. The backups are encrypted copies of the database, so what you deleted can stay in them for that long.</p>
       <p>If you use a token without an account, ask the person who gave it to you.</p>
     </div>
   </section>
