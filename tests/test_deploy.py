@@ -1,14 +1,16 @@
 """
 The scripts and settings for a server, in deploy/.
 
-These are quick checks of the files.  What they do is tried on a test machine, see
-docs/hosting.md.  Nothing here connects to anything or changes the computer.
+Quick checks of the files, and of the few rules that decide what is kept and what is removed.
+Everything else is tried on a test machine, see docs/hosting.md.  Nothing here connects to
+anything or changes the computer outside a temporary folder.
 """
 
 from __future__ import annotations
 
 import re
 import subprocess
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -46,9 +48,9 @@ def test_it_can_be_run_and_stops_at_the_first_error(path):
     text = path.read_text(encoding="utf-8")
     assert text.startswith("#!/bin/bash\n") and path.stat().st_mode & 0o111
     if path.parent.name == "mac":
-        assert '. "$(dirname "$0")/common.sh"' in text
+        assert re.search(r'^\. "\$\(dirname "\$(0|\{BASH_SOURCE\[0\]\})"\)/common\.sh"$', text, re.MULTILINE)
     else:
-        assert "\ncatch_errors\n" in text
+        assert re.search(r"^ *catch_errors$", text, re.MULTILINE)
 
 
 def test_the_shared_files_turn_the_strict_mode_on():
@@ -135,6 +137,7 @@ def test_a_site_may_do_very_little(site):
                  "RuntimeDirectoryMode=0750"):
         assert f"\n{line}\n" in unit, line
     assert re.search(r"^MemoryMax=\d", unit, re.MULTILINE) and re.search(r"^TasksMax=\d", unit, re.MULTILINE)
+    assert "\nRequires=tabbas-egress.service\n" in unit and " OMP_NUM_THREADS=1\n" in unit
     assert ("admin-keys.env" in unit) == (site == "admin")
     assert not re.search(r"^Environment=.*(KEY|PASSWORD)", unit, re.MULTILINE)
 
@@ -170,6 +173,30 @@ def test_database_and_redis_have_no_network():
     assert not re.search(r"^(host|hostssl)\b|\btrust$|\bmd5$", _read("parts/database.sh"), re.MULTILINE)
     redis = _read("parts/redis.sh")
     assert "\nport 0\n" in redis and "\nmaxmemory-policy noeviction\n" in redis
+    assert "\nPrivateNetwork=yes\n" in redis and "\nRestrictAddressFamilies=\nRestrictAddressFamilies=AF_UNIX\n" in redis
+    allowed = re.search(r"^user default .* -@all (.+)$", redis, re.MULTILINE)[1].split()
+    assert "+evalsha" in allowed
+    assert not {"+migrate", "+replicaof", "+slaveof", "+config", "+debug", "+module", "+acl", "+save", "+psync"} & set(allowed)
+    assert not [word for word in allowed if "@" in word]
+
+
+def test_logs_and_backups_go_after_14_days():
+    """As the privacy page says.  journald removes whole files, which hold up to one day."""
+    logs = _read("parts/logs.sh")
+    assert "\nMaxRetentionSec=13day\nMaxFileSec=1day\n" in logs
+    assert re.search(r"^KEEP_DAYS=14\b", _read("common.sh"), re.MULTILINE)
+    assert re.search(r"^KEEP_DAYS=14\b", _read("mac/common.sh"), re.MULTILINE)
+
+
+def test_a_crashed_program_leaves_no_copy_of_its_memory():
+    logs = _read("parts/logs.sh")
+    assert "\nkernel.core_pattern = |/bin/false\n" in logs and "systemctl mask" in logs and "apport.service" in logs
+
+
+def test_locks_are_where_only_root_can_reach_them():
+    text = _read("common.sh")
+    assert "TABBAS_RUN=/run/tabbas " in text and "install -d -m 700 -o root -g root \"$TABBAS_RUN\"" in text
+    assert not [path.name for path in SCRIPTS if "/run/lock/" in path.read_text(encoding="utf-8")]
 
 
 def test_the_firewall_never_empties_or_removes_anything():
@@ -181,7 +208,8 @@ def test_the_firewall_never_empties_or_removes_anything():
 def test_ssh_is_checked_before_it_is_changed_and_has_a_way_back():
     text = _read("parts/ssh.sh")
     assert "PermitRootLogin no" in text and "PasswordAuthentication no" in text and "sshd -t" in text
-    assert text.index('check_owner_key "$user"') < text.index("ssh_settings | put") < text.index("reload ssh.service")
+    assert text.index('check_owner_key "$user"') < text.index("way-back.sh\" start ssh") < \
+        text.index("ssh_settings | put") < text.index("reload ssh.service")
     assert "start ssh" in text and "restart ssh" not in text
     assert "OnActiveSec=10min" in _read("systemd/tabbas-way-back@.timer")
 
@@ -194,8 +222,8 @@ def test_only_the_named_packages_come_from_other_places():
 
 def test_a_backup_is_encrypted_before_it_is_written():
     text = _read("backup.sh")
-    assert re.search(r"pg_dump [^\n]*\|\n\s+tee \"\$WORK/check\" \| age -r \"\$BACKUP_PUBLIC_KEY\" -o", text)
-    assert "mkfifo" in text and "KEEP_NIGHTLY=14" in text
+    assert re.search(r"pg_dump [^|]*\|\n\s+tee \"\$WORK/check\" \| age -r \"\$BACKUP_PUBLIC_KEY\" -o", text)
+    assert "mkfifo" in text and "--no-large-objects" in text
 
 
 def test_the_restore_test_refuses_other_databases():
@@ -210,3 +238,175 @@ def test_the_example_settings_have_no_password():
     assert "DOMAIN" in names and not [name for name in names if "PASSWORD" in name or "SECRET" in name]
     known = re.search(r'CONF_NAMES="([^"]+)"', _read("common.sh"))[1].split()
     assert sorted(names) == sorted(known)
+
+
+# --- The rules for keeping and removing, run for real in an empty folder ----------------------------
+# The scripts only do something when they are run.  Read with "." they are a set of functions, and
+# the bash of macOS knows everything that these few need.
+
+def _bash(script: str, *arguments: object) -> str:
+    result = subprocess.run(["bash", "-euo", "pipefail", "-c", script, "test", *map(str, arguments)],
+                            capture_output=True, text=True, timeout=20)
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+VERSIONS = [f"2026010{day}-120000-{letter * 10}" for day, letter in enumerate("abcdef", 1)]
+
+
+@pytest.fixture
+def releases(tmp_path):
+    """run(IN_USE, HISTORY, COMMAND): with the versions a to f in a folder."""
+    folder = tmp_path / "opt" / "releases"
+    for name in VERSIONS:
+        (folder / name / "app").mkdir(parents=True)
+    (folder / ".building-20260109-120000-abcdef0123").mkdir()
+
+    def run(current: str, history: str, command: str) -> str:
+        link = folder.parent / "current"
+        link.unlink(missing_ok=True)
+        link.symlink_to(folder / VERSIONS["abcdef".index(current)])
+        (tmp_path / "versions-in-use").write_text("".join(VERSIONS["abcdef".index(one)] + "\n" for one in history))
+        return _bash('. "$1/release.sh"; TABBAS_OPT=$2/opt; RELEASES=$TABBAS_OPT/releases; HISTORY=$2/versions-in-use\n'
+                     + command, DEPLOY, tmp_path)
+
+    run.left = lambda: "".join("abcdef"[VERSIONS.index(path.name)] for path in sorted(folder.glob("2*")))
+    return run
+
+
+@pytest.mark.parametrize("current, history, expected", [
+    ("c", "abc", "b"),
+    ("b", "abcb", "c"),         # back, and once more
+    ("e", "ace", "c"),          # d is here but was never in use
+    ("a", "fba", "b"),          # the names say something else than the history
+    ("b", "ab", "a"),
+    ("a", "a", ""),
+    ("a", "", ""),
+    ("c", "ab", "b"),           # cut off before the new one was written down
+])
+def test_back_goes_to_the_version_that_was_in_use_before(releases, current, history, expected):
+    found = releases(current, history, "version_before").strip()
+    assert found == (VERSIONS["abcdef".index(expected)] if expected else "")
+
+
+@pytest.mark.parametrize("current, history, left", [
+    ("f", "abcdef", "def"),
+    ("a", "bcda", "acd"),       # an older name in use
+    ("b", "abfb", "abf"),       # c, d and e were refused, a and f were in use
+    ("a", "a", "a"),
+])
+def test_the_version_in_use_and_the_ones_before_it_stay(releases, current, history, left):
+    releases(current, history, "remove_old")
+    assert releases.left() == left
+
+
+def test_the_version_in_use_cannot_be_removed(releases):
+    releases("c", "abc", f"! (remove_version {VERSIONS[2]}) 2>/dev/null")
+    assert "c" in releases.left()
+
+
+def _backups(folder: Path, names: str) -> set[str]:
+    folder.mkdir(exist_ok=True)
+    for name in names.split():
+        for ending in ("dump.age", "info"):
+            (folder / f"{name}.{ending}").write_text("invented")
+    return set(names.split())
+
+
+def _left(folder: Path) -> set[str]:
+    found = {path.name.split(".")[0] for path in folder.glob("*.dump.age")}
+    assert found == {path.name.split(".")[0] for path in folder.glob("*.info")}
+    return found
+
+
+def _ago(days: float) -> str:
+    return (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y%m%d-%H%M%S")
+
+
+PRUNE = '. "$1/backup.sh"; TABBAS_BACKUPS=$2; prune'
+
+
+def test_old_backups_of_every_kind_go(tmp_path):
+    keep = _backups(tmp_path, f"nightly-{_ago(0.1)} nightly-{_ago(12.9)} manual-{_ago(12)} release-{_ago(1)}")
+    _backups(tmp_path, f"nightly-{_ago(13.1)} manual-{_ago(14)} release-{_ago(200)}")
+    (tmp_path / "somebody-else.txt").write_text("stays")
+    (tmp_path / f"nightly-{_ago(3)}.info").write_text("its backup never came")
+    _bash(PRUNE, DEPLOY, tmp_path)
+    assert _left(tmp_path) == keep and (tmp_path / "somebody-else.txt").exists()
+
+
+def test_the_newest_backup_stays_however_old_it_is(tmp_path):
+    keep = _backups(tmp_path, f"manual-{_ago(40)}")
+    _backups(tmp_path, f"nightly-{_ago(41)} release-{_ago(42)}")
+    _bash(PRUNE, DEPLOY, tmp_path)
+    assert _left(tmp_path) == keep
+
+
+def test_only_five_backups_of_releases_stay_but_every_nightly_one(tmp_path):
+    keep = _backups(tmp_path, " ".join(f"nightly-{_ago(day)} release-{_ago(day / 10)}" for day in range(1, 6)))
+    _backups(tmp_path, f"release-{_ago(3)} release-{_ago(4)}")
+    keep |= _backups(tmp_path, f"nightly-{_ago(6)} nightly-{_ago(7)}")
+    _bash(PRUNE, DEPLOY, tmp_path)
+    assert _left(tmp_path) == keep
+
+
+def test_no_backups_at_all_is_no_mistake(tmp_path):
+    assert _bash(PRUNE, DEPLOY, tmp_path) == ""
+
+
+def test_the_mac_removes_its_old_copies_but_never_keys_or_the_newest(tmp_path):
+    old = f"keys-server-{_ago(300)}.tar.age"
+    (tmp_path / old).write_text("invented")
+    (tmp_path / "letter.dump.age").write_text("not ours")
+    keep = _backups(tmp_path, f"nightly-{_ago(13.9)} manual-{_ago(2)}")
+    _backups(tmp_path, f"nightly-{_ago(14.1)} release-{_ago(90)}")
+    script = 'export TABBAS_BACKUP_FOLDER=$2; . "$1/mac/fetch-backups.sh"; remove_old'
+    _bash(script, DEPLOY, tmp_path)
+    (tmp_path / "letter.dump.age").unlink()
+    assert _left(tmp_path) == keep and (tmp_path / old).exists()
+
+
+GOOD = {"DOMAIN": "tabbas.test", "CONTACT_EMAIL": "hello@tabbas.test", "MAIL_FROM": "Tabbas <hello@tabbas.test>",
+        "SMTP_HOST": "mail.tabbas.test"}
+
+
+def _load(folder: Path, lines: str = "", **values: str) -> subprocess.CompletedProcess:
+    text = "".join(f"{name}={value}\n" for name, value in {**GOOD, **values}.items()) + lines
+    (folder / "server.conf").write_text(text)
+    script = '. "$1/common.sh"; load_conf "$2/server.conf"; need_own_settings; echo "$DOMAIN|$SIGN_UP|$MAIL_FROM|$SMTP_PORT"'
+    return subprocess.run(["bash", "-euo", "pipefail", "-c", script, "test", str(DEPLOY), str(folder)],
+                          capture_output=True, text=True, timeout=20)
+
+
+def test_the_settings_are_read_and_never_run(tmp_path):
+    assert _load(tmp_path).stdout == "tabbas.test|invite|Tabbas <hello@tabbas.test>|587\n"
+    assert _load(tmp_path, SIGN_UP="open", SMTP_PORT='"465"').stdout == "tabbas.test|open|Tabbas <hello@tabbas.test>|465\n"
+    for line in (f"CONTACT_EMAIL=$(touch {tmp_path}/made)\n", f"touch {tmp_path}/made\n", "PATH=/tmp\n"):
+        assert _load(tmp_path, line).returncode == 1
+    assert not (tmp_path / "made").exists()
+
+
+@pytest.mark.parametrize("name, value", [
+    ("SIGN_UP", "invit"), ("SIGN_UP", ""), ("SIGN_UP", "Open"), ("DOMAIN", "https://tabbas.test"),
+    ("DOMAIN", "tabbas.example.com"), ("CONTACT_EMAIL", "hello@example.com"), ("SMTP_HOST", "smtp.example.com"),
+    ("MAIL_FROM", "Tabbas <hello@example.com>"), ("SMTP_USER", "hello@example.com"), ("SMTP_PORT", "smtp"),
+    ("BACKUP_PUBLIC_KEY", "age1short"),
+])
+def test_a_wrong_setting_or_one_of_the_example_is_refused(tmp_path, name, value):
+    result = _load(tmp_path, **{name: value})
+    assert result.returncode == 1 and name in result.stderr
+
+
+@pytest.mark.parametrize("has_people, there, refused", [
+    (True, "", True), (True, "shared", True), (True, "admin", True), (True, "shared admin", False), (False, "", False),
+])
+def test_lost_keys_are_not_replaced_next_to_data(tmp_path, has_people, there, refused):
+    if "shared" in there:
+        (tmp_path / "shared-keys.env").write_text("FLASK_SECRET_KEY=invented\n")
+    if "admin" in there:
+        (tmp_path / "admin-keys.env").write_text("ADMIN_SECRET_KEY=invented\nADMIN_CODE_KEY=invented\n")
+    script = f'. "$1/make-secrets.sh"; TABBAS_ETC=$2; has_people() {{ {str(has_people).lower()}; }}; refuse_if_lost'
+    result = subprocess.run(["bash", "-euo", "pipefail", "-c", script, "test", str(DEPLOY), str(tmp_path)],
+                            capture_output=True, text=True, timeout=20)
+    assert (result.returncode == 1) == refused
+    assert ("restore-keys.sh" in result.stderr) == refused

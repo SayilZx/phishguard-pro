@@ -75,11 +75,26 @@ If it says `already exists. Overwrite (y/n)?`, type `n`. You have this key alrea
 
 **3.2 The key for your backups**
 
-You need the program `age` once. If you use Homebrew:
+You need the program `age` on your Mac. If you use Homebrew, type:
 
 ```
 brew install age
 ```
+
+If Terminal answers `command not found: brew`, you do not have Homebrew. Either install it first, as its page brew.sh shows, or get `age` alone:
+
+1. Open the page `github.com/FiloSottile/age/releases` and look at the newest version.
+2. Download the file for your Mac: `darwin-arm64` for a Mac with an Apple chip (M1 and later), `darwin-amd64` for an older one with an Intel chip.
+3. Open the file with a double click. You get a folder `age`. Then type:
+
+   ```
+   sudo mkdir -p /usr/local/bin
+   sudo cp ~/Downloads/age/age ~/Downloads/age/age-keygen /usr/local/bin/
+   ```
+
+   If macOS refuses to run it later, open System Settings, then Privacy & Security, and allow it there.
+
+Check it with `age --version`. You should see a number.
 
 Then go to the folder of the project and make the key:
 
@@ -175,6 +190,8 @@ dig +short tabbas.example.com
 
 You should see the address of your server. If you see nothing, wait longer; it can take some hours. **Do not go on before this is right**, because the certificate depends on it.
 
+If you change this record later, tell the server to ask for its certificate again at once: `sudo systemctl restart caddy`. Otherwise it can wait for hours before the next try.
+
 ## 7. Setting up the server
 
 **7.1 Copy the scripts.** On your Mac, in the folder of the project:
@@ -198,7 +215,7 @@ You should see `Your settings file is ready. Fill it in now`. Open it:
 sudo nano /etc/tabbas/server.conf
 ```
 
-Fill in `DOMAIN`, `CONTACT_EMAIL`, the lines about email, and `BACKUP_PUBLIC_KEY` (the line with `age1` from step 3.2). Each setting has an explanation above it. If you have no email provider yet, read section 8 first. No password goes into this file.
+Fill in `DOMAIN`, `CONTACT_EMAIL`, all lines about email (the setup refuses the ones with `example.com`), and `BACKUP_PUBLIC_KEY` (the line with `age1` from step 3.2). Each setting has an explanation above it. If you have no email provider yet, read section 8 first. No password goes into this file.
 
 Press Ctrl+O, Return, Ctrl+X.
 
@@ -289,7 +306,7 @@ This takes several minutes the first time. At the end you should see `Done. The 
 | `there is no backup key yet` | Fill in `BACKUP_PUBLIC_KEY` with `sudo tabbas settings` on the server. |
 | `the packages could not be downloaded` | The connection of the server was bad. Run it again; it goes on where it stopped. |
 | `the model files ... are damaged or do not fit` | Run `send-models.sh` again, then `release.sh`. |
-| The browser says the connection is not private | The certificate is not there yet. Check sections 5 and 6, wait 10 minutes, and look at `sudo tabbas logs caddy`. |
+| The browser says the connection is not private | The certificate is not there yet. Check sections 5 and 6, then type `sudo systemctl restart caddy`, wait a minute, and look at `sudo tabbas logs caddy`. |
 
 ## 10. The admin site
 
@@ -302,6 +319,8 @@ sudo tabbas admin create
 ```
 
 It asks for a name, a password of at least 16 characters and a reason, shows a QR code for your phone, and asks for a code from the app. At the end it shows 10 recovery codes. Keep them in your password manager.
+
+Everybody who can log in to the server could open the sign-in page of the admin site there. That is only you, and the page still asks for a password and a code.
 
 **10.2 Trust the certificate, once a year.** The admin site has a certificate that your own server made. It is good for the name `tabbas-admin.localhost` and for nothing else. On your Mac:
 
@@ -349,7 +368,15 @@ To let everybody sign up, change `SIGN_UP` with `sudo tabbas settings`. Do that 
 
 ## 12. Backups
 
-**What happens by itself.** Every night at 02:30 by the clock of the server, and before every new version, the server copies the database, encrypts it with your public key and keeps it. It keeps 14 nightly ones. The server can lock them and cannot open them.
+**What happens by itself.** Every night at 02:30 by the clock of the server, and before every new version, the server copies the database, encrypts it with your public key and keeps it. The server can lock the backups and cannot open them.
+
+**14 days.** The privacy page tells people that backups and logs are deleted after 14 days, so the scripts do that, on the server and in the folder on your Mac. There are three exceptions, and the privacy page names them:
+
+- The newest backup always stays, even if it is older. If backups fail for weeks, you still have the last good one.
+- The copies on your Mac are only looked at when you run `fetch-backups.sh`. So run it every week.
+- After a restore, the database of before stays on the server until you remove it (section 15).
+
+Files with keys are never removed. There is nothing about your visitors in them.
 
 **What you should do.** A backup on the same server does not help if the server is gone. Once a week, on your Mac:
 
@@ -357,7 +384,7 @@ To let everybody sign up, change `SIGN_UP` with `sudo tabbas settings`. Do that 
 deploy/mac/fetch-backups.sh tabbas
 ```
 
-It copies what is new into `Documents/Tabbas-Backups`. It also copies the secret keys of the server, encrypted with your public key.
+It copies what is new into `Documents/Tabbas-Backups`. It also copies the secret keys of the server, encrypted with your public key, each time into a new file.
 
 **The one key that you must not lose.** `ADMIN_CODE_KEY` protects the authenticator codes of all admins. Without it no admin can sign in after a move to another server. You never see it. It is inside the file `keys-....tar.age`, and your private backup key opens that file. So these two things together are enough to bring everything back, and you need both:
 
@@ -376,10 +403,10 @@ Your Mac opens the newest backup and sends it through SSH. The server reads it i
 
 **A second place that needs no thinking (optional).** The server can copy each backup to Backblaze B2.
 
-1. At Backblaze, create a **private** bucket. Under its lifecycle settings, choose to delete files some days after upload, for example 60. The server itself never deletes anything there.
+1. At Backblaze, create a **private** bucket. Open its **Lifecycle Settings**, choose your own rule for all files, and enter: hide files after **13** days, delete hidden files after **1** day. Together that is the 14 days of the privacy page. The server itself never deletes anything there.
 2. Create an **application key** that is allowed to use only this bucket. Never use the master key. If you can choose the rights, leave out the right to delete files: then nobody who breaks into the server can delete your backups.
 3. On the server, set `BACKUP_REMOTE=b2:name-of-your-bucket` with `sudo tabbas settings`.
-4. Enter the key. It makes a backup and copies it at once:
+4. Enter the key. It makes a backup and copies it at once. If you see `could not be copied`, the key or the name of the bucket is wrong. The backup on the server is still good, and new versions can still be installed.
 
 ```
 sudo tabbas backup-place
@@ -393,7 +420,7 @@ Every 15 minutes the server checks itself. See the result at any time:
 sudo tabbas status
 ```
 
-Each line should begin with `ok`. A line with `PROBLEM` says what is wrong.
+Each line should begin with `ok`. A line with `PROBLEM` says what is wrong. The timer looks again after 30 seconds before it tells anybody, so a restart is no alarm.
 
 To get an email when something is wrong:
 
@@ -409,15 +436,20 @@ The service gets the word `ok`, or the names of the checks that failed, such as 
 
 | Check | What it means | What to do |
 |---|---|---|
-| `disk` | More than 85% is used | `sudo du -xh / --max-depth=2 \| sort -h \| tail` shows what is big |
+| `settings` | There is a mistake in the settings file | `sudo tabbas settings` |
+| `disk` | More than 85% is used, or there is no room for more files | `sudo du -xh / --max-depth=2 \| sort -h \| tail` shows what is big |
 | `memory` | Less than 8% is free | `sudo tabbas restart`. If it comes back, take a bigger server. |
 | `backup` | The newest backup is older than 26 hours | `sudo tabbas logs backup`, then `sudo tabbas backup` |
-| `upload` | No copy reached the second place | the same |
+| `upload` | No copy reached the second place | `sudo tabbas backup` shows why. Is the key still right (`sudo tabbas backup-place`)? |
 | `services` | A program is not running | `sudo tabbas logs`, then `sudo tabbas setup` |
 | `public-site`, `admin-site` | The site does not answer as it should | `sudo tabbas logs`, then `sudo tabbas restart` |
 | `certificate` | The certificate ends soon | `sudo tabbas logs caddy`. Are ports 80 and 443 still open (section 5)? |
 | `admin-certificate` | It ends within 30 days | `sudo tabbas new-admin-certificate`, then 10.2 |
-| `firewall` | The firewall is not there | `sudo tabbas setup`, then `keep-firewall` from a new window |
+| `firewall` | It lets everything in, or 22, 80 or 443 is closed | `sudo tabbas setup`, then `keep-firewall` from a new window |
+| `egress` | The sites could connect to places where they have no business | `sudo systemctl reload tabbas-egress` |
+| `crash-dumps` | The memory of a crashed program was saved, perhaps with secrets in it | `sudo tabbas setup`, then remove the files that it names |
+| `updates` | Automatic updates have not run for 4 days | `sudo apt update && sudo apt upgrade` shows what is in the way |
+| `old-database` | A database that a restore left behind is 14 days old | `sudo tabbas forget-old-database NAME` (section 15) |
 | `restart` | Updates have waited for 2 days | `sudo reboot` |
 
 ## 14. Updates, and going back
@@ -430,7 +462,9 @@ The service gets the word `ok`, or the names of the checks that failed, such as 
 deploy/mac/release.sh tabbas
 ```
 
-The server makes a backup, builds the new version next to the old one, checks the model files, updates the tables, and starts the new version where nobody sees it. Only if it works there does it take over. If any step fails, the old version simply stays in use. During the change the site answers some seconds later than usual.
+The server makes a backup, builds the new version next to the old one, checks the model files, updates the tables, and starts the new version where nobody sees it. Only if it works there does it take over. If any step fails, the old version stays in use. During the change the site answers some seconds later than usual.
+
+You may close Terminal or lose the connection once it says `== Backup of the database`: the server goes on alone. See how it went with `sudo tabbas logs release`. If the server itself loses its power, it is put right at the next start: within some minutes the old version or the complete new one is in use.
 
 **Going back.** If the new version works but you do not like it, on the server:
 
@@ -438,7 +472,7 @@ The server makes a backup, builds the new version next to the old one, checks th
 sudo tabbas back
 ```
 
-This takes the version before. It does **not** take back the database: what people saved stays. `sudo tabbas versions` shows what is there. The server keeps the last 3.
+This takes the version that was in use before this one. It does **not** take back the database: what people saved stays. A second `back` brings you to the newer version again, not to a still older one. For that, use `sudo tabbas versions`, which shows what is there, and `sudo tabbas use NAME`. The server keeps the last 3 that were in use.
 
 **When the scripts for the server changed** (the folder `deploy/`), copy them and run the setup again:
 
@@ -459,10 +493,10 @@ You need the folder `Tabbas-Backups` and your private backup key on your Mac.
 3. Do section 7. To see your old settings, open the encrypted keys on your Mac (use the name of your newest file):
 
    ```
-   age -d -i ~/.config/tabbas/backup-key.txt ~/Documents/Tabbas-Backups/keys-20260101.tar.age | tar -xO server.conf
+   age -d -i ~/.config/tabbas/backup-key.txt ~/Documents/Tabbas-Backups/keys-....tar.age | tar -xO server.conf
    ```
 
-4. Bring the old keys. This only works while the new server is empty:
+4. Bring the old keys. This only works while the new server is empty. If you have had more than one server, it shows the files and asks you to add a name:
 
    ```
    deploy/mac/restore-keys.sh tabbas
@@ -475,11 +509,19 @@ You need the folder `Tabbas-Backups` and your private backup key on your Mac.
    ```
 
 6. Send the models and the version, as in section 9.
-7. Change the DNS record to the new address (section 6). The certificate comes by itself once the name leads to the new server.
+7. Change the DNS record to the new address (section 6). When `dig` shows the new address, type `sudo systemctl restart caddy` on the new server, and it gets its certificate.
 8. The new server has a new certificate for the admin site, so do 10.2 again. Your admin name, password and phone work as before.
 9. When everything works, delete the old server.
 
-**The data on a server that still runs is broken.** The same `restore.sh` works there with `--keep-old` at the end. The database of before stays on the server under another name. When you are sure that you do not need it any more, remove it, because people's data is in it: `sudo -u postgres dropdb NAME`, with the name that `restore.sh` showed. This cannot be undone.
+**The data on a server that still runs is broken.** The same `restore.sh` works there with `--keep-old` at the end. If something goes wrong on the way, the database of before is put back and the sites start again.
+
+Afterwards the database of before is still on the server under another name, with people's data in it. `sudo tabbas status` names it. Look at the site for a day or two. If nothing is missing, remove it. After 14 days you get a message about it.
+
+```
+sudo tabbas forget-old-database NAME
+```
+
+**A file with secret keys is lost, but the data is there.** The setup then stops and says so. It does not make new keys, because no admin could sign in with them. Run `deploy/mac/restore-keys.sh tabbas` on your Mac. It only brings back what is missing. If you have no copy at all: `sudo tabbas new-keys`, and then `sudo tabbas admin reset-phone` for each admin.
 
 ## 16. When Oracle calls the server idle
 
@@ -518,8 +560,8 @@ Then connect as `ubuntu` in a new window **before** you close this one. The thir
 ## 18. If something goes wrong
 
 1. `sudo tabbas status` says which part has a problem.
-2. `sudo tabbas logs` shows the last lines of both sites. `logs caddy`, `logs database`, `logs backup` and `logs try` show the others. There are no links, messages or addresses of people in them. They are kept for 14 days.
-3. `sudo tabbas setup` puts right what is not as it should be.
+2. `sudo tabbas logs` shows the last lines of both sites. `logs caddy`, `logs database`, `logs backup` and `logs try` show the others. `logs release` and `logs restore` show the last new version and the last restore. For each check the log has the name of the checked site and the IP address of the visitor. It never has a full link, a message, an email address or a password. Entries are kept for 14 days at most.
+3. `sudo tabbas setup` puts right what is not as it should be. If you changed a setting and the sites do not answer with it, `sudo tabbas settings` puts the old settings back by itself.
 4. `sudo tabbas back` takes the version before.
 5. `sudo reboot` restarts the server. Everything starts by itself.
 
@@ -534,7 +576,8 @@ For people who want to know more, or who help you.
 - **Caddy** is the only program that listens to the outside. It passes requests on over Unix sockets that only it can open. It replaces every `X-Forwarded-For` that a visitor sends, and keeps no log of requests.
 - **Two sites, three users.** `tabbas-web` and `tabbas-admin` run the sites and `tabbas-owner` owns the tables. Nobody can log in as one of them. The services see the system read-only.
 - **PostgreSQL** listens to no network and has no passwords. It asks the system who is there. `deploy/sql/grants.sql` lists what each site may do. The public site has no right to any table of the admins. The admin site can add to the action log and not change it, and it cannot read the links, messages or IP addresses of checks.
-- **Redis** runs twice, once for each site. When it is full it refuses to count, and the site answers `503`.
+- **Redis** runs twice, once for each site. It has no network at all and only knows the few commands that counting needs. When it is full it refuses to count, and the site answers `503`.
+- **Crashed programs** leave no copy of their memory behind, because the secret keys would be in it.
 - **What the sites may connect to** is limited by `deploy/egress.sh`: the public site to DNS, WHOIS and the mail server's port, the admin site to DNS and the mail server's port. The admin site needs email for one thing: telling people that their account was deleted.
 - **Secrets** are in `/etc/tabbas/*.env`, readable by root only. systemd gives them to the services.
 - **Python 3.11** comes from the PPA of "deadsnakes" and Caddy from its own package source, each checked by the fingerprint of its key. Nothing else can be installed from these two. The PPA is run by volunteers: you trust them with the Python that runs the app.
