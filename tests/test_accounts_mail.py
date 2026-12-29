@@ -3,6 +3,7 @@
 import os
 import re
 import smtplib
+import socket
 import stat
 import subprocess
 from pathlib import Path
@@ -43,7 +44,7 @@ class FakeServer:
     calls: list = []
     fail = None
 
-    def __init__(self, host, port, timeout=None, context=None):
+    def __init__(self, host, port, timeout=None, context=None, local_hostname=None):
         self.calls.append(("connect", host, port, bool(context)))
 
     def __enter__(self):
@@ -84,6 +85,59 @@ def test_production_sends_with_encryption(make_app, server, security):
     assert steps == ["connect", *(["starttls"] if security == "starttls" else []), "login", "send"]
     assert server.calls[0][3] is (security == "tls")
     assert saved_mails() == []
+
+
+@pytest.fixture
+def greetings(monkeypatch):
+    """The real classes of smtplib without a network, and no way to look up this computer's name."""
+    names = []
+
+    def no_lookup(*_):
+        raise AssertionError("The name of this computer was looked up.")
+
+    def without_network(kind):
+        class Quiet(kind):
+            def connect(self, *_, **__):
+                return 220, b""
+
+            def starttls(self, **_):
+                pass
+
+            def send_message(self, message):
+                names.append((self.local_hostname, message["Message-ID"].rpartition("@")[2]))
+        return Quiet
+
+    for name in ("SMTP", "SMTP_SSL"):
+        monkeypatch.setattr(smtplib, name, without_network(getattr(smtplib, name)))
+    for name in ("getfqdn", "gethostname", "gethostbyname"):
+        monkeypatch.setattr(socket, name, no_lookup)
+    return names
+
+
+@pytest.mark.parametrize("security", ["starttls", "tls"])
+def test_mail_server_is_greeted_with_the_name_of_the_site(make_app, greetings, security):
+    """Every kind goes this way, also the notice of a deletion that the admin site sends."""
+    from backend.accounts import background, mail
+
+    make_app(**{**SAFE_PRODUCTION, "SITE_URL": "https://Tabbas.example.com:8443"}, SMTP_SECURITY=security)
+    mail.send(ADA, mail.confirm_address("code"))
+    mail.send_notice(ADA, mail.account_was_deleted())
+    background.wait_until_idle()
+    assert greetings == [("tabbas.example.com", "example.com>")] * 2
+
+
+@pytest.mark.parametrize("address, name", [
+    ("https://tabbas.example", "tabbas.example"), ("https://tabbas.example.", "tabbas.example"),
+    ("http://192.0.2.7:8080", "[192.0.2.7]"), ("https://[2001:DB8::1]:8443", "[IPv6:2001:db8::1]"),
+    ("https://xn--bcher-kva.example", "xn--bcher-kva.example"), ("https://bücher.example", "xn--bcher-kva.example"),
+    ("", "[127.0.0.1]"), ("https://", "localhost"), ("https://[zz]", "localhost"), ("https://a..b", "localhost"),
+    ("https://" + "a" * 70 + ".example", "localhost")])
+def test_name_for_the_greeting(app, monkeypatch, address, name):
+    from backend.accounts import mail
+    from config.settings import settings
+
+    monkeypatch.setattr(settings, "SITE_URL", address)
+    assert mail._own_name() == name
 
 
 def test_failed_email_is_tried_twice_and_logged_without_the_address(make_app, server, logs, monkeypatch):

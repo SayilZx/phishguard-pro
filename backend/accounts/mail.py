@@ -11,6 +11,7 @@ Log lines name the kind of an email and never its address, its text or its link.
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import secrets
 import smtplib
@@ -18,6 +19,7 @@ import ssl
 import time
 from email.message import EmailMessage
 from email.utils import format_datetime, localtime, make_msgid, parseaddr
+from urllib.parse import urlsplit
 
 from backend.accounts import background
 from backend.utils.logger import get_logger
@@ -158,13 +160,32 @@ def _save(kind: str, message: EmailMessage) -> None:
     log.info("Email saved, not sent (%s).", kind)
 
 
+def _own_name() -> str:
+    """
+    What we call ourselves to the mail server: the host name of the website.
+
+    Without it smtplib looks up the name of this computer before every email.  That can take
+    longer than sending, and it tells the mail server an internal name.
+    """
+    try:
+        host = (urlsplit(settings.site_origin).hostname or "").removesuffix(".")
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            return host.encode("idna").decode("ascii") or "localhost"
+        return f"[IPv6:{address}]" if address.version == 6 else f"[{address}]"
+    except ValueError:          # not a usable name
+        return "localhost"
+
+
 def _deliver(message: EmailMessage) -> None:
-    context = ssl.create_default_context()
+    context, name = ssl.create_default_context(), _own_name()
     if settings.SMTP_SECURITY == "tls":
-        server = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=TIMEOUT_SECONDS,
-                                  context=context)
+        server = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, local_hostname=name,
+                                  timeout=TIMEOUT_SECONDS, context=context)
     else:
-        server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=TIMEOUT_SECONDS)
+        server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, local_hostname=name,
+                              timeout=TIMEOUT_SECONDS)
     with server:
         if settings.SMTP_SECURITY != "tls":
             server.starttls(context=context)       # raises if the server cannot encrypt
