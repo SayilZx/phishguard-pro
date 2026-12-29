@@ -127,19 +127,25 @@ def test_pages_that_only_their_values_tell_apart(address):
     "smartsheet.com/b/form", "t.me/joinchat", "github.com/orgs", "instagram.com/reel", "paypal.com/ncp/payment", "reddit.com/r/all/comments",
     "login.microsoftonline.com/common", "accounts.google.com/o/oauth2", "form.jotform.com", "form.jotform.com/form", "app.box.com", "app.box.com/s",
     "f004.backblazeb2.com", "f004.backblazeb2.com/file", "s3.wasabisys.com", "s3.us-west-1.wasabisys.com", "gateway.ipfs.io", "app.smartsheet.com",
-    "forms.zohopublic.com", "nyc3.digitaloceanspaces.com", "oss-cn-hangzhou.aliyuncs.com", "en.wikipedia.org", "codepen.io"])
+    "forms.zohopublic.com", "docs.google.com/gview", "amazon.com/gp/product", "cdn.discordapp.com/attachments", "groups.google.com/g",
+    "login.live.com/oauth20_authorize.srf", "steamcommunity.com/linkfilter", "wikipedia.org/w/index.php", "mail.google.com/mail", "1drv.ms/w/c",
+    "s3-website-us-east-1.amazonaws.com", "blob.core.windows.net", "www.weebly.com", "nyc3.digitaloceanspaces.com", "oss-cn-hangzhou.aliyuncs.com", "en.wikipedia.org", "codepen.io"])
 def test_a_shared_service_is_not_taken_for_one_customer(address):
     assert refusal("phishing", address)
 
 
 @pytest.mark.parametrize("address", [
     "form.jotform.com/2412", "app.box.com/s/abcd", "ipfs.io/ipfs/Qm12", "trello.com/b/abc", "instagram.com/reel/C1x", "ada.netlify.app",
-    "bucket.s3.amazonaws.com/x.html", "news.example/login.php", "t.me/joinchat/AbC"])
+    "bucket.s3.amazonaws.com/x.html", "news.example/login.php", "t.me/joinchat/AbC",
+    # Every name in front is a customer there, also one that sounds like the service
+    "secure-login-24.netlify.app", "secure-login-24.netlify.app/login.php", "paypal-login-2.vercel.app", "login.weebly.com", "m.github.io",
+    "web.vercel.app", "admin.duckdns.org", "evil.typeform.com", "evil.fandom.com", "evil.substack.com", "evil.s3.amazonaws.com/login",
+    "evil.z13.web.core.windows.net", "evil.s3-website-us-east-1.amazonaws.com", "evil.nyc3.digitaloceanspaces.com"])
 def test_one_page_or_customer_there_can_be_entered(address):
     assert refusal("phishing", address) is None
 
 
-@pytest.mark.parametrize("host", ["xn--pypal-4ve.com", "paypa1.com", "paypal-login.com", "paypal.com.evil.example"])
+@pytest.mark.parametrize("host", ["xn--pypal-4ve.com", "paypa1.com", "paypall.com", "paypal-login.com", "paypal.com.evil.example"])
 def test_an_imitation_is_never_reviewed(host, fast):
     assert "PayPal" in refusal("reviewed", host)
     run_sql("INSERT INTO site_corrections (kind, host) VALUES ('reviewed', :host)", host=host)
@@ -216,7 +222,12 @@ def test_reviewed_does_not_hold_for_what_visitors_put_there(fast, path):
     ("paypal.com/paypalme/evil", "https://www.paypal.com/paypalme/evil", True), ("www.facebook.com/evil", "https://m.facebook.com/evil", True),
     ("paypal.com/paypalme/evil", "https://www.paypal.com/us/paypalme/evil/5", True), ("github.com/evil", "https://github.com/ab/evil", False),
     ("facebook.com/evil", "https://facebook.com/evil2", False), ("ada.github.io", "https://www.ada.github.io/", False),
-    ("203.0.113.9", "http://[::ffff:203.0.113.9]/", True), ("203.0.113.9", "http://[::ffff:203.0.113.8]/", False)])
+    ("web.vercel.app/x", "https://mobile.vercel.app/x", False), ("web.github.io", "https://m.github.io/", False),
+    ("facebook.com/evilpage", "https://m.facebook.com/EvilPage", True), ("github.com/evil/repo", "https://github.com/Evil/repo", True),
+    ("paypal.com/us/paypalme/evil", "https://paypal.com/PayPalMe/Evil", True), ("paypal.com/paypalme/evil", "https://paypal.com/en-GB/paypalme/evil", True),
+    ("instagram.com/p/AbC", "https://instagram.com/p/aBc", False), ("t.me/+AbC", "https://t.me/+aBc", False),
+    ("linkedin.com/in/evil", "https://linkedin.com/company/evil", False), ("docs.google.com/forms/d/e/1Fa", "https://docs.google.com/Forms/d/e/1Fa", True),
+    ("[::ffff:203.0.113.9]", "http://203.0.113.9/", True), ("203.0.113.9", "http://[::ffff:203.0.113.9]/", True), ("203.0.113.9", "http://[::ffff:203.0.113.8]/", False)])
 def test_phishing_on_a_shared_place_and_by_number(fast, app, address, url, holds):
     attach_models(app, FakeUrlModel(0.05))
     make("phishing", address)
@@ -352,6 +363,20 @@ def test_no_reason_names_the_site(admin, account, reason):
 @pytest.mark.parametrize("reason", ["It copies a bank. Seen by phone", "Not cool, two reports", "Fake login page", "Asked for on 28.12.2026"])
 def test_ordinary_reasons_are_taken(admin, reason):
     assert post_new(admin, address="t.co/login1", reason=reason).status_code == 303
+
+
+def test_which_reasons_name_a_site():
+    import time
+
+    from admin.forms import names_site
+
+    assert names_site("the site 2001:db8::1 is bad", "[2001:db8::1]:8443/x")
+    for reason, address in (("The bank complained by phone", "thebank.com"), ("Asked the support community first", "support.com"),
+                            ("Phone \u2022 email \u2022 letter", SITE), ("Shows banking details of others", "banking.de")):
+        assert not names_site(reason, address)
+    start = time.perf_counter()
+    assert not names_site("x" + " " * 60_000 + "x", SITE)
+    assert time.perf_counter() - start < 0.5
 
 
 def test_two_that_do_not_go_together(admin):
