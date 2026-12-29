@@ -32,6 +32,7 @@ Records are kept in memory while the app runs, up to 512 names.  A failed lookup
 not kept, so the next scan tries again.
 """
 
+import logging
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any
@@ -43,6 +44,12 @@ from backend.utils.helpers import is_internal_host, normalise_lookup_host
 from backend.utils.logger import describe_exception, get_logger
 
 log = get_logger(__name__)
+
+# python-whois prints its own lines to stderr.  A failed lookup is in our log already, and in
+# our words.
+_library = logging.getLogger("whois")
+_library.handlers[:] = [logging.NullHandler()]
+_library.propagate = False
 
 # ---------------------------------------------------------------------------
 # Constants

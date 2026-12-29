@@ -48,6 +48,7 @@ MIN_SECRET_KEY_LENGTH: int = 32
 LINK_MODEL_CHOICES: frozenset[str] = frozenset({"auto", "2.1"})
 SMTP_SECURITY_CHOICES: frozenset[str] = frozenset({"starttls", "tls"})
 LINK_RULES_CHOICES: frozenset[str] = frozenset({"auto", "off", "preview"})
+LOG_TO_FILE_CHOICES: frozenset[str] = frozenset({"on", "off"})
 
 _TRUE_VALUES: frozenset[str] = frozenset({"1", "true", "yes", "on"})
 
@@ -255,6 +256,11 @@ class Settings:
             "[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s",
         )
     )
+    # "off": to the console only, for a server that keeps the console output itself
+    # and where the app may not write into its own folder.
+    LOG_TO_FILE: str = field(
+        default_factory=lambda: os.getenv("LOG_TO_FILE", "").strip().lower() or "on"
+    )
 
     # ── Data Paths ────────────────────────────────────────────────────────────
     DATA_RAW_DIR: Path = field(
@@ -292,6 +298,8 @@ class Settings:
             problems.append("LINK_MODEL must be 'auto' or '2.1'.")
         if self.LINK_RULES not in LINK_RULES_CHOICES:
             problems.append("LINK_RULES must be 'auto', 'off' or 'preview'.")
+        if self.LOG_TO_FILE not in LOG_TO_FILE_CHOICES:
+            problems.append("LOG_TO_FILE must be 'on' or 'off'.")
 
         for origin in self.CORS_ALLOWED_ORIGINS:
             if origin != "*" and not _ORIGIN_RE.fullmatch(origin):

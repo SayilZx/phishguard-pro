@@ -93,6 +93,7 @@ TEST_ENV = {
     "ADMIN_TRUSTED_PROXY_COUNT": "0",
     "GEOLITE2_DB_PATH": "",
     "LOG_LEVEL": "DEBUG",
+    "LOG_TO_FILE": "on",
     "LOG_FORMAT": "[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s",
 }
 os.environ.update(TEST_ENV)

@@ -77,12 +77,17 @@ return ScanResponse (JSON)
 | `requirements.txt` | What the live app needs, with exact versions, also of the packages that these bring in. |
 | `requirements-training.txt` | Adds the packages for training and evaluation, such as pandas, PyTorch and transformers. The app starts and checks links without them. |
 | `requirements-dev.txt` | Adds pytest and Playwright for the tests. |
+| `requirements-server.txt` | For a Linux server with Python 3.11: every package of `requirements.txt` in the same version, gunicorn and greenlet, with the checksums of the wheels for ARM and Intel/AMD. Made by `scripts/lock_server_requirements.py`. |
+| `config/private_log.py` | Keeps the words of errors out of the output of a server: whatever libraries, warnings, threads or gunicorn print is cut down to type and place. |
+| `config/web_server.py` | The gunicorn settings that both apps share, with the reasons. |
+| `deploy/gunicorn_web.py`, `deploy/gunicorn_admin.py` | The gunicorn file of each app: its socket and its threads. |
+| `backend/wsgi.py`, `admin/wsgi.py` | The `app` that gunicorn runs. |
 
 ### Backend Utilities
 
 | File | Purpose |
 |------|---------|
-| `backend/utils/logger.py` | Logging. Root logger name `phishguard`. Writes to the console and to `logs/app.log` (5 MB, 3 older files kept). Colours only when `FLASK_DEBUG` is on. `describe_exception()` names an error by type and place, without its message, because messages can quote user input. |
+| `backend/utils/logger.py` | Logging. Root logger name `phishguard`. Writes to the console and to `logs/app.log` (5 MB, 3 older files kept), or to the console only with `LOG_TO_FILE=off`. Colours only when `FLASK_DEBUG` is on. `describe_exception()`, from `config/private_log.py`, names an error by type and place, without its message, because messages can quote user input. |
 | `backend/utils/helpers.py` | Shared helpers. `extract_hostname()` returns the host a browser would connect to: `http://google.com:80@evil.com` and `http:///evil.com` both give `evil.com`. International names are returned in ASCII form (IDNA 2008), and other spellings of an IPv4 address (one number, hexadecimal, octal or shortened) in the normal dotted form. `is_internal_host()` recognises private names and addresses. `loggable_host()` reduces a URL to its host for log lines. Also `sanitise_url()`, `is_valid_url()`, `sanitise_text()`, `is_url()`, `truncate()` and the `@timer` decorator. |
 
 ### URL Extractor
@@ -169,7 +174,7 @@ An app of its own (section 9). The public app never imports it.
 |------|---------|
 | `admin/app.py` | `create_app()` and the start on `127.0.0.1`: host check, headers, error pages. |
 | `admin/settings.py` | The `ADMIN_*` settings, the checks for production, and the keys that development makes for itself. |
-| `admin/log_file.py` | Sends the log lines of this app to `logs/admin.log`. |
+| `admin/log_file.py` | Sends the log lines of this app to `logs/admin.log`, or to the console only with `LOG_TO_FILE=off`. |
 | `admin/models.py` | The tables of the admin site and the triggers that protect the action log. |
 | `admin/pages.py` | The routes. A new one needs a session unless it is listed as public. |
 | `admin/changes.py` | Every change goes through `run()`: one transaction with its log entry. Also signing in. |
@@ -1570,7 +1575,7 @@ Each address gets its own limits, and `ada+1@example.com` is another address tha
 
 ### L12 — A waiting email is lost if the server stops
 
-Emails, sign-ups and requests for a new email address are worked on right after the answer, in the server process. If it is killed in that moment, nothing arrives and the person has to ask again.
+Emails, sign-ups and requests for a new email address are worked on right after the answer, in the server process. At an ordinary stop gunicorn gives this work up to 45 seconds to finish. If the process is killed in that moment, or the mail server takes longer, nothing arrives and the person has to ask again.
 
 ---
 
@@ -1675,11 +1680,28 @@ Tokens are random (32 bytes) and shown once, on the account page or by `scripts/
 
 The error message names the setting but never shows the key. The app checks only the length, not whether the key is random, so create a random one.
 
-`python backend/app.py` starts Flask's development server on `127.0.0.1`. Use a production WSGI server for a real deployment; none is included in `requirements.txt`. On Linux servers with an Intel or AMD processor, xgboost also installs a package for NVIDIA cards of over 300 MB, which the app does not use. The app does not redirect HTTP to HTTPS, so put it behind a proxy that does, because tokens are sent with every request.
+`python backend/app.py` starts Flask's development server on `127.0.0.1`. For a real deployment use gunicorn, see below; it is in `requirements-server.txt`. The app does not redirect HTTP to HTTPS, so put it behind a proxy that does, because tokens are sent with every request.
 
 In production, session cookies are marked `Secure`, and answers to HTTPS requests carry `Strict-Transport-Security: max-age=31556926`. Browsers then use only HTTPS for this host for a year, so make sure HTTPS works before you switch to production. Subdomains are not included. Behind a proxy, the header is sent only if the proxy sets `X-Forwarded-Proto: https`. Neither applies in development or testing.
 
 Behind a proxy, set `TRUSTED_PROXY_COUNT` to the number of proxies you run. With the default 0, `X-Forwarded-For` is ignored and every client appears to have the proxy's address.
+
+### gunicorn on a Linux server
+
+```bash
+pip install --require-hashes --no-deps --only-binary :all: -r requirements-server.txt
+gunicorn -c deploy/gunicorn_web.py backend.wsgi:app
+gunicorn -c deploy/gunicorn_admin.py admin.wsgi:app
+```
+
+Start both from the project folder. `--no-deps` leaves out a package for NVIDIA cards of over 300 MB, which xgboost asks for on Intel and AMD and the app does not use.
+
+- **One process each.** The order of sign-ups and emails is only kept inside one process, and each further one would load the models once more. `TABBAS_THREADS` sets how many requests run at the same time: 8 for the public app and 2 for the admin site if it is not set.
+- **A Unix socket each**, open for its owner and group only: `/run/tabbas-web/web.sock` and `/run/tabbas-admin/admin.sock`, or what `TABBAS_SOCKET` says, such as `unix:/run/other/web.sock`. These two variables belong in the environment of the service; they are not read from `.env`.
+- **Addresses of visitors.** Over a Unix socket there is no address, so set `TRUSTED_PROXY_COUNT=1` and `ADMIN_TRUSTED_PROXY_COUNT=1`, and let the proxy set `X-Forwarded-For` and `X-Forwarded-Proto` itself. Without the header nothing breaks, but all visitors share one count.
+- **Stopping.** gunicorn takes up to 60 seconds: first open requests end, then waiting emails get up to 45 seconds. Whatever stops the service has to wait longer than 60 seconds before it kills it.
+- **Logs.** Neither gunicorn nor the app writes a line per request. With `LOG_TO_FILE=off` everything goes to the console, for a server that keeps it, and the project folder can be read-only. The app still needs a temporary folder that it can write to, because link model 3 is loaded from a checked copy there.
+- **PostgreSQL and Redis** work over Unix sockets too: `DB_HOST=/var/run/postgresql` with an empty `DB_PASSWORD` for peer login, and `RATE_LIMIT_STORAGE_URI=redis+unix:///run/redis-web/redis.sock?db=0`.
 
 ### Versions that decide a score
 

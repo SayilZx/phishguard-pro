@@ -8,9 +8,12 @@ Doing that after the answer keeps the answer and its timing the same for every a
 
 There is one queue for the database, so that the newest sign-up for an address is also the
 last one that is written, one for emails with links, and one for security notices.  Each is
-counted on its own, so a slow mail server does not stop sign-ups or hold up notices.  What
-is still waiting when the process is killed is lost, and the person can ask for the email
-again.
+counted on its own, so a slow mail server does not stop sign-ups or hold up notices.
+
+Everything waits in this process only.  Two processes would each have queues of their own, and
+nobody could say which sign-up is the newest: so there is one process.  When it stops it calls
+finish().  What is still waiting when it is killed is lost, and the person can ask for the
+email again.
 """
 
 from __future__ import annotations
@@ -94,3 +97,18 @@ def wait_until_idle(timeout: float = 20.0) -> None:
     with _changed:
         if not _changed.wait_for(lambda: not any(_waiting.values()), timeout):
             raise TimeoutError("Background work did not finish.")
+
+
+def finish(seconds: float) -> None:
+    """
+    Wait at the end of the process until everything is done, but not longer than this.
+
+    Without it a sign-up that is still being written could not hand over its email: Python
+    takes no new work for its threads once the process is ending.
+    """
+    try:
+        wait_until_idle(seconds)
+    except TimeoutError:
+        with _changed:
+            left = sum(_waiting.values())
+        log.warning("The process ends while %d pieces of background work are waiting.", left)

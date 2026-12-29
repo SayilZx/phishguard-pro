@@ -41,11 +41,13 @@ phishguard-pro/
 ├── config/                     # App settings and DB configuration
 │   └── product.py              # The product name, in one place
 ├── scripts/                    # Training, evaluation, token and migration scripts
+├── deploy/                     # What a Linux server needs
 ├── tests/                      # Automated tests
 ├── .env.example                # Environment variable template
 ├── requirements.txt            # What the live app needs
 ├── requirements-training.txt   # Adds the packages for training and evaluation
-└── requirements-dev.txt        # Adds the test tools
+├── requirements-dev.txt        # Adds the test tools
+└── requirements-server.txt     # For a Linux server: the live app and gunicorn, with checksums
 ```
 
 ## Setup
@@ -231,6 +233,16 @@ On your own computer the keys of the admin site are made for you and saved in `.
 Set `FLASK_ENV=production`. This is also the default when `FLASK_ENV` is missing or empty; development must be chosen explicitly. In production the app refuses to start with a placeholder secret key, a key shorter than 32 characters, in-memory rate limits, debug mode, `CORS_ALLOWED_ORIGINS=*`, or without the https address of the site (`SITE_URL`), a mail server (`SMTP_HOST`, `MAIL_FROM`) and an address where people can reach you (`CONTACT_EMAIL`). The admin site needs these settings too. It cannot tell whether a long key is random, so create one with `python -c "import secrets; print(secrets.token_hex(32))"`.
 
 Production also marks session cookies as secure and sends an HSTS header on HTTPS requests, which tells browsers to use only HTTPS for this host for a year. The app does not redirect HTTP to HTTPS; your proxy should do that.
+
+On a Linux server gunicorn runs the two apps, each in one process behind a proxy on the same machine:
+
+```bash
+pip install --require-hashes --no-deps --only-binary :all: -r requirements-server.txt
+gunicorn -c deploy/gunicorn_web.py backend.wsgi:app
+gunicorn -c deploy/gunicorn_admin.py admin.wsgi:app
+```
+
+After a change of `requirements.txt`, make the server file again with `python scripts/lock_server_requirements.py`.
 
 Rate limits need a shared store such as Redis. If it cannot be reached, only `/`, `/about`, `/privacy`, `/credits` and the static files still open. If the database cannot be reached, empty forms such as sign-in open too, but whatever signs in, checks, saves or sends answers `503`. Read [Security and Operation](docs/technical_summary.md#9-security-and-operation) first.
 

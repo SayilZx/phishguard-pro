@@ -288,7 +288,7 @@ def get_all_embeddings(session: Session) -> list[dict[str, Any]]:
         except (TypeError, ValueError) as exc:
             log.warning(
                 "Could not deserialise embedding for PhishingReport #%d: %s — skipping",
-                row.id, exc,
+                row.id, describe_exception(exc),
             )
             skipped += 1
 

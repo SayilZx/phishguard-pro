@@ -241,6 +241,7 @@ UNSAFE = {
     "empty_storage": {"RATE_LIMIT_STORAGE_URI": ""},
     "debug": {"FLASK_DEBUG": "true"},
     "rules_without_approval": {"LINK_RULES": "preview"},
+    "log_to_somewhere": {"LOG_TO_FILE": "logs/other.log"},
 }
 
 
