@@ -15,11 +15,11 @@ This keeps transaction boundaries explicit and prevents partial commits.
 Public functions
 ----------------
   save_scan_record()         Insert a new ScanRecord row.
-  save_phishing_report()     Upsert a PhishingReport (insert or increment count).
-  get_all_embeddings()       Return all stored message embeddings for similarity engine.
+  save_phishing_report()     Insert a seeded PhishingReport.  People's answers: feedback.py.
+  lock_links()               One change at a time for a reported link.
+  get_all_embeddings()       Return the message embeddings of the seeded reports.
   get_recent_scans()         Return the last N ScanRecord rows of an account or a token.
   get_owned_scan()           Return a scan only if this account or token submitted it.
-  claim_scan_report()        Atomically mark a scan as reported, once.
   get_stats()                Aggregate counts and most common attack type.
   hash_api_token()           SHA-256 digest under which a token is stored.
   create_api_consumer()      Issue a new random token.
@@ -36,7 +36,6 @@ from sqlalchemy import and_, desc, false, func, select, update
 from sqlalchemy.orm import Session
 
 from backend.community_db.models import APIConsumer, PhishingReport, ScanRecord, User
-from backend.community_db.shared_link import shared_link
 from backend.utils.logger import describe_exception, get_logger
 from backend.utils.helpers import loggable_host
 
@@ -47,7 +46,7 @@ log = get_logger(__name__)
 # Whose scan is it?
 # ---------------------------------------------------------------------------
 
-def _owned_by(consumer_id: Optional[int], user_id: Optional[int]):
+def owned_by(consumer_id: Optional[int] = None, user_id: Optional[int] = None):
     """
     Condition for the scans of one owner: an account, or a token without one.
 
@@ -164,123 +163,41 @@ def save_scan_record(
 # ---------------------------------------------------------------------------
 # save_phishing_report
 # ---------------------------------------------------------------------------
-# Keeps the per-URL lock keys apart from other uses of advisory locks
-_URL_LOCK_SEED: int = 5_081
+# Keeps these lock keys apart from other uses of advisory locks
+_LINK_LOCK_SPACE: int = 5_081
+# Somebody with thousands of reported links must not use up the locks of the database
+_LINK_LOCKS: int = 1024
 
 
-def lock_reported_url(session: Session, url: str) -> None:
-    """One change at a time for a reported URL, until the transaction ends."""
-    session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(url, _URL_LOCK_SEED))))
+def lock_links(session: Session, *links: str) -> None:
+    """
+    One change at a time for these reported links, until the transaction ends.
 
-
-def _confirmed_links(
-    session: Session, consumer_id: Optional[int], scan_id: Optional[int], user_id: Optional[int],
-) -> set[str]:
-    """The links, as scanned, that this account or token confirmed through other scans."""
-    query = session.query(ScanRecord.url_scanned).distinct().filter(
-        _owned_by(consumer_id, user_id),
-        ScanRecord.url_scanned.is_not(None),
-        ScanRecord.report_confirmed.is_(True),
-    )
-    if scan_id is not None:
-        query = query.filter(ScanRecord.id != scan_id)
-    return set(session.scalars(query.statement))
+    Two links may share a lock.  All are taken here at once and in one order, so that nobody
+    waits for somebody who waits for them: call this once in a transaction.
+    """
+    for number in sorted({int.from_bytes(hashlib.sha256(link.encode("utf-8", "replace")).digest()[:4], "big")
+                          % _LINK_LOCKS for link in links}):
+        session.execute(select(func.pg_advisory_xact_lock(_LINK_LOCK_SPACE, number)))
 
 
 def save_phishing_report(
     session: Session,
     *,
-    url:               Optional[str]        = None,
-    message_text:      Optional[str]        = None,
+    url:               str,
+    message_text:      Optional[str]         = None,
     message_embedding: Optional[list[float]] = None,
-    attack_types:      list[str]            = None,
-    url_score:         Optional[float]      = None,
-    nlp_score:         Optional[float]      = None,
-    combined_score:    Optional[float]      = None,
-    confidence:        float                = 0.0,
-    source:            str                  = "scan",
-    consumer_id:       Optional[int]        = None,
-    scan_id:           Optional[int]        = None,
-    user_id:           Optional[int]        = None,
+    attack_types:      Optional[list[str]]   = None,
+    url_score:         Optional[float]       = None,
+    nlp_score:         Optional[float]       = None,
+    combined_score:    Optional[float]       = None,
+    confidence:        float                 = 0.0,
+    source:            str                   = "seed",
 ) -> PhishingReport:
     """
-    Save a confirmed phishing threat to PhishingReport.
-
-    Upsert behaviour:
-      - If a PhishingReport with the same URL already exists, its
-        ``report_count`` is incremented unless this token owner has confirmed
-        the URL before.  Scores are updated if the new confidence is higher.
-        An existing embedding is never replaced, only a missing one is filled,
-        so one user cannot erase the match another user contributed.
-      - If no existing record is found (or URL is None), a new row is inserted.
-
-    Args:
-        session:           Active SQLAlchemy session.
-        url:               Site and path of the link, see shared_link.py (nullable for
-                           text-only threats).
-        message_text:      Raw phishing message body.
-        message_embedding: 384-dim embedding as a Python list of floats.
-                           Stored as JSON; loaded back by get_all_embeddings().
-        attack_types:      Cue labels detected, e.g. ["URGENCY", "IMPERSONATION"].
-        url_score:         Converted URL risk score.
-        nlp_score:         DistilBERT phishing probability.
-        combined_score:    Combined score of the scan.
-        confidence:        Overall system confidence (0–1).
-        source:            "scan" | "community" | "seed"
-        consumer_id:       Token without an account making the report, if any.
-        user_id:           Account making the report, if any.
-        scan_id:           The scan being reported, already claimed.
-
-    Returns:
-        The PhishingReport instance (new or updated).
-
-    Raises:
-        sqlalchemy.exc.SQLAlchemyError: Propagated if the operation fails.
+    Insert an example, for scripts/seed_database.py.  It counts as one report that nobody can
+    take back.  What people report is saved by feedback.py.
     """
-    existing: Optional[PhishingReport] = None
-
-    if url:
-        # Before the lock: shortening many links takes time, and others may wait for the lock
-        shortened = {link: shared_link(link)
-                     for link in _confirmed_links(session, consumer_id, scan_id, user_id)}
-        # One report at a time per URL, held until the transaction ends, so
-        # simultaneous first reports cannot create two rows.
-        lock_reported_url(session, url)
-        existing = (
-            session.query(PhishingReport)
-            .filter(PhishingReport.url == url)
-            .first()
-        )
-
-    if existing is not None:
-        # ── Update existing report ───────────────────────────────────────────
-        # Again, because one may have been confirmed while this waited for the lock
-        earlier = _confirmed_links(session, consumer_id, scan_id, user_id)
-        if not any((shortened[link] if link in shortened else shared_link(link)) == url for link in earlier):
-            existing.report_count += 1
-        existing.attack_types = list(
-            set((existing.attack_types or []) + (attack_types or []))
-        )
-        # Keep the higher confidence score
-        if confidence > (existing.confidence or 0.0):
-            existing.confidence     = confidence
-            existing.combined_score = combined_score
-            existing.url_score      = url_score
-            existing.nlp_score      = nlp_score
-        if message_embedding is not None and existing.message_embedding is None:
-            existing.message_embedding = message_embedding
-        if message_text and not existing.message_text:
-            existing.message_text = message_text
-
-        session.flush()
-
-        log.info(
-            "PhishingReport #%d updated — report_count=%d host=%s",
-            existing.id, existing.report_count, loggable_host(url),
-        )
-        return existing
-
-    # ── Insert new report ────────────────────────────────────────────────────
     report = PhishingReport(
         url               = url,
         message_text      = message_text,
@@ -293,14 +210,9 @@ def save_phishing_report(
         report_count      = 1,
         source            = source,
     )
-
     session.add(report)
     session.flush()
-
-    log.info(
-        "PhishingReport #%d inserted — confidence=%.3f source=%r host=%s",
-        report.id, confidence, source, loggable_host(url),
-    )
+    log.info("PhishingReport #%d inserted — confidence=%.3f source=%r", report.id, confidence, source)
     return report
 
 
@@ -313,7 +225,8 @@ def get_all_embeddings(session: Session) -> list[dict[str, Any]]:
     Retrieve all stored message embeddings from PhishingReport for use in
     the sentence encoder's similarity matching store.
 
-    Only rows that have a non-null ``message_embedding`` are returned.
+    Only seeded rows with an embedding are returned.  A message that somebody reported never
+    raises the score of somebody else's, so nobody can teach the app what counts as phishing.
     Each row is converted into the ``EmbeddingStoreEntry`` format expected
     by ``SentenceEncoder.find_similar()``.
 
@@ -340,7 +253,7 @@ def get_all_embeddings(session: Session) -> list[dict[str, Any]]:
     """
     rows = (
         session.query(PhishingReport)
-        .filter(PhishingReport.message_embedding.isnot(None))
+        .filter(PhishingReport.message_embedding.isnot(None), PhishingReport.source != "community")
         .order_by(desc(PhishingReport.confidence))
         .all()
     )
@@ -417,7 +330,7 @@ def get_recent_scans(
 
     query = (
         session.query(ScanRecord)
-        .filter(_owned_by(consumer_id, user_id))
+        .filter(owned_by(consumer_id, user_id))
         .order_by(desc(ScanRecord.scanned_at), desc(ScanRecord.id))
     )
 
@@ -434,7 +347,7 @@ def get_recent_scans(
 
 
 # ---------------------------------------------------------------------------
-# get_owned_scan / claim_scan_report
+# get_owned_scan
 # ---------------------------------------------------------------------------
 
 def get_owned_scan(
@@ -444,33 +357,9 @@ def get_owned_scan(
     """Return the scan if it belongs to this account or token, otherwise None."""
     return (
         session.query(ScanRecord)
-        .filter(ScanRecord.id == scan_id, _owned_by(consumer_id, user_id))
+        .filter(ScanRecord.id == scan_id, owned_by(consumer_id, user_id))
         .first()
     )
-
-
-def claim_scan_report(
-    session: Session, scan_id: int, consumer_id: Optional[int] = None,
-    *, confirmed: bool, user_id: Optional[int] = None,
-) -> bool:
-    """
-    Record the owner's answer on a scan, once.
-
-    The check and the write are a single UPDATE, so of several simultaneous
-    requests only one gets True.  The claim is undone if the caller's
-    transaction rolls back.
-    """
-    result = session.execute(
-        update(ScanRecord)
-        .where(
-            ScanRecord.id == scan_id,
-            _owned_by(consumer_id, user_id),
-            ScanRecord.reported_at.is_(None),
-        )
-        .values(reported_at=func.now(), report_confirmed=confirmed)
-        .execution_options(synchronize_session=False)
-    )
-    return result.rowcount == 1
 
 
 # ---------------------------------------------------------------------------
@@ -579,6 +468,7 @@ def create_api_consumer(
     rate_limit_rpm: Optional[int] = None,
     *,
     user_id: Optional[int] = None,
+    checks_per_day: Optional[int] = None,
 ) -> tuple[APIConsumer, str]:
     """
     Issue a new API token.
@@ -590,6 +480,7 @@ def create_api_consumer(
         rate_limit_rpm: Optional requests-per-minute limit (1 or more).
         user_id:        Account that the token belongs to.  Its limits and history are
                         those of the account.
+        checks_per_day: Optional number of checks a day, for a key without an account.
 
     Returns:
         (consumer, raw_token).  The raw token is not stored and must never be
@@ -609,6 +500,7 @@ def create_api_consumer(
         rate_limit_rpm = rate_limit_rpm,
         total_requests = 0,
         user_id        = user_id,
+        checks_per_day = checks_per_day,
     )
     session.add(consumer)
     session.flush()
@@ -634,6 +526,7 @@ def validate_api_token(session: Session, token: str) -> dict[str, Any]:
           "user_id":        int | None,   # the account that made the token
           "user_limit_key": str | None,   # see User.counted_as()
           "user_checks_per_minute": int | None,   # set by an admin
+          "checks_per_day": int | None,           # set by an admin, for the account or the key
           "reason":         str,
         }
     """
@@ -655,13 +548,14 @@ def validate_api_token(session: Session, token: str) -> dict[str, Any]:
         return {
             "valid": False, "org_name": None,
             "rate_limit_rpm": None, "consumer_id": None, "user_id": None, "user_limit_key": None,
-            "user_checks_per_minute": None, "reason": "Invalid or inactive API token.",
+            "user_checks_per_minute": None, "checks_per_day": None, "reason": "Invalid or inactive API token.",
         }
 
-    limit_key = checks_per_minute = None
+    limit_key, checks_per_minute, checks_per_day = None, None, consumer.checks_per_day
     if consumer.user_id is not None:
-        limit_key, checks_per_minute = session.execute(
-            select(User.counted_as(), User.checks_per_minute).where(User.id == consumer.user_id)).first() or (None, None)
+        limit_key, checks_per_minute, checks_per_day = session.execute(
+            select(User.counted_as(), User.checks_per_minute, User.checks_per_day)
+            .where(User.id == consumer.user_id)).first() or (None, None, None)
 
     # Increment in SQL so parallel requests do not overwrite each other
     session.execute(
@@ -682,5 +576,6 @@ def validate_api_token(session: Session, token: str) -> dict[str, Any]:
         "user_id":        consumer.user_id,
         "user_limit_key": limit_key,
         "user_checks_per_minute": checks_per_minute,
+        "checks_per_day": checks_per_day,
         "reason":         "OK",
     }

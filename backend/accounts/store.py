@@ -7,8 +7,8 @@ Functions that change an account lock its row first, so two requests about one a
 wait for each other.  A password is checked before the lock, because that takes long;
 ``lock_user`` then makes sure that it is still the password of the account.
 
-Transactions touch the tables in the order users, user_sessions, email_links, known_browsers,
-given_up_addresses, so that none waits for another one that waits for it.  Only the link
+Transactions touch the tables in the order users, reported links (feedback.py), user_sessions,
+email_links, known_browsers, given_up_addresses, so that none waits for another one that waits for it.  Only the link
 that is used comes earlier.
 
 Given-up addresses
@@ -36,6 +36,7 @@ from sqlalchemy.orm import Session
 from backend.accounts import sessions
 from backend.accounts.errors import Unavailable
 from backend.accounts.keyed import digest, keyed_hash, new_secret
+from backend.community_db import feedback
 from backend.community_db.models import (
     APIConsumer, EmailLink, GivenUpAddress, KnownBrowser, ScanRecord, User, UserSession,
 )
@@ -142,13 +143,19 @@ def set_password(session: Session, user: User, password_hash: str, keep_reset: b
 
 
 def delete_scans(session: Session, user_id: int) -> int:
+    """Lock the account first.  What it said about links does not count any more."""
+    feedback.take_back_all(session, user_id)
     return session.execute(delete(ScanRecord).where(ScanRecord.user_id == user_id)
                            .execution_options(**_NO_SYNC)).rowcount
 
 
 def delete_user(session: Session, user: User) -> None:
-    """Its scans, tokens, sessions, links and known browsers go with it (ON DELETE CASCADE)."""
+    """
+    Lock the account first.  Its scans, tokens, sessions, links and known browsers go with it
+    (ON DELETE CASCADE), and what it said about links does not count any more.
+    """
     email, limit_key = user.email, _limit_key_of(session, user)
+    feedback.take_back_all(session, user.id)
     session.execute(delete(User).where(User.id == user.id).execution_options(**_NO_SYNC))
     _give_up(session, email, limit_key)
 

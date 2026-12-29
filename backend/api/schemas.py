@@ -41,9 +41,9 @@ Schema index
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional, Any
+from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from backend.link_rules.before_at import readable
 from backend.utils.helpers import extract_hostname, sanitise_url
@@ -142,19 +142,25 @@ class ReportRequest(BaseModel):
     """
     Request body for ``POST /api/v1/report``.
 
-    Allows users to confirm (or deny) that a previously returned scan result
-    was a genuine phishing attempt.  Confirmed reports are saved to
-    ``PhishingReport`` and their message embeddings are added to the
-    community threat store used by the sentence encoder.
+    What the caller says one of their own scans really was.  Send ``answer``, or the older
+    ``confirmed``, not both.
 
     Fields
     ------
     scan_id
         The ``scan_id`` returned in a previous ``ScanResponse``.
-        Must reference one of the caller's own scans, not yet reported.
+        Must reference one of the caller's own scans.
+
+    answer
+        "phishing" | "genuine" | "unsure".  Sending another one later changes it.
+
+    may_improve
+        True if the caller lets us use the link and the answer to improve the checks.
+        Only a real true counts as consent.
 
     confirmed
-        True  → the scan result was correct (a genuine phishing attempt).
+        Older form, accepted once for each scan.
+        True  → the same as "phishing".
         False → the scan was a false positive; nothing is shared.
     """
 
@@ -166,10 +172,26 @@ class ReportRequest(BaseModel):
         description="ID of the ScanRecord to report.",
         examples=[42],
     )
-    confirmed: bool = Field(
-        ...,
-        description="True if the scan correctly identified a phishing threat.",
+    answer: Optional[Literal["phishing", "genuine", "unsure"]] = Field(
+        default=None,
+        description="What the scan really was.",
     )
+    may_improve: StrictBool = Field(
+        default=False,
+        description="Consent to use the link and the answer to improve the checks.",
+    )
+    confirmed: Optional[bool] = Field(
+        default=None,
+        description="Older form: true if the scan was phishing.",
+    )
+
+    @model_validator(mode="after")
+    def one_form(self) -> "ReportRequest":
+        if (self.answer is None) == (self.confirmed is None):
+            raise ValueError("Send either 'answer' or 'confirmed'.")
+        if self.confirmed is not None and self.may_improve:
+            raise ValueError("'may_improve' needs 'answer'.")
+        return self
 
 
 # ============================================================================
@@ -330,6 +352,14 @@ class MessageWarning(BaseModel):
 # Primary Response Schemas
 # ============================================================================
 
+class Correction(BaseModel):
+    """What a person at Tabbas decided about a site.  See backend/corrections.py."""
+
+    kind: str = Field(..., description='"phishing" | "reviewed".')
+    reviewed_on: str = Field(..., description="Day of the decision in UTC, such as 2026-12-29.")
+    text: str = Field(..., description="The same in words. It never says that a site is safe.")
+
+
 class ScanResponse(BaseModel):
     """
     Full response returned by ``POST /api/v1/scan``.
@@ -338,6 +368,9 @@ class ScanResponse(BaseModel):
       LOW_RISK    combined_score < 0.40
       MEDIUM_RISK combined_score 0.40 – 0.70
       HIGH_RISK   combined_score > 0.70
+
+    If a person at Tabbas corrected the site, ``verdict`` is LOW_RISK or HIGH_RISK whatever the
+    score, and ``correction`` says so.  ``own_verdict`` and every score stay our own result.
 
     Sub-result blocks (``url_result``, ``nlp_result``, ``similarity_result``)
     are ``None`` when the corresponding pipeline did not run or failed; see
@@ -350,6 +383,19 @@ class ScanResponse(BaseModel):
     verdict: str = Field(
         ...,
         description='"LOW_RISK" | "MEDIUM_RISK" | "HIGH_RISK".',
+    )
+    own_verdict: str = Field(
+        ...,
+        description="The verdict from our own checks, before a correction.",
+    )
+    correction: Optional[Correction] = Field(
+        default=None,
+        description="Set if a person at Tabbas decided about the submitted link. verdict follows it.",
+    )
+    shares: dict[str, Optional[str]] = Field(
+        default_factory=dict,
+        description='What POST /report would count for the answers "phishing" and "genuine": site and '
+                    "path of the submitted link, or null for nothing.",
     )
     combined_score: float = Field(
         ...,
@@ -476,7 +522,14 @@ class ReportResponse(BaseModel):
     message: str
     report_id: Optional[int] = Field(
         default=None,
-        description="ID of the PhishingReport row created/updated, None if none was.",
+        description="Number of the report that the answer counts for, None if it counts for none. "
+                    "Reports of phishing and of genuine links are numbered apart.",
+    )
+    answer: str = Field(..., description='"phishing" | "genuine" | "unsure".')
+    may_improve: bool = False
+    shared_link: Optional[str] = Field(
+        default=None,
+        description="Site and path that the answer counts for, None if it counts for nothing.",
     )
 
 

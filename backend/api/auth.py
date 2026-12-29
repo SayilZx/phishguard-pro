@@ -109,19 +109,20 @@ def connect() -> None:
         current_app.config["DB_READY"] = True
 
 
-def _caller(consumer_id, rate_limit_rpm, user_id, user_key, checks_per_minute) -> dict:
+def _caller(consumer_id, rate_limit_rpm, user_id, user_key, checks_per_minute, checks_per_day) -> dict:
     """
     What the API needs to know about the sender.
 
     ``owner`` says whose scans these are, in the words of backend/community_db/queries.py.
     An account and all of its tokens are one owner with one allowance, counted under
-    ``user_key``, see User.counted_as().  ``checks_per_minute`` is what an admin set for it.
+    ``user_key``, see User.counted_as().  ``checks_per_minute`` is what an admin set for it, and
+    ``checks_per_day`` what an admin set for the account or the key.
     """
     if user_id is None:
         return {"consumer_id": consumer_id, "rate_limit_rpm": rate_limit_rpm, "checks_per_minute": None,
-                "owner": {"consumer_id": consumer_id}, "limit_key": f"consumer:{consumer_id}"}
+                "checks_per_day": checks_per_day, "owner": {"consumer_id": consumer_id}, "limit_key": f"consumer:{consumer_id}"}
     return {"consumer_id": consumer_id, "rate_limit_rpm": None, "checks_per_minute": checks_per_minute,
-            "owner": {"user_id": user_id}, "limit_key": account_key(user_key)}
+            "checks_per_day": checks_per_day, "owner": {"user_id": user_id}, "limit_key": account_key(user_key)}
 
 
 def _load_account(must_know: bool):
@@ -165,7 +166,7 @@ def _authenticate_api():
             if g.account.is_paused and request.method not in csrf.SAFE_METHODS:
                 return refuse_paused()
             g.api_consumer = _caller(None, None, g.account.user_id, g.account.limit_key,
-                                     g.account.checks_per_minute)
+                                     g.account.checks_per_minute, g.account.checks_per_day)
             return None
 
         token = _bearer_token()
@@ -182,7 +183,8 @@ def _authenticate_api():
         return reject()
 
     g.api_consumer = _caller(result["consumer_id"], result["rate_limit_rpm"],
-                             result["user_id"], result["user_limit_key"], result["user_checks_per_minute"])
+                             result["user_id"], result["user_limit_key"], result["user_checks_per_minute"],
+                             result["checks_per_day"])
     return None
 
 

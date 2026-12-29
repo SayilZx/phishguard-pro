@@ -63,6 +63,7 @@ from limits.errors import StorageError
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend import corrections
 from backend.api import reasons as wording
 from backend.api.auth import refuse_paused
 from backend.api.combine import combine_scores
@@ -71,18 +72,15 @@ from backend.api.schemas import (
     ScanResponse, URLResult, NLPResult, SimilarityResult,
     ReportResponse, StatsResponse, HistoryResponse, HealthResponse,
 )
+from backend.community_db import feedback
 from backend.community_db.db_connector import get_db, ping_db
 from backend.community_db.queries import (
-    claim_scan_report,
     get_all_embeddings,
-    get_owned_scan,
     get_recent_scans,
     get_stats,
     is_paused_now,
-    save_phishing_report,
     save_scan_record,
 )
-from backend.community_db.shared_link import shared_link
 from backend.extensions import client_ip, limiter
 from backend.link_rules.before_at import readable
 from backend.link_rules.rules import Facts, Judged, judge
@@ -111,6 +109,7 @@ _SCORE_TOLERANCE = 1e-6
 # ---------------------------------------------------------------------------
 
 SCANS_PER_MINUTE = 10       # an admin can set another number for an account
+SCANS_PER_DAY = 100         # and for this one, also for a key of an organisation
 
 
 def _has_own_limit() -> bool:
@@ -129,8 +128,14 @@ def _scan_minute_limit() -> str:
     return f"{g.api_consumer['checks_per_minute'] or SCANS_PER_MINUTE} per minute"
 
 
+def _scan_day_limit() -> str:
+    return f"{g.api_consumer['checks_per_day'] or SCANS_PER_DAY} per day"
+
+
 def _day_limit() -> str:
-    return f"{settings.RATE_LIMIT_PER_DAY} per day"
+    """More checks than usual are requests on top, so that they can be used."""
+    more = max(0, (g.api_consumer["checks_per_day"] or 0) - SCANS_PER_DAY)
+    return f"{settings.RATE_LIMIT_PER_DAY + more} per day"
 
 
 # One allowance shared by all protected routes
@@ -511,7 +516,7 @@ def _describe_url(url_data: Optional[dict], has_model: bool) -> dict:
 @_minute_allowance
 @_day_allowance
 @limiter.limit(_scan_minute_limit, exempt_when=_has_own_limit)
-@limiter.limit("100 per day")
+@limiter.limit(_scan_day_limit)
 def scan():
     """
     Main phishing scan endpoint.
@@ -606,8 +611,6 @@ def scan():
         elif nlp_data and nlp_data["shortened"]:
             notices.append("The message is long. The message model read only the first part of it.")
         notices += findings.notices if findings else []
-        if verdict == "LOW_RISK":
-            notices.append("Low risk does not prove that something is safe.")
         cues_detected  = [
             cue for cue, active in ((nlp_data or {}).get("cues") or {}).items() if active
         ]
@@ -625,6 +628,11 @@ def scan():
         with get_db() as session:
             if is_paused_now(session, g.api_consumer["owner"].get("user_id")):
                 return refuse_paused()          # paused while the check ran: nothing is saved
+            # What a person at Tabbas decided is only shown.  Our own result is what gets saved
+            [correction] = corrections.find_for(session, [(scan_req.url, bool(scan_req.message))])
+            shown = corrections.level(verdict, correction)
+            if shown == "LOW_RISK":
+                notices.append("Low risk does not prove that something is safe.")
             record = save_scan_record(
                 session,
                 url_scanned      = scan_req.url or None,
@@ -641,7 +649,10 @@ def scan():
             )
             response_data = ScanResponse(
                 scan_id           = record.id,
-                verdict           = verdict,
+                verdict           = shown,
+                own_verdict       = verdict,
+                correction        = corrections.describe(correction),
+                shares            = feedback.shares(scan_req.url, scan_req.message, url_score),
                 combined_score    = combined_score,
                 url_result        = URLResult(**url_data) if url_data else None,
                 nlp_result        = NLPResult(**nlp_data) if nlp_data else None,
@@ -686,79 +697,48 @@ def scan():
 @_minute_allowance
 @_day_allowance
 @limiter.limit("20 per hour")
+@limiter.limit("50 per day")
 def report():
     """
-    Record the caller's answer on one of their own scans, once per scan.
+    Save what the caller says one of their own scans really was.
 
-    ``confirmed=True`` adds the threat to ``PhishingReport`` (or increments the
-    count if its site and path were already reported).  ``confirmed=False`` records a false
-    positive.  A confirmed scan without anything to share is only marked as reported:
-    an empty row would count as a threat that nobody can recognise.  Unknown scans and other users' scans both answer 404.
+    ``answer`` is "phishing", "genuine" or "unsure", and may be sent again to change it.  The
+    first two count for the site and path of the submitted link, once for each person, see
+    backend/community_db/feedback.py.  ``may_improve`` is the caller's consent to use them to
+    improve the checks.
+
+    The older ``confirmed`` still works, once for each scan: true is the answer "phishing",
+    and false only stays with the scan.  Unknown scans and other users' scans both answer 404.
     """
     report_req, error = _parse_body(ReportRequest)
     if error:
         return error
 
     owner = g.api_consumer["owner"]
+    is_older = report_req.answer is None
+    answer = report_req.answer or (feedback.PHISHING if report_req.confirmed else feedback.GENUINE)
     try:
         with get_db() as session:
-            scan_row = get_owned_scan(session, report_req.scan_id, **owner)
-            if scan_row is None:
-                return _error("Scan not found.", 404)
-            if scan_row.reported_at is not None:
-                return _error("This scan has already been reported.", 409)
-
-            # Encode before claiming so the row is locked only briefly
-            # and only share text that the message check actually analysed
-            embedding = None
-            if report_req.confirmed and scan_row.nlp_score is not None:
-                embedding = _encode_for_report(scan_row.message_scanned)
-
-            if is_paused_now(session, owner.get("user_id")):
+            if feedback.lock_owner(session, **owner):
                 return refuse_paused()
-            if not claim_scan_report(
-                session, report_req.scan_id, confirmed=report_req.confirmed, **owner,
-            ):
+            try:
+                saved = feedback.save_answer(session, report_req.scan_id, owner, answer, report_req.may_improve,
+                                             once=is_older, counts=not is_older or bool(report_req.confirmed))
+            except feedback.AlreadyAnswered:
                 return _error("This scan has already been reported.", 409)
+            if saved is None:
+                return _error("Scan not found.", 404)
 
-            if not report_req.confirmed:
-                return jsonify(ReportResponse(
-                    success=True,
-                    message="Thank you for your feedback. No action taken.",
-                ).model_dump()), 200
-
-            url = _url_to_share(scan_row)
-            if not url and embedding is None:
-                return jsonify(ReportResponse(
-                    success=True,
-                    message="We noted your answer for this scan. Nothing was added to the "
-                            "community list, because the scan has no link that we can share.",
-                ).model_dump()), 200
-
-            phishing_report = save_phishing_report(
-                session,
-                url               = url,
-                message_text      = None,   # the text stays private to its owner
-                message_embedding = embedding,
-                attack_types      = scan_row.cues_detected or [],
-                url_score         = scan_row.url_score if url else None,
-                nlp_score         = scan_row.nlp_score,
-                combined_score    = scan_row.combined_score,
-                confidence        = (scan_row.url_score if url and scan_row.message_scanned
-                                     else scan_row.combined_score) or 0.0,
-                source            = "community",
-                scan_id           = scan_row.id,
-                **owner,
-            )
-            log.info(
-                "Community report confirmed — scan_id=%d report_id=%d",
-                report_req.scan_id, phishing_report.id,
-            )
-            return jsonify(ReportResponse(
-                success=True,
-                message="Report saved. Thank you for helping protect the community.",
-                report_id=phishing_report.id,
-            ).model_dump()), 201
+        response = ReportResponse(
+            success     = True,
+            message     = _thanks(answer, saved.link, is_older),
+            report_id   = saved.report_id,
+            answer      = answer,
+            may_improve = report_req.may_improve,
+            shared_link = saved.link,
+        )
+        is_new = bool(saved.link) if is_older else saved.is_new
+        return jsonify(response.model_dump()), 201 if is_new else 200
 
     except (SQLAlchemyError, StorageError):
         raise
@@ -767,31 +747,15 @@ def report():
         return _error("Internal server error while saving report.", 500)
 
 
-def _url_to_share(scan_row) -> Optional[str]:
-    """
-    Site and path of the submitted URL, unless the danger came from the message beside it.
-
-    When a scan had both, the URL is added to the community list only if its own
-    score was at least MEDIUM_RISK.  Otherwise a harmless link that was sent with a
-    dangerous message would be listed as phishing for everyone.  The scan of its owner
-    keeps the full link.
-    """
-    if scan_row.message_scanned and (scan_row.url_score or 0.0) < MEDIUM_FROM:
-        return None
-    return shared_link(scan_row.url_scanned) if scan_row.url_scanned else None
-
-
-def _encode_for_report(message: Optional[str]) -> Optional[list[float]]:
-    """Embedding for the community store, or None if it cannot be computed."""
-    encoder = current_app.config.get("SENTENCE_ENCODER")
-    if not message or not encoder or not encoder.is_loaded:
-        return None
-    try:
-        vector = encoder.encode(message)
-        return vector.tolist() if vector.any() else None   # all zeros = failure
-    except Exception as exc:  # noqa: BLE001
-        log.warning("Could not encode message for report: %s", describe_exception(exc))
-        return None
+def _thanks(answer: str, link: Optional[str], is_older: bool) -> str:
+    if is_older and answer == feedback.GENUINE:
+        return "Thank you for your feedback. No action taken."
+    if answer == feedback.UNSURE:
+        return "Thank you. We saved your answer. It counts for nothing, and you can change it at any time."
+    if link is None:
+        return ("We noted your answer for this scan. Nothing was added to the community list, because the scan "
+                "has no link that we can share.")
+    return "Report saved. Thank you for helping protect the community."
 
 
 # ---------------------------------------------------------------------------
@@ -819,9 +783,15 @@ def history():
                 session, limit=limit, verdict_filter=verdict_filter,
                 **g.api_consumer["owner"],
             )
+            found = corrections.find_for(
+                session, [(scan["url_scanned"], bool(scan["message_scanned"])) for scan in scans])
         has_rules = _rules_for(next(iter(_link_scorers()), None)) is not None
-        for scan in scans:
+        for scan, correction in zip(scans, found):
             url = scan.get("url_scanned")
+            # Of now, not of the day of the scan
+            scan["correction"] = corrections.describe(correction)
+            scan["risk_level"] = corrections.level(verdict_of(scan["combined_score"]), correction)
+            scan["shares"] = feedback.shares(url, scan["message_scanned"], scan["url_score"])
             scored = url and scan.get("url_score") is not None
             scan["link_note"] = (_link_note(url, verdict_of(scan["url_score"]), has_rules)
                                  if scored else None)
