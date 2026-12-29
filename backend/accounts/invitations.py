@@ -21,14 +21,18 @@ from __future__ import annotations
 from datetime import timedelta
 
 from sqlalchemy import and_, case, func, or_, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backend.accounts.keyed import digest, keyed_hash, new_secret
 from backend.community_db.models import Invitation
+from backend.utils.logger import describe_exception, get_logger
 from config.settings import settings
 
+log = get_logger(__name__)
+
 LIFE = timedelta(days=7)
-RESERVED_FOR = timedelta(hours=24)      # longer than a link in an email works
+RESERVED_FOR = timedelta(hours=24)      # signing up again does not make it longer
 
 _NO_SYNC = {"synchronize_session": False}
 
@@ -75,14 +79,20 @@ def cancel(session: Session, invitation_id: int) -> bool:
 
 
 def reserve(session: Session, code: str, email: str) -> bool:
-    """Keep the invitation for this address.  Again for the same address is fine and starts the day anew."""
+    """
+    Keep the invitation for this address.
+
+    Again for the same address is fine, and the day goes on from the first time.  Otherwise
+    somebody could hold an invitation for as long as it lives.
+    """
     owner = _hash_of(email)
     return session.execute(
         update(Invitation).where(
             Invitation.code_hash == digest(code), _IS_OPEN, Invitation.expires_at > func.now(),
             or_(Invitation.reserved_hash.is_(None), Invitation.reserved_until <= func.now(),
                 Invitation.reserved_hash == owner))
-        .values(reserved_hash=owner, reserved_until=func.now() + RESERVED_FOR)
+        .values(reserved_hash=owner,
+                reserved_until=case((_IS_RESERVED, Invitation.reserved_until), else_=func.now() + RESERVED_FOR))
         .execution_options(**_NO_SYNC)).rowcount == 1
 
 
@@ -99,6 +109,19 @@ def use(session: Session, email: str) -> bool:
     return session.execute(update(Invitation).where(Invitation.id == one, fits)
                            .values(used_at=func.now(), reserved_hash=None, reserved_until=None)
                            .execution_options(**_NO_SYNC)).rowcount == 1
+
+
+def use_if_there(session: Session, email: str) -> None:
+    """
+    The same while everybody can sign up: a reservation is used up, and nothing here can fail.
+
+    Otherwise the invitation would be free for a second account after a change back to "invite".
+    """
+    try:
+        with session.begin_nested():
+            use(session, email)
+    except SQLAlchemyError as exc:
+        log.warning("Could not look for a reserved invitation: %s", describe_exception(exc))
 
 
 def forget_addresses():

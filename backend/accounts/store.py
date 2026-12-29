@@ -169,12 +169,14 @@ def confirm_user(session: Session, user: User) -> None:
 
 def confirm_with_invitation(session: Session, user: User) -> bool:
     """
-    The same, but while an invitation is needed one that is reserved for the address is used up.
+    The same, and an invitation that is reserved for the address is used up.
 
     Returns:
-        False if there is none.  Then the caller has to roll everything back.
+        False if one is needed and there is none.  Then the caller has to roll everything back.
     """
-    if invitations.are_needed() and not invitations.use(session, user.email):
+    if not invitations.are_needed():
+        invitations.use_if_there(session, user.email)
+    elif not invitations.use(session, user.email):
         return False
     confirm_user(session, user)
     return True

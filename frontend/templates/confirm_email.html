@@ -16,7 +16,7 @@
     {{ field("password", "Password", "password", "current-password", errors.password) }}
     <button type="submit" class="button button--main">Confirm and sign in</button>
   </form>
-  <p class="form-note">Password not accepted? Someone may have signed up again with your address, which replaces the first password. Use <a href="/forgot-password">Forgot password</a> to choose a new one. That confirms your email too.</p>
+  <p class="form-note">Password not accepted? Someone may have signed up again with your address, which replaces the first password. Use <a href="/forgot-password">Forgot password</a> to choose a new one. {% if invite_only %}That confirms your email too if an invitation is reserved for it.{% else %}That confirms your email too.{% endif %}</p>
   <p class="form-note">Link too old? <a href="/resend-confirmation">Send a new confirmation email</a></p>
   <noscript><p class="notice">This page needs JavaScript to read the code in your link.</p></noscript>
 </section>

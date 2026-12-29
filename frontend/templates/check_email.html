@@ -15,7 +15,8 @@
   {% else %}
   <p>We've sent an email to <strong class="typed">{{ email }}</strong>. Follow the link in it to finish. The link works for 1 hour.</p>
   {% endif %}
-  <p>Nothing there? Look in your spam folder, and check that the address above is right. We send at most 3 of these emails an hour to one address, so the newest one you have may be the one to use. If you have none, try again in an hour.</p>
+  <p>Nothing there? Look in your spam folder, and check that the address above is right. We send at most 3 of these emails an hour to one address, so the newest one you have may be the one to use. If you have none, try again in an hour.</p>{% if kind == "sign-up" and invite_only %}
+  <p id="wrong-address">Is the address wrong? Your invitation is kept for it for 24 hours, counted from the first sign-up with it. After that you can use the invitation again with the right address, if it isn't more than 7 days old. If you don't want to wait, ask for a new one{% if contact_email %} at <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>{% endif %}.</p>{% endif %}
   {% if kind == "change" %}
   <p><a href="/account">Go back to your account</a></p>
   {% elif kind == "reset" %}

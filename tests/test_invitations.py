@@ -210,6 +210,95 @@ def test_a_reservation_ends_after_a_day(app, invite):
     assert Visitor(app).confirm(link).status_code == 422 and not is_confirmed()
 
 
+def test_signing_up_again_does_not_start_the_day_anew(app, invite):
+    """At most 24 hours for each reservation.  The email is sent again all the same."""
+    number, code = invite()
+    ask(Visitor(app), code)
+    mails_to(ADA)
+    run_sql("UPDATE invitations SET reserved_until = now() + interval '30 minutes'")
+    ends = row(number)["reserved_until"]
+    assert ask(Visitor(app), code).status_code == 200
+    link = last_code()
+    assert len(mails_to(ADA)) == 2 and row(number)["reserved_until"] == ends
+    run_sql("UPDATE invitations SET reserved_until = now()")        # before the hour of the link is over
+    answer = text_of(Visitor(app).confirm(link))
+    assert NEEDS_ONE in answer and "It can be the same one" in answer
+    assert ask(Visitor(app), code).status_code == 200               # and that is true: a new day begins
+    assert run_sql("SELECT reserved_until > now() + interval '23 hours' AS new FROM invitations") == [{"new": True}]
+    assert Visitor(app).confirm(last_code()).status_code == 302 and is_confirmed()
+
+
+def test_a_wrong_address_keeps_the_invitation_and_people_are_told(app, invite, monkeypatch):
+    from config.settings import settings
+
+    _, code = invite()
+    page = text_of(ask(Visitor(app), code, "adaa@example.com"))
+    assert 'id="wrong-address"' in page and "for 24 hours" in page
+    refused = ask(Visitor(app), code)
+    assert refused.status_code == 422 and "24 hours" in text_of(refused)
+    for form in (Visitor(app).forgot(), Visitor(app).send("/resend-confirmation", email=ADA)):
+        assert "nvitation" not in text_of(form).partition("<main")[2].partition("</main")[0]
+    monkeypatch.setattr(settings, "SIGN_UP", "open")
+    assert "wrong-address" not in text_of(Visitor(app).sign_up(BEN))
+
+
+@pytest.mark.parametrize("with_reset", [False, True])
+def test_confirming_in_the_open_time_uses_a_reservation_up(app, invite, monkeypatch, with_reset):
+    """Otherwise invite, open, invite again would give two accounts for one invitation."""
+    from config.settings import settings
+
+    number, code = invite()
+    ask(Visitor(app), code)
+    link = last_code()
+    monkeypatch.setattr(settings, "SIGN_UP", "open")
+    if with_reset:
+        Visitor(app).forgot()
+        answer = Visitor(app).reset(last_code(subject="Choose"))
+    else:
+        answer = Visitor(app).confirm(link)
+    assert answer.status_code == 302 and is_confirmed() and state(number) == "used"
+    monkeypatch.setattr(settings, "SIGN_UP", "invite")
+    assert ask(Visitor(app), code, BEN).status_code == 422
+
+
+@pytest.mark.parametrize("trouble", ["none", "cancelled", "no table"])
+def test_confirming_in_the_open_time_never_fails_because_of_invitations(app, invite, monkeypatch, trouble):
+    from config.settings import settings
+
+    number, code = invite()
+    ask(Visitor(app), code)
+    link = last_code()
+    monkeypatch.setattr(settings, "SIGN_UP", "open")
+    if trouble == "none":
+        run_sql("DELETE FROM invitations")
+    elif trouble == "cancelled":
+        run_sql("UPDATE invitations SET cancelled_at = now()")
+    else:
+        run_sql("ALTER TABLE invitations RENAME TO invitations_gone")
+    try:
+        visitor = Visitor(app)
+        assert visitor.confirm(link).status_code == 302
+        assert is_confirmed() and visitor.is_signed_in and count_rows("user_sessions") == 1
+    finally:
+        if trouble == "no table":
+            run_sql("ALTER TABLE invitations_gone RENAME TO invitations")
+
+
+def test_forgot_password_is_not_promised_to_confirm(app, invite, monkeypatch):
+    from config.settings import settings
+
+    _, code = invite()
+    ask(Visitor(app), code)
+    link = last_code()
+    page = text_of(Visitor(app).confirm(link, OTHER_PASSWORD))
+    assert "which also confirms your email." not in page and "That confirms your email too." not in page
+    assert page.count("if an invitation is reserved for it") == 2
+    monkeypatch.setattr(settings, "SIGN_UP", "open")
+    page = text_of(Visitor(app).confirm(link, OTHER_PASSWORD))
+    assert "which also confirms your email." in page and "That confirms your email too." in page
+    assert "nvitation" not in page
+
+
 def test_an_invitation_may_end_between_sign_up_and_confirmation(app, invite):
     number, code = invite()
     ask(Visitor(app), code)

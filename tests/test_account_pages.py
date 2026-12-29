@@ -286,7 +286,7 @@ def test_privacy_page_names_what_the_code_does(client):
                  "within 7 days", "gone within a day", "for 2 days", "that ends when the 2 days are over",
                  "no other trace of old addresses", "the site and the path of the link", "anything after a ? or #",
                  "change your email address", "A new email address you asked for", "a link to confirm a new address",
-                 "a notice to your present address", "for at most 24 hours", "It doesn't say who used it", "1 hour after you typed it", "your IP address",
+                 "a notice to your present address", "for that address for 24 hours", "at its next run", "at most about once an hour", "It doesn't say who used it", "1 hour after you typed it", "your IP address",
                  "Your IP address", "Delete all scans", "Delete your account", "your answers are taken out of the counts"):
         assert fact in text, fact
     assert "it isn't saved" not in text and "up to a day" not in text
@@ -598,4 +598,8 @@ def test_invitation_page_layout(browse, invitation, width):
     assert page.get_attribute("#invitation", "aria-invalid") == "true"
     assert page.evaluate("document.activeElement.id") == "invitation"
     assert "This invitation doesn't work." in page.inner_text("#invitation-error")
+    assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
+    page.fill("#invitation", invitation)
+    sign_up(page)
+    assert "for 24 hours" in page.inner_text("#wrong-address")
     assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []

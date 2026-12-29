@@ -44,13 +44,16 @@ _BAD_LINK = ("This link doesn't work any more. It may have been used, replaced b
              "or be more than 1 hour old.")
 _WRONG_CONFIRM = ("That isn't the password from the latest sign-up with this address. You can set a "
                   "new one with \"Forgot password\", which also confirms your email.")
+_WRONG_CONFIRM_INVITED = _WRONG_CONFIRM[:-1] + " if an invitation is reserved for it."
 # One text for every reason, so it tells nothing about an invitation or an address
 _BAD_INVITATION = ("This invitation doesn't work. It may have been used or cancelled, it may be more than 7 days "
-                   "old, or someone may have signed up with it using another address. Check it, or ask for a new one.")
+                   "old, or someone may have signed up with it using another address: then it's kept for that address "
+                   "for 24 hours. Check it, try again after that time, or ask for a new one.")
 # Only somebody who has the link from the email sees these
 _ENTER_AGAIN = ("While we test with a small group, that needs an invitation, and none is reserved for your address "
-                "now. A reservation ends after 24 hours. To go on, sign up again with the same address and an "
-                "invitation that still works.")
+                "now. A reservation ends 24 hours after the first sign-up with it, even if you got a newer email since. "
+                "To go on, sign up again with the same address and an invitation that works. It can be the same one, "
+                "if it isn't used, cancelled or more than 7 days old.")
 _NOT_CONFIRMED = f"Your email address wasn't confirmed. {_ENTER_AGAIN}"
 _NOT_RESET = f"Nothing was changed. Your email address isn't confirmed yet. {_ENTER_AGAIN}"
 _SAME_EMAIL = "That's already your email address."
@@ -284,7 +287,7 @@ def confirm_email():
         elif wait := limits.link_password(code):
             errors = _too_many(wait)
         elif not passwords.is_right(_field("password"), owner.password_hash):
-            errors["password"] = _WRONG_CONFIRM
+            errors["password"] = _WRONG_CONFIRM_INVITED if invitations.are_needed() else _WRONG_CONFIRM
         elif response := _confirm(code, owner, errors):
             return response
         else:
