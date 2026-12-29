@@ -449,7 +449,7 @@ def test_the_database_of_before_only_goes_if_it_says_that_it_is_empty(answer, dr
     assert ("still there as tabbas_before_20260101_120000" in result.stdout) != dropped
 
 
-@pytest.mark.parametrize("note, dropped", [("new\nold\n", True), ("new\nold\nused\n", False)])
+@pytest.mark.parametrize("note, dropped", [("new\nold\n", True), ("new\nold\nkeep\n", False)])
 def test_a_restored_database_that_the_sites_ran_on_is_never_dropped(tmp_path, note, dropped):
     (tmp_path / "note").write_text(note)
     script = """. "$1/restore.sh"; NOTE=$2/note NOTED=yes NEW=new OLD=old
@@ -458,6 +458,17 @@ def test_a_restored_database_that_the_sites_ran_on_is_never_dropped(tmp_path, no
     result = _run(script, DEPLOY, tmp_path)
     assert result.returncode == 0 and ("DROP DATABASE" in result.stdout) == dropped
     assert not (tmp_path / "note").exists()
+
+
+def test_what_the_sites_saved_before_going_back_stays_under_another_name(tmp_path):
+    """The new database has the real name already, and the one of before is still beside it."""
+    (tmp_path / "note").write_text("new\nold\n")
+    script = """. "$1/restore.sh"; NOTE=$2/note NOTED=yes NEW=new OLD=old
+    database_exists() { :; }; current_release() { :; }; systemctl() { :; }; sync() { :; }; rename() { echo "$1 is now $2"; }
+    in_postgres() { echo "ran: $*"; }; (put_back)"""
+    result = _run(script, DEPLOY, tmp_path)
+    assert result.returncode == 0 and "tabbas is now new\nold is now tabbas\n" in result.stdout
+    assert "DROP DATABASE" not in result.stdout
 
 
 def test_putting_back_is_tried_again_if_the_database_does_not_answer(tmp_path):

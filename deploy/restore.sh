@@ -13,8 +13,9 @@
 # shellcheck source=deploy/restore-common.sh
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/restore-common.sh"
 
-# While the databases change: a line with NEW, one with OLD, and "used" once the sites may have
-# run on the new one.  release.sh removes it at the moment when the sites answer.
+# While the databases change: a line with NEW and one with OLD.  release.sh removes it at the
+# moment when the sites answer.  "keep" is added if the new one had the real name already: the
+# sites may have run on it, so what people saved then must not get lost.
 NOTE=$TABBAS_STATE/unfinished-restore
 NOTED=          # yes once there was a note in this run
 
@@ -36,13 +37,17 @@ put_back() {
     if [[ -e $NOTE ]]; then note=$(<"$NOTE") || stop "$not_yet"; fi
     if database_exists "$OLD"; then
         systemctl stop tabbas-web tabbas-admin || stop "$not_yet"
-        if database_exists "$TABBAS_DB"; then rename "$TABBAS_DB" "$NEW" || stop "$not_yet"; fi
+        if database_exists "$TABBAS_DB"; then
+            note+=$'\n'keep
+            printf 'keep\n' >>"$NOTE" && sync -f "$NOTE" || stop "$not_yet"
+            rename "$TABBAS_DB" "$NEW" || stop "$not_yet"
+        fi
         rename "$OLD" "$TABBAS_DB" || stop "$not_yet"
     fi
     database_exists "$TABBAS_DB" || stop "$not_yet"
     in_postgres -c "ALTER DATABASE \"$TABBAS_DB\" ALLOW_CONNECTIONS true" || stop "$not_yet"
     if database_exists "$NEW"; then
-        if [[ $note == *used* ]]; then
+        if [[ $note == *keep* ]]; then
             say "The sites may have run on the restored one for a moment, so it stays too, as $NEW."
         else
             in_postgres -c "DROP DATABASE \"$NEW\" WITH (FORCE)" || stop "the unfinished copy $NEW could not be removed."
@@ -126,9 +131,6 @@ restore() {
     sync -f "$NOTE"
     systemctl stop tabbas-web tabbas-admin
     rename "$TABBAS_DB" "$OLD"
-    # Before it gets the real name: after a restart of the server the sites start by themselves
-    printf 'used\n' >>"$NOTE"
-    sync -f "$NOTE"
     rename "$NEW" "$TABBAS_DB"
     in_postgres -c "GRANT CONNECT ON DATABASE \"$TABBAS_DB\" TO \"tabbas-web\", \"tabbas-admin\""
     if [[ -n $(current_release) ]]; then
