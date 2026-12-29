@@ -1,0 +1,103 @@
+# Caddy is the only program that people outside can reach.  It takes care of https and passes
+# requests on to the two sites, over sockets that only it can open.
+#
+# {$DOMAIN}, {$CONTACT_EMAIL} and {$DOMAIN_TLS} come from /etc/tabbas/server.conf, see
+# deploy/parts/caddy.sh.  After a change:  sudo bash /usr/local/lib/tabbas/setup.sh
+
+{
+	email {$CONTACT_EMAIL}
+	# No port for changing the settings of Caddy, only a socket for root and Caddy
+	admin unix//run/caddy/admin.sock
+	auto_https disable_redirects
+	skip_install_trust
+	servers {
+		protocols h1 h2
+		# The name in the request must be the one that the certificate was asked for
+		strict_sni_host on
+		max_header_size 32KB
+		# "trusted_proxies" must never be set: nobody is in front of this server, so an
+		# X-Forwarded-For from outside is always replaced by the real address
+		timeouts {
+			read_header 10s
+			read_body 20s
+			write 90s
+			idle 2m
+		}
+	}
+	# There is no log of requests.  Errors go to the journal, without the request: its address
+	# can hold the code of an email link.
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request delete
+			}
+		}
+	}
+}
+
+# --- The public site -----------------------------------------------------------------------
+
+http://{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}
+
+# Any other name, or only the address of the server
+http:// {
+	abort
+}
+
+https://{$DOMAIN} {
+	{$DOMAIN_TLS}
+	# The app takes 1 MB at most
+	request_body {
+		max_size 1100KB
+	}
+	# Only files that are the same for everybody: compressing pages with secrets in them can
+	# give the secrets away
+	@static path /static/*
+	encode @static zstd gzip
+	header -Server
+	header -Via
+	reverse_proxy unix//run/tabbas-web/web.sock {
+		# During an update the site is away for some seconds.  Requests wait for it.
+		lb_try_duration 30s
+		lb_try_interval 500ms
+		transport http {
+			dial_timeout 2s
+			response_header_timeout 75s
+		}
+	}
+	handle_errors {
+		header Retry-After 60
+		header Content-Type "text/plain; charset=utf-8"
+		respond "Tabbas isn't available right now. Please try again in a minute."
+	}
+}
+
+# A visitor who asks for the name of the admin site here gets no answer at all
+https:// {
+	abort
+}
+
+# --- The admin site --------------------------------------------------------------------------
+# Only on this server itself.  The owner comes through SSH, see "The admin site" in
+# docs/hosting.md.  The certificate is made by deploy/admin-certificate.sh.
+
+https://tabbas-admin.localhost:8443 {
+	bind 127.0.0.1 [::1]
+	tls /etc/caddy/admin-site/certificate.pem /etc/caddy/admin-site/key.pem
+	request_body {
+		max_size 100KB
+	}
+	header -Server
+	header -Via
+	reverse_proxy unix//run/tabbas-admin/admin.sock {
+		lb_try_duration 30s
+		lb_try_interval 500ms
+	}
+	handle_errors {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "The admin site isn't available right now. On the server, run: sudo tabbas status"
+	}
+}
