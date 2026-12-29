@@ -244,6 +244,7 @@ You should see `Kept.` twice.
 |---|---|
 | `this connection is older than the change` | You are in the first window. Use a new one. |
 | You cannot connect in the second window | Do nothing for 10 minutes. The old settings come back. Then write down what the setup said, before you try again. |
+| `the server was restarted before you confirmed` | The new firewall rules were gone after the restart, and nothing is lost. Run `sudo tabbas setup`, then `sudo tabbas keep-firewall` from a new window. |
 | `There is nothing to confirm` | The 10 minutes are over. Run `sudo tabbas setup` and be quicker. |
 
 From now on `sudo tabbas help` shows everything the server can do for you.
@@ -372,7 +373,7 @@ To let everybody sign up, change `SIGN_UP` with `sudo tabbas settings`. Do that 
 
 **14 days.** The privacy page tells people that backups and logs are deleted after 14 days, so the scripts do that, on the server and in the folder on your Mac. There are three exceptions, and the privacy page names them:
 
-- The newest backup always stays, even if it is older. If backups fail for weeks, you still have the last good one.
+- The newest backup always stays, even if it is older. If backups fail for weeks, you still have the last good one. On your Mac this holds for each server, and also for the newest backup that has accounts in it: after a disaster an empty new server makes empty backups, and they must not push out the real ones. `fetch-backups.sh` names every old copy that it keeps for this reason. When you are sure that you do not need it, put its two files into the Trash.
 - The copies on your Mac are only looked at when you run `fetch-backups.sh`. So run it every week.
 - After a restore, the database of before stays on the server until you remove it (section 15).
 
@@ -496,7 +497,9 @@ You need the folder `Tabbas-Backups` and your private backup key on your Mac.
    age -d -i ~/.config/tabbas/backup-key.txt ~/Documents/Tabbas-Backups/keys-....tar.age | tar -xO server.conf
    ```
 
-4. Bring the old keys. This only works while the new server is empty. If you have had more than one server, it shows the files and asks you to add a name:
+   **Do not run `fetch-backups.sh` for the new server before step 5 is done.** It would bring empty backups and new keys that you do not need. The real ones on your Mac stay in any case, but you would have to tell them apart.
+
+4. Bring the old keys. This only works while the new server is empty. If there are files of more than one server, it shows them with their time and asks you to add the name of the right one. The 8 signs before the date, such as `1a2b3c4d`, say which server a file came from. Backups have the same signs at the end of their name, so take the keys with the signs of your backup:
 
    ```
    deploy/mac/restore-keys.sh tabbas
@@ -511,7 +514,7 @@ You need the folder `Tabbas-Backups` and your private backup key on your Mac.
 6. Send the models and the version, as in section 9.
 7. Change the DNS record to the new address (section 6). When `dig` shows the new address, type `sudo systemctl restart caddy` on the new server, and it gets its certificate.
 8. The new server has a new certificate for the admin site, so do 10.2 again. Your admin name, password and phone work as before.
-9. When everything works, delete the old server.
+9. When everything works, make a backup of the new server and fetch it (section 12). Then delete the old server. The last backup of the old one stays on your Mac until you put it into the Trash, so do that when you have looked at the new site for some days.
 
 **The data on a server that still runs is broken.** The same `restore.sh` works there with `--keep-old` at the end. If something goes wrong on the way, the database of before is put back and the sites start again.
 
@@ -521,7 +524,7 @@ Afterwards the database of before is still on the server under another name, wit
 sudo tabbas forget-old-database NAME
 ```
 
-**A file with secret keys is lost, but the data is there.** The setup then stops and says so. It does not make new keys, because no admin could sign in with them. Run `deploy/mac/restore-keys.sh tabbas` on your Mac. It only brings back what is missing. If you have no copy at all: `sudo tabbas new-keys`, and then `sudo tabbas admin reset-phone` for each admin.
+**A file with secret keys is lost, but the data is there.** The setup then stops and says so. It does not make new keys, because no admin could sign in with them. Run `deploy/mac/restore-keys.sh tabbas` on your Mac. It only brings back what is missing, and keeps what was there as `FILE.before-DATE-TIME` in `/etc/tabbas`. If you have no copy at all: `sudo tabbas new-keys`, and then `sudo tabbas admin reset-phone` for each admin.
 
 ## 16. When Oracle calls the server idle
 
@@ -561,7 +564,7 @@ Then connect as `ubuntu` in a new window **before** you close this one. The thir
 
 1. `sudo tabbas status` says which part has a problem.
 2. `sudo tabbas logs` shows the last lines of both sites. `logs caddy`, `logs database`, `logs backup` and `logs try` show the others. `logs release` and `logs restore` show the last new version and the last restore. For each check the log has the name of the checked site and the IP address of the visitor. It never has a full link, a message, an email address or a password. Entries are kept for 14 days at most.
-3. `sudo tabbas setup` puts right what is not as it should be. If you changed a setting and the sites do not answer with it, `sudo tabbas settings` puts the old settings back by itself.
+3. `sudo tabbas setup` puts right what is not as it should be. If you changed a setting and the sites do not answer with it, `sudo tabbas settings` puts the old settings back by itself. It also works when the settings file has a mistake in it.
 4. `sudo tabbas back` takes the version before.
 5. `sudo reboot` restarts the server. Everything starts by itself.
 
