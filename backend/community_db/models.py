@@ -5,9 +5,12 @@ SQLAlchemy ORM model definitions for the Tabbas PostgreSQL schema.
 
 Tables
 ------
-  PhishingReport  — confirmed phishing threats stored by the community.
-                    Includes the message embedding as a JSON array so it can
-                    be loaded directly into the sentence encoder's store.
+  PhishingReport  — links that people reported as phishing, and the seeded examples.
+                    A seeded row has the embedding of its message as a JSON array.
+
+  GenuineReport   — links that people reported as genuine: a mistake of ours.
+
+  SiteCorrection  — what a person at Tabbas decided about a site.  See backend/corrections.py.
 
   ScanRecord      — every scan submitted through the API, whether or not it
                     was flagged as phishing.  Used for history, stats, and
@@ -48,6 +51,7 @@ can discover and create the tables.
 """
 
 from datetime import datetime
+from typing import Optional
 
 from sqlalchemy import (
     BigInteger,
@@ -67,6 +71,7 @@ from sqlalchemy import (
     and_,
     case,
     or_,
+    text,
 )
 
 from backend.community_db.db_connector import Base
@@ -87,17 +92,18 @@ class PhishingReport(Base):
     url                 Site and path of the phishing URL, see shared_link.py (nullable —
                         report may be text-only).  Seeded and older rows hold a full URL.
     message_text        The raw phishing message / email body (nullable).
-    message_embedding   384-dim Sentence Transformer embedding stored as a
-                        JSON float array.  Used for semantic similarity matching
-                        in the sentence_encoder module.
+    message_embedding   384-dim Sentence Transformer embedding stored as a JSON float array.
+                        Only seeded rows get one.  Those of older reports are not used.
     attack_types        JSON list of detected cue labels, e.g.
                         ["URGENCY", "IMPERSONATION"].
     url_score           Converted risk score of the URL (0–1).
     nlp_score           DistilBERT phishing probability for the text (0–1).
     combined_score      Combined score of the scan (0–1), see api/combine.py.
     confidence          Overall system confidence in the phishing verdict (0–1).
-    report_count        Number of different token owners who confirmed this URL,
-                        plus 1 if the row was seeded.
+    report_count        How many people say so: accounts, and keys without one.  Plus 1 if
+                        the row was seeded.  See feedback.py.
+    improve_count       How many of them let us use the link to improve the checks.
+    reviewed_at         When an admin last looked at it.  NULL = never.
     source              Where the report originated: "scan", "community", "seed".
     created_at          UTC timestamp when the record was first inserted.
     updated_at          UTC timestamp of the most recent update (e.g. report_count++).
@@ -132,6 +138,8 @@ class PhishingReport(Base):
     confidence      = Column(Float, nullable=False, default=0.0)
     report_count    = Column(Integer, nullable=False, default=1,
                              comment="Incremented on duplicate URL reports")
+    improve_count   = Column(Integer, nullable=False, default=0, server_default=text("0"))
+    reviewed_at     = Column(DateTime(timezone=True), nullable=True)
     source          = Column(
         String(32),
         nullable=False,
@@ -178,6 +186,61 @@ class PhishingReport(Base):
 
 
 # ---------------------------------------------------------------------------
+# GenuineReport and SiteCorrection
+# ---------------------------------------------------------------------------
+
+class GenuineReport(Base):
+    """
+    A link that people reported as genuine.  Its site and path and how many said so, never who.
+
+    The columns mean the same as those of PhishingReport.
+    """
+
+    __tablename__ = "genuine_reports"
+    __table_args__ = (UniqueConstraint("url", name="uq_genuine_reports_url"),)
+
+    id            = Column(Integer, primary_key=True, autoincrement=True)
+    url           = Column(String(2048), nullable=False)
+    report_count  = Column(Integer, nullable=False)
+    improve_count = Column(Integer, nullable=False, default=0, server_default=text("0"))
+    reviewed_at   = Column(DateTime(timezone=True), nullable=True)
+    created_at    = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at    = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    def __repr__(self) -> str:
+        return f"<GenuineReport id={self.id}>"
+
+
+class SiteCorrection(Base):
+    """
+    A decision of an admin about a site, or about a part of it.
+
+    kind        "phishing" | "reviewed"
+    host        As extract_hostname() gives it.
+    path        Without the slash at the start and the end.  NULL = the whole site.  Only for "phishing".
+    expires_at  NULL = it stays until somebody ends it.
+    ended_at    Ended ones stay in the table.
+    """
+
+    __tablename__ = "site_corrections"
+
+    id         = Column(Integer, primary_key=True, autoincrement=True)
+    kind       = Column(String(16), nullable=False, comment='"phishing" | "reviewed"')
+    host       = Column(String(255), nullable=False)
+    path       = Column(String(2048), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    ended_at   = Column(DateTime(timezone=True), nullable=True)
+
+    # Only one that has not ended for each address
+    __table_args__ = (Index("uq_site_corrections_open", host, func.coalesce(path, ""), unique=True,
+                            postgresql_where=ended_at.is_(None)),)
+
+    def __repr__(self) -> str:
+        return f"<SiteCorrection id={self.id} kind={self.kind!r}>"
+
+
+# ---------------------------------------------------------------------------
 # ScanRecord
 # ---------------------------------------------------------------------------
 
@@ -207,9 +270,13 @@ class ScanRecord(Base):
     user_id         Account that submitted the scan, on the website or with one of
                     its tokens.  With neither, the scan is from before ownership
                     existed and is visible to nobody.
-    reported_at     When the owner answered the report prompt (NULL = not yet).
+    reported_at     When the owner last said what the scan really was (NULL = not yet).
     report_confirmed
-                    The owner's answer: True = phishing, False = false positive.
+                    The owner's answer: True = phishing, False = genuine, NULL = not sure.
+    feedback_link   What the answer counts for, as in the url column of the reports.
+                    NULL = it counts for nothing.
+    feedback_may_improve
+                    The owner lets us use it to improve the checks.
     """
 
     __tablename__ = "scan_records"
@@ -220,6 +287,7 @@ class ScanRecord(Base):
         Index("ix_scan_records_url",        "url_scanned"),
         Index("ix_scan_records_consumer_scanned", "consumer_id", "scanned_at"),
         Index("ix_scan_records_user_scanned", "user_id", "scanned_at"),
+        Index("ix_scan_records_feedback_link", "feedback_link"),
     )
 
     id               = Column(Integer, primary_key=True, autoincrement=True)
@@ -269,6 +337,15 @@ class ScanRecord(Base):
     )
     reported_at      = Column(DateTime(timezone=True), nullable=True)
     report_confirmed = Column(Boolean, nullable=True)
+    feedback_link    = Column(String(2048), nullable=True)
+    feedback_may_improve = Column(Boolean, nullable=True)
+
+    @property
+    def feedback(self) -> Optional[str]:
+        """What the owner said it really was, None if nothing yet."""
+        if self.reported_at is None:
+            return None
+        return {True: "phishing", False: "genuine", None: "unsure"}[self.report_confirmed]
 
     @property
     def checks_failed(self) -> list[str]:
@@ -296,6 +373,8 @@ class ScanRecord(Base):
             "scanned_at":       self.scanned_at.isoformat() if self.scanned_at else None,
             "checks_failed":    self.checks_failed,
             "partial":          bool(self.checks_failed),
+            "feedback":         self.feedback,
+            "may_improve":      bool(self.feedback_may_improve),
         }
 
     def __repr__(self) -> str:
@@ -336,6 +415,7 @@ class APIConsumer(Base):
     user_id         Account that made the token.  NULL for keys of organisations, from the admin
                     site or scripts/create_token.py; those have their own limits and history.
     contact_note    How to reach the organisation, as an admin wrote it (optional).
+    checks_per_day  Set by an admin for a key without an account.  NULL = the standard.
     """
 
     __tablename__ = "api_consumers"
@@ -382,6 +462,7 @@ class APIConsumer(Base):
         nullable=True,
     )
     contact_note    = Column(String(200), nullable=True)
+    checks_per_day  = Column(Integer, nullable=True)
 
     def to_dict(self) -> dict:
         """Serialise to a plain dict — token_hash is intentionally excluded."""
@@ -434,7 +515,7 @@ class User(Base):
                     account's own number.  See backend/accounts/store.py, "Given-up addresses".
     limit_key_until When limit_key ends.  NULL = it stays.
     paused_at       When an admin paused the account.  NULL = it is not paused.
-    checks_per_minute
+    checks_per_minute, checks_per_day
                     Set by an admin.  NULL = the standard.
     """
 
@@ -450,6 +531,7 @@ class User(Base):
     limit_key_until = Column(DateTime(timezone=True), nullable=True)
     paused_at         = Column(DateTime(timezone=True), nullable=True)
     checks_per_minute = Column(Integer, nullable=True)
+    checks_per_day    = Column(Integer, nullable=True)
 
     @classmethod
     def counted_as(cls):
