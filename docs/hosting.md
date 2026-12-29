@@ -585,7 +585,7 @@ For people who want to know more, or who help you.
 
 ## 20. What was tested, and what was not
 
-All steps on the server were tried on a virtual machine with Ubuntu 24.04 on ARM, 1 core and 6 GB: the setup twice, restarts, releases, a release with a damaged model file, going back, backups, the restore test, moving the data, the alarms, a run of the automatic updates, and the firewall with rules written after those that Oracle publishes. Releases and restores were also cut off in the middle: by killing them, by cutting the SSH connection, and by a restart without warning like a loss of power. The 10 minutes to confirm new settings were shortened to 20 seconds for the test.
+All steps on the server were tried on a virtual machine with Ubuntu 24.04 on ARM, 1 core and 6 GB: the setup twice, restarts, releases, a release with a damaged model file, going back, backups, the restore test, moving the data, the alarms, a run of the automatic updates, and the firewall with rules written after those that Oracle publishes. Releases were also cut off in the middle, by killing them, by cutting the SSH connection, and by a restart without warning like a loss of power. Restores were cut off by killing them. The 10 minutes to confirm new settings were shortened to 20 seconds for the test.
 
 **Not tested:**
 
