@@ -1,10 +1,10 @@
 """
 backend/open_pages.py
 =====================
-The landing page and the privacy page stay open when Redis or the database is down.
+The landing page, About, Credits and the privacy page stay open when Redis or the database is down.
 
 Everything else refuses then, because without counters no limit holds, and without the
-database nobody is known.  These two pages show the same to everybody, so they only lose
+database nobody is known.  These pages show the same to everybody, so they only lose
 the menu for signed-in people, and count their visitors in this process for a while.
 
 Something that is down can keep a request waiting for seconds, and anybody can load these
@@ -28,7 +28,7 @@ from backend.utils.logger import get_logger
 
 log = get_logger(__name__)
 
-ENDPOINTS = frozenset({"index", "privacy"})
+ENDPOINTS = frozenset({"index", "privacy", "about", "credits_page"})
 RETRY_AFTER = 5.0
 MAX_ADDRESSES = 10_000
 
@@ -134,6 +134,6 @@ def _count_page_load() -> None:
 
 
 def init_app(app: Flask) -> None:
-    """Call it after limiter.init_app().  The two views themselves are exempt from the limiter."""
+    """Call it after limiter.init_app().  The views themselves are exempt from the limiter."""
     reset()
     app.before_request(_count_page_load)

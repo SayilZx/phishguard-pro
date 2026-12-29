@@ -74,6 +74,12 @@ def _is_sender(value: str) -> bool:
     return bool(re.fullmatch(r"[^\s@<>,]+@[^\s@<>,]+", address)) and not re.search(r"[\r\n]", value)
 
 
+def _is_address(value: str) -> bool:
+    """One plain email address.  It goes into a mailto: link, so nothing else may be in it."""
+    return len(value) <= 254 and bool(re.fullmatch(
+        r"[A-Za-z0-9._+-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,}", value)) and ".." not in value
+
+
 def _env_bool(name: str) -> bool:
     """True only when the variable is explicitly set to a truthy word."""
     return os.getenv(name, "").strip().lower() in _TRUE_VALUES
@@ -221,6 +227,8 @@ class Settings:
     SMTP_SECURITY: str = field(
         default_factory=lambda: os.getenv("SMTP_SECURITY", "").strip().lower() or "starttls"
     )
+    # Where people can write to us.  The pages show it.  Empty = they show no Contact.
+    CONTACT_EMAIL: str = field(default_factory=lambda: os.getenv("CONTACT_EMAIL", "").strip())
     # Outside production nothing is sent: each email is saved as a file here.
     MAIL_FOLDER: Path = field(
         default_factory=lambda: PROJECT_ROOT / (os.getenv("MAIL_FOLDER", "").strip() or "dev_emails")
@@ -300,8 +308,12 @@ class Settings:
             problems.append("SMTP_USER and SMTP_PASSWORD must be set together or not at all.")
         if self.MAIL_FROM and not _is_sender(self.MAIL_FROM):
             problems.append("MAIL_FROM must be one email address, such as Tabbas <hello@example.com>.")
+        if self.CONTACT_EMAIL and not _is_address(self.CONTACT_EMAIL):
+            problems.append("CONTACT_EMAIL must be one email address and nothing else, such as hello@example.com.")
 
         if self.is_production:
+            if not self.CONTACT_EMAIL:
+                problems.append("CONTACT_EMAIL must be set, so that people can reach you.")
             if not self.SITE_URL.lower().startswith("https://"):
                 problems.append("SITE_URL must be the https address of this website.")
             for name in ("MAIL_FROM", "SMTP_HOST"):

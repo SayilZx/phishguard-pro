@@ -19,7 +19,7 @@ Start-up sequence inside create_app()
   6. Load the sentence encoder and the attack stories, on the same condition
   7. Register API blueprint  (/api/v1/*)
   8. Register the account pages (backend/accounts/pages.py) and the frontend template
-     routes  (/, /check, /history, /result, /privacy)
+     routes  (/, /check, /history, /result, /about, /credits, /privacy)
   9. Register global 404 / 500 error handlers
 
 Running the server
@@ -108,6 +108,7 @@ def create_app() -> Flask:
         static_url_path="/static",
     )
     app.jinja_env.globals["product_name"] = PRODUCT_NAME
+    app.jinja_env.globals["contact_email"] = settings.CONTACT_EMAIL
 
     # ── Flask core config ────────────────────────────────────────────────────
     app.config["SECRET_KEY"]        = settings.FLASK_SECRET_KEY
@@ -500,7 +501,7 @@ def _register_frontend_routes(app: Flask) -> None:
     after the landing page are for signed-in people.
     """
 
-    # The limiter would refuse these two without its store: open_pages.py counts them instead
+    # The limiter would refuse the open pages without its store: open_pages.py counts them instead
     @app.route("/")
     @limiter.exempt
     def index():
@@ -525,6 +526,18 @@ def _register_frontend_routes(app: Flask) -> None:
         """Every check of the scan shown last in this browser tab."""
         return render_template("result.html")
 
+    @app.route("/about")
+    @limiter.exempt
+    def about():
+        """What the app does, and what it cannot do."""
+        return render_template("about.html")
+
+    @app.route("/credits")
+    @limiter.exempt
+    def credits_page():
+        """Data and software of others that we use."""
+        return render_template("credits.html")
+
     @app.route("/privacy")
     @limiter.exempt
     def privacy():
@@ -536,7 +549,7 @@ def _register_frontend_routes(app: Flask) -> None:
         """Address of the old dashboard."""
         return redirect(url_for("history_page"), code=301)
 
-    log.info("Frontend routes registered: /, /check, /history, /result, /privacy")
+    log.info("Frontend routes registered: /, /check, /history, /result, /about, /credits, /privacy")
 
 
 def _unavailable():

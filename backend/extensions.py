@@ -50,7 +50,7 @@ PAGE_LIMIT = "60 per minute"
 limiter = Limiter(
     key_func=rate_limit_key,
     # Applies to public routes only; API routes declare their own limits.
-    # The landing and the privacy page count the same on their own, see open_pages.py.
+    # The pages that everybody may see count the same on their own, see open_pages.py.
     default_limits=[PAGE_LIMIT],
 )
 

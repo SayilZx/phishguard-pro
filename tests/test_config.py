@@ -21,6 +21,7 @@ SAFE_PRODUCTION = {
     "SITE_URL": "https://tabbas.example.com",
     "MAIL_FROM": "Tabbas <hello@example.com>",
     "SMTP_HOST": "mail.example.com",
+    "CONTACT_EMAIL": "hello@example.com",
 }
 
 
@@ -225,6 +226,12 @@ UNSAFE = {
     "site_address_with_a_path": {"SITE_URL": "https://tabbas.example.com/app"},
     "no_sender": {"MAIL_FROM": ""},
     "sender_with_two_addresses": {"MAIL_FROM": "a@example.com, b@example.com"},
+    "no_contact": {"CONTACT_EMAIL": ""},
+    "contact_with_a_name": {"CONTACT_EMAIL": "Tabbas <hello@example.com>"},
+    "contact_with_two_addresses": {"CONTACT_EMAIL": "a@example.com,b@example.com"},
+    "contact_with_a_subject": {"CONTACT_EMAIL": "hello@example.com?subject=x"},
+    "contact_without_a_site": {"CONTACT_EMAIL": "hello@localhost"},
+    "contact_with_a_mark": {"CONTACT_EMAIL": 'hello"@example.com'},
     "no_mail_server": {"SMTP_HOST": ""},
     "mail_without_encryption": {"SMTP_SECURITY": "none"},
     "mail_user_without_password": {"SMTP_USER": "tabbas"},
@@ -442,7 +449,9 @@ def assert_private(logs, capfd):
 def test_r8_successful_scan_report_and_history_log_no_message(user, logs, capfd):
     first = user.scan(url="http://example.com/", message=MESSAGE).get_json()["scan_id"]
     assert user.report(first).status_code == 201
-    second = user.scan(message=MESSAGE)             # now also compared with the report
+    run_sql("INSERT INTO phishing_reports (message_embedding, attack_types, confidence, report_count, source)"
+            " VALUES (:vector, '[]', 0.9, 1, 'seed')", vector=str([1.0] * 384))
+    second = user.scan(message=MESSAGE)             # now also compared with an example
     assert second.get_json()["similarity_result"] is not None
     assert MARKER in user.history().get_data(as_text=True)
     assert_private(logs, capfd)
@@ -476,7 +485,7 @@ def test_r8_model_exceptions_log_no_message(app, user, logs, capfd):
     attach_models(app, FakeUrlModel(), FakeClassifier(), FakeEncoder(error))
     scan = user.scan(message=MESSAGE)
     assert scan.status_code == 200
-    assert user.report(scan.get_json()["scan_id"]).status_code == 200      # no vector, so nothing to share
+    assert user.report(scan.get_json()["scan_id"]).status_code == 200      # no link, so nothing to share
     assert_private(logs, capfd)
 
 
