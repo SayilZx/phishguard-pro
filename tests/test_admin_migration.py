@@ -10,6 +10,7 @@ from tests.test_accounts_migration import (
 )
 
 ADMIN_NAMES = {*ADMIN_TABLES.split(", "), "limit_hits"}
+FEEDBACK_NAMES = {"genuine_reports", "site_corrections"}
 UNDO = ["--undo-admin", "delete-admin-log"]
 
 
@@ -29,7 +30,7 @@ def test_update_undo_and_update_again(app, client, before_admin, script, capsys)
     schema, rows, names = describe(), everything(), table_names()
     for _ in range(2):
         assert script.main([]) == 0
-        assert everything() == rows and table_names() == names | ADMIN_NAMES
+        assert everything() == rows and table_names() == names | ADMIN_NAMES | FEEDBACK_NAMES
         with engine.connect() as connection:
             assert log_is_protected(connection)
     updated = describe()

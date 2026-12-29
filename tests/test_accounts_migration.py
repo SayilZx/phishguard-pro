@@ -10,10 +10,12 @@ from tests.old_schema import ACCOUNTS_BEFORE_EMAIL_CHANGE, SCHEMA_BEFORE_ACCOUNT
 from tests.test_tokens_and_migration import columns, load_script, stats_status
 
 ADMIN_TABLES = "admin_log, admin_sessions, admin_recovery_codes, admin_authenticators, admins"
-TABLES = ("limit_hits, given_up_addresses, known_browsers, email_links, user_sessions, scan_records, phishing_reports,"
+TABLES = ("genuine_reports, site_corrections, limit_hits, given_up_addresses, known_browsers, email_links, user_sessions, scan_records, phishing_reports,"
           " api_consumers, users")
 TOKENS = {"first": "a-token-from-before-accounts-111", "second": "a-token-from-before-accounts-222",
           "off": "a-token-from-before-accounts-333"}
+# Columns that feedback, corrections and daily limits added
+NEW_IN_STEP_8 = "'{improve_count,reviewed_at,feedback_link,feedback_may_improve,checks_per_day}'::text[]"
 NEW_TABLES = {"users", "user_sessions", "email_links", "known_browsers", "given_up_addresses"}
 
 
@@ -33,7 +35,8 @@ def table_names():
 
 def contents():
     """Everything in the older tables, without the new column."""
-    return {table: run_sql(f"SELECT to_jsonb(t) - 'user_id' - 'contact_note' AS row FROM {table} t ORDER BY id")
+    return {table: run_sql(f"SELECT to_jsonb(t) - 'user_id' - 'contact_note' - {NEW_IN_STEP_8} AS row"
+                           f" FROM {table} t ORDER BY id")
             for table in ("api_consumers", "scan_records", "phishing_reports")}
 
 
@@ -202,7 +205,7 @@ def before_email_change(before_accounts, app):
 def everything():
     """All rows, without the new columns."""
     return {table: run_sql(f"SELECT to_jsonb(t) - 'limit_key' - 'limit_key_until' - 'new_email' - 'paused_at'"
-                           f" - 'checks_per_minute' - 'contact_note' AS row FROM {table} t ORDER BY id")
+                           f" - 'checks_per_minute' - 'contact_note' - {NEW_IN_STEP_8} AS row FROM {table} t ORDER BY id")
             for table in ("api_consumers", "scan_records", "phishing_reports", *ACCOUNT_TABLES)}
 
 

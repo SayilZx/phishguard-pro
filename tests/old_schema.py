@@ -195,3 +195,17 @@ CREATE TABLE given_up_addresses (
     CONSTRAINT uq_given_up_addresses_address_hash UNIQUE (address_hash)
 );
 """
+
+# What the admin site added to the tables of the public app.  Together with the three above and
+# create_admin_tables() this is the database of commit c6aecac, the last one before feedback.
+ADMIN_BEFORE_FEEDBACK = """
+ALTER TABLE users ADD COLUMN paused_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE users ADD COLUMN checks_per_minute INTEGER;
+ALTER TABLE api_consumers ADD COLUMN contact_note VARCHAR(200);
+CREATE TABLE limit_hits (
+    day DATE NOT NULL,
+    kind VARCHAR(16) NOT NULL,
+    count BIGINT NOT NULL,
+    PRIMARY KEY (day, kind)
+);
+"""

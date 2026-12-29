@@ -4,6 +4,7 @@ scripts/migrate_database.py
 Bring an existing Tabbas database up to the current schema.
 
     python scripts/migrate_database.py
+    python scripts/migrate_database.py --undo-feedback delete-feedback
     python scripts/migrate_database.py --undo-admin delete-admin-log
     python scripts/migrate_database.py --undo-email-change
     python scripts/migrate_database.py --undo-accounts delete-all-accounts
@@ -31,20 +32,32 @@ What it does, in one transaction
      api_consumers.contact_note, the table limit_hits, and the tables of admin/models.py with
      the triggers that protect the action log.  Running this again puts the triggers back if
      somebody changed them.
+  8. Feedback and corrections: adds the tables genuine_reports and site_corrections, the columns
+     improve_count and reviewed_at to phishing_reports, feedback_link and feedback_may_improve to
+     scan_records, and checks_per_day to users and api_consumers.  Each older scan that was
+     confirmed as phishing gets the link that its answer counts for, so that the answer can be
+     changed or taken back.  The version of the app before this step also works with the updated
+     database.  Answers that it saves are filled in when this is run again.
 
 It is safe to run again: steps that are already done are skipped.  Afterwards
 api_consumers is rewritten (VACUUM FULL) because PostgreSQL otherwise keeps
 the old plain-text values in the table file.  Existing backups and WAL archives
 still contain them.
 
---undo-admin takes back step 7 and nothing else.  It DELETES every admin and the whole action
+--undo-feedback takes back step 8 and nothing else.  It DELETES every report of a link as
+genuine, every correction and every daily limit that an admin set, so the words
+"delete-feedback" are needed.  Reports of phishing and their counts stay, and each scan still
+knows its answer.
+
+--undo-admin takes back steps 7 and 8.  It DELETES every admin and the whole action
 log, so the words "delete-admin-log" are needed.  Paused accounts are active again, because
-the older app does not know what a pause is.  Accounts, scans, tokens and reports stay.
+the older app does not know what a pause is.  Accounts, scans, tokens and reports of phishing
+stay.
 
 --undo-email-change takes back step 6 and nothing else.  Links for a change that is still
 open stop working.  Every account, scan and API token stays.
 
---undo-accounts takes back steps 5, 6 and 7.  It DELETES every account with its
+--undo-accounts takes back steps 5 to 8.  It DELETES every account with its
 scans and API tokens, and the admins with their log, so the words "delete-all-accounts" are
 needed.  Tokens without an
 account, their scans and the confirmed reports stay.
@@ -67,6 +80,7 @@ from sqlalchemy.exc import SQLAlchemyError
 import backend.community_db.models  # noqa: F401  (registers the tables)
 from admin.models import create_admin_tables, drop_admin_tables
 from backend.community_db.db_connector import SCHEMA_LOCK_ID, Base, engine
+from backend.community_db.feedback import PHISHING, link_to_share
 from backend.utils.logger import describe_exception
 
 # SHA-256 of the fixed token that scripts/seed_database.py used to insert
@@ -148,7 +162,18 @@ _ADMIN_COLUMNS = (
     ("users", "checks_per_minute", "INTEGER"),
     ("api_consumers", "contact_note", "VARCHAR(200)"),
 )
+# What feedback, corrections and daily limits need in the older tables
+_FEEDBACK_COLUMNS = (
+    ("phishing_reports", "improve_count", "INTEGER NOT NULL DEFAULT 0"),
+    ("phishing_reports", "reviewed_at", "TIMESTAMP WITH TIME ZONE"),
+    ("scan_records", "feedback_link", "VARCHAR(2048)"),
+    ("scan_records", "feedback_may_improve", "BOOLEAN"),
+    ("users", "checks_per_day", "INTEGER"),
+    ("api_consumers", "checks_per_day", "INTEGER"),
+)
+_FEEDBACK_TABLES = ("genuine_reports", "site_corrections")
 UNDO_WORDS = "delete-all-accounts"
+UNDO_FEEDBACK_WORDS = "delete-feedback"
 UNDO_ADMIN_WORDS = "delete-admin-log"
 
 
@@ -177,8 +202,57 @@ def _migrate_admin(conn: Connection) -> None:
     create_admin_tables(conn)
 
 
+def _migrate_feedback(conn: Connection) -> None:
+    """The two new tables exist already, see create_all() in migrate()."""
+    for table, column, kind in _FEEDBACK_COLUMNS:
+        conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {kind}"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_scan_records_feedback_link ON scan_records (feedback_link)"))
+    # This app always writes feedback_may_improve with an answer, so without it the answer is
+    # from an older version.  One that was handled here gets it too and is never looked at again.
+    older = conn.execute(text(
+        "SELECT id, url_scanned, message_scanned, url_score FROM scan_records "
+        "WHERE report_confirmed AND feedback_may_improve IS NULL ORDER BY id")).all()
+    if not older:
+        return
+    reported = set(conn.execute(text("SELECT url FROM phishing_reports WHERE url IS NOT NULL")).scalars())
+    for row in older:
+        shared = link_to_share(PHISHING, row.url_scanned, row.message_scanned, row.url_score)
+        # Before shared links there were rows with the full link.  Without a row it counts for nothing.
+        link = next((link for link in (shared, row.url_scanned) if shared and link in reported), None)
+        conn.execute(text("UPDATE scan_records SET feedback_link = :link, feedback_may_improve = FALSE "
+                          "WHERE id = :id"), {"link": link, "id": row.id})
+
+
+def _remove_feedback(conn: Connection) -> dict[str, int]:
+    """Take back step 8.  Returns how much of it is gone."""
+    tables = set(inspect(conn).get_table_names())
+    removed = {table: conn.execute(text(f"SELECT count(*) FROM {table}")).scalar_one() if table in tables else 0
+               for table in _FEEDBACK_TABLES}
+    removed["limits"] = sum(
+        conn.execute(text(f"SELECT count(checks_per_day) FROM {table}")).scalar_one()
+        for table in ("users", "api_consumers")
+        if table in tables and "checks_per_day" in _columns(conn, table))
+    conn.execute(text("DROP INDEX IF EXISTS ix_scan_records_feedback_link"))
+    for table, column, _ in _FEEDBACK_COLUMNS:
+        conn.execute(text(f"ALTER TABLE IF EXISTS {table} DROP COLUMN IF EXISTS {column}"))
+    for table in _FEEDBACK_TABLES:
+        conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
+    return removed
+
+
+def undo_feedback() -> dict[str, int]:
+    """Remove what step 8 added.  All of it or nothing."""
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_LOCK_ID})
+        return _remove_feedback(conn)
+
+
 def _remove_admin(conn: Connection) -> dict[str, int]:
-    """Take back step 7.  Returns how many accounts were paused and how many log entries are gone."""
+    """
+    Take back steps 7 and 8: without the admin site nobody could end a correction.
+    Returns how many accounts were paused and how many log entries are gone.
+    """
+    _remove_feedback(conn)
     removed, tables = {"paused": 0, "entries": 0}, set(inspect(conn).get_table_names())
     if "users" in tables and "paused_at" in _columns(conn, "users"):
         removed["paused"] = conn.execute(
@@ -193,7 +267,7 @@ def _remove_admin(conn: Connection) -> dict[str, int]:
 
 
 def undo_admin() -> dict[str, int]:
-    """Remove what step 7 added.  All of it or nothing."""
+    """Remove what steps 7 and 8 added.  All of it or nothing."""
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_LOCK_ID})
         return _remove_admin(conn)
@@ -212,7 +286,7 @@ def undo_email_change() -> None:
 
 
 def undo_accounts() -> dict[str, int]:
-    """Remove all accounts and everything that steps 5, 6 and 7 added.  All of it or nothing."""
+    """Remove all accounts and everything that steps 5 to 8 added.  All of it or nothing."""
     removed = {"accounts": 0, "scans": 0, "tokens": 0}
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_LOCK_ID})
@@ -241,6 +315,7 @@ def migrate() -> dict[str, Any]:
         _migrate_accounts(conn)
         _migrate_email_change(conn)
         _migrate_admin(conn)
+        _migrate_feedback(conn)
         deactivated = conn.execute(
             text("UPDATE api_consumers SET is_active = FALSE "
                  "WHERE token_hash = :hash AND is_active"),
@@ -268,7 +343,20 @@ def _undo() -> int:
         return 1
     print("The account tables and columns were removed, with {accounts} accounts, {scans} of their "
           "scans and {tokens} of their API tokens.".format(**removed))
-    print("What the admin site needs was removed too, with {entries} entries of its log.".format(**removed))
+    print("What the admin site needs was removed too, with {entries} entries of its log, and so were reports "
+          "of links as genuine and corrections.".format(**removed))
+    return 0
+
+
+def _undo_feedback() -> int:
+    try:
+        removed = undo_feedback()
+    except SQLAlchemyError as exc:
+        print(f"Undo failed, nothing was changed: {describe_exception(exc)}", file=sys.stderr)
+        return 1
+    print("What feedback and corrections need was removed, with {genuine_reports} links reported as genuine, "
+          "{site_corrections} corrections and {limits} daily limits.".format(**removed))
+    print("Accounts, scans, API tokens and reports of phishing are as before.")
     return 0
 
 
@@ -280,7 +368,8 @@ def _undo_admin() -> int:
         return 1
     print("What the admin site needs was removed, with every admin and {entries} log entries. "
           "{paused} paused accounts are active again.".format(**removed))
-    print("Accounts, scans, API tokens and reports are as before.")
+    print("Reports of links as genuine, corrections and daily limits were removed too.")
+    print("Accounts, scans, API tokens and reports of phishing are as before.")
     return 0
 
 
@@ -304,7 +393,11 @@ def main(argv: tuple[str, ...] | list[str] = ()) -> int:
                       help="remove the account tables again, WITH every account")
     undo.add_argument("--undo-admin", metavar=UNDO_ADMIN_WORDS, choices=[UNDO_ADMIN_WORDS],
                       help="remove what the admin site needs, WITH every admin and the action log")
+    undo.add_argument("--undo-feedback", metavar=UNDO_FEEDBACK_WORDS, choices=[UNDO_FEEDBACK_WORDS],
+                      help="remove reports of links as genuine, corrections and daily limits")
     chosen = parser.parse_args(list(argv))
+    if chosen.undo_feedback:
+        return _undo_feedback()
     if chosen.undo_admin:
         return _undo_admin()
     if chosen.undo_accounts:
