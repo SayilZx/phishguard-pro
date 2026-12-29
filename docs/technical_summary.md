@@ -515,13 +515,13 @@ Saves what you say about one of your own scans. Send it again to change the answ
 }
 ```
 
-**What is counted.** `phishing` and `genuine` count for the site and the path of the submitted link, each in a table of its own. The tables hold that address and two numbers: how many people said so, and how many of them gave their consent. They do not say who it was. One account with all of its tokens counts once for a link, however many scans of it were answered, and so does a key without an account. `unsure` counts for nothing. A row whose last answer is changed or taken back is deleted; a seeded example stays.
+**What is counted.** `phishing` and `genuine` count for the site and the path of the submitted link, each in a table of its own. Both tables hold that address and two numbers: how many people said so, and how many of them gave their consent. For `phishing` there are also the scores of the scan that was surest and the kinds of pressure found in messages (such as `URGENCY`). They are not taken out again while somebody else still calls the link phishing. Neither table says who it was. One account with all of its tokens counts once for a link, however many scans of it were answered, and so does a key without an account. `unsure` counts for nothing. A row whose last answer is changed or taken back is deleted; a seeded example stays.
 
 **Taking it back.** Deleting your scans or your account, also when an admin deletes the account, takes your answers out of the counts.
 
 `https://ada:pw@Site.example/Login?id=1#top` is counted as `site.example/Login`: without `https://`, a user name before an @, and everything after a `?` or `#`. The path can still hold something personal. The caller's own scan keeps the full link. An email address is not shared, because the list would then name the site of the mail service. Reports made with an earlier version were not changed and may hold full links.
 
-**When nothing is shared.** If a scan had a link and a message, `phishing` counts for the link only if its own score was at least 0.40. Otherwise a harmless link sent with a dangerous message would be listed as phishing. A scan without a link, or with one that cannot be shared, counts for nothing either. The answer stays with the scan, `shared_link` and `report_id` are `null`, and the code is `200`. Nothing from a message is ever shared, and no fingerprint (embedding) of it is saved.
+**When nothing is shared.** If a scan had a link and a message, `phishing` counts for the link only if its own score was at least 0.40. Otherwise a harmless link sent with a dangerous message would be listed as phishing. A scan without a link, or with one that cannot be shared, counts for nothing either. The answer stays with the scan, `shared_link` and `report_id` are `null`, and the code is `200`. The text of a message and the links in it are never shared, and no fingerprint (embedding) of it is saved.
 
 **The older form** `{"scan_id": 42, "confirmed": true}` still works, once for each scan; a second attempt returns `409`. `true` means `phishing`. `false` stays with the scan and is not counted. `answer` and `confirmed` cannot be sent together, and `may_improve` does not go with `confirmed`.
 
@@ -1709,7 +1709,7 @@ For feedback, corrections and daily limits it adds the tables `genuine_reports` 
 
 ### What is stored and logged
 
-New reports hold only the site and the path of a link, and numbers. Scans are stored with the full URL, the first 1,000 characters of the message and the client's IP address. The answer about a scan and the consent are stored with it. Only the account or token that made them can read them; anyone with database access can read them all. Message text is not written to the log. A submitted URL is logged as a hostname only, reported addresses and corrections are not logged at all, and links found in a message are not logged at all. An unhandled error is logged by type and place only, but `FLASK_DEBUG` is for local use only: with it on, Flask shows or prints full error details, which can include submitted text.
+New reports hold the site and the path of a link and the counts; those of phishing also scores and the kinds of pressure. Scans are stored with the full URL, the first 1,000 characters of the message and the client's IP address. The answer about a scan and the consent are stored with it. Only the account or token that made them can read them; anyone with database access can read them all. Message text is not written to the log. A submitted URL is logged as a hostname only, reported addresses and corrections are not logged at all, and links found in a message are not logged at all. An unhandled error is logged by type and place only, but `FLASK_DEBUG` is for local use only: with it on, Flask shows or prints full error details, which can include submitted text.
 
 ---
 
