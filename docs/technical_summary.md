@@ -87,7 +87,7 @@ return ScanResponse (JSON)
 
 | File | Purpose |
 |------|---------|
-| `backend/utils/logger.py` | Logging. Root logger name `phishguard`. Writes to the console and to `logs/app.log` (5 MB, 3 older files kept), or to the console only with `LOG_TO_FILE=off`. Colours only when `FLASK_DEBUG` is on. `describe_exception()`, from `config/private_log.py`, names an error by type and place, without its message, because messages can quote user input. |
+| `backend/utils/logger.py` | Logging. Root logger name `phishguard`. Writes to the console and to `logs/app.log` (5 MB, 3 older files kept), or to the console only with `LOG_TO_FILE=off`. Colours only when `FLASK_DEBUG` is on. `describe_exception()` names an error by type and place, without its message, because messages can quote user input. |
 | `backend/utils/helpers.py` | Shared helpers. `extract_hostname()` returns the host a browser would connect to: `http://google.com:80@evil.com` and `http:///evil.com` both give `evil.com`. International names are returned in ASCII form (IDNA 2008), and other spellings of an IPv4 address (one number, hexadecimal, octal or shortened) in the normal dotted form. `is_internal_host()` recognises private names and addresses. `loggable_host()` reduces a URL to its host for log lines. Also `sanitise_url()`, `is_valid_url()`, `sanitise_text()`, `is_url()`, `truncate()` and the `@timer` decorator. |
 
 ### URL Extractor

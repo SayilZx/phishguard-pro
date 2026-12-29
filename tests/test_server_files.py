@@ -184,6 +184,32 @@ def test_last_words_of_a_program(error, shown):
     assert "ada@example.com" not in result.stderr and "Traceback" not in result.stderr
 
 
+def test_errors_are_described_with_the_same_words_as_in_the_app():
+    from backend.utils.logger import describe_exception
+    from config.private_log import _describe
+
+    class DatabaseError(Exception):
+        orig = type("Original", (Exception,), {"pgcode": "23505"})()
+
+    def raised(error):
+        try:
+            raise error
+        except Exception as exc:  # noqa: BLE001
+            return exc
+
+    try:
+        int(MARKER)
+    except ValueError as exc:
+        deeper = exc
+    errors = [ValueError(MARKER), raised(ValueError(MARKER)), DatabaseError(MARKER), raised(DatabaseError(MARKER)),
+              raised(KeyError()), deeper]
+    texts = [_describe(error) for error in errors]
+    assert texts == [describe_exception(error) for error in errors]
+    assert texts[0] == "ValueError" and texts[2] == "DatabaseError (SQLSTATE 23505)"
+    assert re.fullmatch(r"DatabaseError \(SQLSTATE 23505\) at test_server_files\.py:\d+", texts[3])
+    assert MARKER not in "".join(texts)
+
+
 def test_gunicorn_says_why_the_settings_were_refused():
     from config.settings import ConfigurationError
 

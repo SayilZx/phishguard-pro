@@ -33,7 +33,6 @@ import logging.handlers
 import sys
 from pathlib import Path
 
-from config.private_log import describe_exception  # noqa: F401 - every module gets it from here
 from config.settings import settings
 
 # ---------------------------------------------------------------------------
@@ -157,6 +156,28 @@ def get_logger(name: str) -> logging.Logger:
     else:
         full_name = name
     return logging.getLogger(full_name)
+
+
+def describe_exception(exc: BaseException) -> str:
+    """
+    Describe an exception by type and origin, leaving out its message.
+
+    Exception messages and tracebacks can quote user input (submitted text,
+    database parameters), so request handling code logs this instead.
+
+    Example:
+        "ValueError at classifier.py:120"
+    """
+    description = type(exc).__name__
+    sqlstate = getattr(getattr(exc, "orig", None), "pgcode", None)
+    if sqlstate:
+        description += f" (SQLSTATE {sqlstate})"
+    tb = exc.__traceback__
+    if tb is None:
+        return description
+    while tb.tb_next is not None:
+        tb = tb.tb_next
+    return f"{description} at {Path(tb.tb_frame.f_code.co_filename).name}:{tb.tb_lineno}"
 
 
 def set_log_level(level: str) -> None:

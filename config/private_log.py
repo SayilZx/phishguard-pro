@@ -19,16 +19,11 @@ import warnings
 from pathlib import Path
 
 
-def describe_exception(exc: BaseException) -> str:
-    """
-    Describe an exception by type and origin, leaving out its message.
-
-    Exception messages and tracebacks can quote user input (submitted text,
-    database parameters), so request handling code logs this instead.
-
-    Example:
-        "ValueError at classifier.py:120"
-    """
+# The same words as describe_exception() in backend/utils/logger.py, and a test compares the two.
+# It can't come from there, because that file reads the settings.  And that file can't take it from
+# here, because everything it imports would then belong to the files that a score depends on.
+def _describe(exc: BaseException) -> str:
+    """The type of an error and where it happened, without its message, which can quote somebody."""
     description = type(exc).__name__
     sqlstate = getattr(getattr(exc, "orig", None), "pgcode", None)
     if sqlstate:
@@ -45,8 +40,8 @@ def _with_reason(exc: BaseException) -> str:
     """The same, but for refused settings also why.  Those words are ours: names of settings, never a secret."""
     kind = type(exc)
     if (kind.__module__, kind.__name__) == ("config.settings", "ConfigurationError"):
-        return f"{describe_exception(exc)}: {exc}"
-    return describe_exception(exc)
+        return f"{_describe(exc)}: {exc}"
+    return _describe(exc)
 
 
 class _TypeAndPlace(logging.Formatter):
@@ -58,7 +53,7 @@ class _TypeAndPlace(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         error = record.exc_info[1] if isinstance(record.exc_info, tuple) else None
-        values = {**record.__dict__, "error": f": {describe_exception(error)}" if error else "",
+        values = {**record.__dict__, "error": f": {_describe(error)}" if error else "",
                   "asctime": self.formatTime(record, self.datefmt)}
         return self._fmt % values
 
@@ -93,11 +88,11 @@ def set_up() -> None:
 
     def in_thread(failed) -> None:
         if failed.exc_value is not None and failed.exc_type is not SystemExit:
-            _say(f"Error in a thread: {describe_exception(failed.exc_value)}")
+            _say(f"Error in a thread: {_describe(failed.exc_value)}")
 
     def unraisable(failed) -> None:
         if failed.exc_value is not None:
-            _say(f"Error that could not be raised: {describe_exception(failed.exc_value)}")
+            _say(f"Error that could not be raised: {_describe(failed.exc_value)}")
 
     def show_warning(message, category, filename, lineno, file=None, line=None) -> None:
         _say(f"{category.__name__} at {Path(filename).name}:{lineno}")
