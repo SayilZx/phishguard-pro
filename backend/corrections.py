@@ -205,7 +205,7 @@ _CONTAINERS = _USERS_PARTS | frozenset("""
     organizations out payment payments permalink photo photos pin playlist prompt q question questions redirect reel
     reels reporting results search sharer shorts signin statuses status stories story tag tags topic topics translate
     url video videos viewform watch wiki ipfs ipns
-    addstickers attachments flx g gp gview identifier linkfilter mail product redirect.html signin static viewer
+    addstickers attachments echo flx g gp gview identifier linkfilter mail product redirect.html signin static viewer
     viewerng w warn webapps
 """.split()) | {
     part.lower() for place in (place for places in _PLACES.values() for place in places)
@@ -221,7 +221,11 @@ _CUSTOMERS_TOO = frozenset("""
     atlassian.net biz.nf co.nf fandom.com force.com freshdesk.com my.salesforce.com qualtrics.com salesforce-sites.com
     typeform.com zendesk.com
 """.split())
-_SERVICE_NAMES = frozenset("admin api app community form forms help login m mobile support www".split())
+_SERVICE_NAMES = frozenset("admin api app community form forms help login m mobile support survey www".split())
+_DATA_CENTRE_RE = re.compile(r"[a-z]{2,3}\d{1,2}")            # iad1.qualtrics.com
+# Hosts of a service itself among those of its customers
+_SERVICE_HOSTS_RE = re.compile(r"open\.substack\.com|link\.medium\.com|at\.tumblr\.com|"
+                               r"(?:lh\d|script|drive|docs)\.googleusercontent\.com")
 # Storage: the bucket stands in front of the name of the service, or in the path
 _STORAGE = frozenset("""
     amazonaws.com amazonaws.com.cn aliyuncs.com appdomain.cloud backblazeb2.com digitaloceanspaces.com
@@ -229,7 +233,7 @@ _STORAGE = frozenset("""
     storage.cloud.google.com vultrobjects.com wasabisys.com windows.net
 """.split())
 _REGION = r"(?:us|eu|ap|sa|ca|me|af|il|cn|mx)(?:-gov|-iso[a-z]?)?-[a-z]+(?:-\d+)?"
-_STORAGE_NAME_RE = re.compile(rf"www|s3(?:-website|-external)?(?:-{_REGION}|-\d)?|{_REGION}|dualstack|oss(?:-[a-z]+)+(?:-\d+)?|"
+_STORAGE_NAME_RE = re.compile(rf"www|s3(?:-website|-external|-accelerate)?(?:-{_REGION}|-\d)?|{_REGION}|dualstack|oss(?:-[a-z]+)+(?:-\d+)?|"
                               r"cos|core|blob|web|file|dfs|objectstorage|cloud-object-storage|f\d{3}|z\d+|[a-z]{3}\d")
 # Names of people there, for which capitals don't matter.  Elsewhere abc and ABC can be two pages
 _NAMED = frozenset("""
@@ -269,6 +273,8 @@ def _place(host: str) -> tuple[Optional[str], bool]:
     ``(the listed place that this host belongs to, True if the host is the site of one customer there)``.
     In doubt it is not: then the correction needs a path.
     """
+    if _SERVICE_HOSTS_RE.fullmatch(host):
+        return host, False
     ends = list(_ends(host))
     if storage := next((end for end in ends if end in _STORAGE), None):
         front = host[:-len(storage) - 1]
@@ -281,7 +287,8 @@ def _place(host: str) -> tuple[Optional[str], bool]:
             if (_PLATFORM_KIND.get(end) in _NAMES_OF_CUSTOMERS
                     or _SUFFIXES.extract_str(host, include_psl_private_domains=True).is_private):
                 return end, True
-            return end, end in _CUSTOMERS_TOO and front not in _SERVICE_NAMES
+            return end, (end in _CUSTOMERS_TOO and front not in _SERVICE_NAMES
+                         and not _DATA_CENTRE_RE.fullmatch(front))
     return None, False
 
 
@@ -424,10 +431,13 @@ def _starts_with_word(path: str) -> bool:
 
 def _same_letters(path: str, place: str) -> str:
     """A path on a place of many people, in small letters as far as capitals don't matter there."""
-    first = path.partition("/")[0].lower()
-    if place in _NAMED and (first in _BEFORE_NAMES or first not in _CONTAINERS) and not first.startswith("+"):
-        return path.casefold()
-    return "/".join(part.lower() if part.lower() in _CONTAINERS else part for part in path.split("/"))
+    parts = path.split("/")
+    first, name = parts[0].lower(), None
+    if place in _NAMED and not first.startswith("+"):       # t.me/+AbC is a code
+        name = 1 if first in _BEFORE_NAMES else 0 if first not in _CONTAINERS else None
+    # What follows the name can be a code again: reddit.com/r/name/s/AbC
+    return "/".join(part.casefold() if number == name or part.lower() in _CONTAINERS else part
+                    for number, part in enumerate(parts))
 
 
 def _has_visitors(path: str) -> bool:

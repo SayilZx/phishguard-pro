@@ -1541,7 +1541,7 @@ Anyone can answer about their own scans, and the answer may be wrong or a lie. S
 
 - A site marked as reviewed can be hacked, sold or change its pages the next day, and its links still show as low risk until the review is ended or runs out after 90 days.
 - A site is refused as reviewed if it is on one of our lists of places where anyone can put up a page. A place that is on none of the lists is not recognised, so the admin has to look. The same goes for a name that only resembles a company we don't list.
-- Pages of a known place that are told apart in a way we don't know could share one path. "Known phishing" would then hold for all of them.
+- Pages of a known place that are told apart in a way we don't know could share one path. "Known phishing" would then hold for all of them. The other way round, one page can have a second path that we do not know, such as `/u/0/` on Google, and the correction does not hold there.
 - A correction for `site.example` does not hold for `www.site.example` or any other name below it. Each one is entered on its own. Only on places of many people do `www` and `m` belong to the same page.
 
 One account or key counts once for a link. Only the site and the path count, so a link with a harmless page behind another `?` is the same report. Counts from before the update of 2026-12-29 cannot be put right: answers of accounts and scans that were deleted before it are still in them.

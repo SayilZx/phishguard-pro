@@ -129,7 +129,8 @@ def test_pages_that_only_their_values_tell_apart(address):
     "f004.backblazeb2.com", "f004.backblazeb2.com/file", "s3.wasabisys.com", "s3.us-west-1.wasabisys.com", "gateway.ipfs.io", "app.smartsheet.com",
     "forms.zohopublic.com", "docs.google.com/gview", "amazon.com/gp/product", "cdn.discordapp.com/attachments", "groups.google.com/g",
     "login.live.com/oauth20_authorize.srf", "steamcommunity.com/linkfilter", "wikipedia.org/w/index.php", "mail.google.com/mail", "1drv.ms/w/c",
-    "s3-website-us-east-1.amazonaws.com", "blob.core.windows.net", "www.weebly.com", "nyc3.digitaloceanspaces.com", "oss-cn-hangzhou.aliyuncs.com", "en.wikipedia.org", "codepen.io"])
+    "s3-website-us-east-1.amazonaws.com", "blob.core.windows.net", "www.weebly.com", "open.substack.com", "link.medium.com", "at.tumblr.com", "iad1.qualtrics.com", "survey.qualtrics.com",
+    "s3-accelerate.amazonaws.com", "lh3.googleusercontent.com", "script.googleusercontent.com/macros/echo", "nyc3.digitaloceanspaces.com", "oss-cn-hangzhou.aliyuncs.com", "en.wikipedia.org", "codepen.io"])
 def test_a_shared_service_is_not_taken_for_one_customer(address):
     assert refusal("phishing", address)
 
@@ -225,6 +226,7 @@ def test_reviewed_does_not_hold_for_what_visitors_put_there(fast, path):
     ("web.vercel.app/x", "https://mobile.vercel.app/x", False), ("web.github.io", "https://m.github.io/", False),
     ("facebook.com/evilpage", "https://m.facebook.com/EvilPage", True), ("github.com/evil/repo", "https://github.com/Evil/repo", True),
     ("paypal.com/us/paypalme/evil", "https://paypal.com/PayPalMe/Evil", True), ("paypal.com/paypalme/evil", "https://paypal.com/en-GB/paypalme/evil", True),
+    ("reddit.com/r/abc/s/AbC", "https://reddit.com/r/abc/s/aBc", False), ("reddit.com/r/abc/s/AbC", "https://www.reddit.com/R/ABC/s/AbC", True),
     ("instagram.com/p/AbC", "https://instagram.com/p/aBc", False), ("t.me/+AbC", "https://t.me/+aBc", False),
     ("linkedin.com/in/evil", "https://linkedin.com/company/evil", False), ("docs.google.com/forms/d/e/1Fa", "https://docs.google.com/Forms/d/e/1Fa", True),
     ("[::ffff:203.0.113.9]", "http://203.0.113.9/", True), ("203.0.113.9", "http://[::ffff:203.0.113.9]/", True), ("203.0.113.9", "http://[::ffff:203.0.113.8]/", False)])
