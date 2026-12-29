@@ -15,7 +15,8 @@ PARTS=(admin backend config data frontend requirements-server.txt CREDITS.md
 
 need_server release.sh "${1:-}"
 cd "$PROJECT"
-[[ -z $(git status --porcelain) ]] || stop "there are changes that are not committed. Only a committed state can go to the server. See: git status"
+CHANGED=$(git status --porcelain)
+[[ -z $CHANGED ]] || stop "there are changes that are not committed. Only a committed state can go to the server. See: git status"
 ID=$(date -u +%Y%m%d-%H%M%S)-$(git rev-parse --short=10 HEAD)
 say "Sending $(git log -1 --format='%h %s')"
 say "as version $ID"

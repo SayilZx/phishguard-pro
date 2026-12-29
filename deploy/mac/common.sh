@@ -23,6 +23,13 @@ need_server() {
     [[ -n $SERVER && $SERVER != -* ]] || stop "say which server, for example: deploy/mac/$1 ubuntu@203.0.113.5"
 }
 
+# Backups and keys carry the id that a server got at its setup, 8 signs such as 1a2b3c4d.  The
+# name in the SSH settings can lead to another server later, and the id cannot.
+get_server_id() {
+    SERVER_ID=$(on_server sudo tabbas server-id </dev/null) || stop "the server did not say its id. Bring its scripts up to date: section 14 in docs/hosting.md"
+    [[ $SERVER_ID =~ ^[0-9a-f]{8}$ ]] || stop "the server did not say its id."
+}
+
 # The name of the server as a part of a file name: ubuntu@203.0.113.5 is 203.0.113.5
 server_name() { printf '%s' "${SERVER##*@}" | tr -c 'A-Za-z0-9.' '_'; }
 
@@ -54,7 +61,30 @@ need_good_copy() {
     [[ $(checksum "$1") == "$(value_of "$info" sha256)" ]] || stop "$1 is damaged. Get it again with: deploy/mac/fetch-backups.sh"
 }
 
-newest_backup() { find "$BACKUP_FOLDER" -name '*.dump.age' -exec basename {} \; | sort -t - -k 2 | tail -n 1; }
+BACKUP_NAME='(nightly|manual|release)-([0-9]{8}-[0-9]{6})(-([0-9a-f]{8}))?'
+
+# accounts_in NAME: how many accounts a backup has, or "unknown"
+accounts_in() {
+    local number
+    number=$(value_of "$BACKUP_FOLDER/$1.info" "rows users" 2>/dev/null) || number=
+    if [[ $number =~ ^[0-9]+$ ]]; then printf '%s' "$number"; else printf 'unknown'; fi
+}
+
+# "TIME SERVER ACCOUNTS NAME" for each backup here, the newest first.  Backups from the time
+# before there were ids count as those of one server, called "old".
+backups_here() {
+    local path name
+    for path in "$BACKUP_FOLDER"/*.dump.age; do
+        name=${path##*/} name=${name%.dump.age}
+        [[ $name =~ ^$BACKUP_NAME$ ]] || continue
+        printf '%s %s %s %s\n' "${BASH_REMATCH[2]}" "${BASH_REMATCH[4]:-old}" "$(accounts_in "$name")" "$name"
+    done | sort -r
+}
+
+# The newest one with accounts in it.  One of a server that is still empty only if there is no other.
+newest_backup() {
+    backups_here | awk '$3 != "0" && !found { found = $4 } !any { any = $4 } END { print found ? found : any }'
+}
 
 # open_backup FILE: the .info file, an empty line and the open copy, for the server.  Nothing
 # of it is written to a disk here.

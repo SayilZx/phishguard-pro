@@ -15,6 +15,7 @@ need_private_key
 FILE=$BACKUP_FOLDER/$(basename "$2" .dump.age).dump.age
 need_good_copy "$FILE"
 say "This puts the backup of $(value_of "${FILE%.dump.age}.info" made) into use on $SERVER."
+say "It has $(accounts_in "$(basename "$FILE" .dump.age)") accounts in it."
 say "Everything that people saved after that time will be missing."
 read -r -p "Type yes to go on: " answer
 [[ $answer == yes ]] || stop "nothing was changed."
