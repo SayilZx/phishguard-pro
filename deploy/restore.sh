@@ -44,7 +44,10 @@ put_back() {
         fi
         rename "$OLD" "$TABBAS_DB" || stop "$not_yet"
     fi
-    database_exists "$TABBAS_DB" || stop "$not_yet"
+    if ! database_exists "$TABBAS_DB"; then
+        # Not by these scripts.  Only the owner can know what happened, so nothing is made up here
+        stop "neither $TABBAS_DB nor $OLD is there any more. If you removed them yourself, remove $NOTE and run: sudo tabbas setup. Then bring back a backup, see section 15 in docs/hosting.md."
+    fi
     in_postgres -c "ALTER DATABASE \"$TABBAS_DB\" ALLOW_CONNECTIONS true" || stop "$not_yet"
     if database_exists "$NEW"; then
         if [[ $note == *keep* ]]; then

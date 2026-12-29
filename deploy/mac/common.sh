@@ -65,8 +65,11 @@ BACKUP_NAME='(nightly|manual|release)-([0-9]{8}-[0-9]{6})(-([0-9a-f]{8}))?'
 
 # accounts_in NAME: how many accounts a backup has, or "unknown"
 accounts_in() {
-    local number
-    number=$(value_of "$BACKUP_FOLDER/$1.info" "rows users" 2>/dev/null) || number=
+    local info number
+    info=$(cat "$BACKUP_FOLDER/$1.info" 2>/dev/null) || info=
+    number=$(sed -n 's/^rows users //p' <<<"$info")
+    # A new server has no tables at all before its first version
+    if [[ $info == *"sha256 "* && $info != *"rows "* ]]; then number=0; fi
     if [[ $number =~ ^[0-9]+$ ]]; then printf '%s' "$number"; else printf 'unknown'; fi
 }
 
@@ -81,9 +84,9 @@ backups_here() {
     done | sort -r
 }
 
-# The newest one with accounts in it.  One of a server that is still empty only if there is no other.
+# The newest one that has accounts in it for sure, or else simply the newest
 newest_backup() {
-    backups_here | awk '$3 != "0" && !found { found = $4 } !any { any = $4 } END { print found ? found : any }'
+    backups_here | awk '$3 != "0" && $3 != "unknown" && !found { found = $4 } !any { any = $4 } END { print found ? found : any }'
 }
 
 # open_backup FILE: the .info file, an empty line and the open copy, for the server.  Nothing

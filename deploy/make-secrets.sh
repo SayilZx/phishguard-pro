@@ -11,7 +11,7 @@
 #   admin-keys.env    ADMIN_SECRET_KEY and ADMIN_CODE_KEY, for the admin site only
 #
 # Without the same ADMIN_CODE_KEY no admin can sign in any more, see "tabbas export-keys".
-# Before a file changes, a copy of it stays next to it as FILE.before-DATE-TIME.
+# Before a file is replaced, a copy of it stays next to it as FILE.before-DATE-TIME.
 # shellcheck source=deploy/common.sh
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/common.sh"
 
@@ -46,10 +46,9 @@ keep_copy() {
 add_key() {
     local file=$TABBAS_ETC/$1 name=$2 key old=''
     if has_key "$file" "$name"; then return 0; fi
-    # Both first, so that nothing half is ever written
+    # Both first, so that nothing half is ever written.  What is in the file stays in it.
     key=$(new_key)
     if [[ -s $file ]]; then old=$(cat "$file")$'\n'; fi
-    keep_copy "$file"
     printf '%s%s=%s\n' "$old" "$name" "$key" | put "$file" 600 root:root
 }
 

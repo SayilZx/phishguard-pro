@@ -580,8 +580,12 @@ def test_the_newest_backup_of_each_server_stays(tmp_path):
 
 def test_the_newest_backup_for_a_restore_has_accounts_in_it(tmp_path):
     script = 'export TABBAS_BACKUP_FOLDER=$2; . "$1/mac/common.sh"; newest_backup'
-    empty = _copy(tmp_path, f"nightly-{_ago(0.1)}-bbbbbbbb", 0)
-    assert _bash(script, DEPLOY, tmp_path).strip().split(".")[0] == empty
+    _copy(tmp_path, f"nightly-{_ago(0.1)}-bbbbbbbb", 0)
+    (tmp_path / f"nightly-{_ago(0.2)}-bbbbbbbb.dump.age").write_text("invented")       # without its .info file
+    no_tables = _copy(tmp_path, f"manual-{_ago(0.05)}-bbbbbbbb", 0)
+    (tmp_path / f"{no_tables}.info").write_text("made x\nrelease \nsha256 x\n")
+    assert _bash(script.replace("newest_backup", f"accounts_in {no_tables}"), DEPLOY, tmp_path) == "0"
+    assert _bash(script, DEPLOY, tmp_path).strip().split(".")[0] == no_tables
     real = _copy(tmp_path, f"nightly-{_ago(5)}-aaaaaaaa", 4)
     assert _bash(script, DEPLOY, tmp_path).strip().split(".")[0] == real
 
