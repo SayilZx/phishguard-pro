@@ -377,6 +377,52 @@ def test_more_ways_to_hide_an_address(code):
     assert not reviewed(f"/a?token={code}") and not reviewed(f"/a?gclid={code}")
 
 
+@pytest.mark.parametrize("code", [
+    "https-3A__evil-2Eexample_", "https-3A-2F-2Fevil-2Eexample", "https_3A_2F_2Fevil_2Eexample", "_2F_2Fevil_2Eexample", "evil-2Eexample",
+    "evil_2eexample", "evilx2Eexample", "evil2Eexample", "evil2ecom", "t-2Eco", "203-2E0-2E113-2E9", "elpmaxeE2-live", "2F2Fevil", "3A2F2Fevil",
+    "x68x74x74x70x73x3ax2fx2fx65x76", "u0068u0074u0074u0070", "0x680x740x740x700x3a", "_x65_x2e_x63_x6f_x6d", "65-2e-63-6f-6d", "65_2E_63_6F_6D",
+    "x104x116x116x112x58x47", "x101x46x99x111x109",
+    "https-evil-example", "http---evil-example", "https__evil_example", "httpsevilexample", "elpmaxe-live-sptth", "www-evil-example", "wwwevilexample",
+    "elpmaxe-live-www", "evil-dot-example", "EVIL_DOT_EXAMPLE", "evilDOTexample", "evildotcom", "slash-slash-evil", "evil-example", "evil-example-com",
+    "Evil-Example-Com", "evil_com_login", "moc-live", "evildotru", "evilDotxyz", "evil-point-ru", "evil-punkt-de", "evil2exyz", "evil252Eru", "evil-u002E-io", "evil-252Eio", "evil--ru",
+    "evil-bank-co-uk", "203dot0dot113dot9", "203-punkt-0-punkt-113-punkt-9", "2032E02E1132E9", "203--0--113--9", "slashslashevil", "xn--vil-9ia", "x-xn--vil-9ia",
+    "ip-203-0-113-9", "x203-0-113-9", "203-0-113-9-sslip-io", "xcb007109", "a0xCB007109", "id-cb007109", "x3405803785", "ip-3405803785", "CB-0-71-9",
+    "0xCB-0-0x71-9", "0313-0-0161-011", "203-28937", "203-0-28937", "2001-db8--1"])
+def test_no_address_stands_there_almost_readable(code):
+    names = ["token", "sid", "gclid", "csrf_token"]
+    if not re.search(r"\d|moc", code):
+        names += ["ref", "from", "location", "code"]
+    for name in names:
+        assert not reviewed(f"/a?{name}={code}"), name
+        assert not reviewed(f"/login?next=/a?{name}={code}"), name
+    for name in ("ref", "code"):
+        assert not reviewed(f"/a?{name}={code.replace('-', '%20').replace('_', '+')}") or re.search(r"\d|moc", code), name
+
+
+@pytest.mark.parametrize("text", ["t.co", "t.co/", "t.co/x", "x.co/ab", "x.co:80", "a.b.co", "/x.co", "@x.co", "x.co#", " x.co", "x.co\n", "a.io?x", "1.1.1",
+                                  "8.8.99", "::1", "2a::1", "//x", "x.ai/z"])
+def test_short_addresses_in_codes(text):
+    for how in ("base64", "base32", "hex"):
+        code = coded(text, how)
+        for spelled in (code, code[::-1], coded(code, "base64"), coded(code, "hex")):
+            assert not reviewed(f"/a?token={spelled}"), (how, spelled)
+
+
+@pytest.mark.parametrize("before", [
+    coded("https://evil.example", "base64"), coded("https://evil.example", "hex"), coded("evil.example", "base32"), "www.evil.example", "evil.example",
+    "evil.com", "203.0.113.9", "3405803785", "0xCB007109", "cb007109", "localhost", "https", "xn--vil-9ia", "ada+www.evil.example", "x+203.0.113.9"])
+def test_no_address_before_the_at_of_an_email(before):
+    assert not reviewed(f"/?email={quote(before)}@example.org") and not reviewed(f"/a?next=/a?email={quote(before)}@example.org")
+
+
+@pytest.mark.parametrize("query", [
+    "email=ada.lovelace@example.org", "email=ada%2Bnews@example.org", "email=ada1990@example.org", "email=ada_l-1990@example.org", "email=a.b.lovelace@example.org",
+    "ref=summer-sale", "from=2026-12-29", "location=paris-fr", "ref=opt-in", "ref=top-ten", "code=WELCOME-BACK", "token=welcome-back", "ref=mail+footer",
+    "token=1234567", "sid=a1b2c3d4e5", "token=e4d909c290d0fb1ca068ffaddf22cbd0", "token=3F2B8C1E-5D47-4A9B-8E6F-1C2D3E4F5A6B"])
+def test_ordinary_values_that_must_stay_possible(query):
+    assert reviewed(f"/a?{query}")
+
+
 def test_random_codes_are_rarely_taken_for_an_address():
     chance = random.Random(5)
     letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
@@ -407,7 +453,10 @@ def test_a_name_in_front_that_sends_on_stays_out(url):
 
 def test_long_links_are_read_quickly():
     code = base64.urlsafe_b64encode(random.Random(1).randbytes(150)).decode()
-    links = ["/a?" + "&".join(f"a{'b' * (number % 20)}c={number}" for number in range(200)), "/a?token=" + "a" * 1990,
+    slow = "aB3-x9_Qz7" * 3 + "abcdefghijk234567ABCDEFGHIJK" * 6
+    assert reviewed(f"/a?gclid={slow}")             # so that every test there is runs
+    links = ["/a?" + "&".join(f"{letter}_next=/a?gclid={slow}" for letter in "abcdefghi"),
+             "/a?" + "&".join(f"a{'b' * (number % 20)}c={number}" for number in range(200)), "/a?token=" + "a" * 1990,
              "/a?email=" + "a." * 990 + "@b", "/a?next=/" + "a/" * 990, "/a?next=" + "%25" * 660,
              "/a?" + "&".join(f"{name}={code[:200]}" for name in ("gclid", "fbclid", "msclkid"))
              + "".join(f"&{name}={code[:64]}" for name in ("token", "sid", "session", "csrf", "nonce", "sig", "hash", "signature"))]
@@ -457,13 +506,11 @@ def test_www_with_a_path(fast, app):
     ("www.co.uk", "co.uk"), ("www.com", "com"), ("www.www.example.com", "www.example.com"),
     ("www.www.example.com", "example.com"), ("mail.paypal.com/invoice/x1", "www.mail.paypal.com/invoice/x1"), ("203.0.113.9", "www.203.0.113.9")])
 def test_names_that_www_does_not_join(address, other):
-    from backend.corrections import _places_of
+    from backend.corrections import _with_and_without_www
 
-    host, _, _ = address.partition("/")
-    try:
-        assert host not in _places_of(f"https://{other}/")
-    except ValueError:
-        pass                    # no name of a site at all
+    host = address.partition("/")[0]
+    assert _with_and_without_www(host) == {host}
+    assert host not in _with_and_without_www(other)
 
 
 def test_a_company_keeps_its_names(fast, app):
@@ -650,6 +697,16 @@ def test_no_reason_names_the_site(admin, account, reason):
     assert str(entries()) == before and count_rows("phishing_reports") == 1
 
 
+@pytest.mark.parametrize("entered, reason", [
+    ("www.evil.example", "evil dot example copies a bank"), ("evil.example", "www dot evil dot example copies a bank")])
+def test_no_reason_names_the_site_by_its_other_name(admin, entered, reason):
+    before = str(entries())
+    assert post_new(admin, address=entered, reason=reason).status_code == 422
+    number = make("phishing", entered)
+    assert admin.post(f"/corrections/{number}/end", reason=reason, code=admin.code()).status_code == 422
+    assert str(entries()) == before
+
+
 @pytest.mark.parametrize("reason", ["It copies a bank. Seen by phone", "Not cool, two reports", "Fake login page", "Asked for on 28.12.2026"])
 def test_ordinary_reasons_are_taken(admin, reason):
     assert post_new(admin, address="t.co/login1", reason=reason).status_code == 303
@@ -664,6 +721,11 @@ def test_which_reasons_name_a_site():
     for reason, address in (("The bank complained by phone", "thebank.com"), ("Asked the support community first", "support.com"),
                             ("Phone \u2022 email \u2022 letter", SITE), ("Shows banking details of others", "banking.de")):
         assert not names_site(reason, address)
+    # With and without www it is the same site
+    for address in ("evil.example", "www.evil.example", "www.evil.example/login"):
+        for reason in ("evil dot example copies a bank", "www dot evil dot example is bad", "about wwwevilexample", "evil example is bad", "evil[.]example"):
+            assert names_site(reason, address), (reason, address)
+    assert not names_site("The com address is bad", "www.com") and not names_site("A bank called evil", "www.evil.example")
     start = time.perf_counter()
     assert not names_site("x" + " " * 60_000 + "x", SITE)
     assert time.perf_counter() - start < 0.5

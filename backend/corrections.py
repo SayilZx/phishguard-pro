@@ -28,8 +28,8 @@ but for what follows the ?: there an ordinary site has more than those tests let
 _is_ordinary_query() knows what a name may have as its value:
 
     next, return, url ...       an address of this very site
-    email                       one plain email address
-    token, sid, gclid ...       a code, unless an address can be read out of it
+    email                       one plain email address, without another address before its @
+    token, sid, gclid ...       a code, unless it reads like an address or one can be decoded from it
     all others                  a few plain words and short numbers
 
 What no test can see: a code, a number or a word can stand for another site in a list that only
@@ -52,6 +52,7 @@ import base64
 import ipaddress
 import re
 from datetime import timedelta, timezone
+from functools import lru_cache
 from typing import Any, Iterable, NamedTuple, Optional, Sequence
 from urllib.parse import quote, unquote
 
@@ -64,7 +65,7 @@ from backend.link_rules.before_at import find, readable
 from backend.link_rules.names import proven_owner
 from backend.link_rules.places import (
     _CAMPAIGN, _LANGUAGE_RE, _OF_THE_SERVICE, _ONE_SERVICE, _ONLY_GOOGLE, _PLACES, _PLAIN_START_RE, _SELLERS,
-    _USERS_PARTS, _WITH_NAMES, SHORT_LINKS, _is_all_users, _is_plain_code, _is_plain_path, _is_plain_query,
+    _GUID_RE, _USERS_PARTS, _WITH_NAMES, SHORT_LINKS, _is_all_users, _is_plain_code, _is_plain_path, _is_plain_query,
     _is_plain_value, _sends_on, hides_destination, service_at,
 )
 from backend.message_checks.user_pages import _COUNTRY_RE, _HOSTS, _LISTS, _SAME_PAGES, is_request_page
@@ -319,7 +320,7 @@ def _with_and_without_www(host: str) -> set[str]:
     where names in front belong to customers, for the sites of companies, and if nothing in it can be registered.
     """
     bare = host.removeprefix("www.")
-    if "." not in bare or bare.startswith("www.") or _is_ip_address(host):
+    if "." not in bare or bare.startswith("www.") or _is_ip_address(bare):
         return {host}
     both = {bare, f"www.{bare}"}
     suffix = _SUFFIXES.extract_str(bare, include_psl_private_domains=True)
@@ -529,13 +530,17 @@ def _is_ordinary_value(name: str, value: str, host: str, is_inside: bool) -> boo
     if is_inside and _sends_on(name, any_word=True):
         return False
     if kind in _EMAILS:
-        return _is_plain_value(value) or bool(_EMAIL_RE.fullmatch(value))
+        before, at, _ = value.partition("@")
+        # Some sites put the value behind https://, and then what stands before the @ looks like the site
+        return ((bool(_EMAIL_RE.fullmatch(value)) if at else _is_plain_value(value))
+                and not _hides_address(before) and not any(_names_address(part) for part in before.split("+")))
     if kind in _CODES:
         return (len(value) <= _CODES[kind] and bool(_CODE_RE.fullmatch(value))
-                and not _may_be_number(value) and not _hides_address(value))
+                and not _names_address(value) and not _hides_address(value))
     if kind in _WORDS_ONLY:
-        return ((_is_plain_value(value) or kind == "code" and _is_plain_code(value) and not _may_be_number(value))
-                and not _FOUR_NUMBERS_RE.fullmatch(value) and not _hides_address(value))
+        is_words = _is_plain_value(value)
+        return ((is_words or kind == "code" and _is_plain_code(value))
+                and not _names_address(value, is_words) and not _hides_address(value))
     if _sends_on(name, any_word=True):
         return _is_own_address(value, host)
     return _is_plain_value(value)
@@ -551,50 +556,146 @@ def _is_own_address(value: str, host: str) -> bool:
             and _is_ordinary_query(query, host, is_inside=True))
 
 
-# 203-0-113-9 is read as an IP address by some services
-_FOUR_NUMBERS_RE = re.compile(r"\d{1,3}(?:[-_]\d{1,3}){3}")
+# --- An address that a reader still sees in a value, with other signs for its dots and slashes
+
+# In a word of small letters: https, www, xn--, evildotcom, and 2F for a slash
+_SPELLED_RE = re.compile(r"https?|s?ptth|(?<![a-z0-9])www|www(?![a-z0-9])|xn--|slash[-_ ]*slash|"
+                         r"(?<![a-z0-9])(?:dot|slash|colon)(?![a-z0-9])|(?:dot|2e)(?:com|org|net|info|io|co|app|dev|example|test)(?![a-z])|"
+                         r"3a2f2f|(?<![a-z0-9])2f2f", re.I)
+_CAPITALS_BETWEEN_RE = re.compile(r"[a-z0-9]D(?:OT|ot)[a-zA-Z0-9]|[a-z]{2}2E[a-z]{2}")
+# -2E, _2E, x2E, u002E and 0x2E for %2E
+_LIKE_PERCENT_RE = re.compile(r"(?:[-_]?(?:0?x|u00)|[-_])(?:25)*([2-7][0-9a-f])", re.I)
+# A dot as a word or as its number, and an ending behind it: evildotru, evil-punkt-de, evil2Exyz, evil-u002E-io
+_DOT_RE = re.compile(r"[-_ +,]*(?:dot|(?<![a-z0-9])(?:point|punkt|period)(?![a-z0-9])|(?:0?x|u00)?(?:25)*2e)[-_ +,]*")
+_DOT_AFTER_0_RE = re.compile(_DOT_RE.pattern.replace("0?x", "x"))          # 203x2E0x2E113: the 0 belongs to the address
+_BEHIND_DOT_RE = re.compile(r"(?=(?:(?<![a-z0-9])[a-z0-9]|[a-z0-9][a-z])\.([a-z]{2,})(?![a-z]))")
+_SLASH_RE = re.compile(r"(?:0?x|u00)?(?:25)*2f|slash|colon", re.I)
+# evil--ru, evil-co-uk
+_TWO_SIGNS_RE = re.compile(r"[a-z0-9][-_ +,]{2,}([a-z]{2,})(?![a-z])|[-_ +,]com?[-_ +,]+([a-z]{2})(?![a-z])")
+# Words that hardly stand in a value unless a site is meant.  In a code every ending that exists counts
+_ENDINGS = frozenset("com org net edu gov biz xyz io example".split())
+_FOUR_NUMBERS_RE = re.compile(r"(?<!\d)(?:0\d{3}|\d{1,3})(?:[-_ +,.]{1,3}(?:0\d{3}|\d{1,3})){3}(?!\d)")     # 203-0-113-9
+_SHORT_IPV6_RE = re.compile(r"(?=.*[-_]{2})[0-9a-f]{1,4}(?:[-_]{1,2}[0-9a-f]{1,4}){1,6}", re.I)      # 2001-db8--1
+_NUMBERS_ONLY_RE = re.compile(r"\d+(?:[-_]\d+)+")                                     # 203-28937 is an IP address too
+# CB-0-71-9
+_FOUR_CODED_RE = re.compile(r"(?:(?<![0-9a-z])|(?=0x))(?:(?:0x)?[0-9a-f]{1,4}[-_.]{1,3}){3}(?:0x)?[0-9a-f]{1,4}(?![0-9a-z])", re.I)
+# One number for the whole address: 3405803785, 031300070411, CB007109, 0xCB007109
+_ONE_NUMBER = r"(?:\d{8,}|0*(?:[0-9a-f]{8}|[0-9A-F]{8}))"
+_ONE_NUMBER_RE = re.compile(rf"(?<![0-9A-Za-z]){_ONE_NUMBER}(?![0-9A-Za-z])|0[xX][0-9A-Fa-f]{{6,8}}(?![0-9A-Fa-f])|^0[xX]")
+_ONE_NUMBER_IN_SHORT_RE = re.compile(rf"(?<![0-9A-Fa-f]){_ONE_NUMBER}(?![0-9A-Fa-f])")
+_SHORT_CODE = 20
 
 
-def _may_be_number(code: str) -> bool:
-    """True for every way to write an IP address as one number: 3405803785, 0xCB007109, 031300070411, CB007109."""
-    plain = re.sub(r"[-_]", "", code)
-    return bool(re.match(r"0x", plain, re.I) or re.fullmatch(r"\d{8,}|[0-9a-f]{8}", plain, re.I)
-                or _FOUR_NUMBERS_RE.fullmatch(code))
+@lru_cache(maxsize=1024)
+def _is_ending(word: str) -> bool:
+    """True for com, de, example"""
+    return word in _ENDINGS or word in ("test", "invalid") or bool(_SUFFIXES.extract_str(f"a.{word}").suffix)
 
+
+def _names_address(value: str, is_words: bool = False) -> bool:
+    """
+    True if the value reads like an address: https-evil-example, evil-2Eexample, evil-dot-com, 203-0-113-9.
+
+    Args:
+        is_words: Only plain words and short numbers can stand there.  Then less counts: opt-in is a word, no site.
+    """
+    value = _GUID_RE.sub("", value)             # its first part always looks like a number
+    value = re.sub(r"([-_ +,]{3})[-_ +,]+", r"\1", value)       # hundreds of them would take long to read
+    small = value.lower()
+    dotted = [dot.sub(".", text) for text in (small, small[::-1]) for dot in (_DOT_RE, _DOT_AFTER_0_RE)]
+    if any(_FOUR_NUMBERS_RE.search(text) for text in (value, *dotted)):
+        return True
+    if not is_words and (
+            _NUMBERS_ONLY_RE.fullmatch(value) or _SHORT_IPV6_RE.fullmatch(value) or _ONE_NUMBER_RE.search(value)
+            or any(map(_FOUR_CODED_RE.search, dotted)) or len(value) <= _SHORT_CODE and _ONE_NUMBER_IN_SHORT_RE.search(value)):
+        return True
+    for is_backwards, text in enumerate((value, value[::-1])):
+        if _SPELLED_RE.search(text) or _CAPITALS_BETWEEN_RE.search(text):
+            return True
+        plain = _LIKE_PERCENT_RE.sub(lambda found: chr(int(found[1], 16)), text)
+        plain = re.sub(r"%(2[ef]|3a|5c)", lambda found: chr(int(found[1], 16)), plain, flags=re.I).replace("%", " ")
+        if plain != text and (_ADDRESS_RE.search(plain.encode())
+                              or len(plain) < _SHORT_TEXT and re.search(r"[./:\\]", plain)):
+            return True
+        text = _SLASH_RE.sub("-", text)
+        small = text.lower()
+        # A random code is not all in small letters or all in capitals, so there 2Eab in it means nothing
+        rest = re.sub(_DOT_RE.pattern, "", text, flags=re.I)
+        least = 2 if is_words or rest.islower() or rest.isupper() else 3
+        if any(len(end) >= least and _is_ending(end) for end in _BEHIND_DOT_RE.findall(_DOT_RE.sub(".", small))):
+            return True
+        if (is_words or text.islower() or text.isupper()) and any(
+                _is_ending(one or other) for one, other in _TWO_SIGNS_RE.findall(small)):
+            return True
+        if is_words and is_backwards:
+            break                               # single words backwards are other words: top-ten
+        # evil-example
+        if is_words or text.islower() or text.isupper() or _is_plain_value(text):
+            words = [word for word in re.split(r"[-_ +,.]+", small) if word][1:]
+            if any(word in _ENDINGS or not is_words and word.isalpha() and _is_ending(word) for word in words):
+                return True
+    return False
+
+
+# --- An address in a code that has to be decoded
 
 _CODES_IN_CODES = 4
 _SHORT_TEXT, _LONG_TEXT = 8, 12      # random codes seldom give so many letters: as a whole, in a part
-_READABLE_RES = {least: re.compile(rb"[ -~]{%d,}" % least) for least in (4, 7, 10)}
+_READABLE_RES = {least: re.compile(rb"[ -~]{%d,}" % least) for least in (5, 7, 10)}
 # Part of an address in a longer text: evil.example, //, %2F, https:, 2001:db8::1, 203.0.113.9
 _ADDRESS_RE = re.compile(rb"[a-z0-9-]{2,}\.[a-z]{2,}|[a-z0-9-]\.[a-z]{3,}|[/\\]{2}[a-z0-9\[]|[a-z0-9\]][/\\]{2}|"
                          rb"%[2-7][0-9a-f]|localhost|https?:|:s?ptth|::[0-9a-f]|\d{1,3}(?:\.\d{1,3}){3}", re.I)
-_SHORT_ADDRESS_RE = re.compile(rb"[a-z0-9-]+\.[a-z0-9-]+", re.I)          # t.co, also from behind
+_SHORT_ADDRESS_RE = re.compile(rb"(?=.*[./:\\])[\t\r\n -~]{3,}", re.S)        # t.co/x, 1.1.1, ::1
+_SHORTEST_ADDRESS_RE = re.compile(rb"[a-z0-9-]+\.[a-z0-9-]+", re.I)       # t.co, also from behind
+_CODE_ALONE_RE = re.compile(rb"[A-Za-z0-9_+/-]{4,}=*")
 _MAYBE_CODE_RE = re.compile(rb"[A-Za-z0-9_+/-]{7,}")
 # Two alphabets.  Hex digits alone are read as hex
-_BASE32 = ((r"[A-Za-z2-7]{7,}", base64.b32decode), (r"(?=[0-9A-Fa-f]*[G-Vg-v])[0-9A-Va-v]{7,}", base64.b32hexdecode))
+_BASE32 = ((r"[A-Za-z2-7]{7,}|^[A-Za-z2-7]{5,}$", base64.b32decode),
+           (r"(?=[0-9A-Fa-f]*[G-Vg-v])(?:[0-9A-Va-v]{7,}|^[0-9A-Va-v]{5,}$)", base64.b32hexdecode))
+
+_PART, _NEARLY, _ALL = range(3)
 
 
-def _readings(code: str) -> Iterable[tuple[bytes, bool, bool]]:
+def _how_much(text: str, run: str, start: int = 0, end: int = 0) -> int:
+    """Of a text, a run of it was read without so many letters at its start and its end."""
+    return _ALL if len(run) == len(text) and not start and not end else _NEARLY if len(run) > len(text) - 4 else _PART
+
+
+_HEX_PAIR = r"(?:[-_]?(?:u00|0x|x)|[-_])?([0-9a-f]{2})"
+_HEX_PAIR_RE = re.compile(_HEX_PAIR, re.I)
+_HEX_PAIRS_RE = re.compile(rf"(?:{_HEX_PAIR}){{3,}}", re.I)
+_NUMBERS_APART_RE = re.compile(r"(?:[^0-9]{1,2}\d{2,3}){4,}")
+
+
+def _readings(code: str) -> Iterable[tuple[bytes, int, bool]]:
     """
     What a code of letters, numbers, - and _ stands for as hex, base32 and base64, wherever it begins in the text.
-    With it True if that is nearly all of the text, and True if it is written in a way that nobody uses:
-    base32 in capitals and small letters.
+    With it _ALL, _NEARLY or _PART of the text, and True if it is written in a way that nobody uses: base32 in
+    capitals and small letters.
     """
+    # x68x74, u0068u0074, 0x680x74, 68-74, and x104x116 in ordinary numbers
+    for run in _HEX_PAIRS_RE.finditer(code):
+        yield bytes.fromhex("".join(_HEX_PAIR_RE.findall(run[0]))), _how_much(code, run[0]), False
+    for run in _NUMBERS_APART_RE.finditer(code):
+        yield bytes(int(number) % 256 for number in re.findall(r"\d+", run[0])), _how_much(code, run[0]), False
     for text in dict.fromkeys((code, re.sub(r"[-_]", "", code))):
-        for run in re.findall(r"[0-9A-Fa-f]{8,}", text):
+        for run in re.findall(r"[0-9A-Fa-f]{8,}|^[0-9A-Fa-f]{6,}$", text):
             for start in range(2):
-                yield bytes.fromhex(run[start:len(run) - (len(run) - start) % 2]), len(run) > len(text) - 4, False
+                end = (len(run) - start) % 2
+                yield bytes.fromhex(run[start:len(run) - end]), _how_much(text, run, start, end), False
         for letters, read in _BASE32:
             for run in re.findall(letters, text):
-                is_mixed, run = not (run.isupper() or run.islower()), run.upper()
-                for start in range(min(8, len(run) - 6)):
-                    part = run[start:]
-                    part = part[:len(part) - {1: 1, 3: 1, 6: 1}.get(len(part) % 8, 0)]      # no whole letter
-                    yield read(part + "=" * (-len(part) % 8)), len(run) > len(text) - 4, is_mixed
-        for start in range(min(4, max(0, len(text) - 5))):
+                is_mixed, capitals = not (run.isupper() or run.islower()), run.upper()
+                for start in range(min(8, len(run) - 4)):
+                    part = capitals[start:]
+                    end = {1: 1, 3: 1, 6: 1}.get(len(part) % 8, 0)                          # no whole letter
+                    part = part[:len(part) - end]
+                    yield read(part + "=" * (-len(part) % 8)), _how_much(text, run, start, end), is_mixed
+        for start in range(min(4, max(0, len(text) - 3))):
             part = text[start:]
-            part = part[:len(part) - (len(part) % 4 == 1)]
-            yield base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)), True, False
+            end = int(len(part) % 4 == 1)
+            part = part[:len(part) - end]
+            yield base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)), max(_NEARLY, _how_much(text, text, start, end)), False
 
 
 def _hides_address(code: str, depth: int = _CODES_IN_CODES) -> bool:
@@ -603,22 +704,23 @@ def _hides_address(code: str, depth: int = _CODES_IN_CODES) -> bool:
     several times.  What a random code gives is no text.
     """
     code = re.sub(r"[^A-Za-z0-9_-]", "-", code)                  # the spaces between plain words
-    if re.search("localhost|tsohlacol", code, re.I):
+    if re.search("localhost|tsohlacol", code, re.I) or depth < _CODES_IN_CODES and _SPELLED_RE.search(code):
         return True
     for text in (code, code[::-1]):
-        for data, is_all, is_mixed in _readings(text):
+        for data, how_much, is_mixed in _readings(text):
             data = data.replace(b"\0", b"")                     # letters of two bytes
-            if len(data) < 6 and _SHORT_ADDRESS_RE.fullmatch(data):
+            if (how_much == _ALL and not is_mixed and len(data) < _SHORT_TEXT and _SHORT_ADDRESS_RE.fullmatch(data)
+                    or how_much and len(data) < 6 and _SHORTEST_ADDRESS_RE.fullmatch(data)):
                 return True
-            if len(data) >= (_SHORT_TEXT if is_all else _LONG_TEXT) and _is_text(data):
+            if len(data) >= (_SHORT_TEXT if how_much else _LONG_TEXT) and _is_text(data):
                 return True
             # A long random code has more of everything, so there a part must be longer to count
-            least = 10 if is_mixed and not (is_all and len(data) < 16) else 4 if len(data) < 12 else 7
+            least = 10 if is_mixed and not (how_much and len(data) < 16) else 5 if len(data) < 12 else 7
             runs = _READABLE_RES[least].findall(data)
             if any(_ADDRESS_RE.search(run) or len(data) < 24 and _ADDRESS_RE.search(run[::-1]) for run in runs):
                 return True
             if depth > 1 and any(_hides_address(run.decode().replace("+", "-").replace("/", "_"), depth - 1)
-                                 for run in _MAYBE_CODE_RE.findall(data)):
+                                 for run in ([data] if _CODE_ALONE_RE.fullmatch(data) else _MAYBE_CODE_RE.findall(data))):
                 return True
     return False
 

@@ -127,16 +127,22 @@ def _plain(text: str) -> str:
 
 
 def names_site(reason: str, address: str) -> bool:
-    """True if the reason has this site in it, or a part of its path that only fits this page."""
+    """
+    True if the reason has this site in it, or a part of its path that only fits this page.
+    site.example and www.site.example are the same site here.
+    """
     if len(reason) > MAX_REASON:
         return False                # it is refused anyway, and a very long one would take long to read
     host, _, path = address.casefold().partition("/")
     host = host[1:].partition("]")[0] if host.startswith("[") else host.partition(":")[0]
+    if "." in host.removeprefix("www."):
+        host = host.removeprefix("www.")
     plain = _plain(reason)
     if host in plain or host in re.sub(r"\s+dot\s+", ".", plain):
         return True
     # Whole words only: thebank.com is not in "the bank complained"
-    words, wanted = re.findall(r"[^\W_]+", plain), {_squeezed(host), _squeezed(host.replace(".", "dot"))}
+    words, wanted = re.findall(r"[^\W_]+", plain), {
+        _squeezed(front + host.replace(".", dot)) for front, dot in (("", ""), ("", "dot"), ("www", ""), ("wwwdot", "dot"))}
     longest = max(map(len, wanted))
     for start in range(len(words)):
         text = ""
