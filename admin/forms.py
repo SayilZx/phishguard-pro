@@ -28,7 +28,7 @@ MAX_REASON, MIN_REASON = 200, 5
 
 # example.com, "example dot com", an IPv4 address.  28.12.2026 and 28.Dezember are none of them.
 _ADDRESS_RE = re.compile(r"[^\W\d_][\w-]*\.[^\W\d_]{2,}|\bdot\s+(?:com|org|net|info|edu|gov|io|co|app|[a-z]{2})\b|\bat\s+\S+\s+dot\b|[(\[{]\s*(?:at|dot)\s*[)\]}]|\b\d{1,3}(?:\.\d{1,3}){3}\b")
-_DOTS = str.maketrans(dict.fromkeys("\u3002\u00b7\u2022\u2027\u2024\u2219\u22c5\u30fb", "."))
+_DOTS_RE = re.compile(r"\u3002|(?<=\w)[\u00b7\u2022\u2027\u2219\u22c5\u30fb](?=\w)")
 # news[.]example, news (dot) example, news . example.  "is it. No" has a space on one side only.
 _WRITTEN_DOT_RE = re.compile(r"\s*[(\[{<]\s*(?:\.|dot)\s*[)\]}>]\s*|\s+\.\s*(?=\w)")
 # Sign-in takes them in small letters and without dashes too
@@ -121,20 +121,29 @@ def _squeezed(text: str) -> str:
 
 def _plain(text: str) -> str:
     """In small letters and with ordinary dots, however they were written."""
-    return _WRITTEN_DOT_RE.sub(".", unicodedata.normalize("NFKC", text).translate(_DOTS).casefold())
+    return _WRITTEN_DOT_RE.sub(".", _DOTS_RE.sub(".", unicodedata.normalize("NFKC", text)).casefold())
 
 
 def names_site(reason: str, address: str) -> bool:
     """True if the reason has this site in it, or a part of its path that only fits this page."""
+    if len(reason) > MAX_REASON:
+        return False                # it is refused anyway, and a very long one would take long to read
     host, _, path = address.casefold().partition("/")
-    host = host.strip("[]") if host.startswith("[") else host.partition(":")[0]
+    host = host[1:].partition("]")[0] if host.startswith("[") else host.partition(":")[0]
     plain = _plain(reason)
     if host in plain or host in re.sub(r"\s+dot\s+", ".", plain):
         return True
-    squeezed = _squeezed(plain)
-    # Short names turn up inside ordinary words: t.co in "not cool"
-    if len(_squeezed(host)) >= 8 and (_squeezed(host) in squeezed or _squeezed(host.replace(".", "dot")) in squeezed):
-        return True
+    # Whole words only: thebank.com is not in "the bank complained"
+    words, wanted = re.findall(r"[^\W_]+", plain), {_squeezed(host), _squeezed(host.replace(".", "dot"))}
+    longest = max(map(len, wanted))
+    for start in range(len(words)):
+        text = ""
+        for word in words[start:]:
+            text += word
+            if text in wanted:
+                return True
+            if len(text) > longest:
+                break
     return any(len(part) >= 8 and re.search(r"[\d_-]", part) and part in plain for part in path.split("/"))
 
 
