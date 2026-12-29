@@ -505,7 +505,7 @@ You need the folder `Tabbas-Backups` and your private backup key on your Mac.
    deploy/mac/restore-keys.sh tabbas
    ```
 
-5. Bring the data. Without a name it tells you the newest one:
+5. Bring the data. Without a name it tells you the newest one. The script says how many accounts are in it. If that is far fewer than you had, it is a backup of the new server: take an older name instead:
 
    ```
    deploy/mac/restore.sh tabbas NAME-OF-THE-BACKUP
