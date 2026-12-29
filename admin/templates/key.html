@@ -2,9 +2,9 @@
 {% from "_parts.html" import csrf, field, reason, code, form_error, done_note, first_of %}
 {% set active = "keys" %}
 {% block title %}Key {{ key.id }}{% endblock %}
-{% set DONE = {"limit-saved": "The limit was saved.", "key-off": "The key was turned off."} %}
+{% set DONE = {"limit-saved": "The limit was saved.", "day-limit-saved": "The daily limit was saved.", "key-off": "The key was turned off."} %}
 {% block main %}
-{% set first = first_of(errors, ["limit_limit", "limit_reason", "limit_code", "off_reason"]) %}
+{% set first = first_of(errors, ["limit_limit", "limit_reason", "limit_code", "day_day_limit", "day_reason", "day_code", "off_reason"]) %}
 <div class="page">
   <h1>Key {{ key.id }}</h1>
   {{ done_note(DONE[done] if not errors else "") }}
@@ -14,6 +14,7 @@
     <div><dt>Contact note</dt><dd class="outside">{% if key.contact %}{{ key.contact|visible }}{% else %}None{% endif %}</dd></div>
     <div><dt>State</dt><dd{% if not key.is_active %} class="bad"{% endif %}>{{ "On" if key.is_active else "Off" }}</dd></div>
     <div><dt>Limit per minute</dt><dd>{% if key.limit is none %}{{ standard_limit }} (standard){% else %}{{ key.limit }} (set for this key){% endif %}</dd></div>
+    <div><dt>Checks per day</dt><dd>{% if key.day_limit is none %}{{ day_checks }} (standard){% else %}{{ key.day_limit }} (set for this key){% endif %}</dd></div>
     <div><dt>Made</dt><dd>{{ key.created_at|when }}</dd></div>
     <div><dt>Last used</dt><dd>{% if key.last_used_at %}{{ key.last_used_at|when }}{% else %}Never{% endif %}</dd></div>
     <div><dt>Saved checks</dt><dd>{{ key.checks }}</dd></div>
@@ -22,13 +23,24 @@
   {% if key.is_active %}
   <section aria-labelledby="limit-title">
     <h2 id="limit-title">Limit per minute</h2>
-    <p>This changes how many requests the key can make in a minute. Every key stops at {{ day_checks }} checks a day, whatever is set here. The change goes into the log with your name and the reason.</p>
+    <p>This changes how many requests the key can make in a minute. The limit per day below stays as it is. The change goes into the log with your name and the reason.</p>
     <form method="post" action="/keys/{{ key.id }}/limit" class="form" novalidate>
       {{ csrf(csrf_token) }}
       {{ field("limit_limit", "limit", "Limit per minute", errors, typed, first, value="" if key.limit is none else key.limit, required=false, numeric=true, maxlength="6", hint="1 to " ~ max_limit ~ ". Leave it empty for the standard of " ~ standard_limit ~ ".") }}
       {{ reason("limit", errors, typed, first) }}
       {{ code("limit", errors, first) }}
       <button type="submit" class="button button--main">Save limit</button>
+    </form>
+  </section>
+  <section aria-labelledby="day-title">
+    <h2 id="day-title">Checks per day</h2>
+    <p>This changes how many checks the key can make in a day. The limit per minute stays as it is. After a change today's count starts again from zero. The change goes into the log with your name and the reason.</p>
+    <form method="post" action="/keys/{{ key.id }}/day-limit" class="form" novalidate>
+      {{ csrf(csrf_token) }}
+      {{ field("day_day_limit", "day_limit", "Checks per day", errors, typed, first, value="" if key.day_limit is none else key.day_limit, required=false, numeric=true, maxlength="6", hint="1 to " ~ max_day_checks ~ ". Leave it empty for the standard of " ~ day_checks ~ ". The most is about 3.5 checks a minute all day, because every check asks outside services about the site and is stored.") }}
+      {{ reason("day", errors, typed, first) }}
+      {{ code("day", errors, first) }}
+      <button type="submit" class="button button--main">Save daily limit</button>
     </form>
   </section>
   <section aria-labelledby="off-title">

@@ -1,23 +1,53 @@
 {% extends "base.html" %}
-{% from "_parts.html" import csrf, reason, form_error, first_of %}
+{% from "_parts.html" import csrf, reason, form_error, done_note, first_of %}
 {% set active = "reports" %}
-{% block title %}Report {{ report.id }}{% endblock %}
+{% set name = ("Genuine report " if report.kind == "genuine" else "Report ") ~ report.id %}
+{% block title %}{{ name }}{% endblock %}
+{% set DONE = {"report-reviewed": "The report is marked as reviewed."} %}
 {% block main %}
-{% set first = first_of(errors, ["remove_reason"]) %}
+{% set first = first_of(errors, ["reviewed_reason", "remove_reason"]) %}
 <div class="page">
-  <h1>Report {{ report.id }}</h1>
+  <h1>{{ name }}</h1>
+  {{ done_note(DONE[done] if not errors else "") }}
   {{ form_error(errors) }}
   <dl class="facts">
-    <div class="facts__tall"><dt>Reported link, as text. Don't open it.</dt><dd class="outside address">{% if report.address %}{{ report.address|visible }}{% else %}No link that can be shown{% endif %}</dd></div>
-    <div><dt>Times reported</dt><dd>{{ report.count }}</dd></div>
-    <div><dt>First reported</dt><dd>{{ report.first|when }}</dd></div>
-    <div><dt>Last reported</dt><dd>{{ report.last|when }}</dd></div>
+    <div class="facts__tall"><dt>Link, as text. Don't open it.</dt><dd class="outside address">{% if report.address %}{{ report.address|visible }}{% else %}No link that can be shown{% endif %}</dd></div>
+    <div><dt>Said it's phishing</dt><dd>{{ report.said_phishing }}</dd></div>
+    <div><dt>Of these, said we may use it to improve the checks</dt><dd>{{ report.improve_phishing }}</dd></div>
+    <div><dt>Said it's genuine</dt><dd>{{ report.said_genuine }}</dd></div>
+    <div><dt>Of these, said we may use it to improve the checks</dt><dd>{{ report.improve_genuine }}</dd></div>
+    <div><dt>First answer</dt><dd>{{ report.first|when }}</dd></div>
+    <div><dt>Last answer</dt><dd>{{ report.last|when }}</dd></div>
+    <div><dt>Reviewed</dt><dd>{% if report.reviewed %}{{ report.reviewed|when }}{% if report.is_new %}, with new answers since{% endif %}{% else %}No{% endif %}</dd></div>
   </dl>
+  {% if not (report.improve_phishing or report.improve_genuine) %}
+  <p class="hint">Nobody agreed that this link may be used to improve the checks, so it is only for review.</p>
+  {% endif %}
+  {% if report.address %}
+  <section aria-labelledby="correct-title">
+    <h2 id="correct-title">Correct the result</h2>
+    <p>People see another result for this link only if you make a correction.</p>
+    <p><a class="button button--line" href="/corrections?{{ "genuine" if report.kind == "genuine" else "report" }}={{ report.id }}">Make a correction</a></p>
+  </section>
+  {% endif %}
+  <section aria-labelledby="reviewed-title">
+    <h2 id="reviewed-title">Mark as reviewed</h2>
+    {% if report.reviewed and not report.is_new %}
+    <p>An admin has looked at this report, and nobody answered since. There is nothing to do.</p>
+    {% else %}
+    <p>This only notes that an admin looked at the report. It changes no result. It goes into the log with your name, the reason and the number of the report.</p>
+    <form method="post" action="{{ report.href }}/reviewed" class="form" novalidate>
+      {{ csrf(csrf_token) }}
+      {{ reason("reviewed", errors, typed, first) }}
+      <button type="submit" class="button button--main">Mark as reviewed</button>
+    </form>
+    {% endif %}
+  </section>
   <section aria-labelledby="remove-title">
     <h2 id="remove-title">Remove the report</h2>
-    <p>This takes the link off the list of confirmed reports, for example because it is genuine. It can't be undone, but people can report the link again. Their own scans don't change.</p>
+    <p>This takes the link off the list, with the answers of both kinds. It can't be undone, but people can send their answer again. Their own scans stay.</p>
     <p>It goes into the log with your name, the reason and the number of the report. The link is not written there.</p>
-    <form method="post" action="/reports/{{ report.id }}/remove" class="form" novalidate>
+    <form method="post" action="{{ report.href }}/remove" class="form" novalidate>
       {{ csrf(csrf_token) }}
       {{ reason("remove", errors, typed, first) }}
       <button type="submit" class="button button--danger">Remove report</button>

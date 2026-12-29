@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_parts.html" import csrf, field, reason, code, form_error, done_note, first_of, cell, notes, state, pager %}
+{% set active = "corrections" %}
+{% block title %}Corrections{% endblock %}
+{% set DONE = {"correction-made": "The correction was made. It counts from now on."} %}
+{% set KINDS = {"phishing": "Known phishing", "reviewed": "Reviewed, no phishing found"} %}
+{% set STATES = {"active": "Active", "ended": "Ended by an admin", "expired": "Ended by itself"} %}
+{% block main %}
+{% set first = first_of(errors, ["new_kind", "new_address", "new_reason", "new_code"]) %}
+<div class="page">
+  <h1>Corrections</h1>
+  {{ done_note(DONE[done] if not errors else "") }}
+  {{ form_error(errors) }}
+  <p>A correction changes the result that people see for a site, at once and also for scans they saved. Our own score stays with the scan and is shown too. The result says that a person reviewed the site, and on which date.</p>
+  <section aria-labelledby="new-title">
+    <h2 id="new-title">Make a correction</h2>
+    <ul>
+      <li><strong>Known phishing</strong> shows high risk. It covers one host name on every port, or one host name with a path and the pages below it. For well-known companies and places where anyone can make a page it needs the path of the one page.</li>
+      <li><strong>Reviewed, no phishing found</strong> shows low risk and says that this proves nothing. It covers one exact host name, not the names in front of it, and ends by itself after {{ reviewed_days }} days. It isn't possible for a bare IP address, shared hosting, short links and other places where anyone can put up a page. It isn't used for a link with an @, an unusual port, a redirect or anything else out of the ordinary.</li>
+    </ul>
+    <p>Look at the site only in a way that can't harm you. Never sign in there.</p>
+    <form method="post" action="/corrections" class="form" novalidate>
+      {{ csrf(csrf_token) }}
+      <div class="form-row">
+        <label for="new-kind">What did you find?</label>
+        <select id="new-kind" name="kind" class="field" required{{ state("new-kind", errors.new_kind, "", first == "new_kind") }}>
+          <option value="">Choose one</option>
+          {% for value, label in KINDS.items() %}
+          <option value="{{ value }}"{% if typed.new_kind == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        {{ notes("new-kind", errors.new_kind, "") }}
+      </div>
+      {{ field("new_address", "address", "Host name, or host name with a path", errors, typed, first, hint="For example news.example or news.example/login, without http or https in front and without anything after a ? or #. Write a name with foreign letters in its xn-- form. For a site you reviewed, leave out the path.") }}
+      {{ reason("new", errors, typed, first) }}
+      {{ code("new", errors, first) }}
+      <button type="submit" class="button button--main">Make correction</button>
+    </form>
+    <p class="hint">It goes into the log with your name, the reason and the number of the correction. The site is not written there.</p>
+  </section>
+  <section aria-labelledby="all-title">
+    <h2 id="all-title">All corrections</h2>
+    {% if corrections %}
+    <p>The addresses are shown as text on purpose. <strong>Don't open them.</strong></p>
+    <table class="list" role="table">
+      <caption class="visually-hidden">Corrections, newest first</caption>
+      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Correction</th><th scope="col" role="columnheader" class="list__wide">Site, as text</th><th scope="col" role="columnheader">Kind</th><th scope="col" role="columnheader">State</th><th scope="col" role="columnheader">Began</th><th scope="col" role="columnheader">Ends</th></tr></thead>
+      <tbody role="rowgroup">
+        {% for correction in corrections %}
+        {% set text = correction.address|visible %}
+        <tr role="row">
+          <th scope="row" role="rowheader">{{ cell("Correction") }}<a href="{{ correction.href }}">Open {{ correction.id }}</a></th>
+          <td role="cell">{{ cell("Site, as text") }}<bdi class="outside address">{{ text[:200] }}</bdi>{% if text|length > 200 %} <span class="hint">… cut here, the correction has all of it</span>{% endif %}</td>
+          <td role="cell">{{ cell("Kind") }}{{ KINDS[correction.kind] }}</td>
+          <td role="cell">{{ cell("State") }}{{ STATES[correction.state] }}</td>
+          <td role="cell">{{ cell("Began") }}{{ correction.started|when }}</td>
+          <td role="cell">{{ cell("Ends") }}{% if correction.ended %}{{ correction.ended|when }}{% elif correction.ends %}{{ correction.ends|when }}{% else %}When an admin ends it{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>{{ "There are no corrections yet." if page == 1 else "There are no more corrections." }}</p>
+    {% endif %}
+    {{ pager("/corrections", page, has_next) }}
+  </section>
+</div>
+{% endblock %}

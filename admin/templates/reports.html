@@ -5,22 +5,25 @@
 {% set DONE = {"report-removed": "The report was removed."} %}
 {% block main %}
 <div class="page">
-  <h1>Reported links</h1>
+  <h1>What people said about links</h1>
   {{ done_note(DONE[done]) }}
-  <p>These are links that people confirmed as phishing. <strong>Don't open them.</strong> They are shown as text on purpose, with only the site and the path. Who reported them is not recorded.</p>
+  <p>These are links that people called phishing or genuine under a result. <strong>Don't open them.</strong> They are shown as text on purpose, with only the site and the path. The list doesn't say who answered.</p>
+  <p class="hint">Each account or key counts once for a link. One person can still have several accounts, so treat the numbers as a hint and look for yourself. They never change a result: only a correction does.</p>
   {% if reports %}
   <table class="list" role="table">
-    <caption class="visually-hidden">Reported links</caption>
-    <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Report</th><th scope="col" role="columnheader" class="list__wide">Reported link, as text</th><th scope="col" role="columnheader">Times reported</th><th scope="col" role="columnheader">First</th><th scope="col" role="columnheader">Last</th></tr></thead>
+    <caption class="visually-hidden">Links that people called phishing or genuine</caption>
+    <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Report</th><th scope="col" role="columnheader" class="list__wide">Link, as text</th><th scope="col" role="columnheader">Said phishing</th><th scope="col" role="columnheader">Said genuine</th><th scope="col" role="columnheader">First</th><th scope="col" role="columnheader">Last</th><th scope="col" role="columnheader">Reviewed</th></tr></thead>
     <tbody role="rowgroup">
       {% for report in reports %}
       {% set text = report.address|visible if report.address else "" %}
       <tr role="row">
-        <th scope="row" role="rowheader">{{ cell("Report") }}<a href="/reports/{{ report.id }}">Open report {{ report.id }}</a></th>
-        <td role="cell">{{ cell("Reported link, as text") }}{% if text %}<bdi class="outside address">{{ text[:200] }}</bdi>{% if text|length > 200 %} <span class="hint">… cut here, the report has all of it</span>{% endif %}{% else %}No link that can be shown{% endif %}</td>
-        <td role="cell">{{ cell("Times reported") }}{{ report.count }}</td>
+        <th scope="row" role="rowheader">{{ cell("Report") }}<a href="{{ report.href }}">Open {{ "genuine " if report.kind == "genuine" }}{{ report.id }}</a></th>
+        <td role="cell">{{ cell("Link, as text") }}{% if text %}<bdi class="outside address">{{ text[:200] }}</bdi>{% if text|length > 200 %} <span class="hint">… cut here, the report has all of it</span>{% endif %}{% else %}No link that can be shown{% endif %}</td>
+        <td role="cell">{{ cell("Said phishing") }}{{ report.said_phishing }}</td>
+        <td role="cell">{{ cell("Said genuine") }}{{ report.said_genuine }}</td>
         <td role="cell">{{ cell("First") }}{{ report.first|when }}</td>
         <td role="cell">{{ cell("Last") }}{{ report.last|when }}</td>
+        <td role="cell">{{ cell("Reviewed") }}{% if not report.reviewed %}No{% elif report.is_new %}New answers since {{ report.reviewed|day }}{% else %}{{ report.reviewed|day }}{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

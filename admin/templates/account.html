@@ -8,9 +8,10 @@
   "signed-out-everywhere": "The person is signed out on every device.",
   "token-off": "The token was turned off.",
   "limit-saved": "The limit was saved.",
+  "day-limit-saved": "The daily limit was saved.",
 } %}
 {% block main %}
-{% set first = first_of(errors, ["pause_reason", "unpause_reason", "limit_checks_per_minute", "limit_reason", "limit_code", "signout_reason", "token_token", "token_reason", "delete_reason", "delete_code", "delete_sure"]) %}
+{% set first = first_of(errors, ["pause_reason", "unpause_reason", "limit_checks_per_minute", "limit_reason", "limit_code", "day_checks_per_day", "day_reason", "day_code", "signout_reason", "token_token", "token_reason", "delete_reason", "delete_code", "delete_sure"]) %}
 <div class="page">
   <h1>Account {{ person.id }}</h1>
   {{ done_note(DONE[done] if not errors else "") }}
@@ -23,6 +24,7 @@
     <div><dt>Saved checks</dt><dd>{{ person.checks }}</dd></div>
     <div><dt>Active tokens</dt><dd>{{ person.token_count }}</dd></div>
     <div><dt>Checks per minute</dt><dd>{% if person.checks_per_minute is none %}{{ standard_checks }} (standard){% else %}{{ person.checks_per_minute }} (set by an admin){% endif %}</dd></div>
+    <div><dt>Checks per day</dt><dd>{% if person.checks_per_day is none %}{{ day_checks }} (standard){% else %}{{ person.checks_per_day }} (set by an admin){% endif %}</dd></div>
   </dl>
   <p class="hint">Deleted scans are not counted. You can't see this person's links, messages, IP addresses or password here. The page stays open for 10 minutes after the search.</p>
   <p class="hint">Whatever you do below goes into the log with your name, the reason and the number of the account.</p>
@@ -54,7 +56,7 @@
 
   <section aria-labelledby="limit-title">
     <h2 id="limit-title">Checks per minute</h2>
-    <p>This changes how many checks the account can make in a minute, on the site and with its tokens together. Every account stops at {{ day_checks }} checks a day, whatever is set here.</p>
+    <p>This changes how many checks the account can make in a minute, on the site and with its tokens together. The limit per day below stays as it is.</p>
     <form method="post" action="/account/limit" class="form" novalidate>
       {{ csrf(csrf_token) }}
       <input type="hidden" name="account" value="{{ person.id }}">
@@ -62,6 +64,19 @@
       {{ reason("limit", errors, typed, first) }}
       {{ code("limit", errors, first) }}
       <button type="submit" class="button button--main">Save limit</button>
+    </form>
+  </section>
+
+  <section aria-labelledby="day-title">
+    <h2 id="day-title">Checks per day</h2>
+    <p>This changes how many checks the account can make in a day, on the site and with its tokens together. The limit per minute stays as it is. After a change today's count starts again from zero.</p>
+    <form method="post" action="/account/day-limit" class="form" novalidate>
+      {{ csrf(csrf_token) }}
+      <input type="hidden" name="account" value="{{ person.id }}">
+      {{ field("day_checks_per_day", "checks_per_day", "Checks per day", errors, typed, first, value="" if person.checks_per_day is none else person.checks_per_day, required=false, numeric=true, maxlength="6", hint="1 to " ~ max_day_checks ~ ". Leave it empty for the standard of " ~ day_checks ~ ". The most is ten times the standard, because every check asks outside services about the site and is stored.") }}
+      {{ reason("day", errors, typed, first) }}
+      {{ code("day", errors, first) }}
+      <button type="submit" class="button button--main">Save daily limit</button>
     </form>
   </section>
 
@@ -121,11 +136,11 @@
     <p><strong>This can't be undone.</strong> It deletes:</p>
     <ul>
       <li>the email address and the password</li>
-      <li>every scan, made on the site or with a token</li>
+      <li>every scan, made on the site or with a token, and the answers about them</li>
       <li>all tokens, so an app or script that uses one stops working</li>
       <li>all sessions, known browsers and open email links</li>
     </ul>
-    <p>Links that the person confirmed as phishing stay on the list of reports, which doesn't say who reported them. For 2 days a scrambled form of the address stays too, so that signing up again doesn't reset the limits. The entries in the log stay.</p>
+    <p>What the person said about links is taken out of the counts. A link stays on the list of reports only if others reported it too. For 2 days a scrambled form of the address stays too, so that signing up again doesn't reset the limits. The entries in the log stay.</p>
     <p>The person gets an email that says the account was deleted.</p>
     <form method="post" action="/account/delete" class="form" novalidate>
       {{ csrf(csrf_token) }}

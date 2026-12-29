@@ -3,7 +3,7 @@
 {% set active = "keys" %}
 {% block title %}{{ "New key" if new_key else "Keys" }}{% endblock %}
 {% block main %}
-{% set first = first_of(errors, ["new_name", "new_contact_note", "new_limit", "new_reason", "new_code"]) %}
+{% set first = first_of(errors, ["new_name", "new_contact_note", "new_limit", "new_day_limit", "new_reason", "new_code"]) %}
 <div class="page">
   <h1>Keys for organisations</h1>
   {{ form_error(errors) }}
@@ -24,7 +24,7 @@
     <p class="hint">Saved checks are those that are still stored.</p>
     <table class="list" role="table">
       <caption class="visually-hidden">Keys for organisations</caption>
-      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Key</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">State</th><th scope="col" role="columnheader">Limit per minute</th><th scope="col" role="columnheader">Saved checks</th><th scope="col" role="columnheader">Last used</th></tr></thead>
+      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Key</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">State</th><th scope="col" role="columnheader">Limit per minute</th><th scope="col" role="columnheader">Checks per day</th><th scope="col" role="columnheader">Saved checks</th><th scope="col" role="columnheader">Last used</th></tr></thead>
       <tbody role="rowgroup">
         {% for key in keys %}
         <tr role="row">
@@ -32,6 +32,7 @@
           <td role="cell">{{ cell("Name") }}<bdi class="outside">{{ key.name|visible }}</bdi></td>
           <td role="cell">{{ cell("State") }}{{ "On" if key.is_active else "Off" }}</td>
           <td role="cell">{{ cell("Limit per minute") }}{{ "Standard" if key.limit is none else key.limit }}</td>
+          <td role="cell">{{ cell("Checks per day") }}{{ "Standard" if key.day_limit is none else key.day_limit }}</td>
           <td role="cell">{{ cell("Saved checks") }}{{ key.checks }}</td>
           <td role="cell">{{ cell("Last used") }}{% if key.last_used_at %}{{ key.last_used_at|when }}{% else %}Never{% endif %}</td>
         </tr>
@@ -50,7 +51,8 @@
       {{ csrf(csrf_token) }}
       {{ field("new_name", "name", "Name of the organisation", errors, typed, first, maxlength="100") }}
       {{ field("new_contact_note", "contact_note", "Contact note", errors, typed, first, required=false, maxlength="200", hint="You can leave it empty. How to reach them, for example a team and its address. It is stored with the key.") }}
-      {{ field("new_limit", "limit", "Limit per minute", errors, typed, first, required=false, numeric=true, maxlength="6", hint="1 to " ~ max_limit ~ ". Leave it empty for the standard of " ~ standard_limit ~ ". Every key stops at " ~ day_checks ~ " checks a day, whatever its limit per minute.") }}
+      {{ field("new_limit", "limit", "Limit per minute", errors, typed, first, required=false, numeric=true, maxlength="6", hint="1 to " ~ max_limit ~ ". Leave it empty for the standard of " ~ standard_limit ~ ".") }}
+      {{ field("new_day_limit", "day_limit", "Checks per day", errors, typed, first, required=false, numeric=true, maxlength="6", hint="1 to " ~ max_day_checks ~ ". Leave it empty for the standard of " ~ day_checks ~ ". It doesn't depend on the limit per minute.") }}
       {{ reason("new", errors, typed, first) }}
       {{ code("new", errors, first) }}
       <button type="submit" class="button button--main">Make key</button>

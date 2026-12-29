@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_parts.html" import csrf, reason, code, form_error, done_note, first_of %}
+{% set active = "corrections" %}
+{% block title %}Correction {{ correction.id }}{% endblock %}
+{% set DONE = {"correction-ended": "The correction has ended. People see our own result again."} %}
+{% set KINDS = {"phishing": "Known phishing", "reviewed": "Reviewed, no phishing found"} %}
+{% set STATES = {"active": "Active", "ended": "Ended by an admin", "expired": "Ended by itself"} %}
+{% block main %}
+{% set first = first_of(errors, ["end_reason", "end_code"]) %}
+<div class="page">
+  <h1>Correction {{ correction.id }}</h1>
+  {{ done_note(DONE[done] if not errors else "") }}
+  {{ form_error(errors) }}
+  <dl class="facts">
+    <div class="facts__tall"><dt>Site, as text. Don't open it.</dt><dd class="outside address">{{ correction.address|visible }}</dd></div>
+    <div><dt>Kind</dt><dd>{{ KINDS[correction.kind] }}</dd></div>
+    <div><dt>State</dt><dd>{{ STATES[correction.state] }}</dd></div>
+    <div><dt>Began</dt><dd>{{ correction.started|when }}</dd></div>
+    <div><dt>{{ "Ended" if correction.state != "active" else "Ends" }}</dt><dd>{% if correction.ended %}{{ correction.ended|when }}{% elif correction.ends %}{{ correction.ends|when }}{% else %}When an admin ends it{% endif %}</dd></div>
+  </dl>
+  {% if correction.state == "active" %}
+  <section aria-labelledby="end-title">
+    <h2 id="end-title">End the correction</h2>
+    <p>People see our own result for this site again, from the next time they look. You can make a new correction later. This goes into the log with your name, the reason and the number of the correction.</p>
+    <form method="post" action="{{ correction.href }}/end" class="form" novalidate>
+      {{ csrf(csrf_token) }}
+      {{ reason("end", errors, typed, first) }}
+      {{ code("end", errors, first) }}
+      <button type="submit" class="button button--danger">End correction</button>
+    </form>
+  </section>
+  {% else %}
+  <p>This correction doesn't count any more. If the site needs one, make a new correction.</p>
+  {% endif %}
+  <p><a href="/corrections">Back to all corrections</a></p>
+</div>
+{% endblock %}
