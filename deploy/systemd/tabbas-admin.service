@@ -1,7 +1,9 @@
 [Unit]
 Description=Tabbas, the admin site
 After=network-online.target postgresql.service redis-server@admin.service tabbas-egress.service
-Wants=network-online.target postgresql.service redis-server@admin.service tabbas-egress.service
+Wants=network-online.target postgresql.service redis-server@admin.service
+# Without the rules about where it may connect to, the site does not start
+Requires=tabbas-egress.service
 # Never give up: after a long failure of the database it has to come back by itself
 StartLimitIntervalSec=0
 
@@ -11,11 +13,11 @@ User=tabbas-admin
 Group=tabbas-admin
 SupplementaryGroups=redis-admin
 WorkingDirectory=/opt/tabbas/current/app
-ExecStart=/opt/tabbas/current/venv/bin/gunicorn -c deploy/gunicorn_admin.py admin.wsgi:app
+ExecStart=/opt/tabbas/current/venv/bin/python -m gunicorn -c deploy/gunicorn_admin.py admin.wsgi:app
 RuntimeDirectory=tabbas-admin
 RuntimeDirectoryMode=0750
 Environment=TABBAS_SOCKET=unix:/run/tabbas-admin/admin.sock TABBAS_THREADS=2
-Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OMP_NUM_THREADS=1
 EnvironmentFile=/etc/tabbas/admin-settings.env
 EnvironmentFile=/etc/tabbas/shared-keys.env
 EnvironmentFile=/etc/tabbas/admin-keys.env
