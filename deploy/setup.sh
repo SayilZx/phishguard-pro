@@ -82,6 +82,8 @@ step "The two sites: settings, keys and services"
 set_up_services
 step "Caddy: https, and the way to the admin site"
 set_up_caddy
+step "Backups every night, checks every 15 minutes"
+set_up_timers
 step "Firewall: only SSH, http and https from outside"
 "$TABBAS_LIB/firewall.sh"
 step "SSH: only with a key, never as root"

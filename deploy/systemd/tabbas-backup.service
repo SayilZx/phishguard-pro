@@ -1,0 +1,14 @@
+[Unit]
+Description=Tabbas, encrypted backup of the database
+After=postgresql.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/tabbas/backup.sh make nightly
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=true
+ProtectHome=true
+LimitCORE=0
