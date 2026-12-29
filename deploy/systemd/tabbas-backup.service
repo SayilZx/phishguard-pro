@@ -5,6 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
+# Old ones go in any case, also if there is no new one
+ExecStartPre=-/usr/local/lib/tabbas/backup.sh prune
 ExecStart=/usr/local/lib/tabbas/backup.sh make nightly
 TimeoutStartSec=2h
 Nice=10

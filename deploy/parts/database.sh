@@ -46,6 +46,21 @@ wait_for_database() {
     stop "the database does not start. See: sudo journalctl -u postgresql@16-main -n 50"
 }
 
+# Every user of a database may store large objects, unless told otherwise.  Nothing here uses
+# them, and one that belongs to a site would make every backup fail.
+no_large_objects() {
+    psql_as postgres -d "$1" >/dev/null <<'SQL'
+DO $$
+DECLARE name regprocedure;
+BEGIN
+    FOR name IN SELECT oid FROM pg_proc WHERE pronamespace = 'pg_catalog'::regnamespace
+        AND (proname LIKE 'lo\_%' OR proname IN ('loread', 'lowrite')) LOOP
+        EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', name);
+    END LOOP;
+END $$;
+SQL
+}
+
 set_up_database() {
     local before=${#CHANGES[@]}
     pg_settings
@@ -67,4 +82,5 @@ REVOKE ALL ON SCHEMA public FROM PUBLIC;
 GRANT CONNECT ON DATABASE "$TABBAS_DB" TO "tabbas-web", "tabbas-admin";
 GRANT USAGE ON SCHEMA public TO "tabbas-web", "tabbas-admin";
 SQL
+    no_large_objects "$TABBAS_DB"
 }

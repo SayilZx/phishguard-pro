@@ -5,6 +5,9 @@
 # the file NAME.info, an empty line, and then the copy of the database.  It goes from the
 # connection straight into PostgreSQL and is never saved as a file.
 
+# shellcheck source=deploy/parts/database.sh
+. "$TABBAS_LIB/parts/database.sh"
+
 INFO=
 
 read_info() {
@@ -20,6 +23,7 @@ read_info() {
 new_database() {
     psql_as postgres -d postgres -c "CREATE DATABASE \"$1\" OWNER \"tabbas-owner\" TEMPLATE template0 ENCODING 'UTF8' LOCALE 'C.UTF-8'"
     psql_as tabbas-owner -d "$1" -c "REVOKE ALL ON DATABASE \"$1\" FROM PUBLIC"
+    no_large_objects "$1"
 }
 
 # Reads the rest of the input

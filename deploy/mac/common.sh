@@ -5,6 +5,7 @@ set -euo pipefail
 
 PROJECT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 BACKUP_FOLDER=${TABBAS_BACKUP_FOLDER:-$HOME/Documents/Tabbas-Backups}
+KEEP_DAYS=14            # copies of backups on this Mac, as on the server
 SSH=(ssh)
 # Another file with SSH settings than ~/.ssh/config, if there is one
 if [[ -n ${TABBAS_SSH_CONFIG:-} ]]; then SSH=(ssh -F "$TABBAS_SSH_CONFIG"); fi
@@ -22,9 +23,19 @@ need_server() {
     [[ -n $SERVER && $SERVER != -* ]] || stop "say which server, for example: deploy/mac/$1 ubuntu@203.0.113.5"
 }
 
+# The name of the server as a part of a file name: ubuntu@203.0.113.5 is 203.0.113.5
+server_name() { printf '%s' "${SERVER##*@}" | tr -c 'A-Za-z0-9.' '_'; }
+
+# time_before DAYS: that moment as it stands in the names of backups.  The first way of asking
+# is the one of Linux.
+time_before() {
+    local then=$(($(date +%s) - $1 * 86400))
+    date -u -d "@$then" +%Y%m%d-%H%M%S 2>/dev/null || date -u -r "$then" +%Y%m%d-%H%M%S
+}
+
 on_server() { "${SSH[@]}" "$SERVER" "$@"; }
 
-need_age() { command -v age >/dev/null || stop "age is missing. Install it with: brew install age"; }
+need_age() { command -v age >/dev/null || stop "age is missing. See step 3.2 in docs/hosting.md"; }
 
 need_private_key() {
     KEY=${TABBAS_KEY:-$HOME/.config/tabbas/backup-key.txt}

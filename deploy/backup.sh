@@ -2,6 +2,7 @@
 # Backups of the database, encrypted before they reach the disk.
 #
 #   backup.sh make KIND    KIND is nightly, manual or release
+#   backup.sh prune        removes the old ones, as after every new one
 #   backup.sh list         what there is
 #   backup.sh send NAME    writes one file to the output, for the Mac
 #
@@ -9,11 +10,9 @@
 # whoever steals the files or the server gets nothing from them.  Next to each backup there is a
 # file NAME.info with the number of rows in each table at the same moment, for the restore test.
 # shellcheck source=deploy/common.sh
-. "$(dirname "$(readlink -f "$0")")/common.sh"
-catch_errors
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/common.sh"
 
-KEEP_NIGHTLY=14
-KEEP_OTHERS=5
+KEEP_OTHERS=5           # of each other kind than the nightly ones, or the disk fills up
 WORK=
 
 # One question that counts every table
@@ -25,11 +24,12 @@ COUNT_ROWS="SELECT 'rows ' || c.relname || ' ' || (xpath('/row/n/text()', query_
 # Holds the database at one moment while it is counted and copied, so that both fit together
 open_snapshot() {
     local line=''
+    CURRENT_STEP="counting the rows of the database"
     mkfifo -m 600 "$WORK/ask" "$WORK/answer"
     psql_as tabbas-owner -d "$TABBAS_DB" -At <"$WORK/ask" >"$WORK/answer" 2>/dev/null &
     SNAPSHOT_PID=$!
     exec {ASK}>"$WORK/ask" {ANSWER}<"$WORK/answer"
-    printf 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSELECT pg_export_snapshot();\n' >&"$ASK"
+    printf "SET lock_timeout = '60s';\nBEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSELECT pg_export_snapshot();\n" >&"$ASK"
     IFS= read -r -t 30 -u "$ANSWER" SNAPSHOT_ID || stop "the database does not answer."
     printf "%s\nSELECT 'end';\n" "$COUNT_ROWS" >&"$ASK"
     while IFS= read -r -t 120 -u "$ANSWER" line && [[ $line != end ]]; do
@@ -44,13 +44,16 @@ close_snapshot() {
 }
 
 # pg_dump -> age -> disk.  A second reader on the way checks that the copy is complete, because
-# afterwards nobody on this server can look into the file any more.
+# afterwards nobody on this server can look into the file any more.  Rights are not in it, they
+# come from grants.sql.  It waits a minute for a table that somebody holds, and not for ever.
 write_encrypted() {
     local target=$1 reader
+    CURRENT_STEP="copying and encrypting the database. Is the disk full?"
     mkfifo -m 600 "$WORK/check"
     pg_restore -f /dev/null <"$WORK/check" &
     reader=$!
-    as tabbas-owner pg_dump -d "$TABBAS_DB" --format=custom --snapshot="$SNAPSHOT_ID" |
+    as tabbas-owner pg_dump -d "$TABBAS_DB" --format=custom --snapshot="$SNAPSHOT_ID" \
+        --no-large-objects --no-privileges --lock-wait-timeout=60s |
         tee "$WORK/check" | age -r "$BACKUP_PUBLIC_KEY" -o "$target"
     wait "$reader" || stop "the copy of the database is not complete."
 }
@@ -74,12 +77,15 @@ make() {
     name=$kind-$(date -u +%Y%m%d-%H%M%S)
     file=$TABBAS_BACKUPS/$name.dump.age
     PART=$file.part
-    WORK=$(mktemp -d /run/tabbas-backup.XXXXXX)
+    remove_unfinished
+    run_folder
+    WORK=$(mktemp -d "$TABBAS_RUN/backup.XXXXXX")
     trap clean_up EXIT
     open_snapshot
     write_encrypted "$PART"
     close_snapshot
     check_file "$PART"
+    CURRENT_STEP="saving the backup"
     {
         printf 'made %s\nrelease %s\nsha256 %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(current_release)" \
             "$(sha256sum "$PART" | cut -d' ' -f1)"
@@ -88,35 +94,68 @@ make() {
     sync "$PART"
     # Only a complete backup ever gets the real name
     mv "$PART" "$file"
+    sync -f "$file"
     say "Backup made: $name ($(stat -c %s "$file") bytes)"
-    prune nightly "$KEEP_NIGHTLY"
-    prune manual "$KEEP_OTHERS"
-    prune release "$KEEP_OTHERS"
+    prune
     upload "$name"
 }
 
-names() { find "$TABBAS_BACKUPS" -maxdepth 1 -name "${1:-*}-*.dump.age" -printf '%f\n' | sed 's/\.dump\.age$//' | sort; }
+# What a backup that was killed or lost its power left behind.  Only with the lock.
+remove_unfinished() {
+    rm -f "${TABBAS_BACKUPS:?}"/*.part
+    rm -rf "${TABBAS_RUN:?}"/backup.*
+}
 
-# Removes the oldest of one kind
+names() {
+    local path
+    for path in "$TABBAS_BACKUPS/${1:-}"*-*.dump.age; do
+        if [[ -f $path ]]; then path=${path##*/}; printf '%s\n' "${path%.dump.age}"; fi
+    done
+}
+
+# The part of the name that says when, in front, so that all kinds sort together
+by_time() { sed 's/^\([a-z]*\)-\(.*\)$/\2 \1-\2/' | sort -r; }
+
+# Names, the newest first, of what is too old or too much.  The newest one of all always stays:
+# if backups fail for weeks, the last good one must not go too.
+# It runs once a day, so the limit is one day earlier: nothing gets older than KEEP_DAYS.
+too_old() {
+    names | by_time | awk -v limit="$(time_before $((KEEP_DAYS - 1)))" -v most="$KEEP_OTHERS" '
+        { split($2, part, "-"); kind = part[1]; number[kind]++ }
+        NR > 1 && ($1 < limit || (kind != "nightly" && number[kind] > most)) { print $2 }'
+}
+
 prune() {
-    local name
-    names "$1" | head -n "-$2" | while IFS= read -r name; do
+    local name path
+    too_old | while IFS= read -r name; do
         rm -f "${TABBAS_BACKUPS:?}/${name:?}.dump.age" "${TABBAS_BACKUPS:?}/${name:?}.info"
         say "Older backup removed: $name"
+    done
+    # An .info file whose backup never came
+    for path in "$TABBAS_BACKUPS"/*.info; do
+        if [[ -f $path && ! -f ${path%.info}.dump.age ]]; then rm -f "${path:?}"; fi
     done
 }
 
 # A second place, if there is one.  Old files there are removed by the rules of the bucket, not
-# from here: so somebody on this server cannot delete them.
+# from here: so somebody on this server cannot delete them.  If it cannot be reached, the backup
+# here is still good.  So that stops nothing, but "tabbas status" and the messages say it.
 upload() {
     [[ -n $BACKUP_REMOTE ]] || return 0
-    [[ -s $TABBAS_ETC/rclone.conf ]] || stop "the second place for backups has no key yet. Run: sudo tabbas backup-place"
     local file
+    : >"$TABBAS_STATE/upload-failed"
+    if [[ ! -s $TABBAS_ETC/rclone.conf ]]; then
+        warn "the second place for backups has no key yet, so nothing was copied there. Run: sudo tabbas backup-place"
+        return 0
+    fi
     for file in "$TABBAS_BACKUPS/$1.dump.age" "$TABBAS_BACKUPS/$1.info"; do
-        rclone --config "$TABBAS_ETC/rclone.conf" --retries 3 --log-level ERROR \
-            copy --immutable "$file" "$BACKUP_REMOTE" ||
-            stop "the backup is on this server, but it could not be copied to $BACKUP_REMOTE."
+        if ! timeout 15m rclone --config "$TABBAS_ETC/rclone.conf" --retries 3 --log-level ERROR \
+            copy --immutable "$file" "$BACKUP_REMOTE"; then
+            warn "the backup is on this server, but it could not be copied to $BACKUP_REMOTE."
+            return 0
+        fi
     done
+    rm -f "${TABBAS_STATE:?}/upload-failed"
     date -u +%s >"$TABBAS_STATE/last-upload"
     say "Copied to $BACKUP_REMOTE"
 }
@@ -134,12 +173,18 @@ send() {
     cat "$TABBAS_BACKUPS/$1"
 }
 
-need_root
-umask 077
-load_conf
-case ${1:-} in
-    make) make "${2:-manual}" ;;
-    list) list ;;
-    send) send "${2:-}" ;;
-    *) stop "say make, list or send." ;;
-esac
+main() {
+    catch_errors
+    need_root
+    umask 077
+    load_conf
+    case ${1:-} in
+        make) make "${2:-manual}" ;;
+        prune) one_at_a_time backup; prune ;;
+        list) list ;;
+        send) send "${2:-}" ;;
+        *) stop "say make, prune, list or send." ;;
+    esac
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi
