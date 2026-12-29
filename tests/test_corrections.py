@@ -409,7 +409,9 @@ def test_short_addresses_in_codes(text):
 
 
 @pytest.mark.parametrize("before", [
-    coded("https://evil.example", "base64"), coded("https://evil.example", "hex"), coded("evil.example", "base32"), "www.evil.example", "evil.example",
+    *(coded(text, how) for text in ("https://evil.example", "//evil.example", "evil.example") for how in ("base64", "base32", "hex")),
+    coded("//evil.example", "base32").lower(), coded("e.com", "base32").lower(), "PEXHIZLTOQ", "orxhiytepbrgultdn4", "www.evil.example", "evil.example", "evil.com.login", "evil-dot-com",
+    "evil.dot.ru", "evildotru", "evil-2Eru", "https-3A-2F-2Fevil", "0xCB.0.113.9", "203-0-113-9", "203.0.28937", "EVIL.EXAMPLE",
     "evil.com", "203.0.113.9", "3405803785", "0xCB007109", "cb007109", "localhost", "https", "xn--vil-9ia", "ada+www.evil.example", "x+203.0.113.9"])
 def test_no_address_before_the_at_of_an_email(before):
     assert not reviewed(f"/?email={quote(before)}@example.org") and not reviewed(f"/a?next=/a?email={quote(before)}@example.org")
@@ -421,6 +423,19 @@ def test_no_address_before_the_at_of_an_email(before):
     "token=1234567", "sid=a1b2c3d4e5", "token=e4d909c290d0fb1ca068ffaddf22cbd0", "token=3F2B8C1E-5D47-4A9B-8E6F-1C2D3E4F5A6B"])
 def test_ordinary_values_that_must_stay_possible(query):
     assert reviewed(f"/a?{query}")
+
+
+@pytest.mark.parametrize("before", [
+    "ada.schmidt", "ada.green", "ada.schwarz", "ada.ferrari", "ada.khan", "a.young", "b.hill", "felixhill", "fatima.young", "max.mustermann",
+    "monica.harlemite", "Ada.Schmidt", "ADA.SCHMIDT", "ada.de", "tod.smith", "ada_schmidt", "ada-green", "ada.green99", "adagreen1990", "christian71",
+    "max77.green", "ada.green+news"])
+def test_ordinary_people_have_ordinary_addresses(before):
+    """Many surnames are endings of sites too."""
+    assert reviewed(f"/?email={quote(before)}@example.org") and reviewed(f"/a?next=/a?email={quote(before)}@example.org")
+
+
+def test_a_value_without_an_at_keeps_the_stricter_rule():
+    assert not reviewed("/?email=www+evil") and not reviewed("/?email=evil-com") and not reviewed("/?email=evil--ru")
 
 
 def test_random_codes_are_rarely_taken_for_an_address():

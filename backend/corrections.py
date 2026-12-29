@@ -28,7 +28,7 @@ but for what follows the ?: there an ordinary site has more than those tests let
 _is_ordinary_query() knows what a name may have as its value:
 
     next, return, url ...       an address of this very site
-    email                       one plain email address, without another address before its @
+    email                       one plain email address, without what is clearly another address before its @
     token, sid, gclid ...       a code, unless it reads like an address or one can be decoded from it
     all others                  a few plain words and short numbers
 
@@ -531,9 +531,11 @@ def _is_ordinary_value(name: str, value: str, host: str, is_inside: bool) -> boo
         return False
     if kind in _EMAILS:
         before, at, _ = value.partition("@")
-        # Some sites put the value behind https://, and then what stands before the @ looks like the site
-        return ((bool(_EMAIL_RE.fullmatch(value)) if at else _is_plain_value(value))
-                and not _hides_address(before) and not any(_names_address(part) for part in before.split("+")))
+        if not at:
+            return _is_plain_value(value) and not _names_address(value) and not _hides_address(value)
+        # A site that puts https:// in front opens what stands behind the @.  So what stands before it counts less
+        return (bool(_EMAIL_RE.fullmatch(value)) and not any(_names_address(part, is_name=True) for part in before.split("+"))
+                and not (_is_only_address(before) if _is_like_a_name(before) else _hides_address(before)))
     if kind in _CODES:
         return (len(value) <= _CODES[kind] and bool(_CODE_RE.fullmatch(value))
                 and not _names_address(value) and not _hides_address(value))
@@ -556,12 +558,23 @@ def _is_own_address(value: str, host: str) -> bool:
             and _is_ordinary_query(query, host, is_inside=True))
 
 
+# ada.schmidt, Ada_Lovelace, ada-green+news, adagreen1990.  A code has digits or capitals in it as soon as it is longer
+_PERSON_RE = re.compile(r"[A-Za-z][a-z]*(?:[-_.+][A-Za-z][a-z]*)*\d{0,4}")
+_LONGEST_PERSON = 24
+
+
+def _is_like_a_name(before: str) -> bool:
+    """True if what stands before an @ is letters, as in a name, and too short for the code of a long address."""
+    name = before.lower() if before.isupper() else before
+    return len(name) <= _LONGEST_PERSON and bool(_PERSON_RE.fullmatch(name))
+
+
 # --- An address that a reader still sees in a value, with other signs for its dots and slashes
 
 # In a word of small letters: https, www, xn--, evildotcom, and 2F for a slash
-_SPELLED_RE = re.compile(r"https?|s?ptth|(?<![a-z0-9])www|www(?![a-z0-9])|xn--|slash[-_ ]*slash|"
-                         r"(?<![a-z0-9])(?:dot|slash|colon)(?![a-z0-9])|(?:dot|2e)(?:com|org|net|info|io|co|app|dev|example|test)(?![a-z])|"
+_SPELLED_RE = re.compile(r"localhost|https?|s?ptth|(?<![a-z0-9])www|www(?![a-z0-9])|xn--|slash[-_ ]*slash|(?:dot|2e)(?:com|org|net|info|io|co|app|dev|example|test)(?![a-z])|"
                          r"3a2f2f|(?<![a-z0-9])2f2f", re.I)
+_SIGN_AS_WORD_RE = re.compile(r"(?<![a-z0-9])(?:dot|slash|colon)(?![a-z0-9])", re.I)
 _CAPITALS_BETWEEN_RE = re.compile(r"[a-z0-9]D(?:OT|ot)[a-zA-Z0-9]|[a-z]{2}2E[a-z]{2}")
 # -2E, _2E, x2E, u002E and 0x2E for %2E
 _LIKE_PERCENT_RE = re.compile(r"(?:[-_]?(?:0?x|u00)|[-_])(?:25)*([2-7][0-9a-f])", re.I)
@@ -592,13 +605,17 @@ def _is_ending(word: str) -> bool:
     return word in _ENDINGS or word in ("test", "invalid") or bool(_SUFFIXES.extract_str(f"a.{word}").suffix)
 
 
-def _names_address(value: str, is_words: bool = False) -> bool:
+def _names_address(value: str, is_words: bool = False, is_name: bool = False) -> bool:
     """
     True if the value reads like an address: https-evil-example, evil-2Eexample, evil-dot-com, 203-0-113-9.
 
     Args:
         is_words: Only plain words and short numbers can stand there.  Then less counts: opt-in is a word, no site.
+        is_name:  It stands before the @ of an email address.  ada.schmidt and ada.green are people, although schmidt
+                  and green are endings, and Tod is a name.
     """
+    if is_name:
+        value = value.replace(".", "-")
     value = _GUID_RE.sub("", value)             # its first part always looks like a number
     value = re.sub(r"([-_ +,]{3})[-_ +,]+", r"\1", value)       # hundreds of them would take long to read
     small = value.lower()
@@ -610,7 +627,7 @@ def _names_address(value: str, is_words: bool = False) -> bool:
             or any(map(_FOUR_CODED_RE.search, dotted)) or len(value) <= _SHORT_CODE and _ONE_NUMBER_IN_SHORT_RE.search(value)):
         return True
     for is_backwards, text in enumerate((value, value[::-1])):
-        if _SPELLED_RE.search(text) or _CAPITALS_BETWEEN_RE.search(text):
+        if _SPELLED_RE.search(text) or not is_name and _SIGN_AS_WORD_RE.search(text) or _CAPITALS_BETWEEN_RE.search(text):
             return True
         plain = _LIKE_PERCENT_RE.sub(lambda found: chr(int(found[1], 16)), text)
         plain = re.sub(r"%(2[ef]|3a|5c)", lambda found: chr(int(found[1], 16)), plain, flags=re.I).replace("%", " ")
@@ -624,15 +641,15 @@ def _names_address(value: str, is_words: bool = False) -> bool:
         least = 2 if is_words or rest.islower() or rest.isupper() else 3
         if any(len(end) >= least and _is_ending(end) for end in _BEHIND_DOT_RE.findall(_DOT_RE.sub(".", small))):
             return True
-        if (is_words or text.islower() or text.isupper()) and any(
+        if not is_name and (is_words or text.islower() or text.isupper()) and any(
                 _is_ending(one or other) for one, other in _TWO_SIGNS_RE.findall(small)):
             return True
-        if is_words and is_backwards:
+        if (is_words or is_name) and is_backwards:
             break                               # single words backwards are other words: top-ten
         # evil-example
-        if is_words or text.islower() or text.isupper() or _is_plain_value(text):
+        if is_words or is_name or text.islower() or text.isupper() or _is_plain_value(text):
             words = [word for word in re.split(r"[-_ +,.]+", small) if word][1:]
-            if any(word in _ENDINGS or not is_words and word.isalpha() and _is_ending(word) for word in words):
+            if any(word in _ENDINGS or not (is_words or is_name) and word.isalpha() and _is_ending(word) for word in words):
                 return True
     return False
 
@@ -673,6 +690,7 @@ def _readings(code: str) -> Iterable[tuple[bytes, int, bool]]:
     With it _ALL, _NEARLY or _PART of the text, and True if it is written in a way that nobody uses: base32 in
     capitals and small letters.
     """
+    code = re.sub(r"[^A-Za-z0-9_-]", "-", code)                  # spaces between words, dots before an @
     # x68x74, u0068u0074, 0x680x74, 68-74, and x104x116 in ordinary numbers
     for run in _HEX_PAIRS_RE.finditer(code):
         yield bytes.fromhex("".join(_HEX_PAIR_RE.findall(run[0]))), _how_much(code, run[0]), False
@@ -703,7 +721,6 @@ def _hides_address(code: str, depth: int = _CODES_IN_CODES) -> bool:
     True if an address or any other text can be read out of a code, forwards or backwards, also if it was coded
     several times.  What a random code gives is no text.
     """
-    code = re.sub(r"[^A-Za-z0-9_-]", "-", code)                  # the spaces between plain words
     if re.search("localhost|tsohlacol", code, re.I) or depth < _CODES_IN_CODES and _SPELLED_RE.search(code):
         return True
     for text in (code, code[::-1]):
@@ -723,6 +740,16 @@ def _hides_address(code: str, depth: int = _CODES_IN_CODES) -> bool:
                                  for run in ([data] if _CODE_ALONE_RE.fullmatch(data) else _MAYBE_CODE_RE.findall(data))):
                 return True
     return False
+
+
+_ONLY_ADDRESS_RE = re.compile(rb"(?:https?:)?[/\\]*[a-z0-9-]+(?:\.[a-z0-9-]+)*\.([a-z]{2,})(?:[/\\:?#][ -~]*)?", re.I)
+
+
+def _is_only_address(code: str) -> bool:
+    """True if a code is an address and nothing else.  For names: some letters of felixhill give an address by chance."""
+    found = (_ONLY_ADDRESS_RE.fullmatch(data) for text in (code, code[::-1])
+             for data, how_much, _ in _readings(text) if how_much)
+    return any(address and _is_ending(address[1].decode().lower()) for address in found)
 
 
 def _is_text(data: bytes) -> bool:
