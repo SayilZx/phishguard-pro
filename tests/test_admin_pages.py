@@ -19,7 +19,7 @@ TURNED = "invoice\u202egnp.exe\u200b"
 READABLE = "invoice[U+202E]gnp.exe[U+200B]"
 LONG = "site.example/" + "a" * 1987
 REASON = "a check after a question"
-OPEN = ["/", "/?days=30", "/users", "/account", "/keys", "/reports", "/log"]
+OPEN = ["/", "/?days=30", "/users", "/account", "/keys", "/reports", "/corrections", "/log"]
 
 
 @pytest.fixture
@@ -303,12 +303,12 @@ def test_pages_say_what_an_action_does(full, account, admin_site, visit):
     assert page.locator(".numbers").first.locator("thead th").all_inner_texts() == ["Day", "All", "Low", "Medium", "High"]
     find(page, admin_site, account.email)
     text = page.inner_text("main")
-    for part in ("Every account stops at 100 checks a day, whatever is set here.", "goes into the log with your name",
+    for part in ("Leave it empty for the standard of 100.", "today's count starts again from zero", "goes into the log with your name",
                  "This can't be undone.", "The person gets an email", "don't name the person", "wait for the next one",
                  "Deleted scans are not counted", "their tokens stop working"):
         assert part in text, part
     page.goto(admin_site.url + "/keys")
-    assert "Every key stops at 100 checks a day, whatever its limit per minute." in page.inner_text("main")
+    assert "Leave it empty for the standard of 100." in page.inner_text("main")
 
 
 # --- Text from outside -------------------------------------------------------
@@ -348,6 +348,62 @@ def test_reported_address_cannot_be_clicked(admin_site, visit):
     assert page.url == f"{admin_site.url}/reports/{number}"
 
 
+# --- Reports and corrections -------------------------------------------------
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_report_is_reviewed_and_corrected_and_the_correction_ended(admin_site, visit, width):
+    number = add_report("news.example/login")
+    page = visit("/reports", width=width)
+    assert "New" not in page.inner_text(".list tbody")
+    page.click(f"text=Open {number}")
+    page.fill("#reviewed-reason", REASON)
+    press(page, "Mark as reviewed")
+    assert page.inner_text(".done") == "The report is marked as reviewed."
+    assert "nobody answered since" in page.inner_text("main") and page.locator("#reviewed-reason").count() == 0
+    with page.expect_navigation():
+        page.click("a:text-is('Make a correction')")
+    assert page.input_value("#new-address") == "news.example/login"
+    press(page, "Make correction")
+    assert_marked(page, ["new-kind", "new-reason", "new-code"])
+    assert page.input_value("#new-address") == "news.example/login"
+    assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
+    page.select_option("#new-kind", "phishing")
+    page.fill("#new-reason", REASON)
+    page.fill("#new-code", admin_site.code())
+    press(page, "Make correction")
+    assert "The correction was made." in page.inner_text(".done")
+    row = page.inner_text(".list tbody tr")
+    assert "news.example/login" in row and "Known phishing" in row and "Active" in row
+    assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
+    page.click(".list tbody a")
+    page.fill("#end-reason", REASON)
+    page.fill("#end-code", admin_site.code())
+    press(page, "End correction")
+    assert "The correction has ended." in page.inner_text(".done")
+    assert "Ended by an admin" in page.inner_text(".facts") and page.locator("#end-reason").count() == 0
+    assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
+    page.goto(admin_site.url + "/log")
+    text = page.inner_text("main")
+    assert "Made a correction" in text and "Ended a correction" in text and "news.example" not in text
+
+
+def test_daily_limits(account, admin_site, visit):
+    key = add_key("Library")
+    page = visit("/")
+    find(page, admin_site, account.email)
+    for place, field in ((None, "#day-checks-per-day"), (f"/keys/{key}", "#day-day-limit")):
+        if place:
+            page.goto(admin_site.url + place)
+        assert "today's count starts again from zero" in page.inner_text("main")
+        assert "100 (standard)" in page.inner_text(".facts >> nth=0")
+        page.fill(field, "250")
+        page.fill("#day-reason", REASON)
+        page.fill("#day-code", admin_site.code())
+        press(page, "Save daily limit")
+        assert page.inner_text(".done") == "The daily limit was saved."
+        assert "250 (set" in page.inner_text(".facts >> nth=0")
+
+
 # --- The public pages --------------------------------------------------------
 
 def public_text(client, path):
@@ -359,7 +415,7 @@ def test_privacy_page_says_what_admins_can_do(client):
     text = public_text(client, "/privacy")
     for fact in ("There is no list of accounts", "type the whole email address and a reason", "pause it and end the pause",
                  "sign it out on every device", "turn off one of its tokens", "You get an email about it",
-                 "remove a confirmed report", "An admin can't sign in as you or set a password for you",
+                 "mark a report as reviewed or remove it", "make and end corrections", "An admin can't sign in as you or set a password for you",
                  "the number of the account instead of its email address", "in their own words", "Nobody can change or delete these entries",
                  "they stay after an account is deleted", "the date the pause began", "contact note",
                  "how often a limit stopped a request, for each day and kind", "don't say who it was",
@@ -415,8 +471,9 @@ def test_refused_check_and_report_show_the_reason(app, account, open_page):
     page = open_page("/check", account=account)
     scan_link(page, "https://news.example/")
     pause(account)                                          # while the page is open
-    page.click("#report-button")
-    page.wait_for_selector("text=Your report wasn't saved. Your account is paused")
+    page.get_by_label("It's phishing").check()
+    page.click("#feedback-send")
+    page.wait_for_selector("text=Your answer wasn't saved. Your account is paused")
     page.fill("#url-input", "https://other.example/")
     page.click("#scan-submit")
     page.wait_for_selector("#verdict-text:has-text('Your account is paused, so you can\\'t check links')")

@@ -46,7 +46,7 @@ def test_one_constant_changes_the_name_everywhere(app):
         assert part in shown, part
     assert shown.count('<meta name="application-name" content="Zebrafish">') == len(PAGES) + 1
     assert shown.count("</span>Zebrafish</a>") == len(PAGES) + 1
-    assert shown.count(MEANING) == 1
+    assert shown.count(MEANING) == 2                 # the front page and About
     assert "Tabbas" not in shown.replace(MEANING, "")
 
 

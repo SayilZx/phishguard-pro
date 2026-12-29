@@ -271,7 +271,7 @@ def test_delete_pages_say_what_goes_and_what_stays(account, browse):
     everything = browse("/account/delete", account=account).inner_text("main")
     for text in (scans, everything):
         assert "What goes" in text and "What stays" in text and "can't undo" in text
-        assert "doesn't say who reported them" in text and "keeps the site and the path of each link" in text
+        assert "doesn't say who answered" in text and "keeps the site and the path of each link" in text
         assert "nothing after a ? or #" in text and "full link" not in text
         assert "log file and any backups" in text
     assert "scrambled form of your address" in everything and "For 2 days" in everything
@@ -287,7 +287,7 @@ def test_privacy_page_names_what_the_code_does(client):
                  "no other trace of old addresses", "the site and the path of the link", "anything after a ? or #",
                  "change your email address", "A new email address you asked for", "a link to confirm a new address",
                  "a notice to your present address", "1 hour after you typed it", "your IP address",
-                 "Your IP address", "Delete all scans", "Delete your account", "These reports stay"):
+                 "Your IP address", "Delete all scans", "Delete your account", "your answers are taken out of the counts"):
         assert fact in text, fact
     assert "it isn't saved" not in text and "up to a day" not in text
     assert "no delete button" not in text.lower() and "Forget my token" not in text

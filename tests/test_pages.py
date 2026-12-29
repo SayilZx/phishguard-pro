@@ -16,7 +16,7 @@ from tests.conftest import (PROJECT_ROOT, Account, FakeClassifier, FakeEncoder, 
                             run_sql)
 
 FRONTEND = PROJECT_ROOT / "frontend"
-PAGES = ["/", "/check", "/history", "/result", "/privacy"]
+PAGES = ["/", "/check", "/history", "/result", "/privacy", "/about", "/credits"]
 WIDTHS = [320, 390, 768, 1024, 1440]
 BAIT = "https://bank.example@verify-account.example/login"
 CODE = "window.hacked=1"
@@ -56,7 +56,7 @@ def test_page_is_served(user, page):
     response = user.client.get(page)
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    assert "Built by Sayilnen Gerlong" in html
+    assert f"© 2026 {PRODUCT_NAME}" in html
     assert '<html lang="en">' in html
     assert html.count("<h1") == 1
     assert re.search(rf"<title>[^<]*{PRODUCT_NAME}", html)
@@ -135,8 +135,7 @@ def test_no_old_names():
     text = visible_text()
     for phrase in (r"chart\.js", r"/dashboard", r"\bmatric"):
         assert not re.search(phrase, text, re.I), phrase
-    # The storage keys and the address of the source code keep the old name
-    kept = r"'phishguard_[a-z_]+'|\"https://github\.com/SayilZx/phishguard-pro\""
+    kept = r"'phishguard_[a-z_]+'"             # the storage keys keep the old name
     assert not re.search("phishguard", re.sub(kept, "", text), re.I)
 
 
@@ -270,7 +269,7 @@ def test_each_level_on_all_pages(app, user, open_page, score, name, title, advic
     assert page.inner_text("#summary .badge") == name
     assert f"Score {score:.2f} of 1" in page.inner_text("#summary")
     assert page.inner_text(".advice") == advice
-    assert page.locator("#report-button").count() == (1 if score > 0.7 else 0)
+    assert page.locator("#feedback-form").count() == 1
     assert page.locator("#verdict-link strong").inner_text() == "news.example"
     page.wait_for_selector(".recent__row")           # loaded after the result is shown
     assert page.locator(".recent__row").count() == 1
@@ -446,31 +445,6 @@ def test_message_checks_wait_for_the_model(app, client, user, open_page, loaded)
         option = page.locator(f"[data-kind={kind}]")
         assert option.is_enabled() is loaded
         assert ("Coming soon" in option.inner_text()) is not loaded
-
-
-def test_reports(app, user, open_page):
-    models(app, 0.9)
-    page = open_page("/check", account=user)
-    scan_link(page)
-    page.click("#report-button")
-    page.wait_for_selector("text=Your report was saved.")
-    assert page.inner_text("#report-button") == "Confirmed as phishing"
-    assert page.locator("#report-button").is_disabled()
-    page.click("text=See every check")
-    page.click("#report-button")
-    page.wait_for_selector("text=You confirmed this scan before.")
-    assert page.inner_text("#report-button") == "Already confirmed"
-    assert len(run_sql("SELECT id FROM phishing_reports")) == 1
-
-
-def test_report_without_anything_to_share_is_told_as_it_is(app, user, open_page):
-    attach_models(app, FakeUrlModel(0.1), FakeClassifier(0.9))
-    page = open_page("/check", account=user)
-    scan_message(page, "Hello, please answer today.")
-    page.click("#report-button")
-    page.wait_for_selector("text=nothing was added to the community list")
-    assert "Your report was saved" not in page.inner_text("main")
-    assert run_sql("SELECT id FROM phishing_reports") == []
 
 
 def test_past_scan_can_be_opened_again(app, user, open_page):
@@ -849,15 +823,16 @@ def test_what_is_typed_during_a_scan_stays(app, user, open_page):
     assert page.inner_text("#scan-submit") == "Check both"
 
 
-def test_confirmed_scan_stays_confirmed_in_the_list(app, user, open_page):
+def test_answer_stays_in_the_list(app, user, open_page):
     models(app, 0.9)
     page = open_page("/check", account=user)
     scan_link(page)
-    page.click("#report-button")
-    page.wait_for_selector("text=Your report was saved.")
+    page.get_by_label("It's phishing").check()
+    page.click("#feedback-send")
+    page.wait_for_selector("text=Your answer was saved")
     page.click(".recent__row")
-    assert page.inner_text("#report-button") == "Confirmed as phishing"
-    assert page.locator("#report-button").is_disabled()
+    page.wait_for_selector("text=Your answer: It's phishing.")
+    assert page.inner_text("#feedback-send") == "Change answer"
 
 
 def test_unknown_registration_is_not_called_a_missing_record(app, user, open_page, lookups):
@@ -908,11 +883,13 @@ LAYOUT = """() => {
   if (document.documentElement.scrollWidth > innerWidth) problems.push('scrolls sideways');
   for (const node of document.querySelectorAll('body *')) {
     if (!node.checkVisibility({visibilityProperty: true}) || node.closest('.visually-hidden, .skip-link, #deck')) continue;
-    const box = node.getBoundingClientRect();
+    let box = node.getBoundingClientRect();
     if (box.right > innerWidth + 1 || box.left < -1) problems.push(`outside: ${node.className || node.tagName}`);
     const style = getComputedStyle(node);
     if (!node.matches('input, textarea, .recent__name') && style.overflowX !== 'visible'
         && node.scrollWidth > node.clientWidth + 1) problems.push(`cut off: ${node.className}`);
+    // The words beside a round or square box are part of the target
+    if (node.matches('label > [type=radio], label > [type=checkbox]')) box = node.parentElement.getBoundingClientRect();
     if (node.matches('a, button, input, textarea') && (box.height < 43.9 || box.width < 43.9)) {
       problems.push(`small target: ${node.textContent.trim() || node.id} ${box.width}x${box.height}`);
     }
@@ -984,10 +961,11 @@ def test_scan_by_keyboard_only(app, user, open_page):
     page.focus("#url-input")
     page.keyboard.type(BAIT)
     page.keyboard.press("Enter")
-    page.wait_for_selector("#report-button")
-    page.focus("#report-button")
+    page.focus("#feedback-form [value=phishing]")
+    page.keyboard.press("Space")
+    page.focus("#feedback-send")
     page.keyboard.press("Enter")
-    page.wait_for_selector("text=Your report was saved.")
+    page.wait_for_selector("text=Your answer was saved")
 
 
 CONTRAST = """() => {

@@ -1,4 +1,4 @@
-"""The landing and the privacy page stay open when the counters or the database are down.  Nothing else does."""
+"""The landing, About, privacy and Credits pages stay open when the counters or the database are down.  Nothing else does."""
 
 import socket
 import threading
@@ -10,7 +10,7 @@ import pytest
 from tests.accounts_help import ADA
 from tests.conftest import GOOD_PASSWORD, attach_models, run_sql
 
-OPEN = ["/", "/privacy"]
+OPEN = ["/", "/privacy", "/about", "/credits"]
 CLOSED = ["/api/v1/health", "/sign-in", "/sign-up", "/forgot-password", "/change-email", "/check", "/history",
           "/account", "/dashboard"]
 DEAD_REDIS = "redis://127.0.0.1:1/0"
@@ -258,7 +258,7 @@ def test_an_outdated_database_closes_neither_page(app, account, monkeypatch):
 
     monkeypatch.setitem(app.config, "DB_READY", False)
     monkeypatch.setattr(auth, "init_db", outdated)
-    assert [account.client.get(path).status_code for path in (*OPEN, "/account")] == [200, 200, 503]
+    assert [account.client.get(path).status_code for path in (*OPEN, "/account")] == [200] * 4 + [503]
 
 
 # --- Options for the store ------------------------------------------------------------

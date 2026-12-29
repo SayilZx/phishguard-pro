@@ -217,29 +217,34 @@ def test_wait_is_announced_once(user, open_page):
 
 @SIZES
 @MOTION
-@pytest.mark.parametrize("status, label", [(201, "Confirmed as phishing"), (409, "Already confirmed"),
-                                           (401, "Confirm as phishing"), (429, "Confirm as phishing"),
-                                           (503, "Confirm as phishing"), (0, "Confirm as phishing")])
-def test_report_button_waits_with_the_same_dots(user, open_page, width, motion, status, label):
+@pytest.mark.parametrize("status, label", [(201, "Change answer"), (401, "Send answer"), (429, "Send answer"),
+                                           (503, "Send answer"), (0, "Send answer")])
+def test_answer_waits_with_the_same_dots(user, open_page, width, motion, status, label):
     page = open_page("/check", account=user, width=width, reduced_motion=motion)
     page.fill("#url-input", LINK)
     page.click("#scan-submit")
-    page.wait_for_selector("#report-button")
+    page.wait_for_selector("#feedback-form")
     page.wait_for_load_state("networkidle")
     held = hold(page, "report")
-    before = boxes(page, "#report-button", "#noticed", ".site-footer")
-    page.click("#report-button")
+    page.get_by_label("It's phishing").check()
+    page.locator("#feedback-send").scroll_into_view_if_needed()
+    before = boxes(page, "#feedback-send", "#noticed", ".site-footer")
+    page.click("#feedback-send")
     wait_until(page, lambda: held)
-    assert page.inner_text("#report-button").strip() == "Sending"
-    assert page.locator("#report-button").is_disabled()
-    assert moving_dots(page, "#report-button") == (3 if motion == "no-preference" else 0)
-    assert page.locator("#report-button .dots-wait > span").count() == 3
-    assert boxes(page, "#report-button", "#noticed", ".site-footer") == before
-    assert page.text_content("#wait-status") == "Sending your report. Please wait."
-    held[0].fulfill(status=status, json=JSON_ERROR) if status else held[0].abort()
-    page.wait_for_selector("#report-button .dots-wait", state="detached")
-    assert page.inner_text("#report-button") == label
-    assert page.locator("#report-button").is_enabled() is (label == "Confirm as phishing")
+    assert page.inner_text("#feedback-send").strip() == "Sending"
+    assert page.locator("#feedback-send").is_disabled()
+    assert moving_dots(page, "#feedback-send") == (3 if motion == "no-preference" else 0)
+    assert page.locator("#feedback-send .dots-wait > span").count() == 3
+    assert boxes(page, "#feedback-send", "#noticed", ".site-footer") == before
+    assert page.text_content("#wait-status") == "Sending your answer. Please wait."
+    answer = {"success": True, "answer": "phishing", "may_improve": False, "shared_link": "news.example/"}
+    if status:
+        held[0].fulfill(status=status, json=answer if status == 201 else JSON_ERROR)
+    else:
+        held[0].abort()
+    page.wait_for_selector("#feedback-send .dots-wait", state="detached")
+    assert page.inner_text("#feedback-send") == label
+    assert page.locator("#feedback-send").is_enabled()
     assert page.text_content("#wait-status") == ""
 
 
