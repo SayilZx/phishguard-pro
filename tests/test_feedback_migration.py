@@ -93,12 +93,29 @@ def test_running_again_never_counts_a_removed_report_again(admin, account, scrip
     assert run_sql("SELECT feedback_link FROM scan_records") == [{"feedback_link": None}]
 
 
+def test_a_removed_answer_is_not_counted_in_a_newer_report(before_feedback, script):  # noqa: F811
+    """Somebody else reported the link again after an admin had removed the report."""
+    from backend.accounts import store
+    from backend.community_db.db_connector import get_db
+
+    run_sql("UPDATE scan_records SET reported_at = now() - interval '2 days' WHERE id >= 1000")
+    run_sql("UPDATE phishing_reports SET created_at = now() - interval '1 day', report_count = 1")
+    script.main([])
+    assert {link for link, _ in links().values()} == {None}
+    with get_db() as session:
+        [user] = run_sql("SELECT id FROM users")
+        store.lock_user(session, user["id"])
+        store.delete_scans(session, user["id"])
+    assert run_sql("SELECT id, report_count AS n FROM phishing_reports ORDER BY id") == [
+        {"id": number, "n": 1} for number in (900, 901, 902)]
+
+
 def test_an_answer_that_the_older_app_saved_is_filled_in(account, script):  # noqa: F811
     scan = account.scan().get_json()["scan_id"]
-    run_sql("UPDATE scan_records SET reported_at = now(), report_confirmed = TRUE")
-    # The older app does not know the new columns, and they fill themselves
+    # The older app does not know the new columns, and they fill themselves.  It saves both at the same time
     run_sql("INSERT INTO phishing_reports (url, attack_types, confidence, report_count, source)"
             " VALUES ('example.com/', '[]', 0.9, 1, 'community')")
+    run_sql("UPDATE scan_records SET reported_at = (SELECT created_at FROM phishing_reports), report_confirmed = TRUE")
     script.main([])
     account.answer(scan, "genuine")
     assert count_rows("phishing_reports") == 0 and count_rows("genuine_reports") == 1

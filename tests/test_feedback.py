@@ -390,4 +390,18 @@ def test_no_reported_address_in_the_log(account, logs):
     for answer in ("phishing", "genuine", "unsure", "phishing"):
         account.answer(scan, answer)
     account.post("/account/delete-scans", password=account.password)
-    assert "news.example" not in logs.text and "today" not in logs.text and f"scan #{scan}" in logs.text
+    assert "news.example" not in logs.text and "today" not in logs.text and f"#{scan}" not in logs.text
+
+
+def test_the_log_file_does_not_say_who_answered_what(account, logs):
+    scan = account.scan(url="https://news.example/").get_json()["scan_id"]
+    logs.lines.clear()
+    account.answer(scan, "genuine")
+    assert "answer about a result" in logs.text
+    assert "genuine" not in logs.text and f"#{scan}" not in logs.text and "news.example" not in logs.text
+
+
+def test_no_consent_without_a_link(account):
+    scan = account.scan(url="https://news.example/").get_json()["scan_id"]
+    assert account.answer(scan, "unsure", may_improve=True).get_json()["may_improve"] is False
+    assert run_sql("SELECT feedback_may_improve AS may FROM scan_records") == [{"may": False}]

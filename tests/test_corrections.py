@@ -114,6 +114,43 @@ def test_phishing_that_can_be_entered(address):
     assert refusal("phishing", address) is None
 
 
+@pytest.mark.parametrize("address", [
+    "forms.office.com/Pages/ResponsePage.aspx", "forms.cloud.microsoft/pages/responsepage.aspx", "youtube.com/watch", "www.google.com/url",
+    "google.com/search", "translate.google.com/translate", "facebook.com/profile.php", "facebook.com/permalink.php", "l.facebook.com/l.php"])
+def test_pages_that_only_their_values_tell_apart(address):
+    """A correction would hold for every page there."""
+    assert "what follows the ?" in refusal("phishing", address)
+
+
+@pytest.mark.parametrize("address", [
+    "lookerstudio.google.com/reporting", "script.google.com/macros/s", "firebasestorage.googleapis.com/v0/b", "ipfs.io/ipfs", "trello.com/b",
+    "smartsheet.com/b/form", "t.me/joinchat", "github.com/orgs", "instagram.com/reel", "paypal.com/ncp/payment", "reddit.com/r/all/comments",
+    "login.microsoftonline.com/common", "accounts.google.com/o/oauth2", "form.jotform.com", "form.jotform.com/form", "app.box.com", "app.box.com/s",
+    "f004.backblazeb2.com", "f004.backblazeb2.com/file", "s3.wasabisys.com", "s3.us-west-1.wasabisys.com", "gateway.ipfs.io", "app.smartsheet.com",
+    "forms.zohopublic.com", "nyc3.digitaloceanspaces.com", "oss-cn-hangzhou.aliyuncs.com", "en.wikipedia.org", "codepen.io"])
+def test_a_shared_service_is_not_taken_for_one_customer(address):
+    assert refusal("phishing", address)
+
+
+@pytest.mark.parametrize("address", [
+    "form.jotform.com/2412", "app.box.com/s/abcd", "ipfs.io/ipfs/Qm12", "trello.com/b/abc", "instagram.com/reel/C1x", "ada.netlify.app",
+    "bucket.s3.amazonaws.com/x.html", "news.example/login.php", "t.me/joinchat/AbC"])
+def test_one_page_or_customer_there_can_be_entered(address):
+    assert refusal("phishing", address) is None
+
+
+@pytest.mark.parametrize("host", ["xn--pypal-4ve.com", "paypa1.com", "paypal-login.com", "paypal.com.evil.example"])
+def test_an_imitation_is_never_reviewed(host, fast):
+    assert "PayPal" in refusal("reviewed", host)
+    run_sql("INSERT INTO site_corrections (kind, host) VALUES ('reviewed', :host)", host=host)
+    assert level(fast, f"https://{host}/") == ("HIGH_RISK", None)
+
+
+@pytest.mark.parametrize("host", ["wikipedia.org", "de.wikipedia.org", "stackoverflow.com", "imgur.com", "codepen.io", "vk.com"])
+def test_places_that_only_corrections_know(host):
+    assert refusal("reviewed", host)
+
+
 # --- Which links it holds for ----------------------------------------------------------------------------
 
 @pytest.mark.parametrize("url", [
@@ -164,6 +201,26 @@ def test_reviewed_holds_for_ordinary_links(fast, url):
 def test_reviewed_does_not_hold_when_in_doubt(fast, url):
     make("reviewed", SITE)
     assert level(fast, url) == ("HIGH_RISK", None)
+
+
+@pytest.mark.parametrize("path", ["users/eve/login", "uploads/paypal-login.html", "files/invoice.pdf", "forum/thread/5", "cgi-bin/x",
+                                  "WP-Content/uploads/x", "%75ploads/x"])
+def test_reviewed_does_not_hold_for_what_visitors_put_there(fast, path):
+    make("reviewed", SITE)
+    assert level(fast, f"https://news.example/{path}") == ("HIGH_RISK", None)
+
+
+@pytest.mark.parametrize("address, url, holds", [
+    ("bit.ly/3xAmple", "https://bit.ly/3xAmple", True), ("bit.ly/3xAmple", "https://bit.ly/3XAMPLE", False),
+    ("docs.google.com/forms/d/e/1FAIpAb", "https://docs.google.com/forms/d/e/1fAiPaB", False),
+    ("paypal.com/paypalme/evil", "https://www.paypal.com/paypalme/evil", True), ("www.facebook.com/evil", "https://m.facebook.com/evil", True),
+    ("paypal.com/paypalme/evil", "https://www.paypal.com/us/paypalme/evil/5", True), ("github.com/evil", "https://github.com/ab/evil", False),
+    ("facebook.com/evil", "https://facebook.com/evil2", False), ("ada.github.io", "https://www.ada.github.io/", False),
+    ("203.0.113.9", "http://[::ffff:203.0.113.9]/", True), ("203.0.113.9", "http://[::ffff:203.0.113.8]/", False)])
+def test_phishing_on_a_shared_place_and_by_number(fast, app, address, url, holds):
+    attach_models(app, FakeUrlModel(0.05))
+    make("phishing", address)
+    assert level(fast, url)[1] == ("phishing" if holds else None)
 
 
 def test_reviewed_never_vouches_for_a_message(fast):
@@ -276,6 +333,27 @@ def test_mistakes_in_the_form(admin, fields, wrong):
     assert count_rows("site_corrections") == 0 and count_rows("admin_log") == before
 
 
+@pytest.mark.parametrize("reason", [
+    "bad site news[.]example", "news(.)example is bad", "news [.] example", "it is news\u00b7example", "NEWS\u3002example", "news dot example is bad",
+    "n e w s . example", "about newsexample", "the page abc-12345"])
+def test_no_reason_names_the_site(admin, account, reason):
+    before = str(entries())
+    assert post_new(admin, address="news.example/abc-12345", reason=reason).status_code == 422
+    number = make("phishing", "news.example/abc-12345")
+    assert admin.post(f"/corrections/{number}/end", reason=reason, code=admin.code()).status_code == 422
+    scan = account.scan(url="https://news.example/abc-12345").get_json()["scan_id"]
+    report = account.answer(scan).get_json()["report_id"]
+    for action in ("reviewed", "remove"):
+        answer = admin.post(f"/reports/{report}/{action}", reason=reason)
+        assert answer.status_code == 422 and f'id="{action}-reason-error"' in answer.text
+    assert str(entries()) == before and count_rows("phishing_reports") == 1
+
+
+@pytest.mark.parametrize("reason", ["It copies a bank. Seen by phone", "Not cool, two reports", "Fake login page", "Asked for on 28.12.2026"])
+def test_ordinary_reasons_are_taken(admin, reason):
+    assert post_new(admin, address="t.co/login1", reason=reason).status_code == 303
+
+
 def test_two_that_do_not_go_together(admin):
     assert post_new(admin, "phishing", "news.example/login").status_code == 303
     assert post_new(admin, "phishing", "news.example/%6cogin/").status_code == 422      # the same one
@@ -350,6 +428,15 @@ def test_reports_show_both_kinds_in_one_row(admin, new_account):
     for row in found:
         page = admin.get(row["href"])
         assert page.status_code == 200 and row["address"] in page.text
+
+
+def test_reports_show_days_and_no_times(admin, account):
+    """Next to the last use of a token, a time would tell who answered."""
+    number = account.answer(account.scan(url="https://news.example/").get_json()["scan_id"]).get_json()["report_id"]
+    run_sql("UPDATE phishing_reports SET created_at = '2026-12-05 13:37+00', updated_at = '2026-12-06 14:38+00'")
+    for path in ("/reports", f"/reports/{number}"):
+        text = admin.get(path).text
+        assert "5 December 2026" in text and "6 December 2026" in text and "13:37" not in text and "14:38" not in text
 
 
 def test_a_report_is_new_again_after_another_answer(admin, new_account):
