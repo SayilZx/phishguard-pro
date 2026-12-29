@@ -93,6 +93,7 @@
         <li><strong>Email links</strong> we sent you: what each is for, when it ends and whether it was used.</li>
         <li><strong>A new email address you asked for</strong>, until the change is made or its link ends after 1 hour. Then it's cleared like other old links.</li>
         <li><strong>Tokens you made:</strong> the name you gave each one, when it was made and last used, and how many requests it made.</li>
+        <li><strong>An invitation, if you signed up with one.</strong> Until you confirm your address, and for at most 24 hours, the invitation is marked with a scrambled form of the address, made with a secret key. After that the mark no longer counts, and a clean-up that runs about once an hour while the site is in use removes it. Of the invitation we keep when it was made and when it was used or cancelled. It doesn't say who used it, but the time is the one at which you confirmed your address.</li>
         <li><strong>A pause and a limit of your own</strong>, if an admin set them: the date the pause began, and how many checks a minute and a day you can make.</li>
       </ul>
       <p>Session numbers, browser numbers, email links and tokens are stored in a scrambled form only, so our database can't be used to sign in as you.</p>
@@ -109,6 +110,7 @@
         <li><strong>One account at a time.</strong> There is no list of accounts. An admin has to type the whole email address and a reason. Then they see the number of the account, the address, when the account was made, if it's confirmed or paused, how many scans are saved, its limits, and the number, name and dates of each active token.</li>
         <li><strong>What people said about links:</strong> the site and the path of each link, how many people said it's phishing and how many said it's genuine, how many of them ticked the box, when first and last, and whether an admin reviewed it. Not who said it.</li>
         <li><strong>Corrections:</strong> the site and path, which kind, and when each began and ended.</li>
+        <li><strong>Invitations:</strong> the number, whether each one is open, reserved, used, cancelled or expired, and when it was made, ends and was used. Not who has it or used it.</li>
         <li><strong>Tokens without an account:</strong> the name, the contact, the limits, the dates, how many checks are saved and if the token is on.</li>
       </ul>
       <p>For an account, an admin can:</p>
@@ -119,10 +121,10 @@
         <li>turn off one of its tokens</li>
         <li>delete it, with everything that goes when you delete it yourself. You get an email about it.</li>
       </ul>
-      <p>They can also mark a report as reviewed or remove it, make and end corrections, and make tokens without an account, change their limits or turn them off.</p>
+      <p>They can also mark a report as reviewed or remove it, make and end corrections, make and cancel invitations, and make tokens without an account, change their limits or turn them off.</p>
       <p>While your account is paused you can't check links, report them or create tokens, and your tokens don't work. You can still sign in, see your scans, delete them or your account, and change your password and email address.</p>
       <p><strong>These pages never show</strong> the links and messages you checked, the result of a single check, your IP address, your password or a token you made. If you said that a link is phishing or genuine, its site and path are on the list with the days of the first and the last answer. The list doesn't say that it was you. An admin can't sign in as you or set a password for you.</p>
-      <p>Each search for an account and each change goes into the admin log: when, which admin, what they did, their reason, and the number of the account instead of its email address. For a report or a correction it has the number and not the site. The admin writes the reason in their own words. The pages refuse one with an email address, a link or a key in it as far as they can recognise it. Nobody can change or delete these entries on the admin pages, and they stay after an account is deleted.</p>
+      <p>Each search for an account and each change goes into the admin log: when, which admin, what they did, their reason, and the number of the account instead of its email address. For a report or a correction it has the number and not the site, and for an invitation only its number. The admin writes the reason in their own words. The pages refuse one with an email address, a link or a key in it as far as they can recognise it. Nobody can change or delete these entries on the admin pages, and they stay after an account is deleted.</p>
       <p>All this is about the admin pages. The person who runs the server can still read the database itself, with your saved scans in it.</p>
     </div>
   </section>

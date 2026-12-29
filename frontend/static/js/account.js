@@ -35,6 +35,20 @@ function initCode() {
   window.addEventListener('hashchange', read);     // another link, opened in the same tab
 }
 
+/** The same for an invitation, which people can also type or paste. */
+function initInvitation() {
+  const input = document.getElementById('invitation');
+  if (!input) return;
+  const read = () => {
+    const code = window.location.hash.slice(1);
+    if (!/^[\w-]{20,}$/.test(code)) return;          // for example #main, from the skip link
+    input.value = code;
+    window.history.replaceState(null, '', window.location.pathname);
+  };
+  read();
+  window.addEventListener('hashchange', read);
+}
+
 /** One click, one request.  Fields stay as they are, so nothing is left out of the form. */
 function initForms() {
   document.querySelectorAll('form[method="post"]').forEach(form => {
@@ -77,6 +91,7 @@ function initFocus() {
 
 initOwnAddress();
 initCode();
+initInvitation();
 initForms();
 initNewToken();
 initFocus();

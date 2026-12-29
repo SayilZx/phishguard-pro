@@ -205,7 +205,7 @@ You can see only your own scans, and say only about those if the result was righ
 
 ## Admin site
 
-A separate app for the people who run Tabbas. The public site has no link to it and none of its pages. It shows numbers about the site, finds one account by its whole email address, and can pause, limit or delete it. It also looks after keys for organisations, shows what people said about links, and can correct the result of a site. Every search and every change goes into a log that the site can't edit. Admins never see there what people checked.
+A separate app for the people who run Tabbas. The public site has no link to it and none of its pages. It shows numbers about the site, finds one account by its whole email address, and can pause, limit or delete it. It also looks after keys for organisations, shows what people said about links, can correct the result of a site, and makes invitations for signing up. Every search and every change goes into a log that the site can't edit. Admins never see there what people checked.
 
 ```bash
 # 1. Stop the public app, back up the database, then update it
@@ -227,6 +227,10 @@ Open http://127.0.0.1:5002 and sign in with the name, the password and a code fr
 | Somebody should no longer be an admin | `python scripts/admin_accounts.py turn-off` |
 
 On your own computer the keys of the admin site are made for you and saved in `.admin_keys.json`, which Git ignores. In production set `ADMIN_SECRET_KEY` and `ADMIN_CODE_KEY`, two different long random keys, and `ADMIN_SITE_URL`, an https address on another host than the public site. Set `ADMIN_TRUSTED_PROXY_COUNT` to the number of proxies in front of it, or strangers can lock out every admin. If `ADMIN_CODE_KEY` is lost, every admin needs `reset-phone`. Put the admin site behind your proxy and best also behind a VPN. The [technical summary](docs/technical_summary.md) has the details.
+
+### Invitations
+
+In production people need an invitation to sign up. Make one under "Invitations" on the admin site and send its link to one person: it is shown once and works for 7 days and one account. To let everybody sign up, set `SIGN_UP=open` for both apps and restart them. On your own computer it is `open` unless you set `SIGN_UP=invite`.
 
 ## Production
 

@@ -28,7 +28,7 @@
       <a href="/account"{% if active == "account" %} aria-current="page"{% endif %}>Account</a>
       {% else %}
       <a href="/sign-in"{% if active == "sign-in" %} aria-current="page"{% endif %}>Sign in</a>
-      <a class="site-nav__strong" href="/sign-up"{% if active == "sign-up" %} aria-current="page"{% endif %}>Create an account</a>
+      <a class="site-nav__strong" href="/sign-up"{% if active == "sign-up" %} aria-current="page"{% endif %}>{{ "Use an invitation" if invite_only else "Create an account" }}</a>
       {% endif %}
     </nav>
   </header>

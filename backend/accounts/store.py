@@ -8,8 +8,8 @@ wait for each other.  A password is checked before the lock, because that takes 
 ``lock_user`` then makes sure that it is still the password of the account.
 
 Transactions touch the tables in the order users, reported links (feedback.py), user_sessions,
-email_links, known_browsers, given_up_addresses, so that none waits for another one that waits for it.  Only the link
-that is used comes earlier.
+email_links, known_browsers, invitations, given_up_addresses, so that none waits for another one that
+waits for it.  Only the link that is used comes earlier.
 
 Given-up addresses
 ------------------
@@ -33,7 +33,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from backend.accounts import sessions
+from backend.accounts import invitations, sessions
 from backend.accounts.errors import Unavailable
 from backend.accounts.keyed import digest, keyed_hash, new_secret
 from backend.community_db import feedback
@@ -165,6 +165,19 @@ def confirm_user(session: Session, user: User) -> None:
     user.confirmed_at = func.now()
     session.flush()
     _take_over_limits(session, user)
+
+
+def confirm_with_invitation(session: Session, user: User) -> bool:
+    """
+    The same, but while an invitation is needed one that is reserved for the address is used up.
+
+    Returns:
+        False if there is none.  Then the caller has to roll everything back.
+    """
+    if invitations.are_needed() and not invitations.use(session, user.email):
+        return False
+    confirm_user(session, user)
+    return True
 
 
 def change_email(session: Session, user: User, code: str, new_email: str) -> bool:
@@ -344,6 +357,7 @@ def purge(session: Session) -> None:
                                       UserSession.last_used_at <= now - sessions.IDLE)),
         delete(EmailLink).where(EmailLink.expires_at <= now),
         delete(KnownBrowser).where(KnownBrowser.expires_at <= now),
+        invitations.forget_addresses(),
         delete(GivenUpAddress).where(GivenUpAddress.expires_at <= now),
     ):
         session.execute(query.execution_options(**_NO_SYNC))

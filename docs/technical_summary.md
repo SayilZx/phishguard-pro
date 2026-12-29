@@ -162,6 +162,7 @@ return ScanResponse (JSON)
 | `backend/accounts/store.py` | Reads and writes accounts, email links, known browsers and account tokens. Changes to one account wait for each other. |
 | `backend/accounts/sessions.py`, `cookies.py`, `csrf.py` | Sessions, the three cookies, and the protection of forms against other websites. |
 | `backend/accounts/passwords.py` | Password rules, scrypt, and the list in `common_passwords/`. |
+| `backend/accounts/invitations.py` | Makes, reserves, uses up and cancels invitations, for as long as signing up needs one. |
 | `backend/accounts/limits.py`, `keyed.py` | Limits for sign-up, sign-in, reset and emails. Accounts are counted under their number, addresses under a keyed hash. |
 | `backend/accounts/jobs.py`, `background.py` | Work done after the answer, so that its time tells nothing about an address. |
 | `backend/accounts/mail.py` | Sends the emails, or saves them in `MAIL_FOLDER` during development. |
@@ -757,6 +758,18 @@ Rows of `user_sessions`, `email_links` and `known_browsers` belong to an account
 | `email_links` | SHA-256 hash of the code in the link, its purpose (`confirm`, `reset` or `change`), when it ends and when it was used. For `change` also the new address (`new_email`). |
 | `known_browsers` | SHA-256 hash of a random id of a browser that has signed in to this account, and when it ends. |
 | `given_up_addresses` | Keyed hash of an address that an account no longer uses, the count of that account, and when the row ends (2 days later). |
+
+### Table: `invitations`
+
+One row for each invitation that an admin made. Nothing in it says which account used it, but `used_at` is the moment at which that account was confirmed.
+
+| Column | Holds |
+|--------|-------------|
+| `id` | Its number, also in the action log. |
+| `code_hash` | SHA-256 hash of the code in the link (unique). |
+| `created_at`, `expires_at` | When it was made, and when it ends: 7 days later. |
+| `reserved_hash`, `reserved_until` | Keyed hash of the address that somebody signed up with, and the end of the reservation, 24 hours later. Emptied when it is used or cancelled, or by the hourly clean-up. |
+| `used_at`, `cancelled_at` | When it was used up or cancelled. |
 
 ### Table: `limit_hits`
 
@@ -1598,6 +1611,19 @@ Emails, sign-ups and requests for a new email address are worked on right after 
 
 Accounts whose address is not confirmed within 7 days are deleted when the site is next used.
 
+### Invitations
+
+`SIGN_UP` says who may create an account: `invite` or `open`. Without the setting it is `invite` in production and `open` elsewhere, and any other value stops the start. Both apps read it, so give them the same value. What people can do without an account does not depend on it.
+
+1. An admin makes an invitation on the admin site and gives its link, `SITE_URL/sign-up#CODE`, to one person. It is shown once and works for 7 days. The code comes after a `#`, so it reaches no server log, and the page takes it out of the address bar. Without JavaScript people paste the link or the code.
+2. Signing up reserves it for the typed address for 24 hours, also if that address has an account already. Signing up again with the same address and the same invitation is fine.
+3. Confirming the address uses it up, in the same transaction. "Forgot password" confirms an address too and also needs it. If several are reserved for one address, one is used.
+
+- **One answer for every invitation that does not work**, whether it is unknown, used, cancelled, over or reserved for somebody else. It comes before anything looks at the address, so it tells nothing about accounts. Every try counts for the 10 sign-ups an hour of an IP address.
+- **If no reservation is left at the confirmation,** because it is more than 24 hours old or an admin cancelled it, nothing changes: no confirmation, no new password, and the link in the email still works until its hour is over. The page says so, which only somebody with that email can see. The way on is to sign up again with the same address and an invitation that works.
+- **Accounts that were made while signing up was open** and are not confirmed yet need an invitation as well after the change to `invite`. Confirmed accounts notice nothing, also when they reset the password or change the address. A deleted account needs a new invitation to come back.
+- **Whose it was** is not stored and not shown. The public app cannot write to the action log, so the use stands only in the row of the invitation.
+
 ### Admin site
 
 `python admin/app.py` starts a second app on `http://127.0.0.1:5002` with cookies, keys, limits and a log file of its own. An account is no admin, and an admin has no account.
@@ -1606,7 +1632,7 @@ Accounts whose address is not confirmed within 7 days are deleted when the site 
 
 **What admins see.** Numbers about the site, one account at a time by its whole email address, keys of organisations, and the sites and paths that people reported, with the number of answers of each kind. Never the links or messages that somebody checked, and no IP addresses, passwords or tokens. An account stays open for 10 minutes after a search.
 
-**What admins can change.** They can pause an account or end the pause, sign it out everywhere, turn off a token, set its checks per minute (1 to 100) and per day (1 to 1,000), or delete it. They can also make, limit (up to 5,000 checks a day) and turn off keys, mark a report as reviewed, remove one, and make and end corrections. Making a key, changing a limit, deleting an account, and making or ending a correction need a fresh code. Five wrong ones in 15 minutes end the session.
+**What admins can change.** They can pause an account or end the pause, sign it out everywhere, turn off a token, set its checks per minute (1 to 100) and per day (1 to 1,000), or delete it. They can also make, limit (up to 5,000 checks a day) and turn off keys, mark a report as reviewed, remove one, make and end corrections, and make and cancel invitations. Making a key, changing a limit, deleting an account, making or ending a correction, and making or cancelling an invitation need a fresh code. Five wrong ones in 15 minutes end the session.
 
 **Reports.** Each reported site and path has one row, with how many people called it phishing and how many genuine. A row is marked as new until an admin has reviewed it, and again after a new answer. Removing one deletes both counts for that address. The people keep their scans and their answers there, but these count for nothing any more, unless they answer again.
 
@@ -1657,7 +1683,7 @@ The app then answers only to that host name. Set `ADMIN_TRUSTED_PROXY_COUNT` to 
 
 **Advice for a real deployment.** Put the admin site behind a VPN, or let the proxy accept only a list of known addresses. That also keeps strangers from using up the sign-in tries of an admin whose name they know. Later, give the admin site a database login of its own that does not own `admin_log` and may only read and add entries there. Copy the log regularly to a place that the server cannot change.
 
-**To set it up,** stop the public app, back up the database, run `python scripts/migrate_database.py`, then `python scripts/admin_accounts.py create`. `python scripts/migrate_database.py --undo-admin delete-admin-log` takes the database part back. It deletes every admin and the whole log, and paused accounts are active again. It also takes back the update for feedback, with everything described under "Updating an existing database". Accounts, scans, tokens and reports of phishing stay.
+**To set it up,** stop the public app, back up the database, run `python scripts/migrate_database.py`, then `python scripts/admin_accounts.py create`. `python scripts/migrate_database.py --undo-admin delete-admin-log` takes the database part back. It deletes every admin and the whole log, and paused accounts are active again. It also takes back the updates for feedback and for invitations, with everything described under "Updating an existing database". Accounts, scans, tokens and reports of phishing stay.
 
 ### When Redis or the database is down
 
@@ -1676,6 +1702,7 @@ Tokens are random (32 bytes) and shown once, on the account page or by `scripts/
 - `FLASK_DEBUG` is on
 - `CORS_ALLOWED_ORIGINS` contains `*`
 - `SITE_URL` is not an `https://` address, or `SMTP_HOST` or `MAIL_FROM` is missing
+- `SIGN_UP` is something else than `invite` or `open` (missing means `invite`)
 - `CONTACT_EMAIL` is missing or is not one plain email address. The pages show it as "Contact", so use one that you read. In development it may be empty, and the pages then show no contact
 
 The error message names the setting but never shows the key. The app checks only the length, not whether the key is random, so create a random one.
@@ -1742,7 +1769,9 @@ For feedback, corrections and daily limits it adds the tables `genuine_reports` 
 
 `python scripts/migrate_database.py --undo-feedback delete-feedback` takes this back. It deletes the answers "genuine" from the counts, all corrections, the consents and the daily limits. Accounts, scans, tokens, admins and reports of phishing stay.
 
-**To go back to a version without accounts,** first run `python scripts/migrate_database.py --undo-accounts delete-all-accounts`. It deletes every account with its scans and tokens, the admins with their log, and what the update for feedback added. An older version would also start without that, but it would accept the tokens of accounts as ordinary tokens.
+For invitations it adds the table `invitations` and changes nothing else. `python scripts/migrate_database.py --undo-invitations delete-invitations` removes it with all invitations and says how many there were. Accounts that were made with one stay. The version before it also works on the updated database, but there everybody can sign up.
+
+**To go back to a version without accounts,** first run `python scripts/migrate_database.py --undo-accounts delete-all-accounts`. It deletes every account with its scans and tokens, the admins with their log, all invitations, and what the update for feedback added. An older version would also start without that, but it would accept the tokens of accounts as ordinary tokens.
 
 **Backups and PostgreSQL archives made before the migration still contain the old tokens in plain text.** Older log files can contain the last 8 characters of rejected tokens and the start of submitted messages. Delete or protect these files, and replace the old tokens if others could have read them.
 

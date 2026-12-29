@@ -26,7 +26,7 @@
     </form>
     <p class="form-note"><a href="/forgot-password">Forgot password?</a></p>
     <p class="form-note">Didn't get our email? <a href="/resend-confirmation">Send a new confirmation email</a></p>
-    <p class="form-note">New here? <a href="/sign-up">Create an account</a></p>
+    <p class="form-note">New here? {% if invite_only %}For now you need an invitation. <a href="/sign-up">Use an invitation</a>{% else %}<a href="/sign-up">Create an account</a>{% endif %}</p>
   </section>
   {% include "_address_side.html" %}
 </div>

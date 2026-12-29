@@ -60,7 +60,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from config.product import PRODUCT_NAME
 from config.settings import settings
 from backend import limit_hits, open_pages
-from backend.accounts import csrf, jobs
+from backend.accounts import csrf, invitations, jobs
 from backend.accounts.errors import Unavailable
 from backend.accounts.pages import accounts_bp, login_required, problem
 from backend.api.auth import API_BLUEPRINT, authenticate_request, service_unavailable
@@ -232,6 +232,7 @@ def _configure_accounts(app: Flask) -> None:
         return {"account": account, "csrf_token": csrf.FormToken(),
                 "session_tag": account.tag if account else "",
                 "account_tag": account.account_tag if account else "",
+                "invite_only": invitations.are_needed(),
                 # The configured address, never the one that the request names
                 "site_url": settings.site_origin}
 

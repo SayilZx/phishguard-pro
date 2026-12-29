@@ -286,7 +286,7 @@ def test_privacy_page_names_what_the_code_does(client):
                  "within 7 days", "gone within a day", "for 2 days", "that ends when the 2 days are over",
                  "no other trace of old addresses", "the site and the path of the link", "anything after a ? or #",
                  "change your email address", "A new email address you asked for", "a link to confirm a new address",
-                 "a notice to your present address", "1 hour after you typed it", "your IP address",
+                 "a notice to your present address", "for at most 24 hours", "It doesn't say who used it", "1 hour after you typed it", "your IP address",
                  "Your IP address", "Delete all scans", "Delete your account", "your answers are taken out of the counts"):
         assert fact in text, fact
     assert "it isn't saved" not in text and "up to a day" not in text
@@ -546,3 +546,56 @@ def test_stored_result_belongs_to_the_session(app, account, browse):
     saved = json.loads(page.evaluate(LAST))
     assert set(saved) == {"tag", "scan"} and saved["tag"]
     assert account.session_id not in json.dumps(saved)
+
+
+# --- Signing up with an invitation ---------------------------------------------
+
+@pytest.fixture
+def invitation(app, monkeypatch):
+    """Signing up needs an invitation.  This is the code of one."""
+    from backend.accounts import invitations
+    from backend.community_db.db_connector import get_db
+    from config.settings import settings
+
+    monkeypatch.setattr(settings, "SIGN_UP", "invite")
+    with get_db() as session:
+        return invitations.create(session)[1]
+
+
+def test_sign_up_with_the_link_of_an_invitation(browse, invitation):
+    page = browse(f"/sign-up#{invitation}")
+    assert page.url == page.site + "/sign-up"                   # the code is out of the address
+    assert page.input_value("#invitation") == invitation
+    assert not [address for address in page.requested if invitation in address]
+    page.evaluate("location.hash = '#main'")                    # the skip link changes nothing
+    assert page.input_value("#invitation") == invitation
+    sign_up(page, password="short")
+    assert page.input_value("#invitation") == invitation and page.get_attribute("#password", "aria-invalid") == "true"
+    sign_up(page)
+    assert page.inner_text("h1") == "Check your email"
+    follow(page, "/confirm-email", code_in(mails_to(EMAIL)[-1]))
+    page.fill("#password", GOOD_PASSWORD)
+    press(page, "Confirm and sign in")
+    assert page.url == page.site + "/check"
+
+
+def test_sign_up_with_an_invitation_without_scripts(browse, invitation):
+    page = browse("/sign-up", java_script_enabled=False)
+    page.fill("#invitation", f"{page.site}/sign-up#{invitation}")
+    sign_up(page)
+    assert page.inner_text("h1") == "Check your email"
+
+
+@pytest.mark.parametrize("width", [320, 375, 1280])
+def test_invitation_page_layout(browse, invitation, width):
+    for path in ("/sign-up", "/sign-in", "/"):
+        page = browse(path, width=width)
+        assert page.evaluate(LAYOUT) == [], path
+        assert page.evaluate(CONTRAST) == [], path
+    page = browse("/sign-up", width=width)
+    page.fill("#invitation", "x" * 43)
+    sign_up(page)
+    assert page.get_attribute("#invitation", "aria-invalid") == "true"
+    assert page.evaluate("document.activeElement.id") == "invitation"
+    assert "This invitation doesn't work." in page.inner_text("#invitation-error")
+    assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []

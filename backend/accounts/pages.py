@@ -19,7 +19,7 @@ from typing import Any, Callable, Optional
 
 from flask import Blueprint, g, redirect, render_template, request, url_for
 
-from backend.accounts import background, cookies, csrf, jobs, limits, mail, passwords, sessions, store
+from backend.accounts import background, cookies, csrf, invitations, jobs, limits, mail, passwords, sessions, store
 from backend.accounts.addresses import normalise
 from backend.accounts.errors import Unavailable
 from backend.api.auth import connect
@@ -44,6 +44,15 @@ _BAD_LINK = ("This link doesn't work any more. It may have been used, replaced b
              "or be more than 1 hour old.")
 _WRONG_CONFIRM = ("That isn't the password from the latest sign-up with this address. You can set a "
                   "new one with \"Forgot password\", which also confirms your email.")
+# One text for every reason, so it tells nothing about an invitation or an address
+_BAD_INVITATION = ("This invitation doesn't work. It may have been used or cancelled, it may be more than 7 days "
+                   "old, or someone may have signed up with it using another address. Check it, or ask for a new one.")
+# Only somebody who has the link from the email sees these
+_ENTER_AGAIN = ("While we test with a small group, that needs an invitation, and none is reserved for your address "
+                "now. A reservation ends after 24 hours. To go on, sign up again with the same address and an "
+                "invitation that still works.")
+_NOT_CONFIRMED = f"Your email address wasn't confirmed. {_ENTER_AGAIN}"
+_NOT_RESET = f"Nothing was changed. Your email address isn't confirmed yet. {_ENTER_AGAIN}"
 _SAME_EMAIL = "That's already your email address."
 _PAUSED = "Your account is paused, so you can't make a token. You can still turn tokens off."
 _TOO_MANY_TOKENS = f"You can have {store.MAX_TOKENS} tokens. Turn one off first."
@@ -178,6 +187,8 @@ def _check_your_email(kind: str, email: str, work: Callable, *arguments: Any):
 @accounts_bp.route("/sign-up", methods=["GET", "POST"])
 @for_visitors
 def sign_up():
+    if invitations.are_needed():
+        return _sign_up_with_invitation()
     typed, errors = _field("email").strip(), _old_form()
     if _needs_answer():
         email, password = normalise(typed), _field("password")
@@ -192,6 +203,38 @@ def sign_up():
                 return _check_your_email("sign-up", email, jobs.sign_up, email,
                                          passwords.hash_password(password))
     return _page("sign_up.html", errors, email=typed)
+
+
+def _sign_up_with_invitation():
+    """
+    The same with an invitation.  Every try counts for the limit, so nobody can go on guessing.
+
+    The answer to an invitation that doesn't work comes before anything looks at the address,
+    and reserving one looks at the invitation only.
+    """
+    typed, code, errors = _field("email").strip(), invitations.code_in(_field("invitation")), _old_form()
+    if _needs_answer():
+        email, password = normalise(typed), _field("password")
+        if not code:
+            errors["invitation"] = "Enter your invitation."
+        if email is None:
+            errors["email"] = _BAD_EMAIL
+        if wrong := passwords.problem_with(password, email or ""):
+            errors["password"] = wrong
+        if not errors:
+            if wait := limits.email_request("sign-up"):
+                errors = _too_many(wait)
+            elif not _reserve(code, email):
+                errors["invitation"] = _BAD_INVITATION
+            else:
+                return _check_your_email("sign-up", email, jobs.sign_up, email,
+                                         passwords.hash_password(password))
+    return _page("sign_up_invite.html", errors, email=typed, invitation=code)
+
+
+def _reserve(code: str, email: str) -> bool:
+    with get_db() as session:
+        return invitations.reserve(session, code, email)
 
 
 def _ask_for_email(form: str, template: str, work: Callable):
@@ -242,14 +285,15 @@ def confirm_email():
             errors = _too_many(wait)
         elif not passwords.is_right(_field("password"), owner.password_hash):
             errors["password"] = _WRONG_CONFIRM
-        elif response := _confirm(code, owner):
+        elif response := _confirm(code, owner, errors):
             return response
         else:
-            errors["form"] = _BAD_LINK
+            errors.setdefault("form", _BAD_LINK)
     return _page("confirm_email.html", errors, code=code)
 
 
-def _confirm(code: str, owner: store.LinkOwner):
+def _confirm(code: str, owner: store.LinkOwner, errors: dict[str, str]):
+    """The answer, or None if it did not work.  Then nothing has changed, and the link still works."""
     with get_db() as session:
         user = store.lock_user(session, owner.user_id, owner.password_hash)
         if user is None or not store.use_link(session, code, store.CONFIRM, user.id):
@@ -258,7 +302,10 @@ def _confirm(code: str, owner: store.LinkOwner):
         store.cancel_links(session, user.id)
         session_id = sessions.create(session, user.id)
         browser_id = store.remember_browser(session, user.id, cookies.read(cookies.BROWSER))
-        store.confirm_user(session, user)
+        if not store.confirm_with_invitation(session, user):
+            session.rollback()
+            errors["form"] = _NOT_CONFIRMED
+            return None
     return _sign_in(redirect(url_for("check_page")), owner.user_id, session_id, browser_id)
 
 
@@ -273,14 +320,20 @@ def reset_password():
             errors["form"] = _BAD_LINK
         elif wrong := passwords.problem_with(password, owner.email):
             errors["password"] = wrong
-        elif response := _reset(code, owner, passwords.hash_password(password)):
+        elif response := _reset(code, owner, passwords.hash_password(password), errors):
             return response
         else:
-            errors["form"] = _BAD_LINK
+            errors.setdefault("form", _BAD_LINK)
     return _page("reset_password.html", errors, code=code)
 
 
-def _reset(code: str, owner: store.LinkOwner, password_hash: str):
+def _reset(code: str, owner: store.LinkOwner, password_hash: str, errors: dict[str, str]):
+    """
+    The answer, or None if it did not work.
+
+    An account that isn't confirmed can't be used, so without an invitation a new password would
+    help nobody.  Then nothing changes and no notice is sent: the password stays, the link too.
+    """
     with get_db() as session:
         user = store.lock_user(session, owner.user_id)
         if user is None or not store.use_link(session, code, store.RESET, user.id):
@@ -290,8 +343,11 @@ def _reset(code: str, owner: store.LinkOwner, password_hash: str):
         store.forget_browsers(session, user.id)
         # So that a stranger who keeps guessing cannot keep the owner from signing in now
         browser_id = store.remember_browser(session, user.id, None)
-        if user.confirmed_at is None:
-            store.confirm_user(session, user)       # the link proves that the address is theirs
+        # The link proves that the address is theirs
+        if user.confirmed_at is None and not store.confirm_with_invitation(session, user):
+            session.rollback()
+            errors["form"] = _NOT_RESET
+            return None
         email = user.email
     log.info("The password of account #%d was reset.", owner.user_id)
     mail.send_notice(email, mail.password_was_reset())
