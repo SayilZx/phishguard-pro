@@ -28,7 +28,7 @@ but for what follows the ?: there an ordinary site has more than those tests let
 _is_ordinary_query() knows what a name may have as its value:
 
     next, return, url ...       an address of this very site
-    email                       one plain email address, without what is clearly another address before its @
+    email, username             one plain email address, without what is clearly another address before its @
     token, sid, gclid ...       a code, unless it reads like an address or one can be decoded from it
     all others                  a few plain words and short numbers
 
@@ -487,12 +487,12 @@ def _is_ordinary_path(path: str) -> bool:
 
 
 # What may follow the ?, by its name in small letters and with _ for -
-_EMAILS = frozenset("email mail e_mail user_email login_email".split())
+_EMAILS = frozenset("email mail e_mail user_email login_email username user_name".split())
 _WORDS_ONLY = frozenset("ref from location code".split())       # of the names that _sends_on() knows
 # Codes that a site makes for itself -> the most characters.  Not "state", in which sign-in pages keep where to go
 # next, and not "key" or "id", which can name a file or a page of somebody
-_CODES = {**dict.fromkeys("token sid session sessionid session_id csrf csrf_token nonce sig signature hash".split(), 64),
-          **dict.fromkeys("gclid fbclid msclkid".split(), 200)}
+_CODES = {**dict.fromkeys("token sid session sessionid session_id phpsessid csrf csrf_token nonce sig signature hash".split(), 64),
+          **dict.fromkeys("gclid fbclid msclkid gbraid wbraid".split(), 200)}
 _NAME_RE = re.compile(r"[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*")
 _LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
 _EMAIL_RE = re.compile(rf"(?=[^@]{{1,64}}@.{{1,253}}$)[A-Za-z0-9_-]+(?:[.+][A-Za-z0-9_-]+)*@(?:{_LABEL}\.)+[A-Za-z]{{2,24}}")
@@ -580,7 +580,6 @@ _CAPITALS_BETWEEN_RE = re.compile(r"[a-z0-9]D(?:OT|ot)[a-zA-Z0-9]|[a-z]{2}2E[a-z
 _LIKE_PERCENT_RE = re.compile(r"(?:[-_]?(?:0?x|u00)|[-_])(?:25)*([2-7][0-9a-f])", re.I)
 # A dot as a word or as its number, and an ending behind it: evildotru, evil-punkt-de, evil2Exyz, evil-u002E-io
 _DOT_RE = re.compile(r"[-_ +,]*(?:dot|(?<![a-z0-9])(?:point|punkt|period)(?![a-z0-9])|(?:0?x|u00)?(?:25)*2e)[-_ +,]*")
-_DOT_AFTER_0_RE = re.compile(_DOT_RE.pattern.replace("0?x", "x"))          # 203x2E0x2E113: the 0 belongs to the address
 _BEHIND_DOT_RE = re.compile(r"(?=(?:(?<![a-z0-9])[a-z0-9]|[a-z0-9][a-z])\.([a-z]{2,})(?![a-z]))")
 _SLASH_RE = re.compile(r"(?:0?x|u00)?(?:25)*2f|slash|colon", re.I)
 # evil--ru, evil-co-uk
@@ -619,7 +618,7 @@ def _names_address(value: str, is_words: bool = False, is_name: bool = False) ->
     value = _GUID_RE.sub("", value)             # its first part always looks like a number
     value = re.sub(r"([-_ +,]{3})[-_ +,]+", r"\1", value)       # hundreds of them would take long to read
     small = value.lower()
-    dotted = [dot.sub(".", text) for text in (small, small[::-1]) for dot in (_DOT_RE, _DOT_AFTER_0_RE)]
+    dotted = [_DOT_RE.sub(".", text) for text in (small, small[::-1])]
     if any(_FOUR_NUMBERS_RE.search(text) for text in (value, *dotted)):
         return True
     if not is_words and (
@@ -646,11 +645,16 @@ def _names_address(value: str, is_words: bool = False, is_name: bool = False) ->
             return True
         if (is_words or is_name) and is_backwards:
             break                               # single words backwards are other words: top-ten
-        # evil-example
+        # evil-example, and evil-com-3xYz or bit-ly-3xYz in a code of mixed letters
+        words = [word for word in re.split(r"[-_ +,.]+", text) if word][1:]
+        has_short = not is_backwards and len(value) <= 64           # longer random codes have -ly- too often
         if is_words or is_name or text.islower() or text.isupper() or _is_plain_value(text):
-            words = [word for word in re.split(r"[-_ +,.]+", small) if word][1:]
-            if any(word in _ENDINGS or not (is_words or is_name) and word.isalpha() and _is_ending(word) for word in words):
+            is_every = not (is_words or is_name)
+            if any(word.lower() in _ENDINGS or is_every and word.isalpha() and _is_ending(word.lower()) for word in words):
                 return True
+        elif any(word.lower() in _ENDINGS or has_short and re.fullmatch(r"[a-z]{2}", word) and _is_ending(word)
+                 for word in words):
+            return True
     return False
 
 
@@ -663,7 +667,6 @@ _READABLE_RES = {least: re.compile(rb"[ -~]{%d,}" % least) for least in (5, 7, 1
 _ADDRESS_RE = re.compile(rb"[a-z0-9-]{2,}\.[a-z]{2,}|[a-z0-9-]\.[a-z]{3,}|[/\\]{2}[a-z0-9\[]|[a-z0-9\]][/\\]{2}|"
                          rb"%[2-7][0-9a-f]|localhost|https?:|:s?ptth|::[0-9a-f]|\d{1,3}(?:\.\d{1,3}){3}", re.I)
 _SHORT_ADDRESS_RE = re.compile(rb"(?=.*[./:\\])[\t\r\n -~]{3,}", re.S)        # t.co/x, 1.1.1, ::1
-_SHORTEST_ADDRESS_RE = re.compile(rb"[a-z0-9-]+\.[a-z0-9-]+", re.I)       # t.co, also from behind
 _CODE_ALONE_RE = re.compile(rb"[A-Za-z0-9_+/-]{4,}=*")
 _MAYBE_CODE_RE = re.compile(rb"[A-Za-z0-9_+/-]{7,}")
 # Two alphabets.  Hex digits alone are read as hex
@@ -726,8 +729,7 @@ def _hides_address(code: str, depth: int = _CODES_IN_CODES) -> bool:
     for text in (code, code[::-1]):
         for data, how_much, is_mixed in _readings(text):
             data = data.replace(b"\0", b"")                     # letters of two bytes
-            if (how_much == _ALL and not is_mixed and len(data) < _SHORT_TEXT and _SHORT_ADDRESS_RE.fullmatch(data)
-                    or how_much and len(data) < 6 and _SHORTEST_ADDRESS_RE.fullmatch(data)):
+            if how_much == _ALL and not is_mixed and len(data) < _SHORT_TEXT and _SHORT_ADDRESS_RE.fullmatch(data):
                 return True
             if len(data) >= (_SHORT_TEXT if how_much else _LONG_TEXT) and _is_text(data):
                 return True
@@ -736,6 +738,7 @@ def _hides_address(code: str, depth: int = _CODES_IN_CODES) -> bool:
             runs = _READABLE_RES[least].findall(data)
             if any(_ADDRESS_RE.search(run) or len(data) < 24 and _ADDRESS_RE.search(run[::-1]) for run in runs):
                 return True
+            # Letters at the ends that don't belong to it spoil the text, but not a code in the middle
             if depth > 1 and any(_hides_address(run.decode().replace("+", "-").replace("/", "_"), depth - 1)
                                  for run in ([data] if _CODE_ALONE_RE.fullmatch(data) else _MAYBE_CODE_RE.findall(data))):
                 return True

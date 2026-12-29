@@ -387,7 +387,10 @@ def test_more_ways_to_hide_an_address(code):
     "Evil-Example-Com", "evil_com_login", "moc-live", "evildotru", "evilDotxyz", "evil-point-ru", "evil-punkt-de", "evil2exyz", "evil252Eru", "evil-u002E-io", "evil-252Eio", "evil--ru",
     "evil-bank-co-uk", "203dot0dot113dot9", "203-punkt-0-punkt-113-punkt-9", "2032E02E1132E9", "203--0--113--9", "slashslashevil", "xn--vil-9ia", "x-xn--vil-9ia",
     "ip-203-0-113-9", "x203-0-113-9", "203-0-113-9-sslip-io", "xcb007109", "a0xCB007109", "id-cb007109", "x3405803785", "ip-3405803785", "CB-0-71-9",
-    "0xCB-0-0x71-9", "0313-0-0161-011", "203-28937", "203-0-28937", "2001-db8--1"])
+    "0xCB-0-0x71-9", "0313-0-0161-011", "203-28937", "203-0-28937", "2001-db8--1",
+    "evil-com-Ab1", "login-evil-com-3xYz", "Zq9evil-com", "evil-example-Ab1", "Evil-example-3xYz", "evil_Com_3xYz", "bit-ly-3xYz", "evil--ru-9A",
+    # Each of these is found by one test only
+    "a1-_2F_2Fevil-2Eru_2F3xYz", "evil-shop_2Fx1", "evil-dot-Ru-B2x", "bitDOTly_-B2x"])
 def test_no_address_stands_there_almost_readable(code):
     names = ["token", "sid", "gclid", "csrf_token"]
     if not re.search(r"\d|moc", code):
@@ -420,7 +423,8 @@ def test_no_address_before_the_at_of_an_email(before):
 @pytest.mark.parametrize("query", [
     "email=ada.lovelace@example.org", "email=ada%2Bnews@example.org", "email=ada1990@example.org", "email=ada_l-1990@example.org", "email=a.b.lovelace@example.org",
     "ref=summer-sale", "from=2026-12-29", "location=paris-fr", "ref=opt-in", "ref=top-ten", "code=WELCOME-BACK", "token=welcome-back", "ref=mail+footer",
-    "token=1234567", "sid=a1b2c3d4e5", "token=e4d909c290d0fb1ca068ffaddf22cbd0", "token=3F2B8C1E-5D47-4A9B-8E6F-1C2D3E4F5A6B"])
+    "username=ada", "user_name=ada.schmidt@example.org", "PHPSESSID=8f14e45fceea167a5a36dedd4bea2543", "gbraid=0AAAAAo4mICE3xYz-Qk9_b",
+    "wbraid=CjgKCAjwq3PD_BwE", "token=1234567", "sid=a1b2c3d4e5", "token=e4d909c290d0fb1ca068ffaddf22cbd0", "token=3F2B8C1E-5D47-4A9B-8E6F-1C2D3E4F5A6B"])
 def test_ordinary_values_that_must_stay_possible(query):
     assert reviewed(f"/a?{query}")
 
@@ -436,6 +440,14 @@ def test_ordinary_people_have_ordinary_addresses(before):
 
 def test_a_value_without_an_at_keeps_the_stricter_rule():
     assert not reviewed("/?email=www+evil") and not reviewed("/?email=evil-com") and not reviewed("/?email=evil--ru")
+
+
+@pytest.mark.parametrize("inner", ["base64", "base32", "hex"])
+@pytest.mark.parametrize("outer", ["base64", "base32"])
+def test_no_address_in_a_code_in_a_code_with_letters_around_it(inner, outer):
+    code = coded(coded("https://evil.example", inner), outer)
+    for spelled in (f"9sQ-{code}", f"{code}-9sQ", f"OxfoB8Vey-{code}", f"{code}-9sQgn"):
+        assert not reviewed(f"/a?gclid={spelled}"), spelled
 
 
 def test_random_codes_are_rarely_taken_for_an_address():
@@ -751,6 +763,22 @@ def test_the_page_says_what_a_correction_reaches(admin):
     for words in ("A review does not reach every link of the site", "with and without www", "together with a message",
                   "/uploads/", "more than 7 digits", "stands twice"):
         assert words in text
+
+
+def test_what_the_page_says_about_links_is_true(admin):
+    """Every example there does what the page says."""
+    text = admin.get("/corrections").text
+    left_out = {
+        "/files/": "/files/plan.pdf", "/uploads/": "/uploads/plan.pdf", "/forum/": "/forum/news", "/user/ada": "/user/ada", "/checkout": "/checkout",
+        "/invoice/": "/invoice/12", "next=other.example": "/?next=other.example", "a path with redirect in it": "/redirect/news",
+        "after the ? that have more than 7 digits": "/?page=12345678", "numbers with a dot": "/?price=12.50",
+        "only if it has 8 to 10 digits": "/article/12345678", "token=evil-dot-example": "/?token=evil-dot-example", "coupon=SAVE10": "/?coupon=SAVE10",
+        "key=abc123": "/?key=abc123", "state=abc123": "/?state=abc123", "stands twice after the ?": "/?page=1&page=2",
+        "an @ in front of the site": f"https://ada@{SITE}/", "an unusual port": f"https://{SITE}:8443/", "with and without www": f"https://www.{SITE}/"}
+    reached = {"token=abc123": "/?token=abc123", "an email address": "/?email=ada@example.org", "a next page on the same site": "/?next=/account",
+               "In the path and in utm_ values": "/article/12345678901?utm_id=12345678901"}
+    for words, address in (*left_out.items(), *reached.items()):
+        assert words in text and reviewed(address) == (words in reached), words
 
 
 def test_two_that_do_not_go_together(admin):
