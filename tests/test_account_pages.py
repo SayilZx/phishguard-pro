@@ -9,6 +9,7 @@ import re
 
 import pytest
 
+from backend.accounts.keyed import new_secret
 from config.product import PRODUCT_NAME
 from tests.conftest import GOOD_PASSWORD, FakeUrlModel, attach_models, code_in, count_rows, mails_to, run_sql
 from tests.test_pages import CONTRAST, LAYOUT, scan_link
@@ -349,16 +350,45 @@ def test_account_page_mistakes(account, browse):
 
 @pytest.mark.parametrize("path", ["/confirm-email", "/reset-password", "/change-email"])
 def test_code_moves_out_of_the_address(browse, path):
-    page = browse(f"{path}#some-code_1")
+    first, second = new_secret(), new_secret()
+    page = browse(f"{path}#{first}")
     assert page.url == page.site + path
-    assert page.input_value("#code") == "some-code_1"
+    assert page.input_value("#code") == first
     assert page.locator("#code-missing").is_hidden()
-    assert not any("some-code_1" in address.split("#")[0] for address in page.requested)
+    assert not any(first in address.split("#")[0] for address in page.requested)
     assert page.evaluate("JSON.stringify([{...sessionStorage}, {...localStorage}])") == "[{},{}]"
 
-    page.evaluate("location.hash = 'second-code'")         # another link in the same tab
-    page.wait_for_function("document.getElementById('code').value === 'second-code'")
+    page.evaluate("code => { location.hash = code; }", second)      # another link in the same tab
+    page.wait_for_function("code => document.getElementById('code').value === code", arg=second)
     assert page.url == page.site + path
+
+
+def test_every_real_code_is_taken_from_the_address(browse):
+    """Hundreds of codes from the real generator, also those that start with - or _."""
+    page = browse("/confirm-email")
+    codes = [new_secret() for _ in range(500)]
+    codes += [mark + code[1:] for mark in "-_" for code in codes[:5]]
+    refused = page.evaluate("""codes => codes.filter(code => {
+        history.replaceState(null, '', '#' + code);
+        return codeInAddress() !== code;
+    })""", codes)
+    assert refused == []
+
+
+@pytest.mark.parametrize("path", ["/confirm-email", "/reset-password", "/change-email"])
+@pytest.mark.parametrize("has_code", [False, True])
+def test_the_skip_link_is_no_code(browse, path, has_code):
+    code = new_secret() if has_code else ""
+    page = browse(f"{path}#{code}" if has_code else path)
+    page.focus(".skip-link")
+    page.keyboard.press("Enter")
+    page.wait_for_function("location.hash === '#main'")
+    page.wait_for_timeout(100)
+    assert page.input_value("#code") == code
+    assert page.locator("main button[type=submit]").is_disabled() is not has_code
+    assert page.locator("#code-missing").is_visible() is not has_code
+    page = browse(f"{path}#main")                           # also when the page is opened like this
+    assert page.input_value("#code") == "" and page.locator("main button[type=submit]").is_disabled()
 
 
 @pytest.mark.parametrize("path", ["/confirm-email", "/reset-password", "/change-email"])

@@ -14,6 +14,12 @@ function initOwnAddress() {
   line.replaceChildren(...PhishLink.linkNodes(line.dataset.address || window.location.origin));
 }
 
+/** The code behind the # of the address, or ''.  Every real one has 43 characters; #main is the skip link. */
+function codeInAddress() {
+  const code = window.location.hash.slice(1);
+  return /^[\w-]{20,}$/.test(code) ? code : '';
+}
+
 /**
  * The code stands behind the # of an email link, so browsers do not send it when they open
  * the link.  It moves into the form and out of the address.  Only the button sends it.
@@ -23,7 +29,7 @@ function initCode() {
   if (!form) return;
   const input = form.elements.code;
   const read = () => {
-    const code = window.location.hash.slice(1);
+    const code = codeInAddress();
     if (code) {
       input.value = code;
       window.history.replaceState(null, '', window.location.pathname);
@@ -40,8 +46,8 @@ function initInvitation() {
   const input = document.getElementById('invitation');
   if (!input) return;
   const read = () => {
-    const code = window.location.hash.slice(1);
-    if (!/^[\w-]{20,}$/.test(code)) return;          // for example #main, from the skip link
+    const code = codeInAddress();
+    if (!code) return;
     input.value = code;
     window.history.replaceState(null, '', window.location.pathname);
   };
