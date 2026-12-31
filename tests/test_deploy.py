@@ -67,7 +67,20 @@ def test_nothing_is_removed_through_a_variable_that_may_be_empty(path):
             assert not re.search(r'\$(?!\{\w+:\?\})', target), line
 
 
-@pytest.mark.parametrize("path", sorted(path for path in DEPLOY.rglob("*") if path.is_file()), ids=_name)
+def _is_ours(path):
+    """Not what Python left behind when it ran a file of this folder."""
+    return path.is_file() and "__pycache__" not in path.parts and path.suffix not in (".pyc", ".pyo")
+
+
+def test_compiled_files_are_left_out(tmp_path):
+    for name in ("__pycache__/ranges.cpython-311.pyc", "__pycache__/note.txt", "old.pyc", "old.pyo", "ranges.py", "tabbas"):
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(b"\xa7\r\r\n")
+    assert {path.name for path in tmp_path.rglob("*") if _is_ours(path)} == {"ranges.py", "tabbas"}
+
+
+@pytest.mark.parametrize("path", sorted(filter(_is_ours, DEPLOY.rglob("*"))), ids=_name)
 def test_there_is_no_secret_in_it(path):
     text = path.read_text(encoding="utf-8")
     assert not re.search(r"AGE-SECRET-KEY-\w|BEGIN [A-Z ]*PRIVATE KEY|\bage1[a-z0-9]{58}\b|hc-ping\.com/[0-9a-f]", text)
