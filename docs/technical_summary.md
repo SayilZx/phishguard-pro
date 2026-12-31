@@ -145,6 +145,7 @@ return ScanResponse (JSON)
 |------|---------|
 | `backend/api/schemas.py` | Pydantic v2 request and response models. Unknown fields are rejected, and so are URLs without a usable host. |
 | `backend/api/routes.py` | The five API routes and their rate limits. `_check_url()` and `_check_message()` return a result only when a trained model ran. A link inside a message is scored from its text only. |
+| `backend/api/guidance.py` | Decides once whether we are not sure about a result, and words what people can do about it, for `guidance` in `/scan` and `/history`. The pages show it as it is. |
 | `backend/api/reasons.py` | Words everything that is told about a scan, for `reasons` in `/scan` and `/history`. The pages show that list as it is. |
 | `backend/community_db/shared_link.py` | Shortens a reported link to its site and path. |
 | `backend/api/combine.py` | The combined score and the floors of the warning rules, with their reasons. |
@@ -351,6 +352,7 @@ Checks a URL, a message, or both.
   "checks_completed": ["url", "message"],
   "checks_failed": [],
   "partial": false,
+  "guidance": null,
   "url_result": {
     "url_score": 0.9993,
     "features": null,
@@ -488,6 +490,35 @@ What could not be checked is `null` in `has_a_record`, `has_mx_record`, `has_ns_
 | `correction` | What an admin decided about the submitted link (section 9): `kind` (`phishing` or `reviewed`), `reviewed_on` (a date in UTC) and `text`, the sentence to show with it. Otherwise `null`. Links inside a message are not corrected. |
 | `shares` | What the answers `phishing` and `genuine` would count for: the site and path of the submitted link, or `null` if nothing would be shared. |
 
+**Field added for what to do**
+
+`guidance` says what people can do about a result, in the words that the pages show. It changes no score and no level, and every other field keeps its meaning. It is also in each row of `/history`. For a link that is `MEDIUM_RISK` only because of its score:
+
+```json
+"guidance": {
+  "code": "NOT_SURE",
+  "title": "We're not sure about this link",
+  "text": "It has some warning signs, but not enough for us to tell whether it's genuine. Be careful, and before you trust it:",
+  "steps": [
+    "Don't sign in or pay through this link.",
+    "Type the official address into your browser yourself, or open the official app.",
+    "Contact the organisation using a number or app you already trust."
+  ]
+}
+```
+
+| `code` | When | `title` |
+|---|---|---|
+| `NOT_SURE` | `MEDIUM_RISK`, and we found nothing that we can name: the score alone decided, or only links in the message that were not checked. In the second case `text` does not speak of warning signs. | "We're not sure about this link", or "message" |
+| `BEFORE_YOU_TRUST_IT` | `MEDIUM_RISK` with a named warning sign, or `LOW_RISK` for a short link. | `null`: the usual title of the result stays. |
+| `PARTLY_CHECKED` | `LOW_RISK` with `partial: true`. | `null` |
+
+It is `null` for `HIGH_RISK`, for a corrected result, and for a complete `LOW_RISK`. A named warning sign is anything of this kind that we found: a sign in the address (also a word such as "login", or http), a note in `link_note`, a site that was registered recently, pressure in the wording, an entry in `warnings`, or likeness to a known message or story. A registration, DNS record or country that could not be looked up is none, and does not make a result partial.
+
+`steps` leaves out what `link_note` already says about this very link, so show both. A message has steps of its own.
+
+Why a scan was `MEDIUM_RISK` is saved with it in one word, so that the history says the same as the new result. For scans from before this was saved, `guidance` is `null` if they are `MEDIUM_RISK`, and the pages show their earlier wording.
+
 ---
 
 ### `POST /api/v1/report`
@@ -579,7 +610,7 @@ Returns the caller's own recent scans. Scans made before tokens had owners are n
 }
 ```
 
-The example leaves out `link_note`, `reasons`, `destination_hidden`, `link_service`, `link_company` and `link_site_of`. They mean the same as in `/scan`, are not saved, and are worked out again from the saved scan.
+The example leaves out `guidance`, `link_note`, `reasons`, `destination_hidden`, `link_service`, `link_company` and `link_site_of`. They mean the same as in `/scan` and are worked out again from the saved scan.
 
 `checks_failed` lists the checks (`"url"`, `"message"`) that were asked for but not completed, and `partial` is `true` when there is one. `verdict` has only two values here: `"phishing"` when the combined score is above 0.70, otherwise `"legitimate"`. For a partial scan it covers only the part that was checked.
 
@@ -720,6 +751,7 @@ Every completed scan. The owner can read it through `/history`. Rows are not del
 | `report_confirmed` | BOOLEAN | Yes | The owner's answer: true = phishing, false = genuine. Null = not sure, or not answered yet (then `reported_at` is null too). |
 | `feedback_link` | VARCHAR(2048) | Yes | The site and path that this answer is counted for. Null = it counts for nothing. |
 | `feedback_may_improve` | BOOLEAN | Yes | The owner's consent to use the answer to improve the checks. |
+| `medium_because` | VARCHAR(16) | Yes | Why our own result is `MEDIUM_RISK`: `signs` (something that we can name), `score` or `unchecked_links`. Null for other levels and for scans from before this was saved. |
 
 **Indexes:** `ix_scan_records_scanned_at`, `ix_scan_records_verdict`, `ix_scan_records_url`, `ix_scan_records_consumer_scanned`, `ix_scan_records_feedback_link`
 
@@ -1776,6 +1808,8 @@ For feedback, corrections and daily limits it adds the tables `genuine_reports` 
 `python scripts/migrate_database.py --undo-feedback delete-feedback` takes this back. It deletes the answers "genuine" from the counts, all corrections, the consents and the daily limits. Accounts, scans, tokens, admins and reports of phishing stay.
 
 For invitations it adds the table `invitations` and changes nothing else. `python scripts/migrate_database.py --undo-invitations delete-invitations` removes it with all invitations and says how many there were. Accounts that were made with one stay. The version before it also works on the updated database, but there everybody can sign up.
+
+For what to do about a result it adds the empty column `medium_because` to `scan_records` and changes nothing else. `python scripts/migrate_database.py --undo-guidance` removes it again, and every scan stays. The version before it also works on the updated database, and leaves the column empty.
 
 **To go back to a version without accounts,** first run `python scripts/migrate_database.py --undo-accounts delete-all-accounts`. It deletes every account with its scans and tokens, the admins with their log, all invitations, and what the update for feedback added. An older version would also start without that, but it would accept the tokens of accounts as ordinary tokens.
 
