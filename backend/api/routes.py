@@ -67,6 +67,7 @@ from backend import corrections
 from backend.api import reasons as wording
 from backend.api.auth import refuse_paused
 from backend.api.combine import combine_scores
+from backend.api.guidance import guidance, why_medium
 from backend.api.schemas import (
     ScanRequest, ReportRequest,
     ScanResponse, URLResult, NLPResult, SimilarityResult,
@@ -592,8 +593,8 @@ def scan():
                           if checks[name]["verdict"]]
         similarity_score = similarity_data["similarity_score"] if similarity_data else None
 
-        combined_score = combine_scores(
-            [url_score, nlp_score, findings.links_score if findings else None], raised_by)
+        scores = [url_score, nlp_score, findings.links_score if findings else None]
+        combined_score = combine_scores(scores, raised_by)
         verdict = verdict_of(combined_score)
         reasons = _overall_reasons(checks)
         links_missed = findings.links["not_checked"] if findings else 0
@@ -620,6 +621,12 @@ def scan():
         reasons += wording.about_message(cues_detected, (nlp_data or {}).get("cue_keywords_found"))
         if url_data:
             reasons += wording.about_registration(scan_req.url, url_data["whois"])
+        link_note = _link_note(scan_req.url, verdict_of(url_score), rules is not None) if url_data else None
+        medium_because = why_medium(
+            verdict, raised_by, url=scan_req.url, judged=judged, link_note=link_note,
+            whois=url_data["whois"] if url_data else None, findings=findings, cues=cues_detected,
+            highest_score=combine_scores(scores))
+        is_partial = bool(failed or links_missed)
         if len(completed) == 2:
             scan_type = "combined"
         else:
@@ -645,6 +652,7 @@ def scan():
                 cues_detected    = cues_detected,
                 scan_type        = scan_type,
                 ip_address       = client_ip()[:45],
+                medium_because   = medium_because,
                 **g.api_consumer["owner"],
             )
             response_data = ScanResponse(
@@ -664,7 +672,11 @@ def scan():
                 checks_requested  = requested,
                 checks_completed  = completed,
                 checks_failed     = failed,
-                partial           = bool(failed or links_missed),
+                partial           = is_partial,
+                guidance          = guidance(
+                    shown, medium_because, is_corrected=correction is not None, has_message=bool(scan_req.message),
+                    is_partial=is_partial, destination_hidden=bool(facts and facts.destination_hidden),
+                    link_note=link_note),
                 checks            = checks,
                 reasons           = list(dict.fromkeys(reasons)),
                 warnings          = findings.warnings if findings else [],
@@ -674,8 +686,7 @@ def scan():
                                      "url": scorer.version if scorer else None,
                                      "link_rules": rules.label if rules else None},
                 link_signs        = list(facts.signs) if facts else None,
-                link_note         = (_link_note(scan_req.url, verdict_of(url_score), rules is not None)
-                                     if url_data else None),
+                link_note         = link_note,
                 link_model_score  = judged.model_score if judged else None,
                 link_rules        = list(judged.rules) if judged else [],
                 **_link_facts(facts),
@@ -799,6 +810,10 @@ def history():
             facts = judge([url], [None])[0].facts if url else None
             scan.update(_link_facts(facts))
             scan["reasons"] = wording.of_saved_scan(scan, facts.signs if facts else ())
+            scan["guidance"] = guidance(
+                scan["risk_level"], scan.pop("medium_because"), is_corrected=correction is not None,
+                has_message=bool(scan["message_scanned"]), is_partial=scan["partial"],
+                destination_hidden=bool(facts and facts.destination_hidden), link_note=scan["link_note"])
         response = HistoryResponse(count=len(scans), scans=scans)
         return jsonify(response.model_dump(mode="json")), 200
 

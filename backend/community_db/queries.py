@@ -89,6 +89,7 @@ def save_scan_record(
     cues_detected:    list[str]       = None,
     scan_type:        str             = "url",
     ip_address:       Optional[str]   = None,
+    medium_because:   Optional[str]   = None,
     consumer_id:      Optional[int]   = None,
     user_id:          Optional[int]   = None,
 ) -> ScanRecord:
@@ -111,6 +112,7 @@ def save_scan_record(
         cues_detected:    List of cue labels from predict_with_cues().
         scan_type:        "url" | "text" | "combined"
         ip_address:       Client IP for audit trail.
+        medium_because:   Why it is MEDIUM_RISK, see api/guidance.py (None if it is not).
         consumer_id:      Token without an account that submitted the scan.
         user_id:          Account that submitted it.  Give one of the two: without an
                           owner nobody can read the scan.
@@ -141,6 +143,7 @@ def save_scan_record(
         cues_detected    = cues_detected or [],
         scan_type        = scan_type,
         ip_address       = ip_address,
+        medium_because   = medium_because,
         consumer_id      = consumer_id,
         user_id          = user_id,
     )

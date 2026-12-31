@@ -288,7 +288,7 @@ OLD_PARTS = {
 }
 NEW_FIELDS = {"checks", "reasons", "warnings", "message_links", "notices", "model_versions", "link_signs",
               "link_note", "destination_hidden", "link_service", "link_company", "link_site_of", "link_model_score", "link_rules",
-              "own_verdict", "correction", "shares"}
+              "own_verdict", "correction", "shares", "guidance"}
 
 
 def test_older_clients_find_every_field_they_know(app, user):
@@ -313,7 +313,7 @@ def test_history_keeps_its_fields(app, user):
         "id", "url_scanned", "message_scanned", "url_score", "nlp_score", "similarity_score",
         "combined_score", "verdict", "cues_detected", "scan_type", "scanned_at", "checks_failed", "partial",
         "link_note", "reasons", "destination_hidden", "link_service", "link_company", "link_site_of",
-        "shares", "feedback", "may_improve", "correction", "risk_level"}
+        "shares", "feedback", "may_improve", "correction", "risk_level", "guidance"}
     # The danger was in the message, so it is not written down for the submitted link
     assert (row["url_score"], row["nlp_score"], row["combined_score"]) == (0.05, 0.1, 0.95)
     assert row["verdict"] == "phishing" and row["risk_level"] == "HIGH_RISK"

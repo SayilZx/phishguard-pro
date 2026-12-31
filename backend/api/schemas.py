@@ -36,6 +36,7 @@ Schema index
     CheckResult      Status, score and reasons of one check
     MessageLinks     The links found in the message, and how many were checked
     MessageWarning   One warning about the message
+    Guidance         What people can do about the result
 """
 
 from __future__ import annotations
@@ -360,6 +361,17 @@ class Correction(BaseModel):
     text: str = Field(..., description="The same in words. It never says that a site is safe.")
 
 
+class Guidance(BaseModel):
+    """What people can do about the result.  See backend/api/guidance.py."""
+
+    code: str = Field(..., description='"NOT_SURE" (nothing in particular was found, but it is not LOW_RISK) | '
+                                       '"PARTLY_CHECKED" | "BEFORE_YOU_TRUST_IT".')
+    title: Optional[str] = Field(
+        default=None, description='A title for the result, only with "NOT_SURE".')
+    text: str = Field(..., description="A sentence that leads to the steps.")
+    steps: list[str] = Field(..., description="Short steps, in this order. What link_note already says is left out.")
+
+
 class ScanResponse(BaseModel):
     """
     Full response returned by ``POST /api/v1/scan``.
@@ -448,6 +460,12 @@ class ScanResponse(BaseModel):
         description="Result of each check by name: url, message, message_links, link_text, "
                     "claimed_company, run_request, community_reports, attack_stories. "
                     "Checks that do not apply to the input are left out.",
+    )
+    guidance: Optional[Guidance] = Field(
+        default=None,
+        description="What people can do about the result, in the words of the pages. It changes no score. Null for "
+                    "HIGH_RISK, for a correction, for a complete LOW_RISK whose destination can be seen, and in "
+                    "/history for a MEDIUM_RISK scan from before this was saved.",
     )
     reasons: list[str] = Field(
         default_factory=list,

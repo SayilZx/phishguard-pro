@@ -59,6 +59,7 @@ def test_update_undo_and_update_again(client, before_feedback, script, capsys): 
     run_sql("UPDATE users SET checks_per_day = 5")
     capsys.readouterr()
     assert script.main(UNDO) == 0
+    assert script.main(["--undo-guidance"]) == 0        # a later step of its own
     out = capsys.readouterr().out
     assert "1 links reported as genuine, 2 corrections and 1 daily limits" in out
     for _ in range(2):

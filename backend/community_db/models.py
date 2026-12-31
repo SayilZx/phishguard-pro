@@ -278,6 +278,8 @@ class ScanRecord(Base):
                     NULL = it counts for nothing.
     feedback_may_improve
                     The owner lets us use it to improve the checks.
+    medium_because  Why our own result is MEDIUM_RISK, a word from api/guidance.py.
+                    NULL = it is not, or the scan is from before this was noted.
     """
 
     __tablename__ = "scan_records"
@@ -340,6 +342,7 @@ class ScanRecord(Base):
     report_confirmed = Column(Boolean, nullable=True)
     feedback_link    = Column(String(2048), nullable=True)
     feedback_may_improve = Column(Boolean, nullable=True)
+    medium_because   = Column(String(16), nullable=True)
 
     @property
     def feedback(self) -> Optional[str]:
@@ -376,6 +379,7 @@ class ScanRecord(Base):
             "partial":          bool(self.checks_failed),
             "feedback":         self.feedback,
             "may_improve":      bool(self.feedback_may_improve),
+            "medium_because":   self.medium_because,
         }
 
     def __repr__(self) -> str:

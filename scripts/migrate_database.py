@@ -4,6 +4,7 @@ scripts/migrate_database.py
 Bring an existing Tabbas database up to the current schema.
 
     python scripts/migrate_database.py
+    python scripts/migrate_database.py --undo-guidance
     python scripts/migrate_database.py --undo-invitations delete-invitations
     python scripts/migrate_database.py --undo-feedback delete-feedback
     python scripts/migrate_database.py --undo-admin delete-admin-log
@@ -41,11 +42,17 @@ What it does, in one transaction
      database.  Answers that it saves are filled in when this is run again.
   9. Invitations: adds the table invitations.  No other table changes, and the version of the
      app before this step also works with the updated database, but there everybody can sign up.
+ 10. What to do about a result: adds the empty column medium_because to scan_records.  New
+     scans of MEDIUM_RISK note there in one word why, so that the history can say the same as
+     the new result.  Older scans keep the empty value.  The version of the app before this step
+     also works with the updated database.
 
 It is safe to run again: steps that are already done are skipped.  Afterwards
 api_consumers is rewritten (VACUUM FULL) because PostgreSQL otherwise keeps
 the old plain-text values in the table file.  Existing backups and WAL archives
 still contain them.
+
+--undo-guidance takes back step 10 and nothing else.  Every scan stays, without that one word.
 
 --undo-invitations takes back step 9 and nothing else.  It DELETES every invitation, also the open
 ones, so the words "delete-invitations" are needed.  Accounts that were made with one stay.
@@ -55,7 +62,7 @@ genuine, every correction and every daily limit that an admin set, so the words
 "delete-feedback" are needed.  Reports of phishing and their counts stay, and each scan still
 knows its answer.
 
---undo-admin takes back steps 7 to 9.  It DELETES every admin, the whole action
+--undo-admin takes back steps 7 to 10.  It DELETES every admin, the whole action
 log and every invitation, which nobody could make or cancel without the admin site, so the words "delete-admin-log" are needed.  Paused accounts are active again, because
 the older app does not know what a pause is.  Accounts, scans, tokens and reports of phishing
 stay.
@@ -63,7 +70,7 @@ stay.
 --undo-email-change takes back step 6 and nothing else.  Links for a change that is still
 open stop working.  Every account, scan and API token stays.
 
---undo-accounts takes back steps 5 to 9.  It DELETES every account with its
+--undo-accounts takes back steps 5 to 10.  It DELETES every account with its
 scans and API tokens, the admins with their log and every invitation, so the words "delete-all-accounts" are
 needed.  Tokens without an
 account, their scans and the confirmed reports stay.
@@ -179,6 +186,7 @@ _FEEDBACK_COLUMNS = (
 )
 _FEEDBACK_TABLES = ("genuine_reports", "site_corrections")
 _INVITATION_TABLE = "invitations"
+_GUIDANCE_COLUMN = "medium_because"
 UNDO_WORDS = "delete-all-accounts"
 UNDO_FEEDBACK_WORDS = "delete-feedback"
 UNDO_ADMIN_WORDS = "delete-admin-log"
@@ -234,6 +242,22 @@ def _migrate_feedback(conn: Connection) -> None:
                           "WHERE id = :id"), {"link": link, "id": row.id})
 
 
+def _migrate_guidance(conn: Connection) -> None:
+    conn.execute(text(f"ALTER TABLE scan_records ADD COLUMN IF NOT EXISTS {_GUIDANCE_COLUMN} VARCHAR(16)"))
+
+
+def _remove_guidance(conn: Connection) -> None:
+    """Take back step 10."""
+    conn.execute(text(f"ALTER TABLE IF EXISTS scan_records DROP COLUMN IF EXISTS {_GUIDANCE_COLUMN}"))
+
+
+def undo_guidance() -> None:
+    """Remove what step 10 added.  All of it or nothing."""
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_LOCK_ID})
+        _remove_guidance(conn)
+
+
 def _remove_feedback(conn: Connection) -> dict[str, int]:
     """Take back step 8.  Returns how much of it is gone."""
     tables = set(inspect(conn).get_table_names())
@@ -276,11 +300,12 @@ def undo_invitations() -> int:
 
 def _remove_admin(conn: Connection) -> dict[str, int]:
     """
-    Take back steps 7 to 9: without the admin site nobody could end a correction or cancel an
+    Take back steps 7 to 10: without the admin site nobody could end a correction or cancel an
     invitation.  Returns how many accounts were paused, and how many log entries and invitations
     are gone.
     """
     removed = {"paused": 0, "entries": 0, "invitations": _remove_invitations(conn)}
+    _remove_guidance(conn)
     _remove_feedback(conn)
     tables = set(inspect(conn).get_table_names())
     if "users" in tables and "paused_at" in _columns(conn, "users"):
@@ -296,7 +321,7 @@ def _remove_admin(conn: Connection) -> dict[str, int]:
 
 
 def undo_admin() -> dict[str, int]:
-    """Remove what steps 7 to 9 added.  All of it or nothing."""
+    """Remove what steps 7 to 10 added.  All of it or nothing."""
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_LOCK_ID})
         return _remove_admin(conn)
@@ -315,7 +340,7 @@ def undo_email_change() -> None:
 
 
 def undo_accounts() -> dict[str, int]:
-    """Remove all accounts and everything that steps 5 to 9 added.  All of it or nothing."""
+    """Remove all accounts and everything that steps 5 to 10 added.  All of it or nothing."""
     removed = {"accounts": 0, "scans": 0, "tokens": 0}
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_LOCK_ID})
@@ -345,6 +370,7 @@ def migrate() -> dict[str, Any]:
         _migrate_email_change(conn)
         _migrate_admin(conn)
         _migrate_feedback(conn)
+        _migrate_guidance(conn)
         deactivated = conn.execute(
             text("UPDATE api_consumers SET is_active = FALSE "
                  "WHERE token_hash = :hash AND is_active"),
@@ -374,6 +400,16 @@ def _undo() -> int:
           "scans and {tokens} of their API tokens.".format(**removed))
     print("What the admin site needs was removed too, with {entries} entries of its log, and so were reports "
           "of links as genuine, corrections and {invitations} invitations.".format(**removed))
+    return 0
+
+
+def _undo_guidance() -> int:
+    try:
+        undo_guidance()
+    except SQLAlchemyError as exc:
+        print(f"Undo failed, nothing was changed: {describe_exception(exc)}", file=sys.stderr)
+        return 1
+    print("The column that says why a scan is medium risk was removed. Every scan and its scores are as before.")
     return 0
 
 
@@ -430,6 +466,8 @@ def main(argv: tuple[str, ...] | list[str] = ()) -> int:
     undo = parser.add_mutually_exclusive_group()
     undo.add_argument("--undo-email-change", action="store_true",
                       help="remove what changing the email address needs; every account stays")
+    undo.add_argument("--undo-guidance", action="store_true",
+                      help="remove the note on why a scan is medium risk; every scan stays")
     undo.add_argument("--undo-accounts", metavar=UNDO_WORDS, choices=[UNDO_WORDS],
                       help="remove the account tables again, WITH every account")
     undo.add_argument("--undo-admin", metavar=UNDO_ADMIN_WORDS, choices=[UNDO_ADMIN_WORDS],
@@ -439,6 +477,8 @@ def main(argv: tuple[str, ...] | list[str] = ()) -> int:
     undo.add_argument("--undo-invitations", metavar=UNDO_INVITATIONS_WORDS, choices=[UNDO_INVITATIONS_WORDS],
                       help="remove the invitations; every account stays")
     chosen = parser.parse_args(list(argv))
+    if chosen.undo_guidance:
+        return _undo_guidance()
     if chosen.undo_invitations:
         return _undo_invitations()
     if chosen.undo_feedback:
