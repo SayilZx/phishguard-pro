@@ -519,7 +519,7 @@ def test_sign_in_by_keyboard_only(account, browse):
 
 @pytest.mark.parametrize("path", SIGNED_OUT + SIGNED_IN)
 def test_keyboard_reaches_every_control(account, browse, path):
-    page = browse(path + "#code", account=account if path in SIGNED_IN else None)
+    page = browse(f"{path}#{new_secret()}", account=account if path in SIGNED_IN else None)
     controls = page.evaluate("""() => [...document.querySelectorAll('a, button, input')]
         .filter(node => node.checkVisibility() && !node.disabled && node.type !== 'hidden' && node.tabIndex >= 0).length""")
     page.evaluate("document.activeElement.blur()")

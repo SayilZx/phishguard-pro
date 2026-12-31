@@ -10,16 +10,18 @@
  *                 similarity_result, scan_id, partial, checks_failed, checks, reasons,
  *                 message_links, notices, link_note, destination_hidden, link_service,
  *                 link_company, link_site_of, link_rules, link_model_score, model_versions,
- *                 shares, correction
+ *                 shares, correction, guidance
  *   history row:  id, url_scanned, message_scanned, url_score, nlp_score,
  *                 similarity_score, combined_score, scanned_at, partial, checks_failed,
  *                 reasons, link_note, destination_hidden, link_service, link_company, link_site_of,
- *                 risk_level, shares, feedback, may_improve, correction
+ *                 risk_level, shares, feedback, may_improve, correction, guidance
  *
  * A correction is what a person decided about a site.  It changes the level that is shown and
  * never the score, which stays our own.
  *
- * What we noticed is worded by the server only (reasons), so that the API tells the same.
+ * What we noticed is worded by the server only (reasons), so that the API tells the same.  So is
+ * what people can do (guidance), and only the server decides if we are not sure.  Older scans can
+ * come without guidance.  Then our own sentence for the level is shown.
  */
 'use strict';
 
@@ -147,6 +149,7 @@ function normaliseScan(data) {
     shares: data.shares || null,
     answer: { value: data.feedback || '', mayImprove: data.may_improve === true },
     correction: data.correction?.text ? { kind: data.correction.kind, text: String(data.correction.text) } : null,
+    guidance: Array.isArray(data.guidance?.steps) ? data.guidance : null,
   };
 }
 
@@ -178,6 +181,7 @@ const isKnownPhishing = scan => scan.correction?.kind === 'phishing';
 function titleOf(scan) {
   if (isKnownPhishing(scan)) return 'This link is known phishing';
   if (scan.correction) return 'Reviewed, no phishing found';
+  if (scan.guidance?.title) return scan.guidance.title;
   const link = scan.url ? PhishLink.readLink(scan.url) : null;
   if (isDisguised(link)) return "This link hides where it goes";
   if (isBaited(link)) return "This link doesn't go where it says it does";
@@ -222,6 +226,17 @@ function adviceOf(scan) {
       : 'Contact the sender another way before you reply or pay.';
   }
   return scan.url ? "Don't open it or type in any details." : "Don't reply, pay or share any details.";
+}
+
+/** What to do, after what is special about this link. */
+function adviceNodes(scan) {
+  if (!scan.guidance) return [make('p', 'advice', adviceOf(scan)), ...noteLine(scan)];
+  const { text, steps } = scan.guidance;
+  const note = noteOf(scan);
+  const isAdvice = noteIsAdvice(scan);
+  return [note ? make('p', isAdvice ? 'advice' : 'link-note', note) : null,
+    make('p', isAdvice ? '' : 'advice', text),
+    make('ul', 'steps', ...steps.map(step => make('li', '', step)))].filter(Boolean);
 }
 
 /** Sentence naming the checks that did not run, or '' for a full scan. */
@@ -475,8 +490,7 @@ function renderResultCard(data) {
   summary.replaceChildren(
     ...scoreNodes(scan),
     ...(scan.partial ? [make('p', 'partial', partialNotice(scan))] : []),
-    make('p', 'advice', adviceOf(scan)),
-    ...noteLine(scan),
+    ...adviceNodes(scan),
     every,
     ...feedbackBlock(scan),
   );
@@ -784,8 +798,7 @@ function renderResultPage(scan) {
   const summary = make('section', 'summary',
     ...scoreNodes(scan),
     ...(scan.partial ? [make('p', 'partial', partialNotice(scan))] : []),
-    make('p', 'advice', adviceOf(scan)),
-    ...noteLine(scan),
+    ...adviceNodes(scan),
     ...feedbackBlock(scan));
   summary.setAttribute('aria-label', 'Risk score');
 

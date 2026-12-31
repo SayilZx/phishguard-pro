@@ -256,8 +256,8 @@ def models(app, score=0.9, message=0.8, similarity=0.0):
 
 @pytest.mark.parametrize("score, name, title, advice", [
     (0.86, "High risk", "This link has strong warning signs", "Don't open it or type in any details."),
-    (0.52, "Medium risk", "Be careful with this one",
-     "Go to the company's own website or app instead of using this link."),
+    (0.52, "Medium risk", "We're not sure about this link",
+     "It has some warning signs, but not enough for us to tell whether it's genuine. Be careful, and before you trust it:"),
     (0.09, "Low risk", "No strong warning signs",
      "That doesn't prove it's safe: our score misses many dangerous links. Take care before you sign in or pay."),
 ])
