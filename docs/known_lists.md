@@ -518,16 +518,16 @@ Measured on a Mac with an M5 processor and invented names. A rented server is sl
 The download job is a program of its own that runs for some seconds. On a virtual machine with Ubuntu on ARM it used up to 94 MB with
 100,000 names and 290 MB with 500,000. Its limit is 400 MB.
 
-**A server with 2 GB of memory is not tested.** `hosting.md` asks for at least 4 GB.
+On a virtual machine with 2 GB, 20 people checked without a pause while a new list of 129,000 names came every 10 seconds, and 1,001 MB
+stayed free. Section 19 of `hosting.md` has all the numbers.
 
 ## 21. Before real use (stage 4)
 
 1. Some days of downloads on a server with the list still off. One download can't show how many names change in a day, and so not
    whether our limits for big changes fit.
-2. The memory limits, measured on servers with 2 and 4 GB (`MemoryMax` of each service, and what goes first when memory runs short). Until
-   then `hosting.md` asks for at least 4 GB.
+2. Some days on a rented server with a look at its memory. So far it was measured for minutes, on virtual machines.
 
-Done in stage 4a: the download job, its firewall, the switch, and the alerts.
+Done in stage 4a: the download job, its firewall, the switch, the alerts, and a memory limit that fits the server.
 
 ## 22. The files
 

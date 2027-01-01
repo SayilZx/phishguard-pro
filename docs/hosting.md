@@ -439,7 +439,7 @@ The service gets the word `ok`, or the names of the checks that failed, such as 
 |---|---|---|
 | `settings` | There is a mistake in the settings file | `sudo tabbas settings` |
 | `disk` | More than 85% is used, or there is no room for more files | `sudo du -xh / --max-depth=2 \| sort -h \| tail` shows what is big |
-| `memory` | Less than 8% is free | `sudo tabbas restart`. If it comes back, take a bigger server. |
+| `memory` | Less than 8% is free | `sudo tabbas restart`. If it comes back, take a bigger server, and run `sudo tabbas setup` there so that the limit of the public site fits it. |
 | `backup` | The newest backup is older than 26 hours | `sudo tabbas logs backup`, then `sudo tabbas backup` |
 | `upload` | No copy reached the second place | `sudo tabbas backup` shows why. Is the key still right (`sudo tabbas backup-place`)? |
 | `services` | A program is not running | `sudo tabbas logs`, then `sudo tabbas setup` |
@@ -562,7 +562,7 @@ This is why you should fetch your backups every week.
 Nothing here depends on Oracle. You need a server with:
 
 - Ubuntu **24.04**, ARM (`aarch64`) or Intel/AMD (`x86_64`)
-- 1 core, at least 4 GB of memory and 20 GB of disk
+- 1 core, at least 2 GB of memory and 20 GB of disk. 4 GB is better, above all for more than a few testers: see "How much memory it needs" in section 19
 - a public IPv4 address, and ports 80 and 443 open in the host's own firewall, if it has one
 - email ports 587 or 465 open to the outside. Some hosts open them only on request.
 
@@ -600,6 +600,7 @@ For people who want to know more, or who help you.
 - **One process and 16 threads** for the public site, one process and 2 threads for the admin site. One process, because the order of emails is kept inside it and a second one would load the models again. A check mostly waits for the answers of WHOIS and DNS, up to 4 seconds, and a waiting thread needs almost no memory. So the number of threads decides how many checks fit in at the same time. The measurements are below.
 - **PostgreSQL** listens to no network and has no passwords. It asks the system who is there. `deploy/sql/grants.sql` lists what each site may do. The public site has no right to any table of the admins. The admin site can add to the action log and not change it, and it cannot read the links, messages or IP addresses of checks.
 - **Redis** runs twice, once for each site. It has no network at all and only knows the few commands that counting needs. When it is full it refuses to count, and the site answers `503`.
+- **Memory of the public site** has a limit that setup chooses from the memory of the server: 750 MB on a server with 2 GB, 1.5 GB with 4 GB, 2 GB with more. If the site ever takes more, Linux ends it and it starts again, and the database goes on. After a change of the server's size, run `sudo tabbas setup` once.
 - **Crashed programs** leave no copy of their memory behind, because the secret keys would be in it.
 - **What the sites may connect to** is limited by `deploy/egress.sh`: the public site to DNS, WHOIS and the mail server's port, the admin site to DNS and the mail server's port. The admin site needs email for one thing: telling people that their account was deleted.
 - **The download of the CERT list** is a third program with a user of its own, `tabbas-cert`, and only there after `cert-list start`. It may write `/var/lib/tabbas-cert` and connect to https addresses outside, and it reaches neither the database nor Redis nor the keys.
@@ -616,6 +617,18 @@ For people who want to know more, or who help you.
 | **16** | **198 checks a second, half of them within 0.10 s** | **14.1 checks a second, half of them within 1.1 s** |
 
 With 16 threads and a WHOIS that never answers in time, it was 5 checks a second, half of them within 4.1 seconds and the slowest after 8.2. An account may make 10 checks a minute, so 20 people at their limit are 3.3 checks a second. The public site used about 325 MB, the admin site about 200 MB, and the whole machine about 880 MB of its 6 GB. That machine ran on a fast Mac: the core of a rented server is slower, so expect smaller numbers there where WHOIS answers at once.
+
+**How much memory it needs.** Measured on two virtual machines with 2 cores, an invented CERT list of 129,000 names, and people who each send the next request as soon as the last one is answered. Names were refused at once, so no lookup took time.
+
+| Least memory still free | 2 GB | 4 GB |
+|---|---|---|
+| 20 people | 1,081 MB | 2,926 MB |
+| 20 people, a new list every 10 seconds | 1,001 MB | 2,865 MB |
+| 20 people, during a backup | 1,046 MB | 2,905 MB |
+| 200 people | 862 MB | 2,734 MB |
+| 20 people, during a release | 574 MB | 2,412 MB |
+
+The public site used at most 341 MB and the admin site 180 MB. With 200 people half of the answers took more than 2.5 seconds: the processor is the limit there, not the memory. Then a program took more and more memory, once as part of the public site and once outside of it. Linux ended that program each time, and the database never restarted. Where it was part of the public site, the site started again and the slowest answers took about 8 seconds. Several days of running, slow lookups and a rented server were not measured.
 
 ## 20. What was tested, and what was not
 
