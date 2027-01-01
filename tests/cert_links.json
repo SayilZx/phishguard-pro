@@ -1,0 +1,260 @@
+{
+ "entries": [
+  "shop-pay.example",
+  "login.bank-help.example",
+  "www.club.example",
+  "münchen-shop.example",
+  "ada-shop.netlify.app",
+  "netlify.app",
+  "host.example",
+  "home.pl",
+  "serwer123456.home.pl"
+ ],
+ "links": [
+  {
+   "link": "https://shop-pay.example/login",
+   "site": "shop-pay.example",
+   "entry": "shop-pay.example",
+   "instead_of": null,
+   "why": ""
+  },
+  {
+   "link": "https://www.shop-pay.example",
+   "site": "www.shop-pay.example",
+   "entry": "shop-pay.example",
+   "instead_of": null,
+   "why": "under the entry"
+  },
+  {
+   "link": "https://pay.eu.shop-pay.example/x",
+   "site": "pay.eu.shop-pay.example",
+   "entry": "shop-pay.example",
+   "instead_of": null,
+   "why": "under the entry"
+  },
+  {
+   "link": "https://login.bank-help.example",
+   "site": "login.bank-help.example",
+   "entry": "login.bank-help.example",
+   "instead_of": null,
+   "why": ""
+  },
+  {
+   "link": "https://bank-help.example",
+   "site": null,
+   "entry": null,
+   "instead_of": null,
+   "why": "the name above an entry",
+   "state": "no_match"
+  },
+  {
+   "link": "https://mail.bank-help.example",
+   "site": null,
+   "entry": null,
+   "instead_of": null,
+   "why": "a neighbour of an entry",
+   "state": "no_match"
+  },
+  {
+   "link": "https://club.example",
+   "site": null,
+   "entry": null,
+   "instead_of": null,
+   "why": "only www.club.example is an entry",
+   "state": "no_match"
+  },
+  {
+   "link": "https://notshop-pay.example",
+   "site": null,
+   "entry": null,
+   "instead_of": null,
+   "why": "only the ending is alike",
+   "state": "no_match"
+  },
+  {
+   "link": "https://shop-pay.example.safe.example",
+   "site": null,
+   "entry": null,
+   "instead_of": null,
+   "why": "the entry is only in front",
+   "state": "no_match"
+  },
+  {
+   "link": "https://shop-pay.example.com",
+   "site": null,
+   "entry": null,
+   "instead_of": null,
+   "why": "another site",
+   "state": "no_match"
+  },
+  {
+   "link": "https://SHOP-PAY.Example/LOGIN",
+   "site": "shop-pay.example",
+   "entry": "shop-pay.example",
+   "instead_of": null,
+   "why": "capitals"
+  },
+  {
+   "link": "https://shop-pay.example./login",
+   "site": "shop-pay.example",
+   "entry": "shop-pay.example",
+   "instead_of": null,
+   "why": "a dot at the end"
+  },
+  {
+   "link": "https://shop-pay.example:8443/login",
+   "site": "shop-pay.example",
+   "entry": "shop-pay.example",
+   "instead_of": null,
+   "why": "a port"
+  },
+  {
+   "link": "shop-pay.example/login",
+   "site": "shop-pay.example",
+   "entry": "shop-pay.example",
+   "instead_of": null,
+   "why": "no https://"
+  },
+  {
+   "link": "https://münchen-shop.example",
+   "site": "xn--mnchen-shop-thb.example",
+   "entry": "xn--mnchen-shop-thb.example",
+   "instead_of": null,
+   "why": "international name"
+  },
+  {
+   "link": "https://xn--mnchen-shop-thb.example",
+   "site": "xn--mnchen-shop-thb.example",
+   "entry": "xn--mnchen-shop-thb.example",
+   "instead_of": null,
+   "why": "its other spelling"
+  },
+  {
+   "link": "https://shop%2Dpay.example",
+   "site": "shop-pay.example",
+   "entry": "shop-pay.example",
+   "instead_of": null,
+   "why": "a coded character"
+  },
+  {
+   "link": "https://ｓｈｏｐ-ｐａｙ.example",
+   "site": "shop-pay.example",
+   "entry": "shop-pay.example",
+   "instead_of": null,
+   "why": "wide letters"
+  },
+  {
+   "link": "http://203.0.113.7/login",
+   "site": null,
+   "entry": null,
+   "instead_of": null,
+   "why": "an IP address, and the list holds names",
+   "state": "no_match"
+  },
+  {
+   "link": "http://3405803783/login",
+   "site": null,
+   "entry": null,
+   "instead_of": null,
+   "why": "the same IP address as one number",
+   "state": "no_match"
+  },
+  {
+   "link": "https://paypal.com@shop-pay.example",
+   "site": "shop-pay.example",
+   "entry": "shop-pay.example",
+   "instead_of": null,
+   "why": "bait before the @"
+  },
+  {
+   "link": "https://shop-pay.example@paypal.com",
+   "site": null,
+   "entry": null,
+   "instead_of": null,
+   "why": "it opens paypal.com",
+   "state": "no_match"
+  },
+  {
+   "link": "https://shop-pay.example\\@paypal.com",
+   "site": "shop-pay.example",
+   "entry": "shop-pay.example",
+   "instead_of": null,
+   "why": "what browsers open"
+  },
+  {
+   "link": "https://paypal.com\\@shop-pay.example",
+   "site": "shop-pay.example",
+   "entry": "shop-pay.example",
+   "instead_of": "paypal.com",
+   "why": "what some other programs open"
+  },
+  {
+   "link": "https://paypal.com%40shop-pay.example",
+   "site": "shop-pay.example",
+   "entry": "shop-pay.example",
+   "instead_of": null,
+   "why": "a disguised @"
+  },
+  {
+   "link": "https://bit.ly/3InvEnt",
+   "site": null,
+   "entry": null,
+   "instead_of": null,
+   "why": "a short link: we can't see where it goes",
+   "state": "no_match"
+  },
+  {
+   "link": "https://safe.example/go?url=https://shop-pay.example",
+   "site": null,
+   "entry": null,
+   "instead_of": null,
+   "why": "only the site itself counts",
+   "state": "no_match"
+  },
+  {
+   "link": "https://ada-shop.netlify.app",
+   "site": "ada-shop.netlify.app",
+   "entry": "ada-shop.netlify.app",
+   "instead_of": null,
+   "why": "one customer of a shared service"
+  },
+  {
+   "link": "https://ben-shop.netlify.app",
+   "site": null,
+   "entry": null,
+   "instead_of": null,
+   "why": "the entry netlify.app is held back",
+   "state": "no_match"
+  },
+  {
+   "link": "ada@shop-pay.example",
+   "site": null,
+   "entry": null,
+   "instead_of": null,
+   "why": "an email address",
+   "state": "not_checked"
+  },
+  {
+   "link": "https://ben.host.example/x",
+   "site": "ben.host.example",
+   "entry": "host.example",
+   "instead_of": null,
+   "why": "under the entry"
+  },
+  {
+   "link": "https://www.serwer123456.home.pl",
+   "site": "www.serwer123456.home.pl",
+   "entry": "serwer123456.home.pl",
+   "instead_of": null,
+   "why": "one customer of a shared service"
+  },
+  {
+   "link": "https://serwer777777.home.pl",
+   "site": null,
+   "entry": null,
+   "instead_of": null,
+   "why": "the entry home.pl is held back",
+   "state": "no_match"
+  }
+ ]
+}
