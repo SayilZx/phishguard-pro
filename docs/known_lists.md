@@ -291,7 +291,8 @@ about how good the model is, and no number about our accuracy has changed becaus
   `domains.txt` has one active name on each line. Names under an entry count too, the name above it
   doesn't. Names that were removed must stop counting. It asks for a download every 5 minutes.
 - **The one real download:** 129,459 names in 2.7 MB, sent in 4 seconds as plain text with its length and the time. No repeats, no IP
-  addresses, no line that we skip. 79 international names, all written as `xn--`. One entry would be held back. All our checks accepted it.
+  addresses, no line that we skip. 79 international names, all written as `xn--`. One entry was held back, a
+  customer's site at Canva. With the exception in section 17 none is. All our checks accepted the list.
 - **"Unchanged" can't be counted on.** The server sends both marks. But a second question 3 seconds later got another mark, one second
   older, and the whole list again. So several servers seem to answer, each with its own mark. We have to expect the whole list
   every time: about 0.8 GB a day, 24 GB a month.
@@ -424,6 +425,13 @@ The same reading of links as for Google decides what the site is. Invented entri
 - shared and short-link services from our other lists, and the main sites and own names of known companies
 - the services below. That copy of the Public Suffix List (April 2025) doesn't have them, also not in its private part.
   For home.pl it has only `homesklep.pl`.
+
+**One exception: `my.canva.site`.** The Public Suffix List calls every name directly in front of it an ending. Each is one customer's
+site, so an entry such as `ada.my.canva.site` counts, and `my.canva.site` itself stays held back. Canva's pages, as quoted by a search
+on 1 January 2027, say that a free domain has a name that [can be changed and is never given to another brand](https://www.canva.com/help/changing-free-canva-domains/),
+and that [its websites differ in the last part of the address](https://www.canva.com/help/publishing-websites-for-free/). We couldn't open the
+pages themselves, and no quote shows the whole pattern. If it is wrong, one entry could warn about several customers. Other
+endings of this kind are left as they are: for some of them the name in front is a region or a server.
 
 The name of one customer there still counts, such as `serwer123456.home.pl`.
 

@@ -82,6 +82,23 @@ def test_what_is_held_back(name, why):
     assert (held_back.why_held_back(name) is None) == (why is None), held_back.why_held_back(name)
 
 
+@pytest.mark.parametrize("name, why", [
+    ("my.canva.site", "shared"), ("canva.site", "shared"), ("www.my.canva.site", "shared"), ("ada-invented.my.canva.site", None),
+    ("shop.ada-invented.my.canva.site", None),
+    # Endings of the same kind that nobody looked at: here the name in front can be a region or a server
+    ("ada-invented.my.canvasite.cn", "ending"), ("eu-west-1.compute.amazonaws.com", "ending")])
+def test_a_name_at_canva_is_one_customer(name, why):
+    assert held_back.why_held_back(name) == why
+
+
+def test_a_listed_site_at_canva_through_the_api(cert_app, person):  # noqa: F811
+    """One customer's entry counts for that customer alone.  The name of the service counts for nobody."""
+    ada = person(cert_app(names=["ada-invented.my.canva.site", "my.canva.site"]))
+    for host, entry in (("ada-invented.my.canva.site", "ada-invented.my.canva.site"), ("ben-invented.my.canva.site", None), ("my.canva.site", None)):
+        cert = cert_of(scan(ada, url=f"https://{host}/menu"))
+        assert (cert["state"], cert.get("entry")) == (("match", entry) if entry else ("no_match", None)), host
+
+
 def test_every_reviewed_service():
     """Each one has an official page, gives its customers names of their own, and was missing."""
     found = json.loads(Path(held_back.__file__).with_name("shared_services.json").read_text(encoding="utf-8"))["services"]

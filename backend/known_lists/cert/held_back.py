@@ -21,6 +21,10 @@ from backend.url_extractor.feature_extractor import _SUFFIXES
 
 ENDING, SHARED, COMPANY = "ending", "shared", "company"
 
+# The Public Suffix List calls each name in front of this one an ending, but it is one customer's site.
+# Only for services that were looked at, see docs/known_lists.md: elsewhere it can be a region or a server.
+_ONE_CUSTOMER_EACH = ("my.canva.site",)
+
 _LIST = json.loads((Path(__file__).resolve().parent / "shared_services.json").read_text(encoding="utf-8"))
 _MORE_SERVICES = frozenset(domain for service in _LIST["services"] for domain in service["domains"])
 
@@ -33,6 +37,9 @@ def _service_of(name: str) -> Optional[str]:
 
 def why_held_back(name: str) -> Optional[str]:
     """None if this entry counts."""
+    front, _, rest = name.partition(".")
+    if rest in _ONE_CUSTOMER_EACH:
+        return SHARED if front in _SERVICE_NAMES else None
     if not _SUFFIXES.extract_str(name, include_psl_private_domains=True).domain:
         return ENDING                           # com.pl, github.io
     if service := _service_of(name):
