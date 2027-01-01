@@ -211,7 +211,8 @@ counts are stored under another name, `google-test`, so they can never appear as
   key away from it.
 - The admin site reads totals, kinds of failure and the state. It has no right on the matches or the
   counts of accounts. It never gets the key: not even whether a part of it is right.
-- The logs never hold an address that was sent, a scrambled value or the key.
+- The logs never hold an address that was sent, a scrambled value or the key. The line that each scan
+  has always had still names the site, as the privacy page says.
 
 ## 9. Google's terms, as read on 1 January 2027
 

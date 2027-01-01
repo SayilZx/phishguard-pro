@@ -203,6 +203,10 @@ curl -X POST http://127.0.0.1:5000/api/v1/scan \
 
 You can see only your own scans, and say only about those if the result was right: `POST /api/v1/report` takes `scan_id`, `answer` (`phishing`, `genuine` or `unsure`) and `may_improve`. If a person corrected the result of a site, `correction` in the answer says so, `verdict` follows it, and the scores and `own_verdict` stay those of our own check. Requests are rate limited per account, for the website and all its tokens together, or per token if it has no account. See [the technical summary](docs/technical_summary.md) for all routes, limits and error codes.
 
+## The check against Google's list
+
+Tabbas can also ask Google Web Risk whether a link is on its lists, for people who agree to it. This is **off**, and production refuses to switch it on until a separate service holds the key. No link has ever been sent to Google. To try the pages on your own computer, set `GOOGLE_WEB_RISK=stand-in` in `.env`: nothing is sent, and invented links such as `https://deceptive.example/login` get results that say "Test result, not from Google". The design, what would be sent and what is kept are in [docs/known_lists.md](docs/known_lists.md).
+
 ## Admin site
 
 A separate app for the people who run Tabbas. The public site has no link to it and none of its pages. It shows numbers about the site, finds one account by its whole email address, and can pause, limit or delete it. It also looks after keys for organisations, shows what people said about links, can correct the result of a site, and makes invitations for signing up. Every search and every change goes into a log that the site can't edit. Admins never see there what people checked.

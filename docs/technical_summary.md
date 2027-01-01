@@ -139,6 +139,20 @@ return ScanResponse (JSON)
 | `backend/community_db/feedback.py` | What people answer about their own scans: `save_answer()` saves or changes an answer, counts each person once for a link, and `take_back_all()` takes the answers back when scans or an account are deleted. |
 | `backend/corrections.py` | What an admin decided about a site: which addresses can be entered, which links a correction holds for, and the words that people see. Used by the API and by the admin site. |
 
+### The check against Google's list
+
+Off by default, and production refuses to switch it on for now. The whole design is in [known_lists.md](known_lists.md).
+
+| File | Purpose |
+|------|---------|
+| `backend/known_lists/switch.py` | Its settings. A mistake in them turns this check off and nothing else. |
+| `backend/known_lists/address.py`, `backend/known_lists/path_words.json` | What may be sent of a link, and for links that programs read differently both places, the browser's first. |
+| `backend/known_lists/public.py` | Whether every address of a site is public. |
+| `backend/known_lists/keeper.py` | Counts each call before it is made, keeps the limits and makes the call. |
+| `backend/known_lists/google.py`, `backend/known_lists/stand_in.py` | The client for Google Web Risk, and invented answers for development and tests. |
+| `backend/known_lists/tables.py`, `backend/known_lists/upkeep.py` | Hashes, counts and matches, and once a minute the deletion of what has run out. |
+| `backend/known_lists/check.py`, `backend/known_lists/pages.py`, `backend/known_lists/wording.py` | What scans and the history use, the choice of a person, and every text. |
+
 ### API Layer
 
 | File | Purpose |
@@ -235,6 +249,7 @@ An app of its own (section 9). The public app never imports it.
 | `frontend/static/js/link.js` | Finds the real site in a link, in the browser and without a network request. Gives the same site as the backend. |
 | `frontend/static/js/landing.js` | The link reader and the animations of the landing page. |
 | `frontend/static/js/api.js` | API client (`window.PhishAPI`). Uses the session of the signed-in person with a CSRF token, and turns 401, 429 and 503 answers into plain messages. |
+| `frontend/static/js/google.js`, `frontend/templates/_google_question.html` | Only while the check against Google's list is in use: the question, the choice, and the end of a warning on an open page. |
 | `frontend/static/js/session.js` | Runs on every page. Removes a token that an older version saved, and drops the last result when another person or nobody is signed in. Keeps a typed link in this tab for up to 1 hour while somebody signs in. |
 | `frontend/static/js/account.js` | Takes the code of an email link out of the address, and helps with the account forms. |
 | `frontend/static/js/main.js` | Page logic of the check, scans and result pages. Adds text only as text, never as HTML. Partial scans are marked everywhere. |
@@ -808,6 +823,10 @@ One row for each invitation that an admin made. Nothing in it says which account
 ### Table: `limit_hits`
 
 How often a limit refused a request: `day` (in UTC), `kind` (`checks`, `api`, `tokens`, `sign-in`, `forms` or `pages`) and `count`. One row for each day and kind, and nothing about who it was.
+
+### Tables for the check against Google's list
+
+`known_list_usage`, `known_list_account_usage`, `known_list_counts`, `known_list_state` and `known_list_matches`, and the column `google_check` of `users` (null = not asked yet). What each holds and for how long is in section 5 of [known_lists.md](known_lists.md). They are empty while the check is off, apart from one row of state and earlier totals.
 
 ### Tables of the admin site
 
@@ -1624,6 +1643,10 @@ Each address gets its own limits, and `ada+1@example.com` is another address tha
 
 Emails, sign-ups and requests for a new email address are worked on right after the answer, in the server process. At an ordinary stop gunicorn gives this work up to 45 seconds to finish. If the process is killed in that moment, or the mail server takes longer, nothing arrives and the person has to ask again.
 
+### L13 — The check against Google's list has never asked Google
+
+It is off, and production refuses it. The client was tested only against a server on the same computer. Strict trimming means that some entries of Google for one exact page can't be found.
+
 ---
 
 ## 9. Security and Operation
@@ -1811,6 +1834,8 @@ For invitations it adds the table `invitations` and changes nothing else. `pytho
 
 For what to do about a result it adds the empty column `medium_because` to `scan_records` and changes nothing else. `python scripts/migrate_database.py --undo-guidance` removes it again, and every scan stays. The version before it also works on the updated database, and leaves the column empty.
 
+For the check against Google's list it adds five tables that begin with `known_list_` and the empty column `google_check` to `users`, and changes nothing else. `python scripts/migrate_database.py --undo-known-lists delete-known-lists` removes them with everybody's choice and the count of this month. After another update everybody is asked again. The version before it also works on the updated database.
+
 **To go back to a version without accounts,** first run `python scripts/migrate_database.py --undo-accounts delete-all-accounts`. It deletes every account with its scans and tokens, the admins with their log, all invitations, and what the update for feedback added. An older version would also start without that, but it would accept the tokens of accounts as ordinary tokens.
 
 **Backups and PostgreSQL archives made before the migration still contain the old tokens in plain text.** Older log files can contain the last 8 characters of rejected tokens and the start of submitted messages. Delete or protect these files, and replace the old tokens if others could have read them.
@@ -1818,6 +1843,8 @@ For what to do about a result it adds the empty column `medium_because` to `scan
 ### What is stored and logged
 
 New reports hold the site and the path of a link and the counts; those of phishing also scores and the kinds of pressure. Scans are stored with the full URL, the first 1,000 characters of the message and the client's IP address. The answer about a scan and the consent are stored with it. Only the account or token that made them can read them; anyone with database access can read them all. Message text is not written to the log. A submitted URL is logged as a hostname only, reported addresses and corrections are not logged at all, and links found in a message are not logged at all. An unhandled error is logged by type and place only, but `FLASK_DEBUG` is for local use only: with it on, Flask shows or prints full error details, which can include submitted text.
+
+While the check against Google's list is in use, the database also holds each person's choice, a scrambled form of the addresses on the list until Google's answer ends, and the number of calls of each account until the month ends. The log never holds an address that was sent, a scrambled value or the key. More in [known_lists.md](known_lists.md).
 
 ---
 
