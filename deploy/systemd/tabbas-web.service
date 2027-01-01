@@ -28,6 +28,7 @@ RestartSec=5
 TimeoutStopSec=75
 KillMode=mixed
 
+# Setup writes a lower value on a server with less than 5 GB, see web_limit in parts/services.sh
 MemoryMax=2G
 TasksMax=200
 LimitCORE=0

@@ -161,9 +161,45 @@ def test_the_two_sites_only_differ_where_they_must():
     """So that a stricter setting is never forgotten for one of them."""
     def rest(site: str) -> list[str]:
         differ = ("Description", "After", "Wants", "User", "Group", "SupplementaryGroups", "ExecStart", "RuntimeDirectory=",
-                  "Environment=", "MemoryMax", "TasksMax", "EnvironmentFile=/", "EnvironmentFile=-/etc/tabbas/cert-list.env")
+                  "Environment=", "# Setup writes", "MemoryMax", "TasksMax", "EnvironmentFile=/", "EnvironmentFile=-/etc/tabbas/cert-list.env")
         return [line for line in _read(f"systemd/tabbas-{site}.service").splitlines() if not line.startswith(differ)]
     assert rest("web") == rest("admin")
+
+
+@pytest.mark.parametrize("memory, limit", [
+    (950, "750M"), (1830, "750M"), (1959, "750M"), (2999, "750M"), (3000, "1500M"), (3780, "1500M"), (3905, "1500M"), (4999, "1500M"),
+    (5000, "2G"), (5910, "2G"), (11900, "2G")])
+def test_the_limit_of_the_public_site_fits_the_server(memory, limit):
+    """Servers sold with 2, 4 and 6 GB show a little less than that."""
+    assert _bash('. "$1/parts/services.sh"; web_limit "$2"', DEPLOY, memory).strip() == limit
+
+
+INSTALL = ('. "$1/common.sh"; . "$1/parts/services.sh"; TABBAS_LIB=$1; out=$2; memory_file=$3\n'
+           'eval "real_$(declare -f server_memory)"; server_memory() { real_server_memory "$memory_file"; }\n'
+           'systemctl() { :; }; put() { cat >"$out/${1##*/}"; }; install_units')
+
+
+@pytest.mark.parametrize("memory, limit", [(1959, "750M"), (3905, "1500M"), (5910, "2G")])
+def test_setup_writes_that_limit_and_changes_nothing_else(tmp_path, memory, limit):
+    """Also for the trial copy of a release.  The admin site keeps its own limit."""
+    (tmp_path / "units").mkdir()
+    (tmp_path / "meminfo").write_text(f"MemTotal:        {memory * 1024} kB\nMemFree:          100000 kB\n")
+    _bash(INSTALL, DEPLOY, tmp_path / "units", tmp_path / "meminfo")
+    written = {path.name: path.read_text(encoding="utf-8") for path in (tmp_path / "units").iterdir()}
+    ours = {path.name: path.read_text(encoding="utf-8") for path in (DEPLOY / "systemd").iterdir()}
+    assert written.keys() == ours.keys() | {"tabbas-try-web@.service", "tabbas-try-admin@.service"}
+    web = ours["tabbas-web.service"].replace("\nMemoryMax=2G\n", f"\nMemoryMax={limit}\n")
+    assert {name: written[name] for name in ours} == {**ours, "tabbas-web.service": web}
+    for name, its in (("tabbas-try-web@.service", limit), ("tabbas-try-admin@.service", "700M")):
+        assert re.findall(r"^MemoryMax=(.*)", written[name], re.MULTILINE) == [its]
+
+
+def test_memory_that_cannot_be_read_changes_no_service(tmp_path):
+    (tmp_path / "units").mkdir()
+    (tmp_path / "meminfo").write_text("nothing\n")
+    done = _run(INSTALL, DEPLOY, tmp_path / "units", tmp_path / "meminfo")
+    assert done.returncode != 0 and "could not be read" in done.stderr
+    assert not list((tmp_path / "units").iterdir())
 
 
 def _rules(name: str) -> set[str]:
