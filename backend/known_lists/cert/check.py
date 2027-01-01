@@ -53,6 +53,7 @@ class Check:
             if found:
                 site, entry = found[0]
                 return wording.match(site.host, entry, copy.fetched_at, is_test, instead_of=site.instead_of,
+                                     has_other=not is_message and len(sites) > 1 and site == sites[0],
                                      in_message=is_message, others=len(found) - 1 if is_message else 0)
         if not in_link and not in_message:
             return wording.no_link(is_test)

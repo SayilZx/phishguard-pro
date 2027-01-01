@@ -4,11 +4,12 @@ backend/api/guidance.py
 What people can do about a result.  The answers of /scan and /history hold it as
 ``guidance``, and the pages show it as it is.
 
-It changes no score and no level.  A result that is HIGH_RISK, or that a person corrected,
-has none: their wording is plain enough and stays as it is.
+It changes no score and no level.  A result that is HIGH_RISK from our own check, or that a person
+corrected, has none: their wording is plain enough and stays as it is.  If a list of somebody else has
+the link, backend/known_lists/on_a_list.py takes the place of everything here.
 
-"We're not sure" is said only if nothing in particular was found: the result is MEDIUM_RISK
-from the score alone, or only because links were not checked.  Any named warning sign keeps
+NOT_SURE, "Be careful with this link", is said only if nothing in particular was found: the result is
+MEDIUM_RISK from the score alone, or only because links were not checked.  Any named warning sign keeps
 the usual title of its level, also a small one such as the word "login" or http.  A record
 that could not be looked up is no warning sign.
 
@@ -46,10 +47,13 @@ MESSAGE_STEPS = (
 _SAID_BY_NOTE = (r"Do not sign in or pay (?:there|through)", r"Type the address of", r"in a way you already trust")
 
 BEFORE = "Before you trust it:"
-NOT_SURE = "It has some warning signs, but not enough for us to tell whether it's genuine. Be careful, and before you trust it:"
-NOT_CHECKED = "We couldn't check every link, so we can't tell whether this message is genuine. Before you trust it:"
-LOW_HIDDEN = f"A low score doesn't prove that it's safe. {BEFORE}"
-PARTIAL = f"Not everything was checked, so don't rely on this result. {BEFORE}"
+# With NOT_SURE the text says the first step itself
+_SIGNS_BUT = "It has some warning signs, but we can't tell if it's genuine."
+NOT_SURE = f"{_SIGNS_BUT} Don't sign in or pay through it."
+NOT_SURE_MESSAGE = f"{_SIGNS_BUT} {MESSAGE_STEPS[0]}"
+NOT_CHECKED = f"We couldn't check every link, so we can't tell if this message is genuine. {MESSAGE_STEPS[0]}"
+LOW_HIDDEN = f"Low risk doesn't prove that it's safe. {BEFORE}"
+PARTIAL = f"Not everything was checked. {BEFORE}"
 
 
 def _has_named_sign(url: str, judged: Optional[Judged]) -> bool:
@@ -105,8 +109,8 @@ def guidance(level: str, medium_because: Optional[str], *, is_corrected: bool, h
         if medium_because == SIGNS:
             code, text = "BEFORE_YOU_TRUST_IT", BEFORE
         elif medium_because in (SCORE, UNCHECKED):
-            code, title = "NOT_SURE", f"We're not sure about this {thing}"
-            text = NOT_SURE if medium_because == SCORE else NOT_CHECKED
+            code, title = "NOT_SURE", f"Be careful with this {thing}"
+            text = NOT_CHECKED if medium_because == UNCHECKED else NOT_SURE_MESSAGE if has_message else NOT_SURE
         else:
             return None                 # from before this was saved
     elif is_partial:
@@ -116,6 +120,8 @@ def guidance(level: str, medium_because: Optional[str], *, is_corrected: bool, h
     else:
         return None
     steps = list(MESSAGE_STEPS if has_message else LINK_STEPS)
+    if code == "NOT_SURE":
+        return {"code": code, "title": title, "text": text, "steps": steps[1:]}     # without a note, see why_medium()
     if link_note and not has_message:
         steps = [step for step, said in zip(steps, _SAID_BY_NOTE) if not re.search(said, link_note)]
     return {"code": code, "title": title, "text": text, "steps": steps} if steps else None

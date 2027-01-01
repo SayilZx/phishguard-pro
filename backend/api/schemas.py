@@ -365,11 +365,13 @@ class Guidance(BaseModel):
     """What people can do about the result.  See backend/api/guidance.py."""
 
     code: str = Field(..., description='"NOT_SURE" (nothing in particular was found, but it is not LOW_RISK) | '
-                                       '"PARTLY_CHECKED" | "BEFORE_YOU_TRUST_IT".')
+                                       '"PARTLY_CHECKED" | "BEFORE_YOU_TRUST_IT" | "ON_A_LIST" (a list of somebody '
+                                       'else has the link, see known_lists).')
     title: Optional[str] = Field(
-        default=None, description='A title for the result, only with "NOT_SURE".')
-    text: str = Field(..., description="A sentence that leads to the steps.")
-    steps: list[str] = Field(..., description="Short steps, in this order. What link_note already says is left out.")
+        default=None, description='A title for the result, only with "NOT_SURE" and "ON_A_LIST".')
+    text: str = Field(..., description="What to know and do, or a sentence that leads to the steps.")
+    steps: list[str] = Field(..., description="Short steps, in this order. What link_note or text already says is left out. "
+                                         'Empty with "ON_A_LIST".')
 
 
 class ScanResponse(BaseModel):
@@ -463,7 +465,8 @@ class ScanResponse(BaseModel):
     )
     guidance: Optional[Guidance] = Field(
         default=None,
-        description="What people can do about the result, in the words of the pages. It changes no score. Null for "
+        description="What people can do about the result, in the words of the pages. It changes no score. With a match in "
+                    "known_lists it has the code ON_A_LIST, also for HIGH_RISK and for a correction. Otherwise null for "
                     "HIGH_RISK, for a correction, for a complete LOW_RISK whose destination can be seen, and in "
                     "/history for a MEDIUM_RISK scan from before this was saved.",
     )

@@ -245,9 +245,10 @@ class Check:
         if left <= 0:
             return None
         kinds = {kind for _, answer in found for kind in answer["kinds"]}
-        is_other = len(readings) > 1 and found[0][0] > 0
-        return wording.warning(kinds, self.switch.is_test, ends.isoformat(), left,
-                               readings[1].site if is_other else None)
+        # With one reading there is nothing to tell apart
+        sites = [readings[at].site if any(at == where for where, _ in found) else None
+                 for at in (0, 1)] if len(readings) > 1 else [None, None]
+        return wording.warning(kinds, self.switch.is_test, ends.isoformat(), left, *sites)
 
     def describe(self, readings: Sequence[address.Reading], answers: Sequence[dict]) -> dict:
         """One result for all readings of a link: a match counts first, then whatever is not known."""

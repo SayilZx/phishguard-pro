@@ -102,16 +102,26 @@ WHEN = ago().replace(year=2027, month=1, day=1, hour=14, minute=5)
 
 def test_the_words():
     match = wording.match("shop-pay.example", "shop-pay.example", WHEN, False)
-    assert match["title"] == "This site is on a warning list" and match["link"] == REAL
-    assert match["text"] == ("shop-pay.example is on the CERT Polska Warning List, in our copy from 1 January 2027, 14:05 UTC. "
-                             "The list can be wrong or out of date.")
+    assert match["title"] == "CERT Polska Warning List" and match["link"] == REAL
+    assert match["text"] == ("CERT Polska, a national cyber security team in Poland, lists this site. "
+                             "shop-pay.example is in our copy from 1 January 2027, 14:05 UTC. The list can be wrong or out of date.")
     assert match["small_print"] == "Tabbas isn't connected with or endorsed by CERT Polska." and match["label"] is None
-    above = wording.match("ben.host.example", "host.example", WHEN, False, in_message=True, others=2)
-    assert above["title"] == "A link in this message is on a warning list"
-    assert above["text"].startswith("ben.host.example is under host.example, which is on the CERT Polska Warning List, in our copy")
-    assert above["text"].endswith("2 more sites in this message are on it too.")
+    above = wording.match("ben.host.example", "host.example", WHEN, False)
+    assert above["text"] == (
+        "CERT Polska, a national cyber security team in Poland, lists host.example, and ben.host.example is part of it. "
+        "This is from our copy of 1 January 2027, 14:05 UTC. The list can be wrong or out of date.")
+    inside = wording.match("ben.host.example", "host.example", WHEN, False, in_message=True, others=2)
+    assert inside["text"] == (
+        "CERT Polska, a national cyber security team in Poland, lists a site that this message links to. ben.host.example is part of "
+        "host.example, which is in our copy from 1 January 2027, 14:05 UTC. The list can be wrong or out of date. "
+        "2 more sites in this message are on it too.")
     other = wording.match("shop-pay.example", "shop-pay.example", WHEN, False, instead_of="paypal.com")
-    assert other["text"].endswith("This is about shop-pay.example, which some programs open instead of paypal.com.")
+    assert other["text"] == (
+        "CERT Polska, a national cyber security team in Poland, lists a site that this link can open. Some programs open "
+        "shop-pay.example instead of paypal.com. shop-pay.example is in our copy from 1 January 2027, 14:05 UTC. "
+        "The list can be wrong or out of date.")
+    first = wording.match("shop-pay.example", "shop-pay.example", WHEN, False, has_other=True)
+    assert "lists the site that a browser opens with this link. shop-pay.example is in our copy" in first["text"]
     says = lambda result: result["text"]  # noqa: E731
     assert says(wording.no_match(WHEN, False)) == (
         "Not found in our copy of the CERT Polska Warning List. That doesn't show that the link is safe.")
@@ -150,7 +160,7 @@ def test_a_match_changes_only_what_is_shown(cert_app, person):  # noqa: F811
     for score, own in ((0.1, "LOW_RISK"), (0.5, "MEDIUM_RISK"), (0.9, "HIGH_RISK")):
         application.config["XGB_MODEL"].score = score
         answer = scan(ada, url=LISTED).get_json()
-        assert answer["verdict"] == "HIGH_RISK" and answer["own_verdict"] == own and answer["guidance"] is None
+        assert answer["verdict"] == "HIGH_RISK" and answer["own_verdict"] == own and answer["guidance"]["code"] == "ON_A_LIST"
         assert answer["combined_score"] == pytest.approx(score)
         assert "Low risk does not prove that something is safe." not in answer["notices"]
         assert answer["known_lists"].keys() == {"cert"} and answer["known_lists"]["cert"]["label"] == LABEL
@@ -185,11 +195,11 @@ def test_a_message_and_both(cert_app, person):  # noqa: F811
     ada = person(application)
     answer = scan(ada, message=f"Pay at {LISTED} or https://a.host.example or {FREE}").get_json()
     cert = answer["known_lists"]["cert"]
-    assert answer["verdict"] == "HIGH_RISK" and cert["title"] == "Test: a link in this message is on a warning list"
+    assert answer["verdict"] == "HIGH_RISK" and answer["guidance"]["title"] == "Test: don't open any link in this message"
     assert cert["entry"] == "shop-pay.example" and "1 more site in this message is on it too." in cert["text"]
-    assert cert_of(scan(ada, url=FREE, message=f"Pay at {LISTED}"))["title"].startswith("Test: a link in this message")
-    assert cert_of(scan(ada, url=LISTED, message="Pay there"))["title"] == "Test: this site is on a warning list"
-    assert cert_of(scan(ada, message="Pay me tomorrow")) | {"list_from": None} == wording.no_link(True)
+    assert scan(ada, url=FREE, message=f"Pay at {LISTED}").get_json()["guidance"]["title"] == "Test: don't open any link in this message"
+    assert scan(ada, url=LISTED, message="Pay there").get_json()["guidance"]["title"] == "Test: don't open this link"
+    assert cert_of(scan(ada, message="Pay me tomorrow")) | {"reaches": None} == wording.no_link(True)
 
 
 @pytest.mark.parametrize("names, age, reason", [(ENTRIES, {"hours": 25}, "too-old"), (ENTRIES, {"hours": -1}, "too-old"), (None, None, "missing")])
@@ -254,7 +264,8 @@ def test_high_risk_stays_when_googles_match_ends(cert_folder, google_app, person
         answer = scan(ada, url=link).get_json()
         assert answer["known_lists"]["google"]["state"] == "match" and answer["verdict"] == "HIGH_RISK"
         after = answer["known_lists"]["google"]["after_expiry"]
-        assert after["verdict"] == verdict and after["guidance"] is None
+        assert after["verdict"] == verdict
+        assert (after["guidance"] or {}).get("title") == ("Test: don't open this link" if link == LISTED else None)
     rows = {row["url_scanned"]: row for row in ada.history().get_json()["scans"]}
     assert rows[LISTED]["known_lists"]["google"]["after_expiry"]["verdict"] == "HIGH_RISK"
     assert rows[FREE]["known_lists"]["google"]["after_expiry"]["verdict"] == "LOW_RISK"
@@ -297,7 +308,7 @@ def test_the_history_looks_again(cert_app, cert_folder, person):  # noqa: F811
     write_list(cert_folder, ["news.example", "other.example"])
     reader_of(application).refresh()
     new, old = ada.history().get_json()["scans"]
-    assert new["risk_level"] == "HIGH_RISK" and new["guidance"] is None
+    assert new["risk_level"] == "HIGH_RISK" and new["guidance"]["code"] == "ON_A_LIST"
     assert new["known_lists"]["cert"]["note"] == f"{wording.AGAIN} On the list now. We don't know whether it was when you checked."
     assert old["risk_level"] == "LOW_RISK" and old["known_lists"]["cert"]["state"] == "no_match"
     assert "We don't save whether it was before, and this doesn't show that the link is safe." in old["known_lists"]["cert"]["text"]

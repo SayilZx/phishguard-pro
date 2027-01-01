@@ -37,9 +37,9 @@ CODED_AT = ("The @ in this address is disguised, so programs do not agree on whe
             "{site}. Do not sign in or pay through this link.")
 BACKSLASH_AT = ("Programs do not agree on where this address goes: to {opens} or to {site}. Do not sign in or pay through "
                 "this link.")
-LOW_LOOKALIKE = ("The score is low, but the name is like that of a company we know. Our score can miss such links. "
-                 "Compare it with the address you normally use.")
-LOW_PLACE = f"The score is low, but we cannot vouch for a page that anyone could have made. {_ASK}"
+LOW_LOOKALIKE = ("Compare this address with the one you normally use. The name is like that of a company we know, and our "
+                 "check can miss such links.")
+LOW_PLACE = f"{_ASK} We cannot vouch for a page that anyone could have made."
 OWN_SITE = ("This address is on a site of {company}, and we sometimes warn about those. If you did not expect "
             "this link, do not use it. Type the address of the site yourself, or open its app.")
 SITE_OF = ("This site belongs to {company}, but the link has something in it that may lead elsewhere, or the page may "

@@ -7,6 +7,8 @@ What the pages and the API say about the CERT Polska Warning List.
   * Anything else never sounds like "safe".
   * Nothing sounds as if CERT Polska worked with us or approved of us.
   * Invented entries always carry TEST_LABEL, and never the name of the real list, its link or NOT_TOGETHER.
+
+The title and the main sentence of the result are in ../on_a_list.py.  Here is the part of this list.
 """
 
 from __future__ import annotations
@@ -14,12 +16,17 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
+from backend.known_lists.on_a_list import BROWSER, MESSAGE, OTHER
+
 LIST_NAME = "CERT Polska Warning List"
 TEST_LABEL = "Test result, not from CERT Polska"
 ABOUT = {"text": "About the list", "url": "https://cert.pl/en/warning-list/"}
 NOT_TOGETHER = "Tabbas isn't connected with or endorsed by CERT Polska."
+# One of three such teams in Poland, as https://cert.pl/en/about-us/ says: so "a", not "the"
+WHO = "CERT Polska, a national cyber security team in Poland,"
 
-TITLE, TITLE_IN_MESSAGE = "This site is on a warning list", "A link in this message is on a warning list"
+HEADING, TEST_HEADING = LIST_NAME, "Test: invented list"
+CAN_BE_WRONG = "The list can be wrong or out of date."
 _MONTHS = ("January February March April May June July August September October November December").split()
 
 AGAIN = "Looked up again when you opened your scans. It may have been different when you checked."
@@ -43,29 +50,39 @@ def _say(state: str, text: str, is_test: bool, reason: Optional[str] = None, **m
     """Always the same fields."""
     return {"state": state, "reason": reason, "is_test": is_test, "label": TEST_LABEL if is_test else None,
             "title": None, "text": text, "note": None, "site": None, "entry": None, "list_from": None,
-            "link": None, "small_print": None, **more}
+            "link": None, "small_print": None, "reaches": None, **more}
 
 
 def match(site: str, entry: str, list_from: datetime, is_test: bool, *, instead_of: Optional[str] = None,
-          in_message: bool = False, others: int = 0) -> dict:
+          has_other: bool = False, in_message: bool = False, others: int = 0) -> dict:
     """
     Args:
         entry:      The name on the list: the site itself, or a name above it.
         instead_of: What a browser opens, if only other programs open this site.
+        has_other:  True if a browser opens this site and some other programs open another one.
         others:     How many more sites of the message are on the list.
     """
-    the_list, _ = _lists(is_test)
-    where = f"is on {the_list}" if site == entry else f"is under {entry}, which is on {the_list}"
-    copy = f"dated {when(list_from)}" if is_test else f"in our copy from {when(list_from)}"
-    text = f"{site} {where}, {copy}. The list can be wrong or out of date."
-    if instead_of:
-        text += f" This is about {site}, which some programs open instead of {instead_of}."
+    lists, date = "Our invented test list has" if is_test else f"{WHO} lists", when(list_from)
+    copy = f"that list, dated {date}" if is_test else f"our copy from {date}"
+    is_above = site != entry
+    if in_message or instead_of or has_other:
+        start = (f"{lists} a site that this message links to." if in_message else
+                 f"{lists} a site that this link can open." if instead_of else
+                 f"{lists} the site that a browser opens with this link.")
+        opens = f" Some programs open {site} instead of {instead_of}." if instead_of else ""
+        where = f"{site} is part of {entry}, which is in {copy}." if is_above else f"{site} is in {copy}."
+        text = f"{start}{opens} {where}"
+    elif is_above:
+        text = f"{lists} {entry}, and {site} is part of it. This is from {copy if is_test else f'our copy of {date}'}."
+    else:
+        text = f"{lists} this site. {site} is in {copy}."
+    text += f" {CAN_BE_WRONG}"
     if others:
         text += f" {others} more {'site' if others == 1 else 'sites'} in this message {'is' if others == 1 else 'are'} on it too."
-    title = TITLE_IN_MESSAGE if in_message else TITLE
-    return _say("match", text, is_test, title=f"Test: {title[0].lower()}{title[1:]}" if is_test else title, site=site,
+    return _say("match", text, is_test, title=TEST_HEADING if is_test else HEADING, site=site,
                 entry=entry, list_from=list_from.isoformat(), link=None if is_test else ABOUT,
-                small_print=None if is_test else NOT_TOGETHER)
+                small_print=None if is_test else NOT_TOGETHER,
+                reaches=MESSAGE if in_message else OTHER if instead_of else BROWSER)
 
 
 def no_match(list_from: datetime, is_test: bool, is_history: bool = False) -> dict:

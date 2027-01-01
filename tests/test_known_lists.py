@@ -261,7 +261,8 @@ def test_a_match(google_app, person, fake_google):  # noqa: F811
     fake_google.body = match_body()
     answer = scan(ada).get_json()
     google = answer["known_lists"]["google"]
-    assert answer["verdict"] == "HIGH_RISK" and answer["combined_score"] == pytest.approx(0.1) and answer["guidance"] is None
+    assert answer["verdict"] == "HIGH_RISK" and answer["combined_score"] == pytest.approx(0.1)
+    assert answer["guidance"]["title"] == "Don't open this link" and google["after_expiry"]["guidance"] is None
     assert (google["state"], google["title"], google["is_test"], google["label"]) == ("match", WARNING, False, None)
     assert "possibly unsafe" in google["text"] and google["links"][0] == wording.CREDIT
     assert 3500 < google["expires_in"] <= 3600
@@ -331,7 +332,8 @@ def test_links_that_programs_read_differently(google_app, person, fake_google, l
     fake_google.by_address[browser] = match_body("MALWARE", minutes=5)
     run_sql("DELETE FROM known_list_matches")
     found = google_of(scan(ada, link))
-    assert found["kinds"] == ["SOCIAL_ENGINEERING", "MALWARE"] and "some programs" not in found["text"]
+    assert found["kinds"] == ["SOCIAL_ENGINEERING", "MALWARE"] and found["text"].endswith(
+        f" This is about {browser.split('/')[2]}, which a browser opens, and {other.split('/')[2]}, which some programs open instead.")
     assert found["expires_in"] <= 300                       # the one that ends first
 
 
