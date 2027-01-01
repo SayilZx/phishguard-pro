@@ -148,7 +148,7 @@ def test_nothing_is_called_safe():
     """The word is allowed only where the sentence says that something may not be safe."""
     for line in visible_text().splitlines():
         if re.search(r"\bsafe", line, re.I):
-            assert re.search(r"doesn't (prove|make).*safe|safe (pages|links)|wrongly list safe ones", line), line
+            assert re.search(r"doesn't (prove|make).*safe|safe (pages|links)|(wrongly|bad sites or) list safe ones", line), line
 
 
 def landing(app, client, version_3=None, version_2="2.1", rules=None):
@@ -388,7 +388,7 @@ def test_unchecked_links_are_not_passed_over(app, user, open_page, width):
     models(app, 0.1, message=0.1)
     page = open_page("/check", account=user, width=width)
     scan_message(page, " ".join(f"https://site{n}.example/{'x' * 8}" for n in range(303)))
-    assert page.inner_text("h1") == "Be careful with this link"
+    assert page.inner_text("h1") == "Be careful with this message"
     assert "3 of the 303 links in the message were not checked" in page.inner_text("#limits")
     page.click("text=See every check")
     page.wait_for_selector(".outcomes")
@@ -521,7 +521,7 @@ def test_signs_are_shown_as_facts(app, user, open_page, width, height, score):
     row = page.locator(".outcomes li", has_text="The link you entered").inner_text()
     assert "Microsoft" not in row
     if score < 0.4:
-        assert "Our check misses many dangerous links, so this doesn't prove it's safe." in text
+        assert "Our check misses many dangerous links, so this doesn't prove it's safe." in page.inner_text("#verdict-lead")
     assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
 
 
@@ -538,7 +538,7 @@ def test_how_to_read_the_level(app, user, open_page, width, link, score, title, 
     assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
     page.click("text=See every check")
     page.wait_for_selector(".outcomes")
-    assert words in page.inner_text("#result-content") and page.evaluate(LAYOUT) == []
+    assert words in page.inner_text("main") and page.evaluate(LAYOUT) == []
     page = open_page("/check", account=user, width=width)
     page.click(".recent__row >> nth=0")
     assert words in page.inner_text("main")

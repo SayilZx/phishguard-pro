@@ -2,7 +2,7 @@
 
 Tabbas can look for a link on two lists of others: Google Web Risk (sections 1 to 11) and the CERT Polska
 Warning List (sections 12 to 22). Both are off. This is the approved design of both, and what of it is
-built. It is written so that later stages need no other notes.
+built. It is written so that later stages need no other notes. The approved texts are in [wording.md](wording.md).
 
 | Stage | What | State |
 |---|---|---|
@@ -41,7 +41,7 @@ All of these have to be true:
 1. The check is in use.
 2. Somebody is signed in on the website. Requests with a token never lead to a call and never get
    an answer of Google, also in `/history`.
-3. This person chose "Ask Google too". An empty `users.google_check` means that they were not asked
+3. This person chose "Add Google's list". An empty `users.google_check` means that they were not asked
    yet, and then nothing is sent. They are asked once, before their first check of a link, with two
    buttons of the same kind. They can change it beside the form.
 4. They entered the link themselves. Links inside a message are never sent.
@@ -183,7 +183,12 @@ is off. Off means that the matches and the counts of accounts are deleted at onc
 A match shows High risk. Our own score, and what is saved, don't change. The page shows the warning
 with "Advisory provided by Google" and a link to learn more, until Google's answer ends. Then the
 warning goes, also from a page that is still open, and our own result comes back. A review by an admin
-never hides a match. "We're not sure" never stands beside one.
+never hides a match.
+
+The title and the main sentence are in `guidance`, with the code `ON_A_LIST`, see `on_a_list.py`. They begin with our
+own check. If only Google lists the address, they say "it may be dangerous". `after_expiry` has the `verdict`, the
+`guidance` and the `text` for the time after Google's answer: the words for the CERT list if that has the link too, else
+those of our own result.
 
 `known_lists.google.state` in the API:
 
@@ -259,7 +264,8 @@ Questions for Google that are still open:
 | `keeper.py` | Counts, limits, pauses, makes the call |
 | `google.py`, `stand_in.py` | The two kinds of answers |
 | `tables.py`, `upkeep.py` | Hashes, matches, and deleting what has run out |
-| `check.py`, `pages.py`, `wording.py` | What the rest of the app uses, the choice, and all texts |
+| `check.py`, `pages.py`, `wording.py` | What the rest of the app uses, the choice, and the texts of Google's part |
+| `on_a_list.py` | The title and the main sentence while a list has the link, for both lists |
 
 The database needs step 11 of `scripts/migrate_database.py`, also while the check is off.
 `--undo-known-lists delete-known-lists` takes it back. Then everybody's choice is gone, and after
@@ -267,7 +273,7 @@ another update everybody is asked again.
 
 # The CERT Polska Warning List
 
-This is the approved design of stage 3. CERT Polska publishes a list of dangerous sites. Tabbas keeps
+This is the approved design of stage 3. CERT Polska publishes a list of sites that it considers dangerous. Tabbas keeps
 a copy on its own server and looks there. Nobody is asked about a link, and nothing about a person,
 a link or a message leaves the server.
 
@@ -432,10 +438,13 @@ those of our own check. A review by an admin never hides a match.
 | No match: "That doesn't show that the link is safe." | Only the details and the API, so that it can't sound reassuring |
 | Too old, or no usable copy: "That says nothing about the link." | First result, details, API |
 
-- If the entry is a name above the one in the link, the text says so: "ben.host.example is under host.example, which is
-  on the CERT Polska Warning List".
-- With Google's list and this one there are two boxes, and the title is that of this list. When Google's match
-  ends, only its box goes. High risk stays.
+- If the entry is a name above the one in the link, the text says so: "lists host.example, and ben.host.example is part
+  of it".
+- With Google's list and this one there are two parts under "Why", and the main sentence is that for this list. When Google's
+  match ends, only its part goes. High risk stays.
+- If programs do not agree on where a link goes, and each list has another of the two places, the title and the sentence
+  follow the place that a browser opens first. Each part says which place it is about. So the words for this list
+  are never used for a place that only Google has.
 - Invented entries carry "Test result, not from CERT Polska", and never the name or the link of the real list.
 - In the API, `known_lists.cert.state` is `match`, `no_match`, `unavailable` (`reason`: `too-old`, `missing` or `failed`) or
   `not_checked` (no web link was entered). `site` is the site of the link, `entry` the name on the list, and `list_from`
@@ -497,6 +506,6 @@ Measured on a Mac with an M5 processor and invented names. A rented server is sl
 | `held_back.py`, `shared_services.json` | Entries that don't count |
 | `links.py` | The sites that a link or a message can lead to |
 | `reader.py` | The copy in memory |
-| `check.py`, `wording.py` | What the rest of the app uses, and all texts |
+| `check.py`, `wording.py` | What the rest of the app uses, and the texts of this part. The title and the main sentence are in `../on_a_list.py` |
 
 `scripts/cert_list.py` is the program for a person.

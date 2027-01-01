@@ -174,7 +174,7 @@ Off by default, and `on` is refused until there is a job that downloads the list
 |------|---------|
 | `backend/api/schemas.py` | Pydantic v2 request and response models. Unknown fields are rejected, and so are URLs without a usable host. |
 | `backend/api/routes.py` | The five API routes and their rate limits. `_check_url()` and `_check_message()` return a result only when a trained model ran. A link inside a message is scored from its text only. |
-| `backend/api/guidance.py` | Decides once whether we are not sure about a result, and words what people can do about it, for `guidance` in `/scan` and `/history`. The pages show it as it is. |
+| `backend/api/guidance.py` | Decides once whether we are not sure about a result, and words what people can do about it, for `guidance` in `/scan` and `/history`. The pages show it as it is. While a list of somebody else has the link, `backend/known_lists/on_a_list.py` does this. All approved texts are in [wording.md](wording.md). |
 | `backend/api/reasons.py` | Words everything that is told about a scan, for `reasons` in `/scan` and `/history`. The pages show that list as it is. |
 | `backend/community_db/shared_link.py` | Shortens a reported link to its site and path. |
 | `backend/api/combine.py` | The combined score and the floors of the warning rules, with their reasons. |
@@ -527,10 +527,9 @@ What could not be checked is `null` in `has_a_record`, `has_mx_record`, `has_ns_
 ```json
 "guidance": {
   "code": "NOT_SURE",
-  "title": "We're not sure about this link",
-  "text": "It has some warning signs, but not enough for us to tell whether it's genuine. Be careful, and before you trust it:",
+  "title": "Be careful with this link",
+  "text": "It has some warning signs, but we can't tell if it's genuine. Don't sign in or pay through it.",
   "steps": [
-    "Don't sign in or pay through this link.",
     "Type the official address into your browser yourself, or open the official app.",
     "Contact the organisation using a number or app you already trust."
   ]
@@ -539,13 +538,16 @@ What could not be checked is `null` in `has_a_record`, `has_mx_record`, `has_ns_
 
 | `code` | When | `title` |
 |---|---|---|
-| `NOT_SURE` | `MEDIUM_RISK`, and we found nothing that we can name: the score alone decided, or only links in the message that were not checked. In the second case `text` does not speak of warning signs. | "We're not sure about this link", or "message" |
+| `NOT_SURE` | `MEDIUM_RISK`, and we found nothing that we can name: the score alone decided, or only links in the message that were not checked. In the second case `text` does not speak of warning signs. | "Be careful with this link", or "message" |
 | `BEFORE_YOU_TRUST_IT` | `MEDIUM_RISK` with a named warning sign, or `LOW_RISK` for a short link. | `null`: the usual title of the result stays. |
 | `PARTLY_CHECKED` | `LOW_RISK` with `partial: true`. | `null` |
+| `ON_A_LIST` | A list of somebody else has the link: `known_lists.google.state` or `known_lists.cert.state` is `match`. Then `verdict` is always `HIGH_RISK`. `text` is the main sentence, and `steps` is empty. | "Don't open this link", or "Don't open any link in this message" |
 
-It is `null` for `HIGH_RISK`, for a corrected result, and for a complete `LOW_RISK`. A named warning sign is anything of this kind that we found: a sign in the address (also a word such as "login", or http), a note in `link_note`, a site that was registered recently, pressure in the wording, an entry in `warnings`, or likeness to a known message or story. A registration, DNS record or country that could not be looked up is none, and does not make a result partial.
+**`guidance` is no longer always `null` for `HIGH_RISK`.** `ON_A_LIST` comes with `HIGH_RISK`, also for a corrected result. It means that a list has the link, not that the link is certainly dangerous: the list can be wrong or out of date. It can appear only while one of the lists is in use, and both are off today. If the match is Google's, `known_lists.google.after_expiry.guidance` takes its place when Google's answer ends.
 
-`steps` leaves out what `link_note` already says about this very link, so show both. A message has steps of its own.
+Without a list match it is `null` for `HIGH_RISK`, for a corrected result, and for a complete `LOW_RISK`. A named warning sign is anything of this kind that we found: a sign in the address (also a word such as "login", or http), a note in `link_note`, a site that was registered recently, pressure in the wording, an entry in `warnings`, or likeness to a known message or story. A registration, DNS record or country that could not be looked up is none, and does not make a result partial.
+
+`steps` leaves out what `text`, or `link_note` about this very link, already says, so show all of them. A message has steps of its own.
 
 Why a scan was `MEDIUM_RISK` is saved with it in one word, so that the history says the same as the new result. For scans from before this was saved, `guidance` is `null` if they are `MEDIUM_RISK`, and the pages show their earlier wording.
 
