@@ -4,6 +4,7 @@ backend/known_lists/cert/list_file.py
 The file with the list, and all that has to be true before it is replaced.  Standard library only.
 
     install(folder, raw, source, fetched_at)    check a download, then replace the list with it
+    confirm(folder, fingerprint, fetched_at)    the server says that the list in use is unchanged
     accept(folder, fingerprint, count)          a person accepts a change that was refused
     read(folder, name)                          a file as a Copy, checked again
 
@@ -11,6 +12,7 @@ In the folder
     list.txt         the list in use
     day-<time>.txt   earlier lists, one for about every 3 hours, for the comparison with a day ago
     refused.txt      the last list that was refused because too much changed.  Never more than one
+    marks.json       how the server marked the list in use, to ask whether it changed
     status.json      how the last try went, in words of this file and numbers
     .lock            held while anything is replaced
 
@@ -19,7 +21,8 @@ bytes.  The fingerprint is the beginning of their SHA-256.
 
 A new list is refused if it changes too much at once, and also if it changes too much since about a
 day ago: otherwise many small changes in a row could replace everything.  Nothing is accepted
-without a person.  The time in the file is that of the start of its download and never changes.
+without a person.  The time in the file is that of the start of its download.  Only confirm() sets a
+later one: that of the question whether the same list is still the newest.
 """
 
 from __future__ import annotations
@@ -36,7 +39,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Iterator, NamedTuple, Optional
 
-LIST, REFUSED, STATUS, LOCK = "list.txt", "refused.txt", "status.json", ".lock"
+LIST, REFUSED, STATUS, MARKS, LOCK = "list.txt", "refused.txt", "status.json", "marks.json", ".lock"
 CERT, INVENTED = SOURCES = ("cert", "invented")
 
 MAX_BYTES = 20 * 1024 * 1024
@@ -47,6 +50,8 @@ MOST_BAD_LINES = 0.01
 LEAST_FIRST = 10_000                # names in the first list
 
 MAX_AGE = timedelta(hours=24)
+WARN_AGE = timedelta(hours=12)      # the owner of the server is told, see scripts/cert_list.py
+ASK_WHOLE_AFTER = timedelta(hours=24)
 MOST_CHANGE = 0.10                  # of the old names gone, or of the new list new
 MOST_NEW_LATER = 0.20               # new names if the old list is older than LATER
 LATER = timedelta(days=7)
@@ -82,11 +87,11 @@ class Copy(NamedTuple):
 
     source: str
     fetched_at: datetime
-    names: set
+    names: Optional[set]        # None if the caller knew them already
     fingerprint: str
 
     def __repr__(self) -> str:
-        return f"<Copy source={self.source} names={len(self.names)}>"
+        return f"<Copy source={self.source} names={None if self.names is None else len(self.names)}>"
 
 
 def _pause() -> None:
@@ -153,8 +158,11 @@ def is_name(text: str) -> bool:
             and not text.rpartition(".")[2].isdigit())
 
 
-def _parse(raw: bytes, pause: Callable[[], None] = _pause) -> Copy:
-    """A file that this module wrote.  Anything unexpected in it means that it is not used at all."""
+def _parse(raw: bytes, pause: Callable[[], None] = _pause, known: str = "") -> Copy:
+    """
+    A file that this module wrote.  Anything unexpected in it means that it is not used at all.  The
+    names are left out if they have the fingerprint ``known``.
+    """
     first, found, body = raw[:_MAX_HEADER].partition(b"\n")
     body = raw[len(first) + 1:]
     try:
@@ -165,6 +173,8 @@ def _parse(raw: bytes, pause: Callable[[], None] = _pause) -> Copy:
             raise ValueError
         if hashlib.sha256(body).hexdigest() != checksum or not body.endswith(b"\n"):
             raise ValueError
+        if checksum[:FINGERPRINT_LENGTH] == known:
+            return Copy(source, fetched_at, None, known)
         names: set = set()
         for piece in _pieces(body):
             lines = piece.decode("utf-8").split("\n")[:-1]
@@ -179,17 +189,20 @@ def _parse(raw: bytes, pause: Callable[[], None] = _pause) -> Copy:
     return Copy(source, fetched_at, names, checksum[:FINGERPRINT_LENGTH])
 
 
-def _read(inside: int, name: str, pause: Callable[[], None] = _pause) -> Copy:
-    return _parse(_read_bytes(inside, name, MAX_BYTES + _MAX_HEADER), pause)
+def _read(inside: int, name: str, pause: Callable[[], None] = _pause, known: str = "") -> Copy:
+    return _parse(_read_bytes(inside, name, MAX_BYTES + _MAX_HEADER), pause, known)
 
 
-def read(folder: str, name: str = LIST, pause: Callable[[], None] = _pause) -> Copy:
+def read(folder: str, name: str = LIST, pause: Callable[[], None] = _pause, known: str = "") -> Copy:
     """
+    Args:
+        known: The fingerprint of a list whose names the caller has already.  They are not read again.
+
     Raises:
         NotUsed
     """
     with _opened(folder) as inside:
-        return _read(inside, name, pause)
+        return _read(inside, name, pause, known)
 
 
 def mark_of(folder: str) -> Optional[tuple]:
@@ -201,14 +214,38 @@ def mark_of(folder: str) -> Optional[tuple]:
     return about.st_ino, about.st_mtime_ns, about.st_size
 
 
-def read_status(folder: str) -> dict:
+def _read_small(folder: str, name: str) -> dict:
     """{} if there is none that can be read."""
     try:
         with _opened(folder) as inside:
-            found = json.loads(_read_bytes(inside, STATUS, _MAX_STATUS))
+            found = json.loads(_read_bytes(inside, name, _MAX_STATUS))
     except (NotUsed, ValueError, RecursionError):
         return {}
     return found if isinstance(found, dict) else {}
+
+
+def read_status(folder: str) -> dict:
+    """{} if there is none that can be read."""
+    return _read_small(folder, STATUS)
+
+
+def read_marks(folder: str, now: Optional[datetime] = None) -> tuple[str, dict]:
+    """
+    ``(fingerprint of the list in use, its marks)``, or ``("", {})`` if the whole list has to be asked
+    for: there are no marks, they are of another list, or the last whole one is a day old.
+    """
+    found = _read_small(folder, MARKS)
+    try:
+        whole_at = datetime.strptime(found["whole_at"], _TIME).replace(tzinfo=timezone.utc)
+        marks = {name: found[name] for name in ("etag", "last_modified") if isinstance(found.get(name), str)}
+        if not marks or not timedelta(0) <= (now or _now()) - whole_at < ASK_WHOLE_AFTER:
+            return "", {}
+        in_use = read(folder, known=found["fingerprint"])
+        if in_use.source != CERT or in_use.fingerprint != found["fingerprint"]:
+            return "", {}
+    except (NotUsed, KeyError, TypeError, ValueError):
+        return "", {}
+    return in_use.fingerprint, marks
 
 
 # --- Checking a download ------------------------------------------------------------------------
@@ -383,9 +420,53 @@ def _in_use(inside: int, now: datetime) -> Optional[Copy]:
     return None
 
 
-def install(folder: str, raw: bytes, source: str, fetched_at: datetime, now: Optional[datetime] = None) -> Copy:
+def _use(inside: int, data: bytes, fetched_at: datetime, now: datetime, is_new_start: bool = False) -> None:
+    _write(inside, LIST, data)
+    _keep_for_later(inside, data, fetched_at, is_new_start)
+    _remove(inside, REFUSED)
+    _write_status(inside, now, "ok", None)
+
+
+def confirm(folder: str, fingerprint: str, fetched_at: datetime, now: Optional[datetime] = None) -> None:
+    """
+    The server says that the list with this fingerprint is still the newest, so it gets the new time.
+
+    Raises:
+        NotUsed: Nothing was changed.
+    """
+    now, fetched_at = now or _now(), fetched_at.astimezone(timezone.utc).replace(microsecond=0)
+    with _locked(folder) as inside:
+        try:
+            copy = _read(inside, LIST)
+            if copy.source != CERT or copy.fingerprint != fingerprint:
+                raise NotUsed(ANOTHER_FILE)         # a person accepted another one just now
+            if fetched_at <= copy.fetched_at <= now:
+                raise NotUsed(NOT_NEWER)
+            _use(inside, _as_file(copy.names, CERT, fetched_at), fetched_at, now)
+        except NotUsed as exc:
+            _note(inside, now, exc.reason, None)
+            raise
+        except OSError as exc:
+            _note(inside, now, NOT_WRITTEN, None)
+            raise NotUsed(NOT_WRITTEN) from exc
+
+
+def _write_marks(inside: int, fingerprint: str, fetched_at: datetime, marks: dict) -> None:
+    """Without them the whole list is asked for next time, so a failure changes nothing."""
+    try:
+        if marks:
+            _write(inside, MARKS, json.dumps({"fingerprint": fingerprint, "whole_at": fetched_at.strftime(_TIME), **marks}).encode())
+        else:
+            _remove(inside, MARKS)
+    except (NotUsed, OSError):
+        pass
+
+
+def install(folder: str, raw: bytes, source: str, fetched_at: datetime, now: Optional[datetime] = None,
+            marks: Optional[dict] = None) -> Copy:
     """
     Check what was downloaded and replace the list with it.  Invented lists start anew each time.
+    ``marks`` are those of the server for exactly this list.
 
     Raises:
         NotUsed: The list in use is as it was.  Too large a change is kept in refused.txt.
@@ -411,17 +492,16 @@ def install(folder: str, raw: bytes, source: str, fetched_at: datetime, now: Opt
                     refused = _numbers(names, old, day)
                     _write(inside, REFUSED, data)
                     raise NotUsed(reason)
-            _write(inside, LIST, data)
-            _keep_for_later(inside, data, fetched_at, is_new_start=source == INVENTED)
-            _remove(inside, REFUSED)
-            _write_status(inside, now, "ok", None)
+            _use(inside, data, fetched_at, now, is_new_start=source == INVENTED)
+            copy = _parse(data)
+            _write_marks(inside, copy.fingerprint, fetched_at, marks or {})
         except NotUsed as exc:
             _note(inside, now, exc.reason, refused)
             raise
         except OSError as exc:
             _note(inside, now, NOT_WRITTEN, None)
             raise NotUsed(NOT_WRITTEN) from exc
-    return _parse(data)
+    return copy
 
 
 def _why_refused(names: set, old: Optional[Copy], day: Optional[Copy], fetched_at: datetime) -> Optional[str]:

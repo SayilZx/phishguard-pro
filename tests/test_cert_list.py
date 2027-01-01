@@ -389,7 +389,7 @@ def test_a_copy_ends_after_a_day(cert_app, monkeypatch):  # noqa: F811
 
 @pytest.mark.parametrize("mode, folder, live, problem", [
     ("", "", False, None), ("off", "/x", True, None), ("maybe", "/x", False, "bad-mode"), ("stand-in", "/x", True, "stand-in-live"),
-    ("on", "/x", False, "needs-job"), ("on", "/x", True, "needs-job"), ("stand-in", "", False, "bad-folder"), ("stand-in", "x/y", False, "bad-folder")])
+    ("on", "/x", False, "needs-job"), ("on", "/x", True, "needs-job"), ("on", "x/y", True, "bad-folder"), ("stand-in", "", False, "bad-folder"), ("stand-in", "x/y", False, "bad-folder")])
 def test_what_turns_it_off(mode, folder, live, problem):
     assert read_switch({"CERT_WARNING_LIST": mode, "CERT_WARNING_LIST_FOLDER": folder}, live) == Switch(problem=problem)
 
@@ -399,7 +399,7 @@ def test_a_folder_in_use():
 
 
 def test_on_never_uses_invented_entries(make_app, cert_folder, monkeypatch, person):  # noqa: F811
-    monkeypatch.setattr(switch.fetch, "HAS_JOB", True)
+    monkeypatch.setattr(switch.fetch, "is_installed", lambda folder: True)
     write_list(cert_folder)
     application = make_app(CERT_WARNING_LIST="on", CERT_WARNING_LIST_FOLDER=str(cert_folder))
     assert reader_of(application).loaded is None and reader_of(application).problem() == "wrong-list"
@@ -447,7 +447,22 @@ def test_it_says_what_is_wrong_with_the_settings(admin, problem):
     cert_check.write_state(Switch(problem=problem), None)
     text = overview(admin)
     assert "CERT list: off. " in text and "Something is wrong" not in text
-    assert problem != "needs-job" or "The CERT list needs the download job from stage 4." in text
+    assert problem != "needs-job" or "The CERT list needs its download job, which runs only on a server." in text
+def test_on_needs_a_folder_of_the_job_that_the_site_cannot_write(cert_folder, monkeypatch):  # noqa: F811
+    """On a real server it belongs to the user tabbas-cert.  Here that user is invented."""
+    env = {"CERT_WARNING_LIST": "on", "CERT_WARNING_LIST_FOLDER": str(cert_folder)}
+    assert read_switch(env, True).problem == "needs-job"                    # there is no such user
+    monkeypatch.setattr(switch.fetch, "_user_id", lambda: cert_folder.stat().st_uid)
+    assert read_switch(env, True).problem == "needs-job"                    # we could write there
+    cert_folder.chmod(0o555)
+    try:
+        assert read_switch(env, True) == Switch("on", None, str(cert_folder))
+        monkeypatch.setattr(switch.fetch, "_user_id", lambda: cert_folder.stat().st_uid + 1)
+        assert read_switch(env, True).problem == "needs-job"
+    finally:
+        cert_folder.chmod(0o755)
+
+
 
 
 def test_every_problem_has_words():

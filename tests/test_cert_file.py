@@ -374,7 +374,8 @@ def fetched(fake, folder):
 
 
 def test_it_is_locked(cert_folder, child):  # noqa: F811
-    assert fetch.HAS_JOB is False and fetch.run(str(cert_folder)) == "locked"
+    """For everybody but the user of the job, who exists only on a server."""
+    assert fetch.run(str(cert_folder)) == "locked"
     assert list_file.read_status(str(cert_folder))["result"] == "locked"
     done = child("-c", f"from backend.known_lists.cert import fetch; print(fetch.run({str(cert_folder)!r}))")
     assert done.stdout.strip() == "locked", done.stderr
@@ -394,6 +395,21 @@ def test_it_needs_nothing_of_the_app(child):  # noqa: F811
     loaded = ["backend", "backend.known_lists", "backend.known_lists.cert", "backend.known_lists.cert.fetch", "backend.known_lists.cert.list_file"]
     assert "'config'" not in done.stdout and "'dotenv'" not in done.stdout and "'flask'" not in done.stdout, done.stdout
     assert done.stdout.strip().endswith(str(loaded)), done.stdout + done.stderr
+
+
+def test_the_program_of_the_timer(cert_folder, child):  # noqa: F811
+    done = child("-E", "-s", "scripts/cert_download.py", cert_folder)
+    assert (done.returncode, done.stdout) == (1, "CERT list: locked\n"), done.stderr
+    assert child("scripts/cert_download.py").returncode == 2
+
+
+@pytest.mark.parametrize("result, code", [("ok", 0), ("unreachable", 0), ("changed-too-much", 0), ("not-written", 0), ("no-folder", 1)])
+def test_a_missed_download_is_no_failed_program(monkeypatch, capsys, result, code):
+    from scripts import cert_download
+
+    monkeypatch.setattr(cert_download.fetch, "run", lambda folder: result)
+    monkeypatch.setattr(cert_download.sys, "argv", ["x", "/x"])
+    assert cert_download.main() == code and capsys.readouterr().out == f"CERT list: {result}\n"
 
 
 def test_a_good_download(cert_folder, fake_cert):  # noqa: F811
@@ -458,3 +474,115 @@ def test_nobody_answers(cert_folder, fake_cert):  # noqa: F811
     fake_cert.close()
     assert fetched(fake_cert, cert_folder) == "unreachable"
     fake_cert.server.server_close()
+
+
+# --- "Only if it changed" ----------------------------------------------------------------------------------
+
+MARKS = {"ETag": '"abc-1"', "Last_Modified": "Fri, 01 Jan 2027 10:00:00 GMT"}
+
+
+def first_download(fake, folder, minutes=10, **marks):
+    """As if it had been made some minutes ago."""
+    fake.says(GOOD, **(marks or MARKS))
+    answer = fetch.download(fake.connect)
+    list_file.install(str(folder), answer.raw, CERT, ago(minutes=minutes), marks=answer.marks)
+
+
+def test_an_unchanged_list_gets_the_new_time(cert_folder, fake_cert):  # noqa: F811
+    first_download(fake_cert, cert_folder)
+    before = list_file.read(str(cert_folder))
+    fake_cert.says(status="304 Not Modified", without=("Content-Type", "Content-Length"))
+    assert fetched(fake_cert, cert_folder) == "ok"
+    assert 'If-None-Match: "abc-1"' in fake_cert.asked[1] and "If-Modified-Since: Fri, 01 Jan 2027 10:00:00 GMT" in fake_cert.asked[1]
+    after = list_file.read(str(cert_folder))
+    assert after.names == before.names and after.fingerprint == before.fingerprint
+    assert list_file.seconds_old(after) < 60 < list_file.seconds_old(before)
+    assert fetched(fake_cert, cert_folder) in ("ok", "not-newer") and "If-None-Match" in fake_cert.asked[2]
+
+
+def test_unchanged_is_only_believed_if_we_asked(cert_folder, fake_cert):  # noqa: F811
+    install(cert_folder, many(FIRST), hours=1)
+    fake_cert.says(status="304 Not Modified")
+    assert fetched(fake_cert, cert_folder) == "redirect" and "If-" not in fake_cert.asked[0]
+    first_download(fake_cert, cert_folder)
+    fake_cert.says(status="304 Not Modified", clock=-700)
+    assert fetched(fake_cert, cert_folder) == "wrong-clock"
+    assert list_file.seconds_old(list_file.read(str(cert_folder))) > 500
+
+
+def test_when_the_whole_list_is_asked_for(cert_folder, fake_cert):  # noqa: F811
+    folder = str(cert_folder)
+    first_download(fake_cert, cert_folder)
+    fingerprint, marks = list_file.read_marks(folder)
+    assert fingerprint and marks == {"etag": '"abc-1"', "last_modified": "Fri, 01 Jan 2027 10:00:00 GMT"}
+    assert list_file.read_marks(folder, ago(hours=-23))[0] and not list_file.read_marks(folder, ago(hours=-25))[0]
+    # A list without marks, and a list that a person accepted
+    kept = (cert_folder / "marks.json").read_bytes()
+    install(cert_folder, many(FIRST + 1))
+    assert not (cert_folder / "marks.json").exists()
+    (cert_folder / "marks.json").write_bytes(kept)
+    assert list_file.read_marks(folder) == ("", {})
+    for nonsense in (b"[]", b"{", b'{"whole_at": 5}', b"[" * 9000):
+        (cert_folder / "marks.json").write_bytes(nonsense)
+        assert list_file.read_marks(folder) == ("", {})
+
+
+def test_confirming_never_renews_another_list(cert_folder, fake_cert):  # noqa: F811
+    install(cert_folder, many(FIRST), hours=2)
+    with pytest.raises(NotUsed, match="another-file"):
+        list_file.confirm(str(cert_folder), "0" * 12, ago())
+    assert list_file.seconds_old(list_file.read(str(cert_folder))) > 7000
+
+
+@pytest.mark.parametrize("marks", [{"ETag": "abc"}, {"ETag": '"' + "a" * 300 + '"'}, {"ETag": '"a b"'}, {"Last_Modified": "yesterday"}])
+def test_strange_marks_are_left_out(cert_folder, fake_cert, marks):  # noqa: F811
+    first_download(fake_cert, cert_folder, **marks)
+    assert not (cert_folder / "marks.json").exists() and len(names_of(cert_folder)) == FIRST
+    assert "If-" not in str(fetch._question({"etag": '"a"\r\nHost: evil.example', "last_modified": "x\r\ny"}))
+
+
+# --- What the owner of the server is told --------------------------------------------------------------------
+
+def said(child, folder):
+    done = child("scripts/cert_list.py", "check", folder)
+    assert done.returncode == 0, done.stderr
+    return done.stdout.strip()
+
+
+def test_when_the_owner_is_told(cert_folder, child):  # noqa: F811
+    assert said(child, cert_folder) == "There is no CERT list on the server."
+    write_list(cert_folder, many(5), CERT, hours=1)
+    list_file.note_failure(str(cert_folder), "unreachable")                 # one missed download, or many
+    assert said(child, cert_folder) == ""
+    write_list(cert_folder, many(5), CERT, hours=11, minutes=50)
+    assert said(child, cert_folder) == ""
+    write_list(cert_folder, many(5), CERT, hours=12, minutes=1)
+    assert said(child, cert_folder) == ("The CERT list is 12 hours old. After 24 hours the site stops using it. "
+                                        "The last try ended with: unreachable.")
+    write_list(cert_folder, many(5), CERT, hours=25)
+    assert "doesn't use it any more" in said(child, cert_folder)
+    (cert_folder / "list.txt").write_bytes(b"nonsense")
+    assert "can't be used (bad-file)" in said(child, cert_folder)
+    write_list(cert_folder, many(5), INVENTED, hours=1)
+    assert "invented" in said(child, cert_folder)
+
+
+def test_a_refused_list_is_told_and_reviewed(cert_folder, child):  # noqa: F811
+    install(cert_folder, many(FIRST), hours=2)
+    refuses("changed-too-much", cert_folder, [*many(5_000), "github.io", "ghost.io"], hours=1)
+    assert said(child, cert_folder) == "A new CERT list was refused, because too much changed. Run: sudo tabbas cert-list review"
+    left = child("scripts/cert_list.py", "review", cert_folder, input="\n")
+    assert left.returncode == 0 and "Nothing was changed." in left.stdout, left.stderr
+    assert "5,002 names" in left.stdout and "  ghost.io\n  github.io\n" in left.stdout and "site1.example" not in left.stdout
+    assert child("scripts/cert_list.py", "review", cert_folder, input="17\n").returncode == 1
+    assert len(names_of(cert_folder)) == FIRST
+    assert child("scripts/cert_list.py", "review", cert_folder, input="5,002\n").returncode == 0
+    assert len(names_of(cert_folder)) == 5_002 and said(child, cert_folder) == ""
+
+
+@pytest.mark.parametrize("source, hours, code", [(CERT, 1, 0), (CERT, 25, 1), (CERT, -2, 1), (INVENTED, 1, 1), (None, 0, 1)])
+def test_what_is_usable(cert_folder, child, source, hours, code):  # noqa: F811
+    if source:
+        write_list(cert_folder, many(5), source, hours=hours)
+    done = child("scripts/cert_list.py", "usable", cert_folder)
+    assert done.returncode == code and bool(done.stderr) == bool(code)

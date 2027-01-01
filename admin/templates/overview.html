@@ -29,7 +29,7 @@
 } %}
 {# Words of backend/known_lists/cert/switch.py #}
 {% set CERT_PROBLEMS = {
-  "needs-job": "The CERT list needs the download job from stage 4.",
+  "needs-job": "The CERT list needs its download job, which runs only on a server. There: sudo tabbas cert-list.",
   "stand-in-live": "A list with invented entries isn't allowed on the live site.",
   "bad-mode": "CERT_WARNING_LIST must be off, stand-in or on.",
   "bad-folder": "CERT_WARNING_LIST_FOLDER must be the full path of a folder.",
@@ -86,7 +86,7 @@
     <h2 id="cert-title">CERT list: {{ CERT_STATES[cert.state] }}</h2>
     {% if cert.problem %}<p class="error">{{ CERT_PROBLEMS.get(cert.problem, "Something is wrong with it.") }}</p>{% endif %}
     {% set now = cert.now %}
-    {% if cert.problem == "refused" %}<p>The list had {{ now.refused_before|default(0) }} names before and {{ now.refused_now|default(0) }} in the refused one: {{ now.refused_gone|default(0) }} gone and {{ now.refused_added|default(0) }} new. Since about a day ago: {{ now.refused_day_gone|default(0) }} gone and {{ now.refused_day_added|default(0) }} new. On the server, scripts/cert_list.py shows the refused list and can accept it.</p>{% endif %}
+    {% if cert.problem == "refused" %}<p>The list had {{ now.refused_before|default(0) }} names before and {{ now.refused_now|default(0) }} in the refused one: {{ now.refused_gone|default(0) }} gone and {{ now.refused_added|default(0) }} new. Since about a day ago: {{ now.refused_day_gone|default(0) }} gone and {{ now.refused_day_added|default(0) }} new. On the server, sudo tabbas cert-list review shows the refused list and can accept it.</p>{% endif %}
     <dl class="facts">
       {{ fact("Our copy is from", cert.list_from|when if cert.list_from else "No copy yet") }}
       {{ fact("Names in use", now.entries|default(0)) }}

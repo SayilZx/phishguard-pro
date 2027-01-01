@@ -8,7 +8,9 @@ else.  They have nothing to do with those of the Google check.
     CERT_WARNING_LIST_FOLDER    the full path of the folder with the list, see list_file.py
 
 "stand-in" uses only a list of invented entries, and production refuses it.  "on" uses only a real
-list, and is refused everywhere until stage 4 brings the job that downloads it.
+list, and only on a server where the download job is installed: the folder has to belong to the user
+of that job, and the public site must not be able to write there.  There "tabbas cert-list on" sets
+both lines, and only if a list in date is there, see deploy/cert-list.sh.
 """
 
 from __future__ import annotations
@@ -58,8 +60,8 @@ def read_switch(environment: Optional[Mapping[str, str]] = None, is_production: 
         return Switch(problem=BAD_MODE)
     if mode == STAND_IN and live:
         return Switch(problem=STAND_IN_LIVE)
-    if mode == ON and not fetch.HAS_JOB:
-        return Switch(problem=NEEDS_JOB)
     if not os.path.isabs(folder):
         return Switch(problem=BAD_FOLDER)
+    if mode == ON and not fetch.is_installed(folder):
+        return Switch(problem=NEEDS_JOB)
     return Switch(mode, None, folder)

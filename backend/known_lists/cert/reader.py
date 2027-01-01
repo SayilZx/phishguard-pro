@@ -37,6 +37,7 @@ class Loaded(NamedTuple):
     held_back: int
     age: float                  # when it was loaded
     clock: float                # time.monotonic() at that moment
+    fingerprint: str
 
     def __repr__(self) -> str:
         return f"<Loaded names={len(self.names)}>"
@@ -97,7 +98,7 @@ class Reader:
 
     def _load(self) -> bool:
         try:
-            copy = list_file.read(self._folder, pause=_pause)
+            copy = list_file.read(self._folder, pause=_pause, known=self._loaded.fingerprint if self._loaded else "")
         except NotUsed as exc:
             return self._not_used(switch.MISSING if exc.reason == list_file.MISSING else switch.BAD_FILE, exc.reason)
         if copy.source != self._source:
@@ -105,8 +106,12 @@ class Reader:
         age = list_file.seconds_old(copy)
         if self.usable() is not None and not -AHEAD_SECONDS <= age <= MAX_AGE_SECONDS:
             return self._not_used(switch.TOO_OLD, "it is out of date, and the copy in memory isn't")
+        if copy.names is None and self._loaded:         # the same names with a new time, every 5 minutes
+            self._loaded = self._loaded._replace(fetched_at=copy.fetched_at, age=age, clock=time.monotonic())
+            self._file_problem = None
+            return True
         held_back = _keep_usable(copy.names)
-        self._loaded = Loaded(copy.names, copy.fetched_at, held_back, list_file.seconds_old(copy), time.monotonic())
+        self._loaded = Loaded(copy.names, copy.fetched_at, held_back, list_file.seconds_old(copy), time.monotonic(), copy.fingerprint)
         self._file_problem = None
         log.info("The CERT list was loaded: %d entries, %d held back.", len(copy.names), held_back)
         return True

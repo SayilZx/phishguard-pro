@@ -106,13 +106,13 @@ def cert_folder(tmp_path):
 def cert_app(make_app, cert_folder, monkeypatch):
     """
     cert_app() uses the invented entries of cert_links.json.  cert_app("on") shows what the real wording
-    would be: with the lock of stage 4 open, and still with nothing but invented entries.
+    would be: as if the download job were installed, and still with nothing but invented entries.
     """
     def build(mode="stand-in", names=ENTRIES, age=None, **environment):
         if mode == "on":
             from backend.known_lists.cert import fetch
 
-            monkeypatch.setattr(fetch, "HAS_JOB", True)
+            monkeypatch.setattr(fetch, "is_installed", lambda folder: True)
         if names is not None:
             write_list(cert_folder, names, list_file.CERT if mode == "on" else list_file.INVENTED, **(age or {"hours": 1}))
         return make_app(CERT_WARNING_LIST=mode, CERT_WARNING_LIST_FOLDER=str(cert_folder), **environment)

@@ -129,7 +129,7 @@ def test_words_that_never_stand_in_a_list_result():
 @pytest.fixture
 def running(google_app, cert_folder, monkeypatch, request):  # noqa: F811
     """The real wording of both lists, with invented entries only."""
-    monkeypatch.setattr(fetch, "HAS_JOB", True)
+    monkeypatch.setattr(fetch, "is_installed", lambda folder: True)
     write_list(cert_folder, source=list_file.CERT)
     application = google_app("on", CERT_WARNING_LIST="on", CERT_WARNING_LIST_FOLDER=str(cert_folder))
     attach_models(application, FakeUrlModel(0.12), FakeClassifier(0.1))
