@@ -59,6 +59,31 @@ def google_check(session: Session, first) -> dict[str, Any]:
         return {"state": "unknown", "problem": None}
 
 
+def cert_list(session: Session, first) -> dict[str, Any]:
+    """How our copy of the CERT Polska Warning List stands.  Only totals: no link and no entry."""
+    try:
+        with session.begin_nested():
+            state = session.get(KnownListState, "cert")
+            if state is None:
+                return {"state": "off", "problem": None}
+            name = "cert-test" if state.state == "stand-in" else "cert"
+            rows = session.execute(select(KnownListCounts.kind, KnownListCounts.day, KnownListCounts.count).where(
+                KnownListCounts.list == name, KnownListCounts.day >= first)).all()
+            # Numbers of now are those of the last day on which the public site wrote them
+            now: dict[str, int] = {}
+            for row in sorted(rows, key=lambda row: row.day):
+                if row.kind.startswith("now-"):
+                    now[row.kind.removeprefix("now-").replace("-", "_")] = int(row.count)
+            kinds: dict[str, int] = {}
+            for row in rows:
+                if not row.kind.startswith("now-"):
+                    kinds[row.kind] = kinds.get(row.kind, 0) + int(row.count)
+            return {"state": state.state, "problem": state.problem, "list_from": state.last_ok_at, "now": now, "kinds": kinds}
+    except SQLAlchemyError as exc:
+        log.warning("The state of the CERT list could not be read: %s", describe_exception(exc))
+        return {"state": "unknown", "problem": None}
+
+
 def overview(session: Session, days: int) -> dict[str, Any]:
     today = session.scalar(select(cast(func.timezone("UTC", func.now()), Date)))
     first = today - timedelta(days=days - 1)
@@ -86,6 +111,7 @@ def overview(session: Session, days: int) -> dict[str, Any]:
             "totals": {name: sum(row[name] for row in checks) for name in ("total", "low", "medium", "high")},
             "limits": [{"kind": kind, "count": int(hits.get(kind, 0))} for kind in KINDS],
             "google": google_check(session, first),
+            "cert": cert_list(session, first),
             "limits_since": session.scalar(select(func.min(LimitHits.day))),
             "wrong_codes": session.scalar(select(func.count(AdminLog.id)).where(
                 AdminLog.at >= start, AdminLog.action == "sign-in-failed", AdminLog.detail == RIGHT_PASSWORD))}

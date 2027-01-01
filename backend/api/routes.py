@@ -85,6 +85,7 @@ from backend.community_db.queries import (
 from backend.extensions import client_ip, limiter
 from backend.known_lists import check as known_lists
 from backend.known_lists import wording as wording_of_lists
+from backend.known_lists.cert import check as cert_list
 from backend.link_rules.before_at import readable
 from backend.link_rules.rules import Facts, Judged, judge
 from backend.message_checks.run import check_contents, check_result, rule_result
@@ -379,15 +380,28 @@ def _check_url(url: str, include_features: bool, scorers: Sequence[LinkScorer],
     return None, None
 
 
-def _known_lists(google_says: dict, level: str, usual_guidance: Optional[dict]) -> dict:
+def _is_match(says: Optional[dict]) -> bool:
+    """What one of the lists says.  None while that list is off."""
+    return says is not None and says["state"] == "match"
+
+
+def _known_lists(google_says: Optional[dict], cert_says: Optional[dict], level: str,
+                 usual_guidance: Optional[dict]) -> dict:
     """
-    The part of an answer about lists of others.  A match may only be shown until it ends, so
-    ``after_expiry`` has what the result says from then on.
+    The part of an answer about lists of others, only those in use.  A match of Google may only be
+    shown until it ends, so ``after_expiry`` has what the result says from then on.  If the CERT list
+    has the site too, that stays HIGH_RISK.
     """
-    is_listed = google_says["state"] == "match"
-    return {"google": {**google_says, "after_expiry": {
-        "verdict": level, "guidance": usual_guidance, "text": wording_of_lists.ended(google_says["is_test"]),
-    } if is_listed else None}}
+    lists: dict[str, dict] = {}
+    if google_says is not None:
+        stays = _is_match(cert_says)
+        lists["google"] = {**google_says, "after_expiry": {
+            "verdict": "HIGH_RISK" if stays else level, "guidance": None if stays else usual_guidance,
+            "text": wording_of_lists.ended(google_says["is_test"]),
+        } if _is_match(google_says) else None}
+    if cert_says is not None:
+        lists["cert"] = cert_says
+    return lists
 
 
 def _message_model_is_loaded() -> bool:
@@ -655,17 +669,19 @@ def scan():
             scan_type = "url" if url_data else "text"
 
         google_says = google.result() if google else None
-        is_listed = google_says is not None and google_says["state"] == "match"
+        cert = cert_list.of(current_app)
+        cert_says = cert.of_scan(scan_req.url, scan_req.message) if cert else None
+        is_listed = _is_match(google_says) or _is_match(cert_says)
 
         with get_db() as session:
             if is_paused_now(session, g.api_consumer["owner"].get("user_id")):
                 return refuse_paused()          # paused while the check ran: nothing is saved
             # What a person at Tabbas decided is only shown.  Our own result is what gets saved
             [correction] = corrections.find_for(session, [(scan_req.url, bool(scan_req.message))])
-            without_google = corrections.level(verdict, correction)
-            shown = "HIGH_RISK" if is_listed else without_google
+            without_lists = corrections.level(verdict, correction)
+            shown = "HIGH_RISK" if is_listed else without_lists
             usual_guidance = guidance(
-                without_google, medium_because, is_corrected=correction is not None, has_message=bool(scan_req.message),
+                without_lists, medium_because, is_corrected=correction is not None, has_message=bool(scan_req.message),
                 is_partial=is_partial, destination_hidden=bool(facts and facts.destination_hidden), link_note=link_note)
             if shown == "LOW_RISK":
                 notices.append("Low risk does not prove that something is safe.")
@@ -718,8 +734,8 @@ def scan():
                 **_link_facts(facts),
             )
         answer = response_data.model_dump(mode="json")
-        if google_says is not None:
-            answer["known_lists"] = _known_lists(google_says, without_google, usual_guidance)
+        if google_says is not None or cert_says is not None:
+            answer["known_lists"] = _known_lists(google_says, cert_says, without_lists, usual_guidance)
         return jsonify(answer), 200
 
     except (SQLAlchemyError, StorageError):
@@ -828,6 +844,8 @@ def history():
         has_rules = _rules_for(next(iter(_link_scorers()), None)) is not None
         google = known_lists.of(current_app)
         google_says = google.of_history([scan["url_scanned"] for scan in scans], g.account) if google else None
+        cert = cert_list.of(current_app)
+        cert_says = cert.of_history([(scan["url_scanned"], scan["message_scanned"]) for scan in scans]) if cert else None
         for row, (scan, correction) in enumerate(zip(scans, found)):
             url = scan.get("url_scanned")
             # Of now, not of the day of the scan
@@ -845,9 +863,10 @@ def history():
                 scan["risk_level"], scan.pop("medium_because"), is_corrected=correction is not None,
                 has_message=bool(scan["message_scanned"]), is_partial=scan["partial"],
                 destination_hidden=bool(facts and facts.destination_hidden), link_note=scan["link_note"])
-            if google_says is not None:
-                scan["known_lists"] = _known_lists(google_says[row], scan["risk_level"], scan["guidance"])
-                if google_says[row]["state"] == "match":
+            if google_says is not None or cert_says is not None:
+                of_google, of_cert = google_says and google_says[row], cert_says and cert_says[row]
+                scan["known_lists"] = _known_lists(of_google, of_cert, scan["risk_level"], scan["guidance"])
+                if _is_match(of_google) or _is_match(of_cert):
                     scan["risk_level"], scan["guidance"] = "HIGH_RISK", None
         response = HistoryResponse(count=len(scans), scans=scans)
         return jsonify(response.model_dump(mode="json")), 200

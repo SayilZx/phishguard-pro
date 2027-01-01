@@ -1,0 +1,127 @@
+{
+  "about": "Services that give each customer a name in front of their own, such as serwer123456.home.pl, and that neither the Public Suffix List packaged with tldextract nor our other lists have. Used only to hold back entries of a warning list that would hit every customer. Each one was read on the page named here.",
+  "read_on": "2027-01-01",
+  "services": [
+    {
+      "name": "home.pl",
+      "what": "Website hosting",
+      "page": "https://pomoc.home.pl/baza-wiedzy/darmowa-domena-na-serwerze-home-pl-i-inne-domeny",
+      "domains": [
+        "home.pl"
+      ]
+    },
+    {
+      "name": "IdoSell",
+      "what": "Online shops",
+      "page": "https://www.idosell.com/pl/infrastruktura-serwerowa-idosell/domeny-jak-je-zainstalowac/",
+      "domains": [
+        "iai-shop.com"
+      ]
+    },
+    {
+      "name": "InfinityFree",
+      "what": "Free website hosting",
+      "page": "https://www.infinityfree.com/",
+      "domains": [
+        "great-site.net"
+      ]
+    },
+    {
+      "name": "InfinityFree",
+      "what": "Free website hosting",
+      "page": "https://forum.infinityfree.com/t/5-new-subdomain-options-are-now-available/113878",
+      "domains": [
+        "gamer.gd",
+        "gt.tc",
+        "infinityfree.me",
+        "page.gd",
+        "xo.je"
+      ]
+    },
+    {
+      "name": "InfinityFree",
+      "what": "Free website hosting",
+      "page": "https://forum.infinityfree.com/t/11-new-free-subdomain-options-now-available/118868",
+      "domains": [
+        "free.je",
+        "freedev.app",
+        "freehosting.dev",
+        "freepage.cc",
+        "gamer.free",
+        "howto.rocks",
+        "ifree.page",
+        "infy.click",
+        "nfy.fyi",
+        "site.je"
+      ]
+    },
+    {
+      "name": "AwardSpace",
+      "what": "Free website hosting",
+      "page": "https://www.awardspace.com/kb/register-subdomain/",
+      "domains": [
+        "atwebpages.com",
+        "myartsonline.com",
+        "onlinewebshop.net"
+      ]
+    },
+    {
+      "name": "x10Hosting",
+      "what": "Free website hosting",
+      "page": "https://x10hosting.com/",
+      "domains": [
+        "x10.bz",
+        "x10.mx",
+        "x10.network"
+      ]
+    },
+    {
+      "name": "Tiiny Host",
+      "what": "Simple website hosting",
+      "page": "https://tiiny.host/docs/human/quickstart/",
+      "domains": [
+        "tiiny.site"
+      ]
+    },
+    {
+      "name": "Bolt",
+      "what": "Sites built with an assistant",
+      "page": "https://support.bolt.new/bolt-cloud/hosting",
+      "domains": [
+        "bolt.host"
+      ]
+    },
+    {
+      "name": "beehiiv",
+      "what": "Newsletters",
+      "page": "https://www.beehiiv.com/support/article/12999491162391-understanding-domains-in-beehiiv",
+      "domains": [
+        "beehiiv.com"
+      ]
+    },
+    {
+      "name": "Kajabi",
+      "what": "Course websites",
+      "page": "https://help.kajabi.com/en/articles/17175055-kajabi-default-subdomain-vs-custom-domain",
+      "domains": [
+        "mykajabi.com"
+      ]
+    },
+    {
+      "name": "Podia",
+      "what": "Course websites",
+      "page": "https://www.podia.com/features",
+      "domains": [
+        "podia.com"
+      ]
+    },
+    {
+      "name": "systeme.io",
+      "what": "Websites and sales pages",
+      "page": "https://systeme.io/free-dns-setup",
+      "domains": [
+        "systeme.io"
+      ]
+    }
+  ]
+}

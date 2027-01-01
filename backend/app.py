@@ -67,6 +67,7 @@ from backend.accounts.pages import accounts_bp, login_required, problem
 from backend.api.auth import API_BLUEPRINT, authenticate_request, service_unavailable
 from backend.extensions import limiter, storage_options
 from backend.known_lists import check as known_lists
+from backend.known_lists.cert import check as cert_list
 from backend.utils.logger import describe_exception, get_logger
 
 log = get_logger(__name__)
@@ -210,6 +211,8 @@ def create_app() -> Flask:
 
     # ── The check against Google's list, off unless the settings say otherwise ─
     known_lists.init_app(app)
+    # ── The copy of the CERT Polska Warning List, off as well ─
+    cert_list.init_app(app)
 
     # ── Frontend routes ──────────────────────────────────────────────────────
     _register_frontend_routes(app)
@@ -638,6 +641,7 @@ def _register_error_handlers(app: Flask) -> None:
 if __name__ == "__main__":
     app = create_app()
     known_lists.start_upkeep(app)
+    cert_list.start_upkeep(app)
     log.info(
         "Starting %s development server on http://127.0.0.1:%d",
         PRODUCT_NAME, settings.FLASK_PORT,

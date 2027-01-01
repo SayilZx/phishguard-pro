@@ -27,6 +27,20 @@
   "key-refused": "Google refuses the key.",
   "broken": "The Google check could not be set up. The log of the public site says more.",
 } %}
+{# Words of backend/known_lists/cert/switch.py #}
+{% set CERT_PROBLEMS = {
+  "needs-job": "The CERT list needs the download job from stage 4.",
+  "stand-in-live": "A list with invented entries isn't allowed on the live site.",
+  "bad-mode": "CERT_WARNING_LIST must be off, stand-in or on.",
+  "bad-folder": "CERT_WARNING_LIST_FOLDER must be the full path of a folder.",
+  "missing": "There is no list in the folder. The list is not used.",
+  "too-old": "Our copy is more than 24 hours old or has a wrong time. The list is not used.",
+  "bad-file": "The newest file is damaged or is not a normal file. An earlier copy stays in use until it is 24 hours old.",
+  "wrong-list": "The newest file is of the wrong kind, invented instead of real or the other way round. It is not used.",
+  "refused": "A new list was refused because too much changed. The earlier copy stays in use until it is 24 hours old.",
+  "broken": "The CERT list could not be set up. The log of the public site says more.",
+} %}
+{% set CERT_STATES = {"off": "off", "stand-in": "test version with invented entries", "on": "on"} %}
 {% set GOOGLE_STATES = {"off": "off", "stand-in": "test version, nothing is sent to Google", "on": "on"} %}
 {% set GOOGLE_KINDS = {
   "slow": "No answer in time",
@@ -66,7 +80,22 @@
     </dl>
     {% if not health.reachable %}<p class="hint">We asked the public site for its state and got no answer that we could read within 2 seconds. Look at its server and its log.</p>{% endif %}
     {% if google.state == "off" or google.state not in GOOGLE_STATES %}<p>Google check: {{ GOOGLE_STATES.get(google.state, "its state can't be read") }}{% if google.problem %}. {{ GOOGLE_PROBLEMS.get(google.problem, "Something is wrong with its settings.") }}{% endif %}</p>{% endif %}
+    {% if cert.state == "off" or cert.state not in CERT_STATES %}<p>CERT list: {{ CERT_STATES.get(cert.state, "its state can't be read") }}{% if cert.problem %}. {{ CERT_PROBLEMS.get(cert.problem, "Something is wrong with its settings.") }}{% endif %}</p>{% endif %}
   </section>
+  {% if cert.state in ["stand-in", "on"] %}<section aria-labelledby="cert-title">
+    <h2 id="cert-title">CERT list: {{ CERT_STATES[cert.state] }}</h2>
+    {% if cert.problem %}<p class="error">{{ CERT_PROBLEMS.get(cert.problem, "Something is wrong with it.") }}</p>{% endif %}
+    {% set now = cert.now %}
+    {% if cert.problem == "refused" %}<p>The list had {{ now.refused_before|default(0) }} names before and {{ now.refused_now|default(0) }} in the refused one: {{ now.refused_gone|default(0) }} gone and {{ now.refused_added|default(0) }} new. Since about a day ago: {{ now.refused_day_gone|default(0) }} gone and {{ now.refused_day_added|default(0) }} new. On the server, scripts/cert_list.py shows the refused list and can accept it.</p>{% endif %}
+    <dl class="facts">
+      {{ fact("Our copy is from", cert.list_from|when if cert.list_from else "No copy yet") }}
+      {{ fact("Names in use", now.entries|default(0)) }}
+      {{ fact("Names held back", now.held_back|default(0)) }}
+      {{ fact("Checks with a match", cert.kinds.match|default(0)) }}
+      {{ fact("Checks without a usable copy", cert.kinds["too-old"]|default(0) + cert.kinds.missing|default(0) + cert.kinds.failed|default(0)) }}
+    </dl>
+    <p class="hint">A name is held back if it would hit everybody on a shared service or a company's own site. The checks are those of the last {{ days }} days. Which links or whose they were is not shown here.</p>
+  </section>{% endif %}
   {% if google.state in ["stand-in", "on"] %}<section aria-labelledby="google-title">
     <h2 id="google-title">Google check: {{ GOOGLE_STATES[google.state] }}</h2>
     {% if google.problem %}<p class="error">{{ GOOGLE_PROBLEMS.get(google.problem, "Something is wrong with it.") }}</p>{% endif %}

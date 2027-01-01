@@ -67,6 +67,12 @@ def count(session: Session, name: str, kind: str) -> None:
         set_={"count": KnownListCounts.count + 1}))
 
 
+def set_count(session: Session, name: str, kind: str, number: int) -> None:
+    """A number of now instead of one that grows."""
+    session.execute(insert(KnownListCounts).values(list=name, day=today(), kind=kind, count=number).on_conflict_do_update(
+        index_elements=[KnownListCounts.list, KnownListCounts.day, KnownListCounts.kind], set_={"count": number}))
+
+
 def save_match(session: Session, name: str, fingerprint: str, kinds: Iterable[str], expires_at: datetime) -> None:
     values = {"kinds": ",".join(kinds), "expires_at": expires_at}
     session.execute(insert(KnownListMatch).values(list=name, fingerprint=fingerprint, **values)

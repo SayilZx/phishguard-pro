@@ -98,6 +98,8 @@ TEST_ENV = {
     "GOOGLE_WEB_RISK_MONTHLY_LIMIT": "",
     "GOOGLE_WEB_RISK_ACCOUNT_LIMIT": "",
     "GOOGLE_WEB_RISK_SHOW_NO_MATCH": "",
+    "CERT_WARNING_LIST": "",
+    "CERT_WARNING_LIST_FOLDER": "",
     "LOG_LEVEL": "DEBUG",
     "LOG_TO_FILE": "on",
     "LOG_FORMAT": "[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s",

@@ -1,7 +1,9 @@
 """
 backend/known_lists
 ===================
-Asks a list of somebody else whether a link is on it.  So far there is one: Google Web Risk.
+Lists of somebody else: is a link on them?  There are two, and a mistake in one never reaches the
+other.  cert/ has the CERT Polska Warning List, as a copy on our own server.  The files here are for
+Google Web Risk, which is asked about one link at a time:
 
     address.py    what may leave Tabbas of a link, and what may not.  Text only.
     public.py     is the site on the public internet?
