@@ -172,7 +172,7 @@ def assert_figures(html, version, links, caught, wrong, rules=False):
     assert f"version {version} of {what}, on {links:,} links" in html
     assert ("before we added the extra rules for short links, lookalike names and text before an @" in html) is rules
     assert ("not a test of the whole app" in html) is ("On its own, the link model warned about" in html) is rules
-    assert "A low score doesn't prove a link is safe." in html and "treat a warning as a reason to check" in html
+    assert "Low risk doesn't prove a link is safe." in html and "treat a warning as a reason to check" in html
     assert f"{caught} in 100 of the phishing links" in html and f"{wrong} in 100 genuine" in html
     assert html.count('<span class="on">') == caught + wrong
 
@@ -256,19 +256,20 @@ def models(app, score=0.9, message=0.8, similarity=0.0):
 
 
 @pytest.mark.parametrize("score, name, title, advice", [
-    (0.86, "High risk", "This link has strong warning signs", "Don't open it or type in any details."),
-    (0.52, "Medium risk", "We're not sure about this link",
-     "It has some warning signs, but not enough for us to tell whether it's genuine. Be careful, and before you trust it:"),
-    (0.09, "Low risk", "No strong warning signs",
-     "That doesn't prove it's safe: our score misses many dangerous links. Take care before you sign in or pay."),
+    (0.86, "High risk", "Don't open this link",
+     "Our own check found strong warning signs. Don't type in any details either."),
+    (0.52, "Medium risk", "Be careful with this link",
+     "It has some warning signs, but we can't tell if it's genuine. Don't sign in or pay through it."),
+    (0.09, "Low risk", "We found no strong warning signs",
+     "Still take care before you sign in or pay. Our check misses many dangerous links, so this doesn't prove it's safe."),
 ])
 def test_each_level_on_all_pages(app, user, open_page, score, name, title, advice):
     models(app, score)
     page = open_page("/check", account=user)
     scan_link(page, "https://www.news.example/today")
     assert page.inner_text("h1") == title
-    assert page.inner_text("#summary .badge") == name
-    assert f"Score {score:.2f} of 1" in page.inner_text("#summary")
+    assert page.inner_text("#verdict .badge") == name
+    assert f"{score:.2f}" not in page.inner_text("main")         # only under "See every check"
     assert page.inner_text(".advice") == advice
     assert page.locator("#feedback-form").count() == 1
     assert page.locator("#verdict-link strong").inner_text() == "news.example"
@@ -296,7 +297,7 @@ def test_name_before_an_at_sign_is_called_out(app, user, open_page):
     assert page.inner_text("h1") == "This link doesn't go where it says it does"
     assert page.inner_text("#verdict-text") == (
         "The name before the @ is bait. The highlighted part is the real site.")
-    assert page.inner_text("#summary .badge") == "Low risk"
+    assert page.inner_text("#verdict .badge") == "Low risk"
 
 
 @pytest.mark.parametrize("score, shown", [(0.7, "0.70 of 1"), (0.7004, "0.7004 of 1"), (0.3996, "0.3996 of 1")])
@@ -304,11 +305,13 @@ def test_score_beside_a_limit_is_not_rounded_across_it(app, user, open_page, sco
     models(app, score)
     page = open_page("/check", account=user)
     scan_link(page, "https://news.example/")
-    assert f"Score {shown}" in page.inner_text("#summary")
+    page.click("text=See every check")
+    page.wait_for_selector(".checks")
+    assert shown in page.inner_text(".checks >> nth=0")
 
 
-@pytest.mark.parametrize("score, title", [(0.1, "No strong warning signs in the part we checked"),
-                                          (0.9, "We found strong warning signs")])
+@pytest.mark.parametrize("score, title", [(0.1, "Don't rely on this result"),
+                                          (0.9, "Don't open any link in this message")])
 def test_partial_result_is_marked_everywhere(app, user, open_page, score, title):
     models(app, score, message=RuntimeError("no answer"))
     page = open_page("/check", account=user)
@@ -318,7 +321,7 @@ def test_partial_result_is_marked_everywhere(app, user, open_page, score, title)
     assert page.inner_text("h1") == title
     assert "Partial result: the message check couldn't be finished" in page.inner_text("#summary")
     if score < 0.4:
-        assert "don't rely on this result" in page.inner_text(".advice")
+        assert page.inner_text(".advice") == "Not everything was checked."
     page.wait_for_selector(".recent__row")
     assert "Partial" in page.inner_text(".recent__row")
     page.click("text=See every check")
@@ -338,7 +341,7 @@ def test_message_only(app, user, open_page):
     page.fill("#message-input", "urgent, open https://evil.example/a now")
     page.click("#scan-submit")
     page.wait_for_selector("#summary:not([hidden])")
-    assert page.inner_text("h1") == "This message has strong warning signs"
+    assert page.inner_text("h1") == "Don't reply to this message"
     assert "The message rushes you: “urgent”." in page.inner_text("#noticed")
     assert "evil.example/a now" not in page.evaluate("sessionStorage.getItem('phishguard_last_result')")
     page.click("text=See every check")
@@ -365,7 +368,7 @@ def test_warnings_about_a_message(app, user, open_page, width):
     models(app, 0.1, message=0.1)
     page = open_page("/check", account=user, width=width)
     scan_message(page, RISKY_MESSAGE)
-    assert page.inner_text("h1") == "Be careful with this one"
+    assert page.inner_text("h1") == "Be careful with this message"
     noticed = page.inner_text("#noticed")
     assert "paypal.com" in noticed and "evil.example" in noticed
     assert f"{PRODUCT_NAME} does not scan the code or files" in noticed
@@ -385,7 +388,7 @@ def test_unchecked_links_are_not_passed_over(app, user, open_page, width):
     models(app, 0.1, message=0.1)
     page = open_page("/check", account=user, width=width)
     scan_message(page, " ".join(f"https://site{n}.example/{'x' * 8}" for n in range(303)))
-    assert page.inner_text("h1") == "Be careful with this one"
+    assert page.inner_text("h1") == "Be careful with this link"
     assert "3 of the 303 links in the message were not checked" in page.inner_text("#limits")
     page.click("text=See every check")
     page.wait_for_selector(".outcomes")
@@ -459,11 +462,11 @@ def test_past_scan_can_be_opened_again(app, user, open_page):
     page.click(".row >> nth=1")
     page.wait_for_selector("#summary:not([hidden])")
     assert page.url.endswith("/check")
-    assert page.inner_text("#summary .badge") == "High risk"
+    assert page.inner_text("#verdict .badge") == "High risk"
     page.click(".recent__row >> nth=1")
     assert page.locator(".recent__row[aria-pressed=true]").count() == 1
     page.click(".recent__row >> nth=0")
-    assert page.inner_text("#summary .badge") == "Low risk"
+    assert page.inner_text("#verdict .badge") == "Low risk"
     page.click("text=See every check")
     page.wait_for_selector("text=This is a saved scan.")
 
@@ -518,27 +521,27 @@ def test_signs_are_shown_as_facts(app, user, open_page, width, height, score):
     row = page.locator(".outcomes li", has_text="The link you entered").inner_text()
     assert "Microsoft" not in row
     if score < 0.4:
-        assert "That doesn't prove it's safe: our score misses many" in text
+        assert "Our check misses many dangerous links, so this doesn't prove it's safe." in text
     assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
 
 
 @pytest.mark.parametrize("width", [320, 375, 1280])
 @pytest.mark.parametrize("link, score, title, words", [
     ("https://bit.ly/3example", 0.95, "We can't tell where this link goes", "including genuine ones"),
-    ("https://micros0ft.com/", 0.2, "A low score, but look at the name", "Our score can miss such links"),
+    ("https://micros0ft.com/", 0.2, "Look closely at the name of this site", "our check can miss such links"),
 ])
 def test_how_to_read_the_level(app, user, open_page, width, link, score, title, words):
     models(app, score)
     page = open_page("/check", account=user, width=width)
     scan_link(page, link)
-    assert page.inner_text("#verdict-title") == title and words in page.inner_text("#summary")
+    assert page.inner_text("#verdict-title") == title and words in page.inner_text("main")
     assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
     page.click("text=See every check")
     page.wait_for_selector(".outcomes")
     assert words in page.inner_text("#result-content") and page.evaluate(LAYOUT) == []
     page = open_page("/check", account=user, width=width)
     page.click(".recent__row >> nth=0")
-    assert words in page.inner_text("#summary")
+    assert words in page.inner_text("main")
 
 
 @pytest.mark.parametrize("width", [320, 375, 1280])
@@ -760,7 +763,7 @@ def two_scans(app, user):
 
 def assert_shows_new_scan(page):
     assert page.inner_text("#verdict-link strong") == "new.example"
-    assert page.inner_text("#summary .badge") == "Low risk"
+    assert page.inner_text("#verdict .badge") == "Low risk"
     assert "new.example" in page.evaluate("sessionStorage.getItem('phishguard_last_result')")
     page.wait_for_selector(".recent__row:has-text('new.example')")
     assert page.locator(".recent__row").count() == 2

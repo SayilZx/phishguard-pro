@@ -60,9 +60,9 @@ def test_page_and_api_give_the_same_reasons(app, account, open_page, has_rules, 
         assert listed == (body["reasons"] or ["Nothing in the address stood out."]), kind
         # Every other sentence about the link comes from the API as well
         if body["link_note"] and body["verdict"] == body["checks"]["url"]["verdict"]:
-            assert body["link_note"] in page.inner_text("#summary"), kind
+            assert body["link_note"] in page.inner_text("main"), kind
         if body["link_company"] or body["link_site_of"]:
-            assert "Go to the company's own website" not in page.inner_text("#summary"), kind
+            assert "Go to the company's own website" not in page.inner_text("main"), kind
         if body["link_signs"]:
             assert set(body["link_signs"]) <= set(body["reasons"]), kind
 
@@ -95,7 +95,7 @@ def test_the_name_of_a_lookalike_is_in_the_api(app, user):
     ("https://bit.ly/3example", ("High risk", "We can't tell where this link goes"),
      ("Medium risk", "We can't tell where this link goes")),
     ("https://www.paypal.com/signin", ("High risk", "This link has strong warning signs"),
-     ("Medium risk", "Be careful with this one"))])
+     ("Medium risk", "Be careful with this link"))])
 def test_what_the_page_says_with_and_without_the_rules(app, account, open_page, width, link, off, on):
     for rules, (level, title) in ((None, off), (preview_rules(), on)):
         attach_models(app, FakeUrlModel(0.95))
@@ -104,5 +104,5 @@ def test_what_the_page_says_with_and_without_the_rules(app, account, open_page, 
         page.fill("#url-input", link)
         page.click("#scan-submit")
         page.wait_for_selector("#noticed:not([hidden])")
-        assert page.inner_text("#summary .badge") == level and page.inner_text("#verdict-title") == title
-        assert "company's own website" not in page.inner_text("#summary")
+        assert page.inner_text("#verdict .badge") == level and page.inner_text("#verdict-title") == title
+        assert "company's own website" not in page.inner_text("main")

@@ -1,5 +1,5 @@
 """
-When a result says "We're not sure", and what it says to do.  The server decides it once, so
+When a result says "Be careful with this link" without a reason, and what it says to do.  The server decides it once, so
 the API, the pages and the history tell the same.  All messages and links are invented.
 """
 
@@ -17,18 +17,19 @@ from tests.test_pages import CONTRAST, LAYOUT, scan_link, scan_message
 
 PLAIN = "https://news.example/today"
 NOT_SURE = {
-    "code": "NOT_SURE", "title": "We're not sure about this link",
-    "text": "It has some warning signs, but not enough for us to tell whether it's genuine. Be careful, and before you trust it:",
-    "steps": ["Don't sign in or pay through this link.",
-              "Type the official address into your browser yourself, or open the official app.",
+    "code": "NOT_SURE", "title": "Be careful with this link",
+    "text": "It has some warning signs, but we can't tell if it's genuine. Don't sign in or pay through it.",
+    "steps": ["Type the official address into your browser yourself, or open the official app.",
               "Contact the organisation using a number or app you already trust."]}
 NOT_SURE_MESSAGE = {
-    "code": "NOT_SURE", "title": "We're not sure about this message", "text": NOT_SURE["text"],
-    "steps": ["Don't sign in or pay through any link in it, and don't reply with codes or passwords.",
-              "Type the official address into your browser yourself, or open the official app.",
+    "code": "NOT_SURE", "title": "Be careful with this message",
+    "text": "It has some warning signs, but we can't tell if it's genuine. "
+            "Don't sign in or pay through any link in it, and don't reply with codes or passwords.",
+    "steps": ["Type the official address into your browser yourself, or open the official app.",
               "Contact the organisation or person another way you already trust."]}
 NOT_CHECKED = {**NOT_SURE_MESSAGE, "text": (
-    "We couldn't check every link, so we can't tell whether this message is genuine. Before you trust it:")}
+    "We couldn't check every link, so we can't tell if this message is genuine. "
+    "Don't sign in or pay through any link in it, and don't reply with codes or passwords.")}
 MANY_LINKS = " ".join(f"https://a{number}.example/" for number in range(301))
 
 
@@ -173,7 +174,7 @@ def test_a_partial_low_result_has_the_steps(app, user):
     body = scan(app, user, 0.1, RuntimeError("no answer"), url=PLAIN, message="See you.")
     assert body["verdict"] == "LOW_RISK" and body["partial"]
     assert body["guidance"] == {"code": "PARTLY_CHECKED", "title": None, "steps": list(MESSAGE_STEPS), "text": (
-        "Not everything was checked, so don't rely on this result. Before you trust it:")}
+        "Not everything was checked. Before you trust it:")}
 
 
 def test_a_low_short_link_has_what_its_note_leaves_out(app, user):
@@ -215,7 +216,7 @@ def test_an_older_scan_keeps_todays_wording(app, user, open_page):
     assert row["risk_level"] == "MEDIUM_RISK" and row["guidance"] is None
     page = open_page("/check", account=user)
     page.click(".recent__row >> nth=0")
-    assert page.inner_text("#verdict-title") == "Be careful with this one"
+    assert page.inner_text("#verdict-title") == "Be careful with this link"
     assert page.inner_text(".advice") == "Go to the company's own website or app instead of using this link."
     assert page.locator(".steps").count() == 0
 
@@ -257,15 +258,15 @@ def test_new_result_details_and_history_look_the_same(app, user, open_page, widt
             page.click(".recent__row >> nth=0")
             page.mouse.move(0, 0)
         assert shown_guidance(page) == without_code(expected), step
-        assert page.inner_text(".badge--big") == "Medium risk"
+        assert page.inner_text("#verdict-lead .badge") == "Medium risk"
         text = page.inner_text("main")
         assert "company's own website" not in text and "Contact the sender another way before" not in text, step
         assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == [], step
 
 
 @pytest.mark.parametrize("url, title", [
-    ("https://news.example/login", "Be careful with this one"), ("https://micros0ft.com/", "Be careful with this one"),
-    ("https://ada.github.io/", "Be careful with this one"), ("https://bit.ly/3example", "We can't tell where this link goes"),
+    ("https://news.example/login", "Be careful with this link"), ("https://micros0ft.com/", "Be careful with this link"),
+    ("https://ada.github.io/", "Be careful with this link"), ("https://bit.ly/3example", "We can't tell where this link goes"),
     ("https://paypal.com%40news.example/", "This link hides where it goes"),
     ("https://paypal.com@news.example/", "This link doesn't go where it says it does")])
 def test_named_signs_keep_their_title_and_their_note(app, user, open_page, url, title):
@@ -273,7 +274,7 @@ def test_named_signs_keep_their_title_and_their_note(app, user, open_page, url, 
     page = open_page("/check", account=user)
     with page.expect_response("**/scan") as answer:
         scan_link(page, url)
-    body, summary = answer.value.json(), page.inner_text("#summary")
+    body, summary = answer.value.json(), page.inner_text("main")
     assert page.inner_text("#verdict-title") == title and body["verdict"] == "MEDIUM_RISK"
     assert page.locator(".steps li").all_inner_texts() == body["guidance"]["steps"]
     assert not body["link_note"] or summary.count(body["link_note"]) == 1

@@ -20,11 +20,15 @@
  * never the score, which stays our own.
  *
  * known_lists is there only while a list of somebody else is in use: google, see google.js, or cert.  A
- * match changes the level that is shown too, one of Google only until its answer ends.
+ * match changes the level that is shown too, one of Google only until its answer ends.  Its title and
+ * main sentence come as guidance, with the code ON_A_LIST.
  *
  * What we noticed is worded by the server only (reasons), so that the API tells the same.  So is
  * what people can do (guidance), and only the server decides if we are not sure.  Older scans can
  * come without guidance.  Then our own sentence for the level is shown.
+ *
+ * A result begins with the title, the level, the main sentence and the address, in this order.  The
+ * score is only among all checks.  All agreed texts are in docs/wording.md.
  */
 'use strict';
 
@@ -190,7 +194,7 @@ const isDisguised = link => Boolean(link?.otherSite || link?.isCoded);
 const noteOf = scan => (!scan.correction && scan.urlScore !== null && levelFromScore(scan.urlScore) === scan.level ? scan.linkNote : '');
 
 /** For these the server's sentence says what to do, so it is the advice itself. */
-const noteIsAdvice = scan => Boolean(noteOf(scan) && !scan.hasMessage
+const noteIsAdvice = scan => Boolean(noteOf(scan) && !scan.hasMessage && !isListed(scan)
   && (scan.hidden || (scan.company && scan.level !== 'low')));
 
 const noteLine = scan => (noteOf(scan) && !noteIsAdvice(scan) ? [make('p', 'link-note', noteOf(scan))] : []);
@@ -202,67 +206,96 @@ const isOnGoogle = scan => scan.google?.state === 'match';
 const isOnCert = scan => scan.cert?.state === 'match';
 const isListed = scan => isOnGoogle(scan) || isOnCert(scan);
 
-function titleOf(scan) {
-  if (isKnownPhishing(scan)) return 'This link is known phishing';
-  if (isOnCert(scan)) return scan.cert.title;
-  if (isOnGoogle(scan)) return scan.google.title;
-  if (scan.correction) return 'Reviewed, no phishing found';
-  if (scan.guidance?.title) return scan.guidance.title;
+const dontOpen = scan => (scan.hasMessage ? "Don't open any link in this message" : "Don't open this link");
+
+/** A title that says what is special about this very link, or ''. */
+function specialTitleOf(scan) {
   const link = scan.url ? PhishLink.readLink(scan.url) : null;
   if (isDisguised(link)) return "This link hides where it goes";
   if (isBaited(link)) return "This link doesn't go where it says it does";
   if (scan.hidden && !scan.hasMessage) return "We can't tell where this link goes";
-  if (scan.level === 'high') {
-    if (scan.url && scan.hasMessage) return 'We found strong warning signs';
-    return `This ${scan.url ? 'link' : 'message'} has strong warning signs`;
-  }
-  if (scan.level === 'medium') return 'Be careful with this one';
-  if (isIncomplete(scan)) return 'No strong warning signs in the part we checked';
+  // We are sometimes wrong about the sites of companies that we know, as the note says
+  if (scan.level === 'high' && scan.company && noteIsAdvice(scan)) return 'This link has strong warning signs';
+  return '';
+}
+
+function titleOf(scan) {
+  if (scan.guidance?.title) return scan.guidance.title;
+  if (isKnownPhishing(scan) || isListed(scan)) return dontOpen(scan);
+  if (scan.correction) return 'Reviewed, no phishing found';
+  const special = specialTitleOf(scan);
+  if (special) return special;
+  if (scan.level === 'high') return scan.url ? dontOpen(scan) : "Don't reply to this message";
+  if (scan.level === 'medium') return `Be careful with this ${scan.hasMessage ? 'message' : 'link'}`;
+  if (isIncomplete(scan)) return "Don't rely on this result";
   if (scan.hidden) return "We can't tell where this link goes";
   if (scan.service) return 'Anyone could have made this page';
-  if (noteOf(scan)) return 'A low score, but look at the name';
-  return 'No strong warning signs';
+  if (noteOf(scan)) return 'Look closely at the name of this site';
+  return 'We found no strong warning signs';
 }
 
 function adviceOf(scan) {
   if (isKnownPhishing(scan)) {
-    return scan.hasMessage ? "Don't open any of the links, reply or share any details." : "Don't open it or type in any details.";
+    return scan.hasMessage ? "The link you entered is known phishing. Don't reply or share any details either."
+      : "It's known phishing. Don't type in any details either.";
   }
-  if (scan.correction && !isListed(scan)) {
-    return "That doesn't prove it's safe. A site can change, and it can send you on to another one. Take care before you sign in or pay.";
+  if (isListed(scan)) return '';                // the server says it, see guidance
+  if (scan.correction) {
+    return "Take care before you sign in or pay. A review doesn't prove that a site is safe: it can change, and it can send you on to another one.";
   }
   if (noteIsAdvice(scan)) return noteOf(scan);
-  if (isIncomplete(scan) && scan.level === 'low') {
-    return "Not everything was checked, so don't rely on this result. Take care before you sign in or pay.";
-  }
+  if (isIncomplete(scan) && scan.level === 'low') return 'Not everything was checked. Take care before you sign in or pay.';
   if (scan.level === 'low') {
     return scan.url
-      ? "That doesn't prove it's safe: our score misses many dangerous links. Take care before you sign in or pay."
-      : "That doesn't prove it's safe. Take care before you sign in or pay.";
+      ? "Still take care before you sign in or pay. Our check misses many dangerous links, so this doesn't prove it's safe."
+      : "Still take care before you sign in or pay. This doesn't prove it's safe.";
   }
-  if (scan.url && scan.hasMessage) {
-    return scan.level === 'medium'
-      ? 'Contact the sender another way before you use a link, reply or pay.'
-      : "Don't open any of the links, reply or share any details.";
-  }
+  if (scan.level === 'high') return highAdviceOf(scan);
+  if (scan.url && scan.hasMessage) return 'Contact the sender another way before you use a link, reply or pay.';
   if (scan.level === 'medium') {
     if (scan.service) return "Don't sign in, pay or type in any details there unless you know who made the page.";
     return scan.url
       ? "Go to the company's own website or app instead of using this link."
       : 'Contact the sender another way before you reply or pay.';
   }
-  return scan.url ? "Don't open it or type in any details." : "Don't reply, pay or share any details.";
+  return '';
+}
+
+function highAdviceOf(scan) {
+  const why = 'Our own check found strong warning signs.';
+  if (!scan.url) return `${why} Don't open its links, pay or share any details.`;
+  if (specialTitleOf(scan)) {                   // the title does not say what to do
+    return `${why} ${scan.hasMessage ? "Don't open any of the links, reply or share any details." : "Don't open it or type in any details."}`;
+  }
+  return `${why} ${scan.hasMessage ? "Don't reply or share any details either." : "Don't type in any details either."}`;
+}
+
+/**
+ * The main sentence, which stands above the address, and what leads to the steps, which stand below it:
+ * "Not everything was checked." and "Before you trust it:".
+ */
+function sentencesOf(scan) {
+  if (noteIsAdvice(scan)) return { main: noteOf(scan), lead: scan.guidance?.text || '' };
+  if (!scan.guidance) return { main: adviceOf(scan), lead: '' };
+  const [, main, lead] = /^(?:(.*[.!?]) )?([^.!?]*:)$/s.exec(scan.guidance.text) || [null, scan.guidance.text, ''];
+  return { main: main || '', lead };
 }
 
 /** What to do, after what is special about this link. */
 function adviceNodes(scan) {
-  if (!scan.guidance) return [make('p', 'advice', adviceOf(scan)), ...noteLine(scan)];
-  const { text, steps } = scan.guidance;
-  const note = noteOf(scan);
-  const isAdvice = noteIsAdvice(scan);
-  return [note ? make('p', isAdvice ? 'advice' : 'link-note', note) : null,
-    make('p', isAdvice ? '' : 'advice', text),
-    make('ul', 'steps', ...steps.map(step => make('li', '', step)))].filter(Boolean);
+  const { lead } = sentencesOf(scan);
+  const steps = scan.guidance?.steps || [];
+  return [...noteLine(scan), lead ? make('p', 'steps-lead', lead) : null,
+    steps.length ? make('ul', 'steps', ...steps.map(step => make('li', '', step))) : null].filter(Boolean);
+}
+
+/** The title, the level and the main sentence.  The address comes right after them. */
+function showVerdict(scan) {
+  byId('verdict-title').textContent = titleOf(scan);
+  const { main } = sentencesOf(scan);
+  byId('verdict-lead').replaceChildren(badge(scan.level, LEVELS[scan.level].name, true), ...(main ? [make('p', 'advice', main)] : []));
+  byId('verdict-lead').hidden = false;
+  showSubject(scan);
 }
 
 /** Sentence naming the checks that did not run, or '' for a full scan. */
@@ -274,7 +307,7 @@ function partialNotice(scan) {
       : 'This result covers only part of what you entered.';
   }
   const names = scan.failed.map(name => CHECK_NAMES[name] || name).join(' and the ');
-  return `Partial result: the ${names || 'other check'} couldn't be finished, so the score covers only part of what you entered.`;
+  return `Partial result: the ${names || 'other check'} couldn't be finished, so this result covers only part of what you entered.`;
 }
 
 /** The highlighted link, or the start of the message when there is no link. */
@@ -345,7 +378,9 @@ function googleNodes(scan) {
   const label = google.label && google.state !== 'not_checked' ? make('p', 'test-label', google.label) : null;
   if (!isOnGoogle(scan)) return [note, label, make('p', 'quiet google-line', google.text)].filter(Boolean);
   const links = google.links.map(link => make('li', '', outsideLink(link)));
-  return [make('div', `google-warning${google.is_test ? ' google-warning--test' : ''}`, label, make('p', '', google.text),
+  // The title of an invented answer is its label
+  const heading = google.title === google.label ? null : make('h3', '', google.title);
+  return [make('div', `google-warning${google.is_test ? ' google-warning--test' : ''}`, label, heading, make('p', 'link-text', google.text),
     links.length ? make('ul', 'google-links', ...links) : null)];
 }
 
@@ -359,7 +394,7 @@ function certNodes(scan, isDetails) {
   const label = cert.label ? make('p', 'test-label', cert.label) : null;
   const note = cert.note ? make('p', 'quiet', cert.note) : null;
   if (!isOnCert(scan)) return [label, make('p', 'quiet cert-line', cert.text), note].filter(Boolean);
-  return [make('div', `cert-warning${cert.is_test ? ' cert-warning--test' : ''}`, label, make('p', 'link-text', cert.text), note,
+  return [make('div', `cert-warning${cert.is_test ? ' cert-warning--test' : ''}`, label, make('h3', '', cert.title), make('p', 'link-text', cert.text), note,
     cert.link ? make('p', 'cert-link', outsideLink(cert.link)) : null,
     cert.small_print ? make('p', 'quiet', cert.small_print) : null)];
 }
@@ -373,19 +408,14 @@ function sourceNode(scan) {
   return isOnGoogle(scan) ? make('span', 'row__source', scan.google.label || scan.google.links[0].text) : null;
 }
 
-/** The level, the score and what a person decided.  With a correction the score is only our own. */
-function scoreNodes(scan, isDetails = false) {
-  if (!scan.correction && !isListed(scan)) {
-    return [make('div', 'score', badge(scan.level, LEVELS[scan.level].name, true),
-      make('span', '', `Score ${scoreText(scan.score)}`)), ...certNodes(scan, isDetails), ...googleNodes(scan)];
-  }
-  const own = levelFromScore(scan.score);
-  return [make('div', 'score', badge(scan.level, LEVELS[scan.level].name, true)),
-    ...certNodes(scan, isDetails),
-    ...googleNodes(scan),
-    ...(scan.correction
-      ? [make('p', `correction correction--${isKnownPhishing(scan) ? 'phishing' : 'reviewed'}`, scan.correction.text)] : []),
-    make('p', 'own-score', `Our own score is ${scoreText(scan.score)}, which on its own means ${LEVELS[own].name.toLowerCase()}.`)];
+/** Where the level comes from, if not from our own check alone: a person at Tabbas, or lists of others. */
+function whyNodes(scan, isDetails = false) {
+  const lists = [...certNodes(scan, isDetails), ...googleNodes(scan)];
+  if (isListed(scan)) lists.unshift(make('h2', 'why', 'Why'));
+  if (!scan.correction) return lists;
+  const review = make('p', `correction correction--${isKnownPhishing(scan) ? 'phishing' : 'reviewed'}`, scan.correction.text);
+  if (isKnownPhishing(scan)) return [review, ...lists];
+  return [...lists, review, isListed(scan) ? make('p', '', 'The warning list counts more here than our review.') : null].filter(Boolean);
 }
 
 /* ------------------------------------------------------------------
@@ -419,6 +449,7 @@ function problemNodes(err) {
 /** Replace whatever was shown, so that an old result is not mistaken for a new one. */
 function showProblem(err) {
   byId('verdict-title').textContent = PROBLEM_TITLES[err?.status] || "This couldn't be finished";
+  byId('verdict-lead').hidden = true;
   byId('verdict-link').hidden = true;
   byId('verdict-text').replaceChildren(...problemNodes(err));
   byId('summary').hidden = true;
@@ -571,14 +602,13 @@ function renderResultCard(data) {
     PhishSession.saveResult(currentOf(data));
   });
   shownScanId = scan.id;
-  byId('verdict-title').textContent = titleOf(scan);
-  showSubject(scan);
+  showVerdict(scan);
 
   const every = make('a', 'button button--line', 'See every check');
   every.href = '/result';
   const summary = byId('summary');
   summary.replaceChildren(
-    ...scoreNodes(scan),
+    ...whyNodes(scan),
     ...(scan.partial ? [make('p', 'partial', partialNotice(scan))] : []),
     ...adviceNodes(scan),
     every,
@@ -902,20 +932,19 @@ function recordRows(scan) {
 }
 
 function renderResultPage(scan) {
-  byId('verdict-title').textContent = titleOf(scan);
-  showSubject(scan);
+  showVerdict(scan);
 
   const summary = make('section', 'summary',
-    ...scoreNodes(scan, true),
+    ...whyNodes(scan, true),
     ...(scan.partial ? [make('p', 'partial', partialNotice(scan))] : []),
     ...adviceNodes(scan),
     ...feedbackBlock(scan));
-  summary.setAttribute('aria-label', 'Risk score');
+  summary.setAttribute('aria-label', 'Result');
 
   const panels = [summary, panel('Scores', checkList(scoreRows(scan)),
     make('p', 'quiet', 'Below 0.40 is low risk, 0.40 to 0.70 is medium risk and above 0.70 is high risk.'),
     scan.correction ? make('p', 'quiet', 'These are our own scores. A person reviewed this, and that decides the level at the top.') : null,
-    isListed(scan) && !scan.correction ? make('p', 'quiet', 'These are our own scores. The warning above decides the level at the top.') : null)];
+    isListed(scan) && !scan.correction ? make('p', 'quiet', 'These are our own scores. The warning list decides the risk label at the top.') : null)];
   panels.push(panel('What we noticed', ...noticesOf(scan).map(text => make('p', '', text)),
     scan.url ? make('p', 'quiet', SIGNS_NOTE) : null));
 

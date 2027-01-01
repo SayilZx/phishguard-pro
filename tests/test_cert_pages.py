@@ -40,18 +40,18 @@ def test_a_match(running, person, open_page, width):  # noqa: F811
     page = open_page("/check", account=person(running), width=width)
     scan_link(page, LISTED)
     done(page)
-    assert title_of(page) == "Test: this site is on a warning list"
+    assert title_of(page) == "Test: don't open this link"
     box = page.inner_text(".cert-warning--test")
-    assert LABEL in box and "shop-pay.example is on our invented test list" in box and "The list can be wrong" in box
-    summary = page.inner_text("#summary")
-    assert "High risk" in summary and "Our own score is 0.12 of 1, which on its own means low risk." in summary
-    assert "Don't open it or type in any details." in summary and "No strong warning signs" not in page.inner_text("#verdict")
+    assert LABEL in box and "Our invented test list has this site. shop-pay.example is in that list, dated" in box and "The list can be wrong" in box
+    assert page.inner_text("#verdict-lead") == (
+        "High risk\n\nThis is a test result. Our own check didn't catch this, but it's on an invented test list.")
+    assert "0.12" not in page.inner_text("main") and "no strong warning signs" not in page.inner_text("#verdict")
     page.wait_for_selector(".recent__row")
     assert LABEL in page.inner_text(".recent__row")
     check_looks(page, "result")
     details(page)
-    assert title_of(page) == "Test: this site is on a warning list" and page.locator(".cert-warning--test").count() == 1
-    assert "The warning above decides the level at the top." in page.inner_text("main")
+    assert title_of(page) == "Test: don't open this link" and page.locator(".cert-warning--test").count() == 1
+    assert "The warning list decides the risk label at the top." in page.inner_text("main")
     check_looks(page, "details")
     page.click("text=Your scans")
     page.wait_for_selector(".row")
@@ -69,9 +69,9 @@ def test_the_real_wording(running, person, open_page, width):  # noqa: F811
     page = open_page("/check", account=person(running), width=width)
     scan_link(page, "https://ben.host.example/login")
     done(page)
-    assert title_of(page) == "This site is on a warning list"
+    assert title_of(page) == "Don't open this link"
     box = page.inner_text(".cert-warning")
-    assert "ben.host.example is under host.example, which is on the CERT Polska Warning List, in our copy from" in box
+    assert "lists host.example, and ben.host.example is part of it. This is from our copy of" in box
     assert "Tabbas isn't connected with or endorsed by CERT Polska." in box and "Test" not in box
     link = page.locator(".cert-link a")
     assert link.get_attribute("href") == "https://cert.pl/en/warning-list/" and link.get_attribute("rel") == "noopener noreferrer"
@@ -98,7 +98,7 @@ def test_no_usable_list(running, person, open_page, text):  # noqa: F811
     page = open_page("/check", account=person(running), width=390)
     scan_link(page, LISTED)
     done(page)
-    assert text in page.inner_text("#summary") and "High risk" not in page.inner_text("#summary")
+    assert text in page.inner_text("#summary") and "High risk" not in page.inner_text("#verdict")
     check_looks(page)
     details(page)
     assert text in page.inner_text("main")
@@ -111,8 +111,8 @@ def test_a_message(running, person, open_page):  # noqa: F811
     page.fill("#message-input", f"Hello Ada, please pay at {LISTED} today.")
     page.click("#scan-submit")
     done(page)
-    assert title_of(page) == "Test: a link in this message is on a warning list"
-    assert "Don't reply, pay or share any details." in page.inner_text("#summary")
+    assert title_of(page) == "Test: don't open any link in this message"
+    assert "a link in it is on an invented test list" in page.inner_text("#verdict-lead")
     check_looks(page)
 
 
@@ -122,12 +122,12 @@ def test_corrections_and_the_list(running, person, open_page):  # noqa: F811
     page = open_page("/check", account=person(running), width=390)
     scan_link(page, "https://shop-pay.example/")
     done(page)
-    assert title_of(page) == "Test: this site is on a warning list" and "High risk" in page.inner_text("#summary")
+    assert title_of(page) == "Test: don't open this link" and "High risk" in page.inner_text("#verdict")
     order = page.eval_on_selector_all("#summary > *", "nodes => nodes.map(node => node.className)")
     assert order.index("cert-warning cert-warning--test") < order.index("correction correction--reviewed")
     check_looks(page, "reviewed")
     scan_link(page, "https://a.host.example/")
-    page.wait_for_selector("#verdict-title:has-text('This link is known phishing')")
+    page.wait_for_selector("#verdict-title:text-is(\"Don't open this link\")")
     assert page.locator("#summary .cert-warning").count() == 1
 
 
@@ -163,7 +163,7 @@ class TestBoth:
         page = open_page("/check", account=person(running), width=width)
         scan_link(page, LISTED)
         done(page)
-        assert title_of(page) == "Test: this site is on a warning list"
+        assert title_of(page) == "Don't open this link"             # the real list decides
         assert page.locator("#summary .cert-warning").count() == page.locator("#summary .google-warning").count() == 1
         assert "Advisory provided by Google" in page.inner_text(".google-warning")
         assert "Google" not in page.inner_text(".cert-warning")
@@ -171,9 +171,9 @@ class TestBoth:
         assert "Google" not in page.inner_text(".recent__row") and LABEL in page.inner_text(".recent__row")
         check_looks(page)
         page.wait_for_selector(".google-warning", state="detached", timeout=20_000)
-        text = page.inner_text("#summary")
+        text = page.inner_text("main")
         assert "High risk" in text and page.locator("#summary .cert-warning").count() == 1 and "Advisory" not in text
-        assert title_of(page) == "Test: this site is on a warning list" and "Don't open it" in text
+        assert title_of(page) == "Test: don't open this link" and "on an invented test list" in text
         details(page)
         text = page.inner_text("main")
         assert "High risk" in text and page.locator(".cert-warning").count() == 1 and "Advisory" not in text

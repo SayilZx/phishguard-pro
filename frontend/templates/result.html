@@ -6,8 +6,9 @@
 {% block scripts %}{% include "_app_scripts.html" %}{% endblock %}
 {% block main %}
 <section class="band band--check">
-  <div class="verdict">
+  <div class="verdict" aria-live="polite" aria-atomic="true">
     <h1 id="verdict-title">Every check</h1>
+    <div class="verdict__lead" id="verdict-lead" hidden></div>
     <p class="link-text link-text--large" id="verdict-link" hidden></p>
     <p class="verdict__text" id="verdict-text"></p>
   </div>

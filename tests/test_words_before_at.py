@@ -520,7 +520,7 @@ def test_the_link_reader_uses_the_same_sentences(open_page):
 
 @pytest.mark.parametrize("width", [375, 1280])
 @pytest.mark.parametrize("form, title, text", [
-    ("plain", "Be careful with this one", "The highlighted part is the real site. Make sure it is the one you expected."),
+    ("plain", "Be careful with this link", "The highlighted part is the real site. Make sure it is the one you expected."),
     ("name", "This link doesn't go where it says it does", "The name before the @ is bait. The highlighted part is the real site."),
     ("coded", "This link hides where it goes",
      "The @ in it is disguised. Programs that read it as an @ go to the highlighted part."),
@@ -536,6 +536,6 @@ def test_the_page_shows_a_result_for_every_form(app, account, open_page, width, 
     page.wait_for_selector("#noticed:not([hidden])")
     assert (page.inner_text("#verdict-title"), page.inner_text("#verdict-text")) == (title, text)
     assert page.inner_text("#verdict-link strong") == ("paypal.com" if form == "backslash" else "evil.example")
-    assert page.inner_text("#summary .badge") == ("Medium risk" if form == "plain" else "High risk")
+    assert page.inner_text("#verdict .badge") == ("Medium risk" if form == "plain" else "High risk")
     assert before_at.find(FORMS[form]).reason in page.inner_text("#noticed")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

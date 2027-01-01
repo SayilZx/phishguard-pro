@@ -173,22 +173,21 @@ def test_reviewed_site(shown, width):
     page = shown(result(verdict="LOW_RISK", correction=REVIEWED), width)
     text = page.inner_text("main")
     assert page.inner_text("h1") == "Reviewed, no phishing found"
-    assert page.inner_text(".summary .badge") == "Low risk"
+    assert page.inner_text(".verdict .badge") == "Low risk"
     assert page.inner_text(".correction") == REVIEWED["text"]
-    assert "Our own score is 0.86 of 1, which on its own means high risk." in text
+    assert "Our own score is" not in text and "0.86 of 1" in text           # among the scores only
     assert "Overall, our own score" in text and "Don't open it" not in text
-    assert "That doesn't prove it's safe." in page.inner_text(".advice")
+    assert "A review doesn't prove that a site is safe" in page.inner_text(".advice")
     assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
 
 
 @SIZES
 def test_known_phishing_with_a_low_score_of_our_own(shown, width):
     page = shown(result(score=0.09, verdict="HIGH_RISK", correction=KNOWN), width)
-    assert page.inner_text("h1") == "This link is known phishing"
-    assert page.inner_text(".summary .badge") == "High risk"
+    assert page.inner_text("h1") == "Don't open this link"
+    assert page.inner_text(".verdict .badge") == "High risk"
     assert page.inner_text(".correction") == KNOWN["text"]
-    assert page.inner_text(".advice") == "Don't open it or type in any details."
-    assert "Our own score is 0.09 of 1, which on its own means low risk." in page.inner_text(".summary")
+    assert page.inner_text(".advice") == "It's known phishing. Don't type in any details either."
     assert page.evaluate(LAYOUT) == [] and page.evaluate(CONTRAST) == []
 
 
@@ -248,7 +247,7 @@ def test_message_is_never_shared(app, user, open_page):  # noqa: F811
     assert run_sql("SELECT id FROM phishing_reports") == []
 
 
-@pytest.mark.parametrize("kind, score, title", [("phishing", 0.05, "This link is known phishing"),
+@pytest.mark.parametrize("kind, score, title", [("phishing", 0.05, "Don't open this link"),
                                                  ("reviewed", 0.95, "Reviewed, no phishing found")])
 def test_correction_is_shown_with_the_words_of_the_server(app, user, open_page, kind, score, title):  # noqa: F811
     run_sql("INSERT INTO site_corrections (kind, host, created_at, expires_at)"
@@ -258,15 +257,15 @@ def test_correction_is_shown_with_the_words_of_the_server(app, user, open_page, 
     scan_link(page, "https://news.example/today")
     assert page.inner_text("h1") == title
     assert f"A person at {PRODUCT_NAME} reviewed this" in page.inner_text(".correction")
-    assert f"Our own score is {score:.2f} of 1" in page.inner_text("#summary")
+    assert f"{score:.2f}" not in page.inner_text("main")
 
 
 # --- About, Credits and the end of every page ---------------------------------------------------
 
-ABOUT = """Tabbas helps you check a link before you open it. It shows the real site, gives a risk score and tells you what it noticed. It never opens the link.
+ABOUT = """Tabbas helps you check a link before you open it. It shows the real site, gives a risk level and tells you what it noticed. It never opens the link.
 Phishing links are made to look like ones you trust. Tabbas gives you a moment to look twice.
 Tabbas is Hausa for "certainly".
-Tabbas misses some phishing links and warns about some genuine ones. It reads the address, not the page behind it. A low score doesn't prove that a link is safe. If you're unsure, contact the sender another way.
+Tabbas misses some phishing links and warns about some genuine ones. It reads the address, not the page behind it. Low risk doesn't prove that a link is safe. If you're unsure, contact the sender another way.
 Tabbas is built by Sayilnen Gerlong, a cybersecurity graduate from Nigeria."""
 
 

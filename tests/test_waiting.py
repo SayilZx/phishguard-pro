@@ -98,7 +98,7 @@ def test_dots_rise_one_after_another(user, open_page):
 
 JSON_ERROR = {"error": "This is a test."}
 ENDINGS = {
-    "result": (lambda page, route: route.continue_(), "No strong warning signs"),
+    "result": (lambda page, route: route.continue_(), "We found no strong warning signs"),
     "error": (lambda page, route: route.fulfill(status=500, json=JSON_ERROR), "This couldn't be finished"),
     "unreadable": (lambda page, route: route.fulfill(status=502, body="<p>Bad gateway"), "This couldn't be finished"),
     "422": (lambda page, route: route.fulfill(status=422, json=JSON_ERROR), "This couldn't be finished"),
@@ -175,7 +175,7 @@ def test_really_slow_scan(app, user, open_page, width):
     finally:
         released.set()
     page.wait_for_selector("#summary:not([hidden])")
-    assert page.inner_text("h1") == "No strong warning signs"
+    assert page.inner_text("h1") == "We found no strong warning signs"
     assert page.locator("#scan-wait").is_hidden() and page.locator(".dots-wait").count() == 0
     assert model.calls == 1
 
