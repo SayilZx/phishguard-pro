@@ -75,7 +75,8 @@ def test_the_question_comes_once_before_the_first_check(running, person, open_pa
     assert not [url for url in page.requested if url.endswith("/scan")] and not fake_google.asked
     assert page.evaluate("document.activeElement.id") == "google-title"
     text = page.inner_text("#google-question")
-    assert "We leave out everything after a ? or #" in text and "nobody can guarantee" in text and "test version" not in text
+    assert "we send Google the site name and ordinary words from the link" in text
+    assert "Its list can miss bad sites or list safe ones." in text and "test version" not in text
     check_looks(page, "question")
     yes, no = page.locator("#google-question button").all()
     look = "node => { const s = getComputedStyle(node); return [s.color, s.backgroundColor, s.border, s.fontSize, s.fontWeight] }"
@@ -101,7 +102,7 @@ def test_only_tabbas_and_changing_it_later(running, person, open_page, fake_goog
     done(page)
     assert choice_of(ada) is False and wording.NOT_CHECKED["not-this-time"] in page.inner_text("#summary")
     assert not page.is_checked("#google-box")
-    page.click("text=Ask Google about this link too")
+    page.click("text=Add Google's list to my checks")
     page.wait_for_selector("text=Saved.")
     assert choice_of(ada) is True and not fake_google.asked
     scan_link(page, LINK)
@@ -139,7 +140,7 @@ def test_a_no_that_is_not_saved_counts_on_this_page(running, person, open_page, 
     ada = person(running)
     page = open_page("/check", account=ada)
     page.route("**/google-check", lambda route: route.abort())
-    page.click("text=Ask Google about this link too")
+    page.click("text=Add Google's list to my checks")
     page.wait_for_selector("text=Your choice wasn't saved. Until it is")
     scan_link(page, LINK)
     done(page)
@@ -167,10 +168,12 @@ def test_a_match_with_the_real_wording(running, person, open_page, fake_google, 
     page = open_page("/check", account=person(running), width=width)
     scan_link(page, LINK)
     done(page)
-    assert page.inner_text("h1") == title and page.inner_text("#summary .badge") == "High risk"
+    assert page.inner_text("h1") == "Don't open this link" and page.inner_text("#verdict .badge") == "High risk"
     summary = page.inner_text("#summary")
-    assert "possibly unsafe" in summary and "Our own score is 0.12 of 1, which on its own means low risk." in summary
-    assert "We're not sure" not in page.inner_text("main") and LABEL not in summary
+    assert title in summary and "possibly unsafe" in summary and "The list can be wrong or out of date." in summary
+    assert page.inner_text("#verdict-lead .advice") == (
+        "Our own check didn't flag this, but it's on a warning list, so it may be dangerous.")
+    assert "dangerous." in page.inner_text("#verdict") and "0.12" not in page.inner_text("main") and LABEL not in summary
     links = page.evaluate("[...document.querySelectorAll('.google-links a')].map(a => [a.textContent, a.href, a.target, a.rel])")
     assert links[0] == ["Advisory provided by Google", "https://docs.cloud.google.com/web-risk/docs/advisory", "_blank",
                         "noopener noreferrer"] and len(links) == (3 if kind == "SOCIAL_ENGINEERING" else 2)
@@ -179,7 +182,7 @@ def test_a_match_with_the_real_wording(running, person, open_page, fake_google, 
     assert "Advisory provided by Google" in page.inner_text("#recent")
     page.click("text=See every check")
     page.wait_for_selector(".checks")
-    assert page.inner_text("h1") == title and "Advisory provided by Google" in page.inner_text("main")
+    assert page.inner_text("h1") == "Don't open this link" and title in page.inner_text("main") and "Advisory provided by Google" in page.inner_text("main")
     check_looks(page, "details")
     page.click("text=Your scans")
     page.wait_for_selector(".row")
@@ -200,7 +203,7 @@ def test_the_stand_in_says_so_everywhere(running, person, open_page, width):  # 
     page.click("#google-question button[value=yes]")
     done(page)
     page.wait_for_selector(".recent__row")
-    assert page.inner_text("h1") == LABEL and LABEL in page.inner_text("#summary") and LABEL in page.inner_text("#recent")
+    assert page.inner_text("h1") == "Test: don't open this link" and LABEL in page.inner_text("#summary") and LABEL in page.inner_text("#recent")
     check_looks(page, "result")
     places = [page.inner_text("main")]
     page.click("text=See every check")
@@ -229,7 +232,7 @@ def test_no_answer_is_told_and_is_no_finding(running, person, open_page, fake_go
     page.set_default_timeout(9000)
     scan_link(page, LINK)
     done(page)
-    assert text in page.inner_text("#summary") and page.inner_text("h1") == "No strong warning signs"
+    assert text in page.inner_text("#summary") and page.inner_text("h1") == "We found no strong warning signs"
     assert "Partial" not in page.inner_text("#summary")
 
 
@@ -246,7 +249,7 @@ def test_a_warning_goes_when_its_answer_ends(running, person, open_page, fake_go
     history.wait_for_selector("text=Advisory provided by Google")
     page.wait_for_selector(".google-warning", state="detached", timeout=8000)
     history.wait_for_selector(".row__source", state="detached", timeout=8000)
-    assert page.inner_text("h1") == "No strong warning signs" and page.inner_text("#summary .badge") == "Low risk"
+    assert page.inner_text("h1") == "We found no strong warning signs" and page.inner_text("#verdict .badge") == "Low risk"
     assert wording.ENDED in page.inner_text("#summary") and "Advisory" not in page.inner_text("main")
     assert page.inner_text("#recent .badge") == "Low" and history.inner_text(".row .badge") == "Low"
     assert "SOCIAL" not in page.evaluate("JSON.stringify({...sessionStorage})")
@@ -264,7 +267,7 @@ def test_a_kept_result_after_the_check_was_switched_off(running, person, open_pa
     page.click("text=See every check")
     page.wait_for_selector(".checks")
     text = page.inner_text("main")
-    assert "oogle" not in text and page.inner_text("h1") == "No strong warning signs" and "Low risk" in text
+    assert "oogle" not in text and page.inner_text("h1") == "We found no strong warning signs" and "Low risk" in text
 
 
 def test_a_clock_that_was_turned_back_shows_nothing_old(running, person, open_page, fake_google):  # noqa: F811

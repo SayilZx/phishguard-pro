@@ -1,17 +1,16 @@
 {# Whether Google may be asked about the links of this person.  Only while that check is in use #}
   <section class="google-question" id="google-question" data-choice="{{ google_choice }}" aria-labelledby="google-title" hidden>
-    <h2 id="google-title" tabindex="-1">Should we ask Google about your links too?</h2>
+    <h2 id="google-title" tabindex="-1">Add Google's list to your checks?</h2>
     {% if google_check.is_test %}<p class="test-label">This is a test version. Nothing is sent to Google. An invented stand-in answers, and its results say “Test result, not from Google”. In the real check, this is what would happen:</p>{% endif %}
-    <p>Google gets part of the link: http or https, the name of the site, and ordinary words from its path. We leave out everything after a ? or #, and any part of the path that could be private. <a href="/privacy#google">What Google gets</a></p>
-    <p>Google's list isn't complete or free of mistakes. It can miss dangerous sites and wrongly list safe ones, so nobody can guarantee that it's right.</p>
+    <p>{{ product_name }} checks every link itself. For this extra check, we send Google the site name and ordinary words from the link. Its list can miss bad sites or list safe ones. <a href="/privacy#google">What Google gets</a></p>
     <div class="google-question__buttons">
-      <button type="button" class="button button--line" value="yes">Ask Google too</button>
-      <button type="button" class="button button--line" value="no">Use only {{ product_name }}</button>
+      <button type="button" class="button button--line" value="yes">Add Google's list</button>
+      <button type="button" class="button button--line" value="no">{{ product_name }} only</button>
     </div>
-    <p class="quiet">Your link is checked either way. You can change this at any time beside the form.</p>
+    <p class="quiet">You can change this later beside the form.</p>
   </section>
   <div class="google-change" id="google-change" hidden>
-    <label class="choice"><input type="checkbox" id="google-box" autocomplete="off"><span>Ask Google about this link too</span></label>
-    <p class="quiet">{% if google_check.is_test %}Test version: nothing is sent to Google, and an invented stand-in answers. {% else %}Google gets part of the link, and its list can be wrong. {% endif %}<a href="/privacy#google">What Google gets</a></p>
+    <label class="choice"><input type="checkbox" id="google-box" autocomplete="off"><span>Add Google's list to my checks</span></label>
+    <p class="quiet">{% if google_check.is_test %}Test version: nothing is sent to Google, and an invented stand-in answers. {% else %}We send Google the site name and ordinary words from the link. Its list can miss bad sites or list safe ones. {% endif %}<a href="/privacy#google">What Google gets</a></p>
     <p id="google-status" role="status"></p>
   </div>

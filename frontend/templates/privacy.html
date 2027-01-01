@@ -58,7 +58,7 @@
     <h2>When a person corrects a result</h2>
     <div>
       <p>An admin can mark a site, or one part of it, as known phishing. An admin can also mark one exact site as reviewed, with no phishing found. That ends by itself after 90 days, and it isn't used for a link with a trick in it or for places where anyone can make a page.</p>
-      <p>Results for such a link then show another risk level, say that a person reviewed it, and on which date. That includes scans you saved before. The saved score doesn't change, and we show it too. A review doesn't prove that a site is safe.</p>
+      <p>Results for such a link then show another risk level, say that a person reviewed it, and on which date. That includes scans you saved before. The saved score doesn't change. You can see it under “See every check”. A review doesn't prove that a site is safe.</p>
       <p>For a correction we keep the site, the path if there is one, which of the two it is, and when it began and ended. It doesn't say whose report led to it.</p>
     </div>
   </section>
@@ -79,7 +79,7 @@
     <h2>When we ask Google about a link</h2>
     <div>
       {% if google_check.is_test %}<p class="test-label">This is a test version. Nothing is sent to Google. An invented stand-in on our own server answers, and its results say “Test result, not from Google”. What follows describes the real check.</p>{% endif %}
-      <p>We do this only if you chose “Ask Google too” and check a link on this website. Before your first check we ask you once. Until you choose, and if you choose “Use only {{ product_name }}”, we don't ask Google about your links or show you Google's warnings. You can change your choice beside the form. We save it with your account, also if we switch the Google check off for a while. If your choice couldn't be saved, we check the link without Google and say so.</p>
+      <p>We do this only if you chose “Add Google's list” and check a link on this website. Before your first check we ask you once. Until you choose, and if you choose “{{ product_name }} only”, we don't ask Google about your links or show you Google's warnings. You can change your choice beside the form. We save it with your account, also if we switch the Google check off for a while. If your choice couldn't be saved, we check the link without Google and say so.</p>
       <p>If you agreed, our server asks Google Web Risk if the link is on Google's lists of possibly unsafe sites.</p>
       <p><strong>What Google gets:</strong> http or https, the name of the site, and the first parts of the path if they are ordinary words such as “login”. The site's name can itself say something personal, such as the name of a person or company. Programs don't agree on where a few links go. Then we ask about both places.</p>
       <p><strong>What we leave out:</strong> user names, passwords, port numbers, everything after a ? or #, and the path from the first part that could be private. We don't send the code of a short link, private or internal addresses, or the name of a shared service if nothing else would be left of the link. We don't send your message, your IP address, your email address or anything about your account. Google sees our server's address. Before we ask, we look up the full name of the site in the internet's address book, to see if it's public.</p>
@@ -93,7 +93,7 @@
     <h2>The CERT Polska Warning List</h2>
     <div>
       {% if cert_list.is_test %}<p class="test-label">This is a test version. It uses a short list of invented entries that isn't from CERT Polska, and its results say “Test result, not from CERT Polska”. What follows describes the real list.</p>{% endif %}
-      <p>CERT Polska publishes a list of sites that were reported as dangerous. We keep a copy on our own server and look there for the site of each link that you check, also of links inside a message. Nothing about you, your links or your messages is sent to CERT Polska or anyone else for this.</p>
+      <p>CERT Polska publishes a list of sites that it considers dangerous. We keep a copy on our own server and look there for the site of each link that you check, also of links inside a message. Nothing about you, your links or your messages is sent to CERT Polska or anyone else for this.</p>
       <p>We don't save whether a site was on the list. When you open your scans, we look again. For each day we count how many checks found a site on the list and how often our copy couldn't be used. Those numbers don't say who it was or which site, and we keep them.</p>
       <p>The list can miss dangerous sites and wrongly list safe ones. {{ product_name }} isn't connected with or endorsed by CERT Polska.</p>
     </div>
