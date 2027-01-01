@@ -89,6 +89,15 @@
       <p>Google can see the addresses that we send. We don't know how long it keeps them. Google's lists can miss dangerous sites and wrongly list safe ones.</p>
     </div>
   </section>
+  {% endif %}{% if cert_list %}<section id="cert-list">
+    <h2>The CERT Polska Warning List</h2>
+    <div>
+      {% if cert_list.is_test %}<p class="test-label">This is a test version. It uses a short list of invented entries that isn't from CERT Polska, and its results say “Test result, not from CERT Polska”. What follows describes the real list.</p>{% endif %}
+      <p>CERT Polska publishes a list of sites that were reported as dangerous. We keep a copy on our own server and look there for the site of each link that you check, also of links inside a message. Nothing about you, your links or your messages is sent to CERT Polska or anyone else for this.</p>
+      <p>We don't save whether a site was on the list. When you open your scans, we look again. For each day we count how many checks found a site on the list and how often our copy couldn't be used. Those numbers don't say who it was or which site, and we keep them.</p>
+      <p>The list can miss dangerous sites and wrongly list safe ones. {{ product_name }} isn't connected with or endorsed by CERT Polska.</p>
+    </div>
+  </section>
   {% endif %}<section>
     <h2>Server logs</h2>
     <div>
@@ -120,7 +129,7 @@
     <div>
       <p>Admins are the people who look after {{ product_name }}. They have pages of their own, with a sign-in that your account can't use. There they can see:</p>
       <ul>
-        <li><strong>Numbers about the whole site:</strong> if it works, how many accounts there are, how many are confirmed, new or paused, how many saved checks each day had a low, medium or high risk, and how often a limit stopped a request.{% if google_check %} Also how many times we asked Google this month, and how often something went wrong or an address wasn't sent, by kind.{% endif %}</li>
+        <li><strong>Numbers about the whole site:</strong> if it works, how many accounts there are, how many are confirmed, new or paused, how many saved checks each day had a low, medium or high risk, and how often a limit stopped a request.{% if google_check %} Also how many times we asked Google this month, and how often something went wrong or an address wasn't sent, by kind.{% endif %}{% if cert_list %} Also how many checks found a site on the CERT Polska Warning List, and the state of our copy.{% endif %}</li>
         <li><strong>One account at a time.</strong> There is no list of accounts. An admin has to type the whole email address and a reason. Then they see the number of the account, the address, when the account was made, if it's confirmed or paused, how many scans are saved, its limits, and the number, name and dates of each active token.</li>
         <li><strong>What people said about links:</strong> the site and the path of each link, how many people said it's phishing and how many said it's genuine, how many of them ticked the box, when first and last, and whether an admin reviewed it. Not who said it.</li>
         <li><strong>Corrections:</strong> the site and path, which kind, and when each began and ended.</li>

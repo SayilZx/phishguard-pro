@@ -711,6 +711,9 @@ h2 + .trick { border-top: 2px solid var(--navy); }
 .google-warning--test { border: 2px dashed var(--navy); background: #FFFFFF; }
 .columns .google-links { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 0; padding: 0; list-style: none; }
 .google-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.cert-warning { display: flex; flex-direction: column; gap: 10px; padding: 14px 18px; border-left: 5px solid var(--red); background: #FBECEE; }
+.cert-warning--test { border: 2px dashed var(--navy); background: #FFFFFF; }
+.cert-link a { display: inline-flex; align-items: center; min-height: 44px; }
 .google-note { padding: 12px 16px; border-left: 5px solid var(--amber); background: #FFF6E0; }
 .test-label { font-weight: 700; }
 .row__source { display: block; font-size: 15px; font-weight: 600; letter-spacing: 0; color: var(--quiet); }

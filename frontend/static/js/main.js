@@ -19,8 +19,8 @@
  * A correction is what a person decided about a site.  It changes the level that is shown and
  * never the score, which stays our own.
  *
- * known_lists is there only while the check against Google's list is in use, see google.js.  A match
- * changes the level that is shown too, and only until Google's answer ends.
+ * known_lists is there only while a list of somebody else is in use: google, see google.js, or cert.  A
+ * match changes the level that is shown too, one of Google only until its answer ends.
  *
  * What we noticed is worded by the server only (reasons), so that the API tells the same.  So is
  * what people can do (guidance), and only the server decides if we are not sure.  Older scans can
@@ -120,8 +120,11 @@ function scoreText(score) {
 function currentOf(data) {
   if (!data.known_lists) return data;
   if (window.PhishGoogle) return window.PhishGoogle.current(data);
-  const { known_lists: lists, ...rest } = data;
-  const after = lists.google?.after_expiry;
+  const { google, ...others } = data.known_lists;
+  if (!google) return data;
+  const { known_lists: _, ...rest } = data;
+  if (Object.keys(others).length) rest.known_lists = others;
+  const after = google.after_expiry;
   return after ? { ...rest, verdict: after.verdict, risk_level: after.verdict, guidance: after.guidance } : rest;
 }
 
@@ -165,6 +168,7 @@ function normaliseScan(received) {
     guidance: Array.isArray(data.guidance?.steps) ? data.guidance : null,
     google: data.known_lists?.google || null,
     googleNote: data.google_note || '',
+    cert: data.known_lists?.cert || null,
   };
 }
 
@@ -194,11 +198,14 @@ const noteLine = scan => (noteOf(scan) && !noteIsAdvice(scan) ? [make('p', 'link
 const isKnownPhishing = scan => scan.correction?.kind === 'phishing';
 
 /** Google lists it, and its answer is still in date. */
-const isListed = scan => scan.google?.state === 'match';
+const isOnGoogle = scan => scan.google?.state === 'match';
+const isOnCert = scan => scan.cert?.state === 'match';
+const isListed = scan => isOnGoogle(scan) || isOnCert(scan);
 
 function titleOf(scan) {
   if (isKnownPhishing(scan)) return 'This link is known phishing';
-  if (isListed(scan)) return scan.google.title;
+  if (isOnCert(scan)) return scan.cert.title;
+  if (isOnGoogle(scan)) return scan.google.title;
   if (scan.correction) return 'Reviewed, no phishing found';
   if (scan.guidance?.title) return scan.guidance.title;
   const link = scan.url ? PhishLink.readLink(scan.url) : null;
@@ -321,37 +328,60 @@ function badgesOf(scan) {
   return scan.partial ? [badge('partial', 'Partial'), level] : [level];
 }
 
+/** A link that the server gave, to a page about a list.  Never one that was scanned. */
+function outsideLink({ text, url }) {
+  const link = make('a', '', text);
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
 /** What Google's list says, in the words of the server.  Its links lead to Google's own pages and the like. */
 function googleNodes(scan) {
   const { google, googleNote } = scan;
   const note = googleNote ? make('p', 'google-note', googleNote) : null;
   if (!google) return note ? [note] : [];
   const label = google.label && google.state !== 'not_checked' ? make('p', 'test-label', google.label) : null;
-  if (!isListed(scan)) return [note, label, make('p', 'quiet google-line', google.text)].filter(Boolean);
-  const links = google.links.map(({ text, url }) => {
-    const link = make('a', '', text);
-    link.href = url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    return make('li', '', link);
-  });
+  if (!isOnGoogle(scan)) return [note, label, make('p', 'quiet google-line', google.text)].filter(Boolean);
+  const links = google.links.map(link => make('li', '', outsideLink(link)));
   return [make('div', `google-warning${google.is_test ? ' google-warning--test' : ''}`, label, make('p', '', google.text),
     links.length ? make('ul', 'google-links', ...links) : null)];
 }
 
-/** A list shows only the level, so it says there where that comes from. */
+/**
+ * What our copy of the CERT Polska Warning List says, in a box of its own.  The first result leaves out that
+ * nothing was found, so that it can't sound reassuring.
+ */
+function certNodes(scan, isDetails) {
+  const { cert } = scan;
+  if (!cert || (!isDetails && !isOnCert(scan) && cert.state !== 'unavailable')) return [];
+  const label = cert.label ? make('p', 'test-label', cert.label) : null;
+  const note = cert.note ? make('p', 'quiet', cert.note) : null;
+  if (!isOnCert(scan)) return [label, make('p', 'quiet cert-line', cert.text), note].filter(Boolean);
+  return [make('div', `cert-warning${cert.is_test ? ' cert-warning--test' : ''}`, label, make('p', 'link-text', cert.text), note,
+    cert.link ? make('p', 'cert-link', outsideLink(cert.link)) : null,
+    cert.small_print ? make('p', 'quiet', cert.small_print) : null)];
+}
+
+/**
+ * A list shows only the level, so it says there where that comes from.  Google's credit never stands beside
+ * something that is not from Google, so with both only the other one is named.
+ */
 function sourceNode(scan) {
-  return isListed(scan) ? make('span', 'row__source', scan.google.label || scan.google.links[0].text) : null;
+  if (isOnCert(scan)) return make('span', 'row__source', scan.cert.label || 'CERT Polska Warning List');
+  return isOnGoogle(scan) ? make('span', 'row__source', scan.google.label || scan.google.links[0].text) : null;
 }
 
 /** The level, the score and what a person decided.  With a correction the score is only our own. */
-function scoreNodes(scan) {
+function scoreNodes(scan, isDetails = false) {
   if (!scan.correction && !isListed(scan)) {
     return [make('div', 'score', badge(scan.level, LEVELS[scan.level].name, true),
-      make('span', '', `Score ${scoreText(scan.score)}`)), ...googleNodes(scan)];
+      make('span', '', `Score ${scoreText(scan.score)}`)), ...certNodes(scan, isDetails), ...googleNodes(scan)];
   }
   const own = levelFromScore(scan.score);
   return [make('div', 'score', badge(scan.level, LEVELS[scan.level].name, true)),
+    ...certNodes(scan, isDetails),
     ...googleNodes(scan),
     ...(scan.correction
       ? [make('p', `correction correction--${isKnownPhishing(scan) ? 'phishing' : 'reviewed'}`, scan.correction.text)] : []),
@@ -661,7 +691,8 @@ function whenText(iso) {
 }
 
 function historyTitle(scans) {
-  const high = scans.filter(scan => scan.level === 'high' && !(isListed(scan) && scan.google.is_test)).length;
+  const isOnlyTest = scan => isListed(scan) && !(isOnCert(scan) && !scan.cert.is_test) && !(isOnGoogle(scan) && !scan.google.is_test);
+  const high = scans.filter(scan => scan.level === 'high' && !isOnlyTest(scan)).length;
   if (!scans.length) return "You haven't checked anything yet";
   if (scans.length === 1) return high ? 'Your only scan was high risk' : "Your only scan wasn't high risk";
   if (!high) return `None of your last ${scans.length} scans were high risk`;
@@ -875,7 +906,7 @@ function renderResultPage(scan) {
   showSubject(scan);
 
   const summary = make('section', 'summary',
-    ...scoreNodes(scan),
+    ...scoreNodes(scan, true),
     ...(scan.partial ? [make('p', 'partial', partialNotice(scan))] : []),
     ...adviceNodes(scan),
     ...feedbackBlock(scan));
