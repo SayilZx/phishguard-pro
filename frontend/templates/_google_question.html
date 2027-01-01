@@ -12,6 +12,6 @@
   </section>
   <div class="google-change" id="google-change" hidden>
     <label class="choice"><input type="checkbox" id="google-box" autocomplete="off"><span>Ask Google about this link too</span></label>
-    <p class="quiet">{% if google_check.is_test %}Test version: nothing is sent to Google. {% endif %}Google gets part of the link, and its list can be wrong. <a href="/privacy#google">What Google gets</a></p>
+    <p class="quiet">{% if google_check.is_test %}Test version: nothing is sent to Google, and an invented stand-in answers. {% else %}Google gets part of the link, and its list can be wrong. {% endif %}<a href="/privacy#google">What Google gets</a></p>
     <p id="google-status" role="status"></p>
   </div>

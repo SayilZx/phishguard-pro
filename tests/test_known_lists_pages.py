@@ -159,13 +159,10 @@ def test_without_an_answer_about_the_choice_nobody_is_asked(running, person, ope
 
 # --- Results --------------------------------------------------------------------------------------
 
-@SIZES
-@pytest.mark.parametrize("kind, title", [
-    ("SOCIAL_ENGINEERING", "Suspected deceptive site"), ("MALWARE", "Suspected harmful site"),
-    ("UNWANTED_SOFTWARE", "This site may contain harmful programs")])
+@pytest.mark.parametrize("width, kind, title", [
+    *((width, "SOCIAL_ENGINEERING", "Suspected deceptive site") for width in (320, 390, 1280)),
+    (390, "MALWARE", "Suspected harmful site"), (390, "UNWANTED_SOFTWARE", "This site may contain harmful programs")])
 def test_a_match_with_the_real_wording(running, person, open_page, fake_google, width, kind, title):  # noqa: F811
-    if width != 390 and kind != "SOCIAL_ENGINEERING":
-        pytest.skip("One kind is enough for the other sizes")
     fake_google.body = match_body(kind)
     page = open_page("/check", account=person(running), width=width)
     scan_link(page, LINK)
