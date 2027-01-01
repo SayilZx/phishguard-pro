@@ -57,9 +57,11 @@ High risk. Title and sentence are `guidance` with the code `ON_A_LIST`, see `bac
 | Low | Our own check didn't catch this, but it's on a warning list, so treat it as dangerous. | Our own check didn't flag this, but it's on a warning list, so it may be dangerous. |
 | Medium or high | Our own check also found warning signs, and it's on a warning list, so treat it as dangerous. | Our own check also found warning signs, and it's on a warning list, so it may be dangerous. |
 | Not complete | It's on a warning list, so treat it as dangerous. Our own check wasn't complete. | It's on a warning list, so it may be dangerous. Our own check wasn't complete. |
+| Could not run at all | It's on a warning list, so treat it as dangerous. Our own check didn't run, so there is no score. | Never: Google isn't asked then |
 | Medium, from before we saved why | It's on a warning list, so treat it as dangerous. | It's on a warning list, so it may be dangerous. |
 | Known phishing | It's known phishing, and it's also on a warning list. Don't type in any details either. | The same |
 
+- **Our own check could not run:** nothing is saved, and under "Why" stands "This result wasn't saved. Try again later for our own check."
 - **A place that only some programs open:** "a site it can open is on a warning list" takes the place of "it's on a warning list".
 - **A link in a message** (CERT only): "a link in it is on a warning list, so treat the message as dangerous."
 - **Two places, two lists.** The title and the sentence follow the place that a browser opens first:

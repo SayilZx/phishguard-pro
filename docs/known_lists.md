@@ -273,7 +273,7 @@ another update everybody is asked again.
 
 # The CERT Polska Warning List
 
-This is the approved design of stage 3. CERT Polska publishes a list of sites that it considers dangerous. Tabbas keeps
+This is the approved design of stage 3, with the download job of stage 4a. CERT Polska publishes a list of sites that it considers dangerous. Tabbas keeps
 a copy on its own server and looks there. Nobody is asked about a link, and nothing about a person,
 a link or a message leaves the server.
 
@@ -298,7 +298,9 @@ about how good the model is, and no number about our accuracy has changed becaus
 | `CERT_WARNING_LIST` | `off`, `stand-in`, `on` | `off` |
 | `CERT_WARNING_LIST_FOLDER` | the full path of the folder with the list | empty |
 
-- **`on` is refused everywhere** until stage 4 brings the download job (`HAS_JOB` in `fetch.py`).
+- **`on` works only on a server with the download job.** The folder has to belong to the user `tabbas-cert`, and the public
+  site must not be able to write there. Anywhere else the list stays off and the admin overview says why. On the server nobody types these
+  two lines: `sudo tabbas cert-list on` writes them, see [hosting.md](hosting.md), section 13.
 - `stand-in` uses only a file that is marked as invented, and production refuses it. `on` uses only a
   file that is marked as real.
 - A mistake here turns this list off and nothing else. It never touches the Google check or stops the app.
@@ -310,12 +312,24 @@ line, run `python scripts/cert_list.py invent FOLDER NAMES.txt`, and set the two
 
 ## 14. The download
 
-`fetch.py` uses only Python's standard library and nothing of the app. So in stage 4 it can run as a user of
-its own, without the database, the keys or any link of a person. It asks one fixed https address and
+`fetch.py` uses only Python's standard library and nothing of the app. `scripts/cert_download.py` runs it every 5 minutes as the
+user `tabbas-cert`, without the database, the keys or any link of a person. For every other user the real address is locked, so
+a test or a run by mistake downloads nothing. It asks one fixed https address and
 follows no redirect. It takes only status 200 with plain, uncompressed text. The length has to be stated, or
 the text comes in pieces with a proper end. It stops after 10 seconds without data, after 60 seconds in
 all, and above 20 MB. If the clock of the server and ours differ by more than 10 minutes, or the server
 sends no time, the download is refused.
+
+**Only if it changed.** If the server marks its answer (`ETag` or `Last-Modified`), the next question carries that mark, kept in
+`marks.json`. Status 304, "unchanged", is believed only if we sent a mark, and it renews the time of our copy. The mark belongs to the
+list in use, never to a refused one. An unusual mark is left out. Once a day the whole list is asked for in any case, so a
+server that always says "unchanged" can't keep an old copy alive for more than about two days. If the real server sends marks is not known yet.
+
+**What the job may do** (`deploy/cert/tabbas-cert.service`): write its own folder `/var/lib/tabbas-cert` and nothing else. It can't open
+the settings, the keys, the models, the backups, the database or the sockets of the sites. The firewall lets this user out only to the name
+service of the server and to https addresses outside: not to the server itself, its network, or the address where a cloud server keeps
+its credentials. The firewall can't tie it to CERT Polska's one address, because that can change. That it asks only there is fixed in
+`fetch.py`, which also checks the certificate. The public site got no new way out.
 
 ## 15. The file
 
@@ -339,12 +353,11 @@ step. Until then the old one stays. Only one program at a time can do this.
 - What the limits can't stop: a change of just under 20% every day, or wrong names in small numbers.
 
 **If a real large change is refused**, the last refused list is kept, never more than one, and the admin site
-shows the numbers. Nothing is accepted without a person:
+shows the numbers. The owner gets an alert. Nothing is accepted without a person:
 
-1. `python scripts/cert_list.py status FOLDER` shows the numbers and a short fingerprint of the names.
-2. `python scripts/cert_list.py accept FOLDER FINGERPRINT` asks for the number of names. If another
-   list was refused since then, it stops and says so. With a download every 5 minutes that can happen: run
-   `status` again.
+1. `sudo tabbas cert-list review` on the server stops the downloads for as long as you read. It shows how many names there were and are,
+   how many are gone and new, and the entries that would be held back. No other name is shown.
+2. Type the number of names to use the list, or press Return to leave it. The downloads go on in both cases, also if you close the window.
 3. The accepted list keeps the time of its download, so accepting never makes it look newer. Both
    limits count from it.
 
@@ -424,8 +437,17 @@ The name of one customer there still counts, such as `serwer123456.home.pl`.
 | Kajabi | `mykajabi.com` | [page](https://help.kajabi.com/en/articles/17175055-kajabi-default-subdomain-vs-custom-domain) |
 | Podia | `podia.com` | [page](https://www.podia.com/features) |
 | systeme.io | `systeme.io` | [page](https://systeme.io/free-dns-setup) |
+| Ghost | `ghost.io` | [page](https://ghost.org/help/using-custom-domains/) |
+| Free | `pages-perso.free.fr`, `free.fr`, `online.fr` | [page](https://assistance.free.fr/articles/620), [page](https://assistance.free.fr/articles/631) |
+| OVHcloud | `ovh.net`, `hosting.ovh.net` | [page](https://docs.ovhcloud.com/en/guides/web-cloud/web-hosting/faq.md) |
+| Hetzner | `your-server.de`, `clients.your-server.de` | [page](https://docs.hetzner.com/networking/dns/record-types/ptr-record) |
+| Linode | `linodeusercontent.com` | [page](https://techdocs.akamai.com/cloud-computing/docs/configure-rdns-reverse-dns-on-a-compute-instance) |
+| Vultr | `vultrusercontent.com` | [page](https://docs.vultr.com/products/load-balancer/configuration/networking/reverse-dns) |
+| HOSTAFRICA | `hbuild.site` | [page](https://help.hostafrica.com/article/hostafrica-ai-website-builder) |
+| Webnode | `webnode.cz` | [page](https://www.webnode.com/support/frequently-asked-questions/) |
 
-Another service that isn't on any of these lists is not protected.
+Another service that isn't on any of these lists is not protected. Looked for without finding an official page that shows the
+addresses of customers: `contaboserver.net`, `sky-shop.pl`, `ct8.pl`, `webnode.pl`, `one.com`, and the free addresses of Truehost.
 
 ## 18. Results
 
@@ -454,10 +476,11 @@ those of our own check. A review by an admin never hides a match.
 note says that. Of a message only the first 1,000 characters are saved. Later links, and a last word that may be
 cut, aren't looked up again.
 
-**When our own check can't run**, the answer is 503 as before, and nothing is saved. A person who enters a link that is on
-the list sees only "This couldn't be finished" and that this is not a sign that it is safe. They don't learn that the link is on the list.
-Recommended for later: show the warning of the list then, and say beside it that our own check didn't run, without a score
-and without saving a scan. That needs its own decision, because it changes what the API answers.
+**When our own check can't run**, the answer stays 503 with the same `error` and `details`, and nothing is saved. If the list has the
+link, two fields are added: `guidance` with the title and the sentence, and `known_lists` with `cert` alone. There is no verdict and no
+score. The page shows the warning and "This result wasn't saved. Try again later for our own check." Without a match, without a
+usable list, and while the list is off, the answer is byte for byte the one of before. Google is never asked then. In this version checks
+of messages are off on a server, so a message with a listed link gets this warning too.
 
 ## 19. Numbers for the admin site
 
@@ -483,24 +506,19 @@ Measured on a Mac with an M5 processor and invented names. A rented server is sl
 
 ## 21. Before real use (stage 4)
 
-1. The download job: a user of its own, its timer (every 5 minutes), its rights on the folder, and a firewall that lets only this user out to the
-   one address. Then, and not before, `HAS_JOB = True`.
-2. The memory limits. They were not changed in stage 3. To decide:
-   - Is 2 GB for the public site (`MemoryMax` in `tabbas-web.service`) right? On a server with 2 GB it protects nothing, because
-     the site may take all of it.
-   - How much do the admin site (700 MB now), the database, the Google service and the download job get, and do they fit together?
-   - What is the smallest server that we support? It has to be measured with the real list, while a new copy loads and links are checked.
-   - What should happen first when memory runs short: should the site restart, or do without the list?
-3. Who gets to know when a list is refused or too old.
-4. Not known until the first real download: how many names there are, how international names are written, if there are IP addresses or whole
-   services among them, and if the server states the length, its time, and whether anything changed. Without the last one, every
-   5 minutes is about 1 GB a day.
+1. The first real download, once and by hand, with the owner's yes. Not known until then: how many names there are, how international names are
+   written, if there are IP addresses or whole services among them, and if the server states the length, its time, and whether anything
+   changed. Without the last one, every 5 minutes is about 1 GB a day.
+2. The memory limits, measured on servers with 2 and 4 GB (`MemoryMax` of each service, and what goes first when memory runs short). Until
+   then `hosting.md` asks for at least 4 GB.
+
+Done in stage 4a: the download job, its firewall, the switch, and the alerts.
 
 ## 22. The files
 
 | File in `backend/known_lists/cert/` | Job |
 |---|---|
-| `fetch.py` | The download, locked |
+| `fetch.py` | The download, locked for everybody but the job |
 | `list_file.py` | Checks a list and replaces the file, both limits, accepting |
 | `switch.py` | The settings |
 | `held_back.py`, `shared_services.json` | Entries that don't count |
@@ -508,4 +526,5 @@ Measured on a Mac with an M5 processor and invented names. A rented server is sl
 | `reader.py` | The copy in memory |
 | `check.py`, `wording.py` | What the rest of the app uses, and the texts of this part. The title and the main sentence are in `../on_a_list.py` |
 
-`scripts/cert_list.py` is the program for a person.
+`scripts/cert_list.py` is the program for a person, and says what the alerts need. `scripts/cert_download.py` is what the timer runs.
+On the server: `deploy/cert-list.sh`, `deploy/parts/cert.sh`, `deploy/cert/` and the part for `tabbas-cert` in `deploy/egress.sh`.

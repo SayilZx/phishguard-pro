@@ -448,10 +448,29 @@ The service gets the word `ok`, or the names of the checks that failed, such as 
 | `admin-certificate` | It ends within 30 days | `sudo tabbas new-admin-certificate`, then 10.2 |
 | `firewall` | It lets everything in, or 22, 80 or 443 is closed | `sudo tabbas setup`, then `keep-firewall` from a new window |
 | `egress` | The sites could connect to places where they have no business | `sudo systemctl reload tabbas-egress` |
+| `cert-list` | The copy of the CERT list is 12 hours old, its download is stopped, or a list was refused | `sudo tabbas cert-list status`, or `review` if it says so (below) |
 | `crash-dumps` | The memory of a crashed program was saved, perhaps with secrets in it | `sudo tabbas setup`, then remove the files that it names |
 | `updates` | Automatic updates have not run for 4 days | `sudo apt update && sudo apt upgrade` shows what is in the way |
 | `old-database` | A database that a restore left behind is 14 days old | `sudo tabbas forget-old-database NAME` (section 15) |
 | `restart` | Updates have waited for 2 days | `sudo reboot` |
+
+### The warning list of CERT Polska
+
+It is off until you turn it on, and the setup does not touch it. What it is and how it works is in [known_lists.md](known_lists.md), from section 11 on.
+
+| Command | What it does |
+|---|---|
+| `sudo tabbas cert-list start` | Downloads the list now and then every 5 minutes. Visitors see nothing of it. Look at it for some days first. |
+| `sudo tabbas cert-list on` | The public site uses it. Refused if there is no list from the last 24 hours. |
+| `sudo tabbas cert-list off` | The public site does not use it any more, and the downloads stop. |
+| `sudo tabbas cert-list status` | Is it used, and how old is the copy? |
+| `sudo tabbas cert-list review` | Look at a list that was refused because too much changed |
+| `sudo tabbas cert-list remove` | Takes away the download, its user, its firewall rules and its copy |
+
+- **One missed download is no problem** and no alert. You are told when the copy is 12 hours old. After 24 hours the site stops using it and says so. Its own check goes on as always.
+- **If a list was refused**, too many names are gone or new. Run `review`. It shows numbers and the entries that are held back, and no other name. Type the number of names to use the list, or press Return to leave it. Do it on the same day: healthchecks.io writes once when something begins to be wrong, and not again when a second thing goes wrong meanwhile.
+- **Going back** to a version from before the list: the site works without it, and `cert-list` says so as a problem. Take a newer version, or run `cert-list off`.
+- **Backups** do not have the list in them, only the numbers of each day. On a new server, run `start` and `on` again.
 
 ## 14. Updates, and going back
 
@@ -583,6 +602,7 @@ For people who want to know more, or who help you.
 - **Redis** runs twice, once for each site. It has no network at all and only knows the few commands that counting needs. When it is full it refuses to count, and the site answers `503`.
 - **Crashed programs** leave no copy of their memory behind, because the secret keys would be in it.
 - **What the sites may connect to** is limited by `deploy/egress.sh`: the public site to DNS, WHOIS and the mail server's port, the admin site to DNS and the mail server's port. The admin site needs email for one thing: telling people that their account was deleted.
+- **The download of the CERT list** is a third program with a user of its own, `tabbas-cert`, and only there after `cert-list start`. It may write `/var/lib/tabbas-cert` and connect to https addresses outside, and it reaches neither the database nor Redis nor the keys.
 - **Secrets** are in `/etc/tabbas/*.env`, readable by root only. systemd gives them to the services.
 - **Python 3.11** comes from the PPA of "deadsnakes" and Caddy from its own package source, each checked by the fingerprint of its key. Nothing else can be installed from these two. The PPA is run by volunteers: you trust them with the Python that runs the app.
 - **Whoever has `root` on the server** can do everything, including reading the keys and changing the action log.
