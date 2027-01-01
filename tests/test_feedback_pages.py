@@ -7,6 +7,7 @@ runs with the real server and checks that the page shows exactly what is then sa
 
 import json
 import re
+from datetime import datetime, timezone
 
 import pytest
 
@@ -305,7 +306,7 @@ def test_end_of_every_page(app, client, contact):
     for path in ("/", "/about", "/privacy", "/credits", "/sign-in"):
         html = client.get(path).get_data(as_text=True)
         footer = re.search(r"<footer.*?</footer>", html, re.S).group(0)
-        assert f"© 2026 {PRODUCT_NAME}" in footer
+        assert f"© {datetime.now(timezone.utc).year} {PRODUCT_NAME}" in footer
         links = re.findall(r'href="([^"]*)"', footer)
         assert links == ["/about", "/privacy", *([f"mailto:{contact}"] if contact else [])], path
         assert "Built by" not in html and "github.com/SayilZx" not in html

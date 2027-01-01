@@ -39,6 +39,7 @@ import math
 import re
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -65,6 +66,7 @@ from backend.accounts.errors import Unavailable
 from backend.accounts.pages import accounts_bp, login_required, problem
 from backend.api.auth import API_BLUEPRINT, authenticate_request, service_unavailable
 from backend.extensions import limiter, storage_options
+from backend.known_lists import check as known_lists
 from backend.utils.logger import describe_exception, get_logger
 
 log = get_logger(__name__)
@@ -206,6 +208,9 @@ def create_app() -> Flask:
 
     app.register_blueprint(accounts_bp)
 
+    # ── The check against Google's list, off unless the settings say otherwise ─
+    known_lists.init_app(app)
+
     # ── Frontend routes ──────────────────────────────────────────────────────
     _register_frontend_routes(app)
 
@@ -234,7 +239,8 @@ def _configure_accounts(app: Flask) -> None:
                 "account_tag": account.account_tag if account else "",
                 "invite_only": invitations.are_needed(),
                 # The configured address, never the one that the request names
-                "site_url": settings.site_origin}
+                "site_url": settings.site_origin,
+                "year": datetime.now(timezone.utc).year}
 
     @app.before_request
     def clean_up() -> None:
@@ -513,7 +519,7 @@ def _register_frontend_routes(app: Flask) -> None:
     @login_required
     def check_page():
         """Scan a link or message."""
-        return render_template("check.html")
+        return render_template("check.html", google_choice=known_lists.choice_for_page(app, g.account))
 
     @app.route("/history")
     @login_required
@@ -631,6 +637,7 @@ def _register_error_handlers(app: Flask) -> None:
 
 if __name__ == "__main__":
     app = create_app()
+    known_lists.start_upkeep(app)
     log.info(
         "Starting %s development server on http://127.0.0.1:%d",
         PRODUCT_NAME, settings.FLASK_PORT,

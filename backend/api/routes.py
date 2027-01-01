@@ -83,6 +83,8 @@ from backend.community_db.queries import (
     save_scan_record,
 )
 from backend.extensions import client_ip, limiter
+from backend.known_lists import check as known_lists
+from backend.known_lists import wording as wording_of_lists
 from backend.link_rules.before_at import readable
 from backend.link_rules.rules import Facts, Judged, judge
 from backend.message_checks.run import check_contents, check_result, rule_result
@@ -100,6 +102,9 @@ api_bp = Blueprint("api", __name__, url_prefix="/api/v1")
 
 CHECK_URL = "url"
 CHECK_MESSAGE = "message"
+
+# "no" keeps Google out of this one check, for example because a choice could not be saved
+GOOGLE_HEADER = "X-Google-Check"
 
 # Rounding error allowed on a model score
 _SCORE_TOLERANCE = 1e-6
@@ -332,10 +337,11 @@ def _link_note(url: str, verdict: str, has_rules: bool) -> Optional[str]:
         return None
 
 
-def _check_url(url: str, include_features: bool, scorers: Sequence[LinkScorer]
-               ) -> tuple[Optional[dict], Optional[LinkScorer]]:
+def _check_url(url: str, include_features: bool, scorers: Sequence[LinkScorer],
+               when_scored: Callable[[], None] = lambda: None) -> tuple[Optional[dict], Optional[LinkScorer]]:
     """
-    Score a URL with the first link model that can.
+    Score a URL with the first link model that can.  ``when_scored`` runs before the lookups, so that
+    other questions about the link can wait together with them.
 
     Returns:
         The result and the model it came from, or (None, None).  If version 3 fails
@@ -363,6 +369,7 @@ def _check_url(url: str, include_features: bool, scorers: Sequence[LinkScorer]
             log.error("Link model %s failed for a link: %s", scorer.version, describe_exception(exc))
             continue
         [judged] = judge([url], [url_score], apply=_rules_for(scorer) is not None)
+        when_scored()
         return {
             "url_score": judged.score,
             "judged":    judged,
@@ -370,6 +377,17 @@ def _check_url(url: str, include_features: bool, scorers: Sequence[LinkScorer]
             **_look_up(host),
         }, scorer
     return None, None
+
+
+def _known_lists(google_says: dict, level: str, usual_guidance: Optional[dict]) -> dict:
+    """
+    The part of an answer about lists of others.  A match may only be shown until it ends, so
+    ``after_expiry`` has what the result says from then on.
+    """
+    is_listed = google_says["state"] == "match"
+    return {"google": {**google_says, "after_expiry": {
+        "verdict": level, "guidance": usual_guidance, "text": wording_of_lists.ended(google_says["is_test"]),
+    } if is_listed else None}}
 
 
 def _message_model_is_loaded() -> bool:
@@ -542,7 +560,11 @@ def scan():
             ) if value
         ]
         scorers = _link_scorers()
-        url_data, scorer = (_check_url(scan_req.url, scan_req.include_features, scorers)
+        # None while the check is off.  The header can only keep Google out, never let it in
+        google = known_lists.of(current_app)
+        google = google and google.of_scan(scan_req.url, g.account, request.headers.get(GOOGLE_HEADER) != "no")
+        url_data, scorer = (_check_url(scan_req.url, scan_req.include_features, scorers,
+                                       google.start if google else lambda: None)
                             if scan_req.url else (None, None))
         # One link model for the whole scan, also for the links inside the message
         scorer = scorer or (scorers[0] if scorers else None)
@@ -632,12 +654,19 @@ def scan():
         else:
             scan_type = "url" if url_data else "text"
 
+        google_says = google.result() if google else None
+        is_listed = google_says is not None and google_says["state"] == "match"
+
         with get_db() as session:
             if is_paused_now(session, g.api_consumer["owner"].get("user_id")):
                 return refuse_paused()          # paused while the check ran: nothing is saved
             # What a person at Tabbas decided is only shown.  Our own result is what gets saved
             [correction] = corrections.find_for(session, [(scan_req.url, bool(scan_req.message))])
-            shown = corrections.level(verdict, correction)
+            without_google = corrections.level(verdict, correction)
+            shown = "HIGH_RISK" if is_listed else without_google
+            usual_guidance = guidance(
+                without_google, medium_because, is_corrected=correction is not None, has_message=bool(scan_req.message),
+                is_partial=is_partial, destination_hidden=bool(facts and facts.destination_hidden), link_note=link_note)
             if shown == "LOW_RISK":
                 notices.append("Low risk does not prove that something is safe.")
             record = save_scan_record(
@@ -673,10 +702,7 @@ def scan():
                 checks_completed  = completed,
                 checks_failed     = failed,
                 partial           = is_partial,
-                guidance          = guidance(
-                    shown, medium_because, is_corrected=correction is not None, has_message=bool(scan_req.message),
-                    is_partial=is_partial, destination_hidden=bool(facts and facts.destination_hidden),
-                    link_note=link_note),
+                guidance          = None if is_listed else usual_guidance,
                 checks            = checks,
                 reasons           = list(dict.fromkeys(reasons)),
                 warnings          = findings.warnings if findings else [],
@@ -691,7 +717,10 @@ def scan():
                 link_rules        = list(judged.rules) if judged else [],
                 **_link_facts(facts),
             )
-        return jsonify(response_data.model_dump(mode="json")), 200
+        answer = response_data.model_dump(mode="json")
+        if google_says is not None:
+            answer["known_lists"] = _known_lists(google_says, without_google, usual_guidance)
+        return jsonify(answer), 200
 
     except (SQLAlchemyError, StorageError):
         raise   # answered with 503 by the application error handler
@@ -797,7 +826,9 @@ def history():
             found = corrections.find_for(
                 session, [(scan["url_scanned"], bool(scan["message_scanned"])) for scan in scans])
         has_rules = _rules_for(next(iter(_link_scorers()), None)) is not None
-        for scan, correction in zip(scans, found):
+        google = known_lists.of(current_app)
+        google_says = google.of_history([scan["url_scanned"] for scan in scans], g.account) if google else None
+        for row, (scan, correction) in enumerate(zip(scans, found)):
             url = scan.get("url_scanned")
             # Of now, not of the day of the scan
             scan["correction"] = corrections.describe(correction)
@@ -814,6 +845,10 @@ def history():
                 scan["risk_level"], scan.pop("medium_because"), is_corrected=correction is not None,
                 has_message=bool(scan["message_scanned"]), is_partial=scan["partial"],
                 destination_hidden=bool(facts and facts.destination_hidden), link_note=scan["link_note"])
+            if google_says is not None:
+                scan["known_lists"] = _known_lists(google_says[row], scan["risk_level"], scan["guidance"])
+                if google_says[row]["state"] == "match":
+                    scan["risk_level"], scan["guidance"] = "HIGH_RISK", None
         response = HistoryResponse(count=len(scans), scans=scans)
         return jsonify(response.model_dump(mode="json")), 200
 
