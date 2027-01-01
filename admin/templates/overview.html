@@ -14,6 +14,37 @@
   "degraded": "Working, but with less than was approved",
   "error": "Links can't be checked",
 } %}
+{# Words of backend/known_lists/switch.py #}
+{% set GOOGLE_PROBLEMS = {
+  "needs-service": "The Google check needs the separate service from stage 4.",
+  "stand-in-live": "The stand-in isn't allowed on the live site.",
+  "no-key": "On, but no key is set. Nothing is sent to Google.",
+  "bad-key": "On, but the key has spaces or is incomplete. Nothing is sent to Google.",
+  "bad-mode": "GOOGLE_WEB_RISK must be off, stand-in or on.",
+  "bad-monthly-limit": "The monthly limit must be a whole number from 100 to 45,000.",
+  "bad-account-limit": "The limit for each account must be a whole number from 1 to 1,000.",
+  "bad-show-no-match": "GOOGLE_WEB_RISK_SHOW_NO_MATCH must be off or on.",
+  "key-refused": "Google refuses the key.",
+  "broken": "The Google check could not be set up. The log of the public site says more.",
+} %}
+{% set GOOGLE_STATES = {"off": "off", "stand-in": "test version, nothing is sent to Google", "on": "on"} %}
+{% set GOOGLE_KINDS = {
+  "slow": "No answer in time",
+  "unreachable": "Google not reached",
+  "key-refused": "Key refused",
+  "too-many": "Google said that it was too many requests",
+  "unreadable": "An answer that we could not read",
+  "paused": "Not asked, because of a pause after failures",
+  "over-site": "Not asked, the monthly limit was reached",
+  "over-account": "Not asked, the limit of an account was reached",
+  "not-sent-private": "Not sent, private or internal address",
+  "not-sent-no-address": "Not sent, the site has no public address",
+  "not-sent-code-in-name": "Not sent, the name holds a long code",
+  "not-sent-short-link": "Not sent, short link",
+  "not-sent-only-service": "Not sent, only the name of a shared service was left",
+  "not-sent-no-web-link": "Not sent, not a web link",
+  "not-sent-unreadable": "Not sent, could not be read safely",
+} %}
 {% macro fact(name, value, is_bad=false) %}<div><dt>{{ name }}</dt><dd{% if is_bad %} class="bad"{% endif %}>{{ value }}</dd></div>{% endmacro %}
 {% block main %}
 <div class="page">
@@ -34,7 +65,26 @@
       {% endif %}
     </dl>
     {% if not health.reachable %}<p class="hint">We asked the public site for its state and got no answer that we could read within 2 seconds. Look at its server and its log.</p>{% endif %}
+    {% if google.state == "off" or google.state not in GOOGLE_STATES %}<p>Google check: {{ GOOGLE_STATES.get(google.state, "its state can't be read") }}{% if google.problem %}. {{ GOOGLE_PROBLEMS.get(google.problem, "Something is wrong with its settings.") }}{% endif %}</p>{% endif %}
   </section>
+  {% if google.state in ["stand-in", "on"] %}<section aria-labelledby="google-title">
+    <h2 id="google-title">Google check: {{ GOOGLE_STATES[google.state] }}</h2>
+    {% if google.problem %}<p class="error">{{ GOOGLE_PROBLEMS.get(google.problem, "Something is wrong with it.") }}</p>{% endif %}
+    <dl class="facts">
+      {{ fact("Asked this month", google.used ~ " of " ~ google.limit, google.used >= google.limit) }}
+      {{ fact("Last answer", google.last_ok|when if google.last_ok else "None yet") }}
+    </dl>
+    <p class="hint">The month begins and ends at midnight UTC. Which links or whose they were is not shown here. Below: what went wrong or was not sent in the last {{ days }} days.</p>
+    {% if google.kinds %}<table class="numbers">
+      <caption class="visually-hidden">Google checks without an answer, by kind</caption>
+      <thead><tr><th scope="col">Kind</th><th scope="col">Times</th></tr></thead>
+      <tbody>
+        {% for row in google.kinds %}
+        <tr><th scope="row">{{ GOOGLE_KINDS[row.kind] or row.kind|visible }}</th><td>{{ row.count }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>{% else %}<p>Nothing.</p>{% endif %}
+  </section>{% endif %}
   <section aria-labelledby="accounts-title">
     <h2 id="accounts-title">Accounts</h2>
     <dl class="facts">

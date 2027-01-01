@@ -9,6 +9,7 @@ from datetime import datetime, time, timedelta, timezone
 from typing import Any, Optional
 
 from sqlalchemy import Date, and_, case, cast, func, literal, or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from admin.changes import RIGHT_PASSWORD
@@ -16,7 +17,8 @@ from admin.models import Admin, AdminLog
 from backend import corrections as corrections_of
 from backend.accounts import invitations as invitations_of
 from backend.community_db.models import (
-    APIConsumer, GenuineReport, Invitation, LimitHits, PhishingReport, ScanRecord, SiteCorrection, User,
+    APIConsumer, GenuineReport, Invitation, KnownListCounts, KnownListState, KnownListUsage, LimitHits, PhishingReport,
+    ScanRecord, SiteCorrection, User,
 )
 from backend.community_db.shared_link import shared_link
 from backend.limit_hits import KINDS
@@ -35,6 +37,27 @@ def _page(session: Session, query, page: int) -> tuple[list, bool]:
 
 
 # --- Overview ---------------------------------------------------------------------------
+
+def google_check(session: Session, first) -> dict[str, Any]:
+    """How the check against Google's list stands.  Only totals: no link, no account, no value of a setting."""
+    try:
+        with session.begin_nested():
+            state = session.get(KnownListState, "google")
+            if state is None:
+                return {"state": "off", "problem": None}
+            name = "google-test" if state.state == "stand-in" else "google"
+            month = cast(func.date_trunc("month", func.timezone("UTC", func.now())), Date)
+            used = session.scalar(select(KnownListUsage.used).where(KnownListUsage.list == name, KnownListUsage.month == month))
+            kinds = session.execute(
+                select(KnownListCounts.kind, func.sum(KnownListCounts.count).label("count"))
+                .where(KnownListCounts.list == name, KnownListCounts.day >= first)
+                .group_by(KnownListCounts.kind).order_by(KnownListCounts.kind)).all()
+            return {"state": state.state, "problem": state.problem, "used": used or 0, "limit": state.monthly_limit,
+                    "last_ok": state.last_ok_at, "kinds": [{"kind": row.kind, "count": int(row.count)} for row in kinds]}
+    except SQLAlchemyError as exc:
+        log.warning("The state of the Google check could not be read: %s", describe_exception(exc))
+        return {"state": "unknown", "problem": None}
+
 
 def overview(session: Session, days: int) -> dict[str, Any]:
     today = session.scalar(select(cast(func.timezone("UTC", func.now()), Date)))
@@ -62,6 +85,7 @@ def overview(session: Session, days: int) -> dict[str, Any]:
     return {"accounts": dict(accounts._mapping), "checks": checks,
             "totals": {name: sum(row[name] for row in checks) for name in ("total", "low", "medium", "high")},
             "limits": [{"kind": kind, "count": int(hits.get(kind, 0))} for kind in KINDS],
+            "google": google_check(session, first),
             "limits_since": session.scalar(select(func.min(LimitHits.day))),
             "wrong_codes": session.scalar(select(func.count(AdminLog.id)).where(
                 AdminLog.at >= start, AdminLog.action == "sign-in-failed", AdminLog.detail == RIGHT_PASSWORD))}
