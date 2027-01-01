@@ -148,7 +148,7 @@ def test_nothing_is_called_safe():
     """The word is allowed only where the sentence says that something may not be safe."""
     for line in visible_text().splitlines():
         if re.search(r"\bsafe", line, re.I):
-            assert re.search(r"doesn't (prove|make).*safe|safe (pages|links)", line), line
+            assert re.search(r"doesn't (prove|make).*safe|safe (pages|links)|wrongly list safe ones", line), line
 
 
 def landing(app, client, version_3=None, version_2="2.1", rules=None):
