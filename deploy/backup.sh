@@ -17,9 +17,10 @@
 KEEP_OTHERS=5           # of each other kind than the nightly ones, or the disk fills up
 WORK=
 
-# One question that counts every table
+# One question that counts every table.  The matches of Google's list are not copied, because Google
+# lets us keep them only for a short time, so they count as none
 COUNT_ROWS="SELECT 'rows ' || c.relname || ' ' || (xpath('/row/n/text()', query_to_xml(
-    format('SELECT count(*) AS n FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]::text
+    format('SELECT count(*) AS n FROM %I.%I WHERE %L <> ''known_list_matches''', n.nspname, c.relname, c.relname), false, true, '')))[1]::text
   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
   WHERE n.nspname = 'public' AND c.relkind = 'r' ORDER BY c.relname;"
 
@@ -55,6 +56,7 @@ write_encrypted() {
     pg_restore -f /dev/null <"$WORK/check" &
     reader=$!
     as tabbas-owner pg_dump -d "$TABBAS_DB" --format=custom --snapshot="$SNAPSHOT_ID" \
+        --exclude-table-data=public.known_list_matches \
         --no-large-objects --no-privileges --lock-wait-timeout=60s |
         tee "$WORK/check" | age -r "$BACKUP_PUBLIC_KEY" -o "$target"
     wait "$reader" || stop "the copy of the database is not complete."

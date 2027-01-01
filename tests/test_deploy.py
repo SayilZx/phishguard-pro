@@ -241,6 +241,19 @@ def test_a_backup_is_encrypted_before_it_is_written():
     assert "mkfifo" in text and "--no-large-objects" in text
 
 
+def test_matches_of_google_are_not_in_backups(app):
+    """Google lets us keep them for a short time only.  The restore test has to find 0 rows."""
+    text = _read("backup.sh")
+    assert "--exclude-table-data=public.known_list_matches \\\n" in text
+    from tests.conftest import run_sql
+
+    run_sql("INSERT INTO known_list_matches VALUES ('google', 'x', 'MALWARE', now() + interval '1 hour')")
+    run_sql("INSERT INTO known_list_usage VALUES ('google', '2026-01-01', 1)")
+    question = re.search(r'COUNT_ROWS="(.*?);"', text, re.DOTALL)[1].replace("'public'", "current_schema()")
+    rows = {row["line"] for row in run_sql(f"SELECT * FROM ({question}) AS counted(line)".replace(" ORDER BY c.relname", ""))}
+    assert {"rows known_list_matches 0", "rows known_list_usage 1"} <= rows
+
+
 def test_the_restore_test_refuses_other_databases():
     text = _read("restore-test.sh")
     assert "_restore_test$ ]]" in text
