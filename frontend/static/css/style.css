@@ -697,3 +697,21 @@ h2 + .trick { border-top: 2px solid var(--navy); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* The check against Google's list */
+.google-question { display: flex; flex-direction: column; gap: 14px; max-width: 760px; margin-top: 24px; padding: 24px; border: 1.5px solid var(--navy); border-radius: 12px; background: #FFFFFF; }
+.google-question h2 { font-size: 26px; line-height: 1.25; }
+.google-question h2:focus { outline: none; }
+.google-question[hidden], .google-change[hidden] { display: none; }
+.google-question__buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+.google-question__buttons .button { flex: 1 1 220px; border-color: var(--navy); }
+.google-change { max-width: 760px; margin-top: 18px; }
+#google-status:empty { display: none; }
+.google-warning { display: flex; flex-direction: column; gap: 10px; padding: 14px 18px; border-left: 5px solid var(--red); background: #FBECEE; }
+.google-warning--test { border: 2px dashed var(--navy); background: #FFFFFF; }
+.google-links { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 0; padding: 0; list-style: none; }
+.google-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.google-note { padding: 12px 16px; border-left: 5px solid var(--amber); background: #FFF6E0; }
+.test-label { font-weight: 700; }
+.row__source { display: block; font-size: 15px; font-weight: 600; letter-spacing: 0; color: var(--quiet); }
+.google-question a, .google-change a { display: inline-block; margin: -10px 0; padding: 10px 0; }

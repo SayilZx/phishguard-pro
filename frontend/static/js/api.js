@@ -6,6 +6,7 @@
  * itself, and scripts cannot read it.
  *
  *   PhishAPI.scan(payload)        POST /api/v1/scan
+ *   PhishAPI.chooseGoogle(ask)   POST /api/v1/google-check, only while that check is in use
  *   PhishAPI.report(id, answer)   POST /api/v1/report
  *   PhishAPI.getHistory(limit)    GET  /api/v1/history
  *   PhishAPI.getHealth()          GET  /api/v1/health
@@ -64,7 +65,7 @@ function _formatWait(seconds) {
  * @returns {Promise<any>}      - Parsed JSON response body
  */
 async function _request(path, options = {}) {
-  const headers = { 'Content-Type': 'application/json' };
+  const headers = { 'Content-Type': 'application/json', ...options.headers };
   if (options.method === 'POST') headers['X-CSRF-Token'] = CSRF_TOKEN;
 
   const response = await fetch(BASE + path, { ...options, headers, credentials: 'same-origin' });
@@ -92,16 +93,23 @@ async function _request(path, options = {}) {
  * Optional: include_features (bool).
  *
  * @param {{ url?: string, message?: string, include_features?: boolean }} payload
+ * @param {object} [headers]
  * @returns {Promise<ScanResponse>}
  */
-async function scan(payload) {
+async function scan(payload, headers = {}) {
   if (!payload.url && !payload.message) {
     throw new Error('Provide at least one of: url, message.');
   }
   return _request('/scan', {
     method: 'POST',
+    headers,
     body:   JSON.stringify(payload),
   });
+}
+
+/** Save whether Google may be asked about the links of this person. */
+async function chooseGoogle(ask) {
+  return _request('/google-check', { method: 'POST', body: JSON.stringify({ ask }) });
 }
 
 /**
@@ -148,5 +156,5 @@ async function getHealth() {
 
 // Expose as a module-style global object so non-module HTML scripts can use it
 window.PhishAPI = {
-  scan, report, getHistory, getHealth,
+  scan, chooseGoogle, report, getHistory, getHealth,
 };

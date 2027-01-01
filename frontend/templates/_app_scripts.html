@@ -2,4 +2,5 @@
   <script src="/static/js/link.js" defer></script>
   <script src="/static/js/api.js" defer></script>
   <script src="/static/js/feedback.js" defer></script>
-  <script src="/static/js/main.js" defer></script>
+  {% if google_check %}<script src="/static/js/google.js" defer></script>
+  {% endif %}<script src="/static/js/main.js" defer></script>

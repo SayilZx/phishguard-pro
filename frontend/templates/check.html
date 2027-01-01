@@ -28,7 +28,7 @@
     <p class="scan-form__wait" id="kept-note" hidden>We kept the link you typed. Press Check link when you're ready.</p>
     <p class="scan-form__wait" id="scan-wait" hidden>Still checking. Looking up the site's public records can take a few seconds.</p>
   </form>
-  <div class="verdict" id="verdict" aria-live="polite">
+{% if google_check %}{% include "_google_question.html" %}{% endif %}  <div class="verdict" id="verdict" aria-live="polite">
     <h1 id="verdict-title">Check a link before you open it</h1>
     <p class="link-text link-text--large" id="verdict-link" hidden></p>
     <p class="verdict__text" id="verdict-text">Paste it above to get a risk score and see what we noticed. We never open the link.</p>

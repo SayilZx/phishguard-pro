@@ -5,6 +5,7 @@ with the fake models and the test database.
 
 import json
 import re
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -56,7 +57,7 @@ def test_page_is_served(user, page):
     response = user.client.get(page)
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    assert f"© 2026 {PRODUCT_NAME}" in html
+    assert f"© {datetime.now(timezone.utc).year} {PRODUCT_NAME}" in html
     assert '<html lang="en">' in html
     assert html.count("<h1") == 1
     assert re.search(rf"<title>[^<]*{PRODUCT_NAME}", html)

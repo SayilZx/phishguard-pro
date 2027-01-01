@@ -10,14 +10,17 @@
  *                 similarity_result, scan_id, partial, checks_failed, checks, reasons,
  *                 message_links, notices, link_note, destination_hidden, link_service,
  *                 link_company, link_site_of, link_rules, link_model_score, model_versions,
- *                 shares, correction, guidance
+ *                 shares, correction, guidance, known_lists
  *   history row:  id, url_scanned, message_scanned, url_score, nlp_score,
  *                 similarity_score, combined_score, scanned_at, partial, checks_failed,
  *                 reasons, link_note, destination_hidden, link_service, link_company, link_site_of,
- *                 risk_level, shares, feedback, may_improve, correction, guidance
+ *                 risk_level, shares, feedback, may_improve, correction, guidance, known_lists
  *
  * A correction is what a person decided about a site.  It changes the level that is shown and
  * never the score, which stays our own.
+ *
+ * known_lists is there only while the check against Google's list is in use, see google.js.  A match
+ * changes the level that is shown too, and only until Google's answer ends.
  *
  * What we noticed is worded by the server only (reasons), so that the API tells the same.  So is
  * what people can do (guidance), and only the server decides if we are not sure.  Older scans can
@@ -113,8 +116,18 @@ function scoreText(score) {
   return `${text} of 1`;
 }
 
+/** The result as it is now.  A page that does not know Google's list shows nothing of it. */
+function currentOf(data) {
+  if (!data.known_lists) return data;
+  if (window.PhishGoogle) return window.PhishGoogle.current(data);
+  const { known_lists: lists, ...rest } = data;
+  const after = lists.google?.after_expiry;
+  return after ? { ...rest, verdict: after.verdict, risk_level: after.verdict, guidance: after.guidance } : rest;
+}
+
 /** Bring a scan answer and a history row into one form. */
-function normaliseScan(data) {
+function normaliseScan(received) {
+  const data = currentOf(received);
   return {
     id: data.scan_id ?? data.id,
     url: data.url_scanned || '',
@@ -150,6 +163,8 @@ function normaliseScan(data) {
     answer: { value: data.feedback || '', mayImprove: data.may_improve === true },
     correction: data.correction?.text ? { kind: data.correction.kind, text: String(data.correction.text) } : null,
     guidance: Array.isArray(data.guidance?.steps) ? data.guidance : null,
+    google: data.known_lists?.google || null,
+    googleNote: data.google_note || '',
   };
 }
 
@@ -178,8 +193,12 @@ const noteLine = scan => (noteOf(scan) && !noteIsAdvice(scan) ? [make('p', 'link
 
 const isKnownPhishing = scan => scan.correction?.kind === 'phishing';
 
+/** Google lists it, and its answer is still in date. */
+const isListed = scan => scan.google?.state === 'match';
+
 function titleOf(scan) {
   if (isKnownPhishing(scan)) return 'This link is known phishing';
+  if (isListed(scan)) return scan.google.title;
   if (scan.correction) return 'Reviewed, no phishing found';
   if (scan.guidance?.title) return scan.guidance.title;
   const link = scan.url ? PhishLink.readLink(scan.url) : null;
@@ -202,7 +221,7 @@ function adviceOf(scan) {
   if (isKnownPhishing(scan)) {
     return scan.hasMessage ? "Don't open any of the links, reply or share any details." : "Don't open it or type in any details.";
   }
-  if (scan.correction) {
+  if (scan.correction && !isListed(scan)) {
     return "That doesn't prove it's safe. A site can change, and it can send you on to another one. Take care before you sign in or pay.";
   }
   if (noteIsAdvice(scan)) return noteOf(scan);
@@ -302,15 +321,40 @@ function badgesOf(scan) {
   return scan.partial ? [badge('partial', 'Partial'), level] : [level];
 }
 
+/** What Google's list says, in the words of the server.  Its links lead to Google's own pages and the like. */
+function googleNodes(scan) {
+  const { google, googleNote } = scan;
+  const note = googleNote ? make('p', 'google-note', googleNote) : null;
+  if (!google) return note ? [note] : [];
+  const label = google.label && google.state !== 'not_checked' ? make('p', 'test-label', google.label) : null;
+  if (!isListed(scan)) return [note, label, make('p', 'quiet google-line', google.text)].filter(Boolean);
+  const links = google.links.map(({ text, url }) => {
+    const link = make('a', '', text);
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    return make('li', '', link);
+  });
+  return [make('div', `google-warning${google.is_test ? ' google-warning--test' : ''}`, label, make('p', '', google.text),
+    links.length ? make('ul', 'google-links', ...links) : null)];
+}
+
+/** A list shows only the level, so it says there where that comes from. */
+function sourceNode(scan) {
+  return isListed(scan) ? make('span', 'row__source', scan.google.label || scan.google.links[0].text) : null;
+}
+
 /** The level, the score and what a person decided.  With a correction the score is only our own. */
 function scoreNodes(scan) {
-  if (!scan.correction) {
+  if (!scan.correction && !isListed(scan)) {
     return [make('div', 'score', badge(scan.level, LEVELS[scan.level].name, true),
-      make('span', '', `Score ${scoreText(scan.score)}`))];
+      make('span', '', `Score ${scoreText(scan.score)}`)), ...googleNodes(scan)];
   }
   const own = levelFromScore(scan.score);
   return [make('div', 'score', badge(scan.level, LEVELS[scan.level].name, true)),
-    make('p', `correction correction--${isKnownPhishing(scan) ? 'phishing' : 'reviewed'}`, scan.correction.text),
+    ...googleNodes(scan),
+    ...(scan.correction
+      ? [make('p', `correction correction--${isKnownPhishing(scan) ? 'phishing' : 'reviewed'}`, scan.correction.text)] : []),
     make('p', 'own-score', `Our own score is ${scoreText(scan.score)}, which on its own means ${LEVELS[own].name.toLowerCase()}.`)];
 }
 
@@ -448,7 +492,16 @@ function dropReplacedLink() {
   if (kept && kept.link !== byId('url-input').value.trim()) PhishSession.forgetLink();
 }
 
-async function submitScan(payload) {
+/** Draw again at the moment when an answer of Google ends. */
+function watchGoogle(name, rows, redraw) {
+  window.PhishGoogle?.watch(name, rows, redraw);
+}
+
+/** Answers of the server, with the time from which Google's part of them counts. */
+const receive = (data, began) => (window.PhishGoogle ? window.PhishGoogle.receive(data, began) : data);
+
+/** `google` comes from google.js and is null while that check is not in use. */
+async function submitScan(payload, google = null) {
   const button = byId('scan-submit');
   const typed = [byId('url-input'), byId('message-input')].map(input => [input, input.value]);
   wantedScanId = null;                         // this scan is what the page shows now
@@ -456,9 +509,11 @@ async function submitScan(payload) {
   const slowTimer = setTimeout(() => { byId('scan-wait').hidden = false; }, SLOW_SCAN_MS);
 
   try {
-    const result = await PhishAPI.scan(payload);
+    const began = Date.now();
+    const result = receive(await PhishAPI.scan(payload, google && !google.mayAsk ? { 'X-Google-Check': 'no' } : {}), began);
     // The answer does not repeat the link.  The message is not added.
     const shown = { ...result, url_scanned: payload.url || null, has_message: Boolean(payload.message) };
+    if (google?.note) shown.google_note = google.note;
     renderResultCard(shown);
     PhishSession.saveResult(shown);
     if (payload.url) PhishSession.forgetLink();
@@ -480,6 +535,11 @@ async function submitScan(payload) {
 
 function renderResultCard(data) {
   const scan = normaliseScan(data);
+  watchGoogle('result', [data], () => {
+    if (shownScanId !== scan.id) return;
+    renderResultCard(data);
+    PhishSession.saveResult(currentOf(data));
+  });
   shownScanId = scan.id;
   byId('verdict-title').textContent = titleOf(scan);
   showSubject(scan);
@@ -509,14 +569,20 @@ async function loadRecent() {
   const list = byId('recent-list');
   section.hidden = false;
   try {
-    const { scans } = await PhishAPI.getHistory(wantedScanId ? 100 : 5);
+    const began = Date.now();
+    const { scans: answers } = await PhishAPI.getHistory(wantedScanId ? 100 : 5);
+    const scans = answers.map(row => receive(row, began));
     if (!isCurrent()) return;
     const chosen = scans.find(scan => scan.id === wantedScanId);
     wantedScanId = null;
     if (chosen) showPastScan(chosen);
-    list.replaceChildren(...(scans.length
-      ? scans.slice(0, 5).map(renderRecentRow)
-      : [make('p', 'quiet', 'No scans yet.')]));
+    const draw = () => {
+      watchGoogle('recent', scans.slice(0, 5), draw);
+      list.replaceChildren(...(scans.length
+        ? scans.slice(0, 5).map(renderRecentRow)
+        : [make('p', 'quiet', 'No scans yet.')]));
+    };
+    draw();
   } catch (err) {
     if (!isCurrent()) return;
     list.replaceChildren(make('p', 'quiet', "Your scans couldn't be loaded. ", ...problemNodes(err)));
@@ -535,7 +601,7 @@ function nameOf(scan) {
 
 function renderRecentRow(row) {
   const scan = normaliseScan(row);
-  const button = make('button', 'recent__row', make('span', 'recent__name', nameOf(scan)),
+  const button = make('button', 'recent__row', make('span', 'recent__name', nameOf(scan), sourceNode(scan)),
     make('span', 'recent__badges', ...badgesOf(scan)));
   button.type = 'button';
   button.setAttribute('aria-pressed', String(scan.id === shownScanId));
@@ -554,14 +620,22 @@ function initCheckPage() {
   initKinds();
   initKeptLink();
   offerMessageChecks();
-  byId('scan-form').addEventListener('submit', event => {
+  byId('scan-form').addEventListener('submit', async event => {
     event.preventDefault();
     if (byId('scan-submit').disabled) return;    // one scan at a time
     hideKeptNote();
     dropReplacedLink();
-    const payload = buildPayload(currentKind());
+    let payload = buildPayload(currentKind());
     if (!payload) return;
-    submitScan(payload);
+    let google = null;
+    if (window.PhishGoogle) {
+      // Asks a person once.  While it waits, the field can change, so it is read again
+      google = await window.PhishGoogle.beforeCheck(Boolean(payload.url));
+      if (!google || byId('scan-submit').disabled) return;
+      payload = buildPayload(currentKind());
+      if (!payload) return;
+    }
+    submitScan(payload, google);
   });
   loadRecent();
 }
@@ -587,7 +661,7 @@ function whenText(iso) {
 }
 
 function historyTitle(scans) {
-  const high = scans.filter(scan => scan.level === 'high').length;
+  const high = scans.filter(scan => scan.level === 'high' && !(isListed(scan) && scan.google.is_test)).length;
   if (!scans.length) return "You haven't checked anything yet";
   if (scans.length === 1) return high ? 'Your only scan was high risk' : "Your only scan wasn't high risk";
   if (!high) return `None of your last ${scans.length} scans were high risk`;
@@ -597,7 +671,7 @@ function historyTitle(scans) {
 function renderHistoryItem(row) {
   const scan = normaliseScan(row);
   const what = make('span', 'row__what link-text',
-    ...(scan.url ? PhishLink.linkNodes(scan.url, false) : [`“${shorten(scan.message, 120)}”`]));
+    ...(scan.url ? PhishLink.linkNodes(scan.url, false) : [`“${shorten(scan.message, 120)}”`]), sourceNode(scan));
   // The row leads to our own page about the scan, never to the scanned link
   const [level, partial] = badgesOf(scan).reverse();
   const item = make('a', 'row', what, partial, make('span', 'row__when', whenText(scan.when)),
@@ -616,8 +690,8 @@ async function loadHistory() {
   list.replaceChildren(waiting);
   announceWait('Loading your scans. Please wait.');
   try {
-    const { scans: rows } = await PhishAPI.getHistory(100);
-    byId('history-title').textContent = historyTitle(rows.map(normaliseScan));
+    const began = Date.now();
+    const rows = (await PhishAPI.getHistory(100)).scans.map(row => receive(row, began));
     filters.hidden = !rows.length;
     text.hidden = true;
 
@@ -636,7 +710,12 @@ async function loadHistory() {
         show(pill.dataset.level);
       };
     });
-    show(filters.querySelector('[aria-pressed="true"]').dataset.level);
+    const draw = () => {
+      watchGoogle('history', rows, draw);
+      byId('history-title').textContent = historyTitle(rows.map(normaliseScan));
+      show(filters.querySelector('[aria-pressed="true"]').dataset.level);
+    };
+    draw();
   } catch (err) {
     byId('history-title').textContent = err?.status === 401
       ? PROBLEM_TITLES[401] : "Your scans couldn't be loaded";
@@ -705,7 +784,7 @@ function scoreRows(scan) {
     typeof scan.checks.message_links?.score === 'number'
       ? ['Riskiest link in the message', scoreText(scan.checks.message_links.score)] : null,
     scan.similarity ? ['Likeness to confirmed phishing', scoreText(scan.similarity)] : null,
-    [scan.correction ? 'Overall, our own score' : 'Overall', scoreText(scan.score)],
+    [scan.correction || isListed(scan) ? 'Overall, our own score' : 'Overall', scoreText(scan.score)],
     scan.linkModel && (scan.urlScore !== null || scan.links?.checked) ? ['Link model used', `Version ${scan.linkModel}`] : null,
     scan.linkRules && (scan.urlScore !== null || scan.links?.checked) ? ['Link rules used', `Version ${scan.linkRules}`] : null,
   ].filter(Boolean);
@@ -804,7 +883,8 @@ function renderResultPage(scan) {
 
   const panels = [summary, panel('Scores', checkList(scoreRows(scan)),
     make('p', 'quiet', 'Below 0.40 is low risk, 0.40 to 0.70 is medium risk and above 0.70 is high risk.'),
-    scan.correction ? make('p', 'quiet', 'These are our own scores. A person reviewed this, and that decides the level at the top.') : null)];
+    scan.correction ? make('p', 'quiet', 'These are our own scores. A person reviewed this, and that decides the level at the top.') : null,
+    isListed(scan) && !scan.correction ? make('p', 'quiet', 'These are our own scores. The warning above decides the level at the top.') : null)];
   panels.push(panel('What we noticed', ...noticesOf(scan).map(text => make('p', '', text)),
     scan.url ? make('p', 'quiet', SIGNS_NOTE) : null));
 
@@ -851,6 +931,8 @@ function initResultPage() {
     return;
   }
   renderResultPage(scan);
+  watchGoogle('result', [saved], initResultPage);
+  PhishSession.saveResult(currentOf(saved));      // nothing that has ended stays in the browser
 }
 
 /* ------------------------------------------------------------------ */
