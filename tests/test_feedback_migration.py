@@ -5,7 +5,7 @@ import pytest
 from tests.conftest import columns_of, count_rows, run_sql
 from tests.old_schema import ADMIN_BEFORE_FEEDBACK
 from tests.test_accounts_migration import (  # noqa: F401
-    ADMIN_TABLES, before_accounts, before_email_change, describe, drop_everything, everything, history, script, table_names,
+    ADMIN_TABLES, KNOWN_LIST_NAMES, before_accounts, before_email_change, describe, drop_everything, everything, history, script, table_names,
 )
 from tests.test_admin_migration import FEEDBACK_NAMES, INVITATIONS, before_admin  # noqa: F401
 
@@ -50,7 +50,7 @@ def test_update_undo_and_update_again(client, before_feedback, script, capsys): 
     schema, before, names = describe(), everything(), table_names()
     for _ in range(2):
         assert script.main([]) == 0
-        assert everything() == before and table_names() == names | FEEDBACK_NAMES | INVITATIONS and links() == FILLED
+        assert everything() == before and table_names() == names | FEEDBACK_NAMES | INVITATIONS | KNOWN_LIST_NAMES and links() == FILLED
     updated = describe()
     assert history(client, "a-token-of-ada")[0] is None
     before = everything()
@@ -59,7 +59,8 @@ def test_update_undo_and_update_again(client, before_feedback, script, capsys): 
     run_sql("UPDATE users SET checks_per_day = 5")
     capsys.readouterr()
     assert script.main(UNDO) == 0
-    assert script.main(["--undo-guidance"]) == 0        # a later step of its own
+    assert script.main(["--undo-guidance"]) == 0        # later steps of their own
+    assert script.main(["--undo-known-lists", "delete-known-lists"]) == 0
     out = capsys.readouterr().out
     assert "1 links reported as genuine, 2 corrections and 1 daily limits" in out
     for _ in range(2):

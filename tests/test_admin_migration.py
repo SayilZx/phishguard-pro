@@ -6,7 +6,7 @@ from tests.admin_help import make_admin
 from tests.conftest import GOOD_PASSWORD, count_rows, run_sql
 from tests.old_schema import EMAIL_CHANGE_BEFORE_ADMIN
 from tests.test_accounts_migration import (
-    ADMIN_TABLES, before_accounts, before_email_change, describe, drop_everything, everything, history, script, table_names,  # noqa: F401
+    ADMIN_TABLES, KNOWN_LIST_NAMES, before_accounts, before_email_change, describe, drop_everything, everything, history, script, table_names,  # noqa: F401
 )
 
 ADMIN_NAMES = {*ADMIN_TABLES.split(", "), "limit_hits"}
@@ -31,7 +31,7 @@ def test_update_undo_and_update_again(app, client, before_admin, script, capsys)
     schema, rows, names = describe(), everything(), table_names()
     for _ in range(2):
         assert script.main([]) == 0
-        assert everything() == rows and table_names() == names | ADMIN_NAMES | FEEDBACK_NAMES | INVITATIONS
+        assert everything() == rows and table_names() == names | ADMIN_NAMES | FEEDBACK_NAMES | INVITATIONS | KNOWN_LIST_NAMES
         with engine.connect() as connection:
             assert log_is_protected(connection)
     updated = describe()

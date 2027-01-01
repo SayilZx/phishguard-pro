@@ -10,12 +10,14 @@ from tests.old_schema import ACCOUNTS_BEFORE_EMAIL_CHANGE, SCHEMA_BEFORE_ACCOUNT
 from tests.test_tokens_and_migration import columns, load_script, stats_status
 
 ADMIN_TABLES = "admin_log, admin_sessions, admin_recovery_codes, admin_authenticators, admins"
-TABLES = ("invitations, genuine_reports, site_corrections, limit_hits, given_up_addresses, known_browsers, email_links, user_sessions, scan_records, phishing_reports,"
+KNOWN_LISTS = "known_list_matches, known_list_state, known_list_counts, known_list_account_usage, known_list_usage"
+KNOWN_LIST_NAMES = set(KNOWN_LISTS.split(", "))
+TABLES = (KNOWN_LISTS + ", invitations, genuine_reports, site_corrections, limit_hits, given_up_addresses, known_browsers, email_links, user_sessions, scan_records, phishing_reports,"
           " api_consumers, users")
 TOKENS = {"first": "a-token-from-before-accounts-111", "second": "a-token-from-before-accounts-222",
           "off": "a-token-from-before-accounts-333"}
 # Columns that feedback, corrections and daily limits added, and the one of the step for guidance
-NEW_SINCE_STEP_8 = "'{improve_count,reviewed_at,feedback_link,feedback_may_improve,checks_per_day,medium_because}'::text[]"
+NEW_SINCE_STEP_8 = "'{improve_count,reviewed_at,feedback_link,feedback_may_improve,checks_per_day,medium_because,google_check}'::text[]"
 NEW_TABLES = {"users", "user_sessions", "email_links", "known_browsers", "given_up_addresses"}
 
 

@@ -28,6 +28,9 @@ Tables
   Invitation      — lets one person sign up while that needs an invitation.
   LimitHits       — how often a limit refused a request, by day and kind.
 
+  KnownListUsage, KnownListAccountUsage, KnownListCounts, KnownListState, KnownListMatch
+                  — the check against a list of somebody else, see docs/known_lists.md.
+
 The tables of the admin site are in admin/models.py.
 
 Session ids, link codes, invitations and browser ids are random; only their SHA-256 is stored.
@@ -522,6 +525,8 @@ class User(Base):
     paused_at       When an admin paused the account.  NULL = it is not paused.
     checks_per_minute, checks_per_day
                     Set by an admin.  NULL = the standard.
+    google_check    Whether Google may be asked about the links of this account.  NULL = the person
+                    was not asked yet, and then nothing goes to Google.
     """
 
     __tablename__ = "users"
@@ -537,6 +542,7 @@ class User(Base):
     paused_at         = Column(DateTime(timezone=True), nullable=True)
     checks_per_minute = Column(Integer, nullable=True)
     checks_per_day    = Column(Integer, nullable=True)
+    google_check      = Column(Boolean, nullable=True)
 
     @classmethod
     def counted_as(cls):
@@ -656,3 +662,81 @@ class LimitHits(Base):
     day   = Column(Date, primary_key=True)
     kind  = Column(String(16), primary_key=True)
     count = Column(BigInteger, nullable=False)
+
+
+# ---------------------------------------------------------------------------
+# Lists of somebody else.  ``list`` is "google", or "google-test" for the stand-in, so that an
+# invented answer can never pass for a real one.  None of these tables holds a link, an email
+# address or the number of an account.
+# ---------------------------------------------------------------------------
+
+class KnownListUsage(Base):
+    """How many calls the whole site made in a month.  Counted before each call and never taken back."""
+
+    __tablename__ = "known_list_usage"
+
+    list  = Column(String(16), primary_key=True)
+    month = Column(Date, primary_key=True)          # its first day, in UTC
+    used  = Column(Integer, nullable=False)
+
+
+class KnownListAccountUsage(Base):
+    """
+    The same for one account, until the month ends.
+
+    owner_hash   A keyed hash: of what the limits of the account are counted under, or of an
+                 address that was given up this month.  See backend/known_lists/upkeep.py.
+    """
+
+    __tablename__ = "known_list_account_usage"
+
+    list       = Column(String(16), primary_key=True)
+    month      = Column(Date, primary_key=True)
+    owner_hash = Column(String(64), primary_key=True)
+    used       = Column(Integer, nullable=False)
+
+
+class KnownListCounts(Base):
+    """What went wrong or was not sent, by day (UTC) and kind.  Nothing about who or which link."""
+
+    __tablename__ = "known_list_counts"
+
+    list  = Column(String(16), primary_key=True)
+    day   = Column(Date, primary_key=True)
+    kind  = Column(String(24), primary_key=True)
+    count = Column(BigInteger, nullable=False)
+
+
+class KnownListState(Base):
+    """
+    How the check stands, for the admin site.
+
+    state     "off" | "stand-in" | "on"
+    problem   One of PROBLEMS in backend/known_lists/switch.py, never a value of a setting.
+    """
+
+    __tablename__ = "known_list_state"
+
+    list          = Column(String(16), primary_key=True)
+    state         = Column(String(16), nullable=False)
+    problem       = Column(String(32), nullable=True)
+    monthly_limit = Column(Integer, nullable=False)
+    changed_at    = _now_column()
+    last_ok_at    = Column(DateTime(timezone=True), nullable=True)
+
+
+class KnownListMatch(Base):
+    """
+    An address that is on the list, until the answer ends.  Only matches are kept.
+
+    fingerprint   A keyed hash of the address that was sent.
+    kinds         Such as "SOCIAL_ENGINEERING", with commas between them.
+    """
+
+    __tablename__ = "known_list_matches"
+    __table_args__ = (Index("ix_known_list_matches_expires_at", "expires_at"),)
+
+    list        = Column(String(16), primary_key=True)
+    fingerprint = Column(String(64), primary_key=True)
+    kinds       = Column(String(64), nullable=False)
+    expires_at  = Column(DateTime(timezone=True), nullable=False)

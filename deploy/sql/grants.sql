@@ -31,7 +31,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE
 -- Only an admin pauses an account or changes its limits
 GRANT SELECT, DELETE ON users TO "tabbas-web";
 GRANT INSERT (email, password_hash) ON users TO "tabbas-web";
-GRANT UPDATE (email, password_hash, created_at, confirmed_at, limit_key, limit_key_until)
+GRANT UPDATE (email, password_hash, created_at, confirmed_at, limit_key, limit_key_until, google_check)
     ON users TO "tabbas-web";
 
 GRANT SELECT, INSERT ON api_consumers TO "tabbas-web";
@@ -41,6 +41,13 @@ GRANT SELECT, INSERT, UPDATE ON limit_hits TO "tabbas-web";
 GRANT SELECT ON site_corrections TO "tabbas-web";
 -- Only an admin makes or cancels an invitation
 GRANT SELECT, UPDATE (reserved_hash, reserved_until, used_at) ON invitations TO "tabbas-web";
+
+-- The check against Google's list.  In stage 4 the counting moves to a service of its own
+GRANT SELECT, INSERT, DELETE, UPDATE (used) ON known_list_account_usage TO "tabbas-web";
+GRANT SELECT, INSERT, DELETE, UPDATE (kinds, expires_at) ON known_list_matches TO "tabbas-web";
+GRANT SELECT, INSERT, UPDATE (used) ON known_list_usage TO "tabbas-web";
+GRANT SELECT, INSERT, UPDATE (count) ON known_list_counts TO "tabbas-web";
+GRANT SELECT, INSERT, UPDATE (state, problem, monthly_limit, changed_at, last_ok_at) ON known_list_state TO "tabbas-web";
 
 GRANT USAGE
     ON SEQUENCE scan_records_id_seq, phishing_reports_id_seq, genuine_reports_id_seq,
@@ -72,6 +79,8 @@ GRANT UPDATE (feedback_link) ON scan_records TO "tabbas-admin";
 GRANT SELECT, INSERT, UPDATE ON api_consumers, site_corrections TO "tabbas-admin";
 GRANT SELECT, UPDATE, DELETE ON phishing_reports, genuine_reports TO "tabbas-admin";
 GRANT SELECT ON limit_hits TO "tabbas-admin";
+-- Totals and kinds of failure.  Nothing on known_list_matches and known_list_account_usage
+GRANT SELECT ON known_list_usage, known_list_counts, known_list_state TO "tabbas-admin";
 GRANT SELECT, INSERT, UPDATE ON invitations TO "tabbas-admin";
 
 GRANT USAGE

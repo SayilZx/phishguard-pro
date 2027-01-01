@@ -4,6 +4,7 @@ scripts/migrate_database.py
 Bring an existing Tabbas database up to the current schema.
 
     python scripts/migrate_database.py
+    python scripts/migrate_database.py --undo-known-lists delete-known-lists
     python scripts/migrate_database.py --undo-guidance
     python scripts/migrate_database.py --undo-invitations delete-invitations
     python scripts/migrate_database.py --undo-feedback delete-feedback
@@ -47,10 +48,19 @@ What it does, in one transaction
      the new result.  Older scans keep the empty value.  The version of the app before this step
      also works with the updated database.
 
+ 11. The check against Google's list: adds five tables that begin with known_list_ and the empty
+     column users.google_check, where a person's choice is saved.  It is needed even while that
+     check is off.  The version of the app before this step also works with the updated database.
+
 It is safe to run again: steps that are already done are skipped.  Afterwards
 api_consumers is rewritten (VACUUM FULL) because PostgreSQL otherwise keeps
 the old plain-text values in the table file.  Existing backups and WAL archives
 still contain them.
+
+--undo-known-lists takes back step 11 and nothing else.  It DELETES everybody's choice about
+Google, the matches that are still in date and the number of calls of this month, so the words
+"delete-known-lists" are needed.  After the step is made again everybody is asked again, and the
+count of this month starts at 0: Google's own count does not.
 
 --undo-guidance takes back step 10 and nothing else.  Every scan stays, without that one word.
 
@@ -62,7 +72,7 @@ genuine, every correction and every daily limit that an admin set, so the words
 "delete-feedback" are needed.  Reports of phishing and their counts stay, and each scan still
 knows its answer.
 
---undo-admin takes back steps 7 to 10.  It DELETES every admin, the whole action
+--undo-admin takes back steps 7 to 11.  It DELETES every admin, the whole action
 log and every invitation, which nobody could make or cancel without the admin site, so the words "delete-admin-log" are needed.  Paused accounts are active again, because
 the older app does not know what a pause is.  Accounts, scans, tokens and reports of phishing
 stay.
@@ -70,7 +80,7 @@ stay.
 --undo-email-change takes back step 6 and nothing else.  Links for a change that is still
 open stop working.  Every account, scan and API token stays.
 
---undo-accounts takes back steps 5 to 10.  It DELETES every account with its
+--undo-accounts takes back steps 5 to 11.  It DELETES every account with its
 scans and API tokens, the admins with their log and every invitation, so the words "delete-all-accounts" are
 needed.  Tokens without an
 account, their scans and the confirmed reports stay.
@@ -187,10 +197,14 @@ _FEEDBACK_COLUMNS = (
 _FEEDBACK_TABLES = ("genuine_reports", "site_corrections")
 _INVITATION_TABLE = "invitations"
 _GUIDANCE_COLUMN = "medium_because"
+_KNOWN_LIST_TABLES = ("known_list_matches", "known_list_state", "known_list_counts", "known_list_account_usage",
+                      "known_list_usage")
+_CHOICE_COLUMN = "google_check"
 UNDO_WORDS = "delete-all-accounts"
 UNDO_FEEDBACK_WORDS = "delete-feedback"
 UNDO_ADMIN_WORDS = "delete-admin-log"
 UNDO_INVITATIONS_WORDS = "delete-invitations"
+UNDO_KNOWN_LISTS_WORDS = "delete-known-lists"
 
 
 def _migrate_accounts(conn: Connection) -> None:
@@ -244,6 +258,34 @@ def _migrate_feedback(conn: Connection) -> None:
 
 def _migrate_guidance(conn: Connection) -> None:
     conn.execute(text(f"ALTER TABLE scan_records ADD COLUMN IF NOT EXISTS {_GUIDANCE_COLUMN} VARCHAR(16)"))
+
+
+def _migrate_known_lists(conn: Connection) -> None:
+    """The new tables exist already, see create_all() in migrate()."""
+    conn.execute(text(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {_CHOICE_COLUMN} BOOLEAN"))
+
+
+def _remove_known_lists(conn: Connection) -> dict[str, int]:
+    """Take back step 11.  Returns how much of it is gone."""
+    tables = set(inspect(conn).get_table_names())
+    removed = {"choices": 0, "calls": 0}
+    if "users" in tables and _CHOICE_COLUMN in _columns(conn, "users"):
+        removed["choices"] = conn.execute(text(f"SELECT count({_CHOICE_COLUMN}) FROM users")).scalar_one()
+    if "known_list_usage" in tables:
+        removed["calls"] = conn.execute(text(
+            "SELECT coalesce(sum(used), 0) FROM known_list_usage WHERE list = 'google'"
+            " AND month = date_trunc('month', timezone('UTC', now()))::date")).scalar_one()
+    for table in _KNOWN_LIST_TABLES:
+        conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
+    conn.execute(text(f"ALTER TABLE IF EXISTS users DROP COLUMN IF EXISTS {_CHOICE_COLUMN}"))
+    return removed
+
+
+def undo_known_lists() -> dict[str, int]:
+    """Remove what step 11 added.  All of it or nothing."""
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_LOCK_ID})
+        return _remove_known_lists(conn)
 
 
 def _remove_guidance(conn: Connection) -> None:
@@ -300,11 +342,12 @@ def undo_invitations() -> int:
 
 def _remove_admin(conn: Connection) -> dict[str, int]:
     """
-    Take back steps 7 to 10: without the admin site nobody could end a correction or cancel an
+    Take back steps 7 to 11: without the admin site nobody could end a correction or cancel an
     invitation.  Returns how many accounts were paused, and how many log entries and invitations
     are gone.
     """
     removed = {"paused": 0, "entries": 0, "invitations": _remove_invitations(conn)}
+    _remove_known_lists(conn)
     _remove_guidance(conn)
     _remove_feedback(conn)
     tables = set(inspect(conn).get_table_names())
@@ -321,7 +364,7 @@ def _remove_admin(conn: Connection) -> dict[str, int]:
 
 
 def undo_admin() -> dict[str, int]:
-    """Remove what steps 7 to 10 added.  All of it or nothing."""
+    """Remove what steps 7 to 11 added.  All of it or nothing."""
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_LOCK_ID})
         return _remove_admin(conn)
@@ -340,7 +383,7 @@ def undo_email_change() -> None:
 
 
 def undo_accounts() -> dict[str, int]:
-    """Remove all accounts and everything that steps 5 to 10 added.  All of it or nothing."""
+    """Remove all accounts and everything that steps 5 to 11 added.  All of it or nothing."""
     removed = {"accounts": 0, "scans": 0, "tokens": 0}
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_LOCK_ID})
@@ -371,6 +414,7 @@ def migrate() -> dict[str, Any]:
         _migrate_admin(conn)
         _migrate_feedback(conn)
         _migrate_guidance(conn)
+        _migrate_known_lists(conn)
         deactivated = conn.execute(
             text("UPDATE api_consumers SET is_active = FALSE "
                  "WHERE token_hash = :hash AND is_active"),
@@ -400,6 +444,19 @@ def _undo() -> int:
           "scans and {tokens} of their API tokens.".format(**removed))
     print("What the admin site needs was removed too, with {entries} entries of its log, and so were reports "
           "of links as genuine, corrections and {invitations} invitations.".format(**removed))
+    return 0
+
+
+def _undo_known_lists() -> int:
+    try:
+        removed = undo_known_lists()
+    except SQLAlchemyError as exc:
+        print(f"Undo failed, nothing was changed: {describe_exception(exc)}", file=sys.stderr)
+        return 1
+    print("What the check against Google's list needs was removed, with the choices of {choices} accounts and "
+          "the count of {calls} calls this month.".format(**removed))
+    print("If you add it again, everybody is asked again and the count starts at 0. Google's own count does not.")
+    print("Accounts, scans and everything else are as before.")
     return 0
 
 
@@ -476,7 +533,11 @@ def main(argv: tuple[str, ...] | list[str] = ()) -> int:
                       help="remove reports of links as genuine, corrections and daily limits")
     undo.add_argument("--undo-invitations", metavar=UNDO_INVITATIONS_WORDS, choices=[UNDO_INVITATIONS_WORDS],
                       help="remove the invitations; every account stays")
+    undo.add_argument("--undo-known-lists", metavar=UNDO_KNOWN_LISTS_WORDS, choices=[UNDO_KNOWN_LISTS_WORDS],
+                      help="remove what the check against Google's list needs, WITH everybody's choice")
     chosen = parser.parse_args(list(argv))
+    if chosen.undo_known_lists:
+        return _undo_known_lists()
     if chosen.undo_guidance:
         return _undo_guidance()
     if chosen.undo_invitations:

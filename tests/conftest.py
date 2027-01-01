@@ -93,6 +93,11 @@ TEST_ENV = {
     "ADMIN_SITE_URL": "",
     "ADMIN_TRUSTED_PROXY_COUNT": "0",
     "GEOLITE2_DB_PATH": "",
+    "GOOGLE_WEB_RISK": "",
+    "GOOGLE_WEB_RISK_KEY": "",
+    "GOOGLE_WEB_RISK_MONTHLY_LIMIT": "",
+    "GOOGLE_WEB_RISK_ACCOUNT_LIMIT": "",
+    "GOOGLE_WEB_RISK_SHOW_NO_MATCH": "",
     "LOG_LEVEL": "DEBUG",
     "LOG_TO_FILE": "on",
     "LOG_FORMAT": "[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s",
@@ -480,7 +485,8 @@ def app(_session_app):
     background.wait_until_idle()
     limit_hits.reset()
     run_sql("TRUNCATE phishing_reports, genuine_reports, site_corrections, scan_records, api_consumers, users,"
-            " given_up_addresses, invitations, limit_hits CASCADE")
+            " given_up_addresses, invitations, limit_hits, known_list_usage, known_list_account_usage, known_list_counts,"
+            " known_list_state, known_list_matches CASCADE")
     for saved in saved_mails():
         saved.unlink()
     _reset_rate_limits()
