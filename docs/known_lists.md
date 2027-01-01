@@ -277,7 +277,7 @@ This is the approved design of stage 3, with the download job of stage 4a. CERT 
 a copy on its own server and looks there. Nobody is asked about a link, and nothing about a person,
 a link or a message leaves the server.
 
-**The real list has never been downloaded by this feature.** So far there are only invented entries.
+**The real list was downloaded once, by hand, on 1 January 2027** (section 12). No result has ever used it: the tests have only invented entries.
 The link model was partly trained and tested on this list, see `CREDITS.md`. So a match says nothing
 about how good the model is, and no number about our accuracy has changed because of it.
 
@@ -290,6 +290,11 @@ about how good the model is, and no number about our accuracy has changed becaus
 - The [specification, version 2.3](https://hole.cert.pl/schema/certpl_lista_ostrzezen_api_v2.pdf) (Polish):
   `domains.txt` has one active name on each line. Names under an entry count too, the name above it
   doesn't. Names that were removed must stop counting. It asks for a download every 5 minutes.
+- **The one real download:** 129,459 names in 2.7 MB, sent in 4 seconds as plain text with its length and the time. No repeats, no IP
+  addresses, no line that we skip. 79 international names, all written as `xn--`. One entry would be held back. All our checks accepted it.
+- **"Unchanged" can't be counted on.** The server sends both marks. But a second question 3 seconds later got another mark, one second
+  older, and the whole list again. So several servers seem to answer, each with its own mark. We have to expect the whole list
+  every time: about 0.8 GB a day, 24 GB a month.
 
 ## 13. Settings
 
@@ -323,7 +328,7 @@ sends no time, the download is refused.
 **Only if it changed.** If the server marks its answer (`ETag` or `Last-Modified`), the next question carries that mark, kept in
 `marks.json`. Status 304, "unchanged", is believed only if we sent a mark, and it renews the time of our copy. The mark belongs to the
 list in use, never to a refused one. An unusual mark is left out. Once a day the whole list is asked for in any case, so a
-server that always says "unchanged" can't keep an old copy alive for more than about two days. If the real server sends marks is not known yet.
+server that always says "unchanged" can't keep an old copy alive for more than about two days. With the real server this helps less than hoped, see section 12.
 
 **What the job may do** (`deploy/cert/tabbas-cert.service`): write its own folder `/var/lib/tabbas-cert` and nothing else. It can't open
 the settings, the keys, the models, the backups, the database or the sockets of the sites. The firewall lets this user out only to the name
@@ -509,9 +514,8 @@ The download job is a program of its own that runs for some seconds. On a virtua
 
 ## 21. Before real use (stage 4)
 
-1. The first real download, once and by hand, with the owner's yes. Not known until then: how many names there are, how international names are
-   written, if there are IP addresses or whole services among them, and if the server states the length, its time, and whether anything
-   changed. Without the last one, every 5 minutes is about 1 GB a day.
+1. Some days of downloads on a server with the list still off. One download can't show how many names change in a day, and so not
+   whether our limits for big changes fit.
 2. The memory limits, measured on servers with 2 and 4 GB (`MemoryMax` of each service, and what goes first when memory runs short). Until
    then `hosting.md` asks for at least 4 GB.
 
