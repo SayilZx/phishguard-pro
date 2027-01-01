@@ -122,6 +122,81 @@
       "domains": [
         "systeme.io"
       ]
+    },
+    {
+      "name": "Ghost",
+      "what": "Blogs and newsletters",
+      "page": "https://ghost.org/help/using-custom-domains/",
+      "domains": [
+        "ghost.io"
+      ]
+    },
+    {
+      "name": "Free",
+      "what": "Personal pages of an internet provider",
+      "page": "https://assistance.free.fr/articles/620",
+      "domains": [
+        "pages-perso.free.fr"
+      ]
+    },
+    {
+      "name": "Free",
+      "what": "Personal pages of an internet provider",
+      "page": "https://assistance.free.fr/articles/631",
+      "domains": [
+        "free.fr",
+        "online.fr"
+      ]
+    },
+    {
+      "name": "OVHcloud",
+      "what": "Website hosting",
+      "page": "https://docs.ovhcloud.com/en/guides/web-cloud/web-hosting/faq.md",
+      "domains": [
+        "ovh.net",
+        "hosting.ovh.net"
+      ]
+    },
+    {
+      "name": "Hetzner",
+      "what": "Servers",
+      "page": "https://docs.hetzner.com/networking/dns/record-types/ptr-record",
+      "domains": [
+        "your-server.de",
+        "clients.your-server.de"
+      ]
+    },
+    {
+      "name": "Linode",
+      "what": "Servers",
+      "page": "https://techdocs.akamai.com/cloud-computing/docs/configure-rdns-reverse-dns-on-a-compute-instance",
+      "domains": [
+        "linodeusercontent.com"
+      ]
+    },
+    {
+      "name": "Vultr",
+      "what": "Servers",
+      "page": "https://docs.vultr.com/products/load-balancer/configuration/networking/reverse-dns",
+      "domains": [
+        "vultrusercontent.com"
+      ]
+    },
+    {
+      "name": "HOSTAFRICA",
+      "what": "Website builder",
+      "page": "https://help.hostafrica.com/article/hostafrica-ai-website-builder",
+      "domains": [
+        "hbuild.site"
+      ]
+    },
+    {
+      "name": "Webnode",
+      "what": "Website builder",
+      "page": "https://www.webnode.com/support/frequently-asked-questions/",
+      "domains": [
+        "webnode.cz"
+      ]
     }
   ]
 }

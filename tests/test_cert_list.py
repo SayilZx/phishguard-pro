@@ -87,6 +87,10 @@ def test_every_reviewed_service():
     found = json.loads(Path(held_back.__file__).with_name("shared_services.json").read_text(encoding="utf-8"))["services"]
     domains = [domain for service in found for domain in service["domains"]]
     assert len(domains) == len(set(domains)) and all(service["page"].startswith("https://") for service in found)
+    # Here the customers have their names one step further down
+    domains.remove("hosting.ovh.net")
+    assert held_back.why_held_back("hosting.ovh.net") == "shared" and held_back.why_held_back("cluster021.hosting.ovh.net") == "ending"
+    assert held_back.why_held_back("ada-invented.cluster021.hosting.ovh.net") is None
     for domain in domains:
         assert held_back.why_held_back(domain) == held_back.why_held_back(f"www.{domain}") == "shared"
         assert held_back.why_held_back(f"ada-invented.{domain}") is None
