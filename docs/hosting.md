@@ -111,7 +111,7 @@ If it says `there is a key already`, all is well. Show its public half with `age
 
 ## 4. Creating the server
 
-This is for Oracle. For another company, read section 17 first and come back to section 6. The names of buttons can change.
+This is for Oracle. For AWS or another company, read section 17 first and come back to section 6. The names of buttons can change.
 
 1. Sign in at cloud.oracle.com. Choose your home region with care when you sign up: free servers exist only there, and you cannot change it later.
 2. Open the menu, then **Compute**, then **Instances**, then **Create instance**.
@@ -254,7 +254,7 @@ From now on `sudo tabbas help` shows everything the server can do for you.
 Tabbas sends emails to confirm an address and to reset a password. A server cannot simply send them itself, because most mailboxes would refuse them. You need an email provider that lets you send through its mail server ("SMTP").
 
 1. Sign up with a provider and tell it your domain. It will ask you to add some DNS records (`SPF`, `DKIM`, and often `DMARC`). Add them where you added the `A` record. Without them your emails land in the spam folder.
-2. The provider shows you a server name, a port, a user name and a password. Use port **587** or **465**. Oracle blocks port 25.
+2. The provider shows you a server name, a port, a user name and a password. Use port **587** or **465**. Oracle and AWS block port 25.
 3. Put the first three into the settings, if they are not there yet:
 
 ```
@@ -456,7 +456,7 @@ The service gets the word `ok`, or the names of the checks that failed, such as 
 
 ### The warning list of CERT Polska
 
-It is off until you turn it on, and the setup does not touch it. What it is and how it works is in [known_lists.md](known_lists.md), from section 11 on.
+It is off until you turn it on, and the setup does not touch it. What it is and how it works is in [known_lists.md](known_lists.md), from section 12 on.
 
 | Command | What it does |
 |---|---|
@@ -579,6 +579,44 @@ install -m 600 -o ubuntu -g ubuntu /root/.ssh/authorized_keys /home/ubuntu/.ssh/
 
 Then connect as `ubuntu` in a new window **before** you close this one. The third line lets this user use `sudo` without a password. The scripts on your Mac need that, and Oracle's servers have it from the start. It means that your SSH key is the key to everything, so give it a passphrase.
 
+### AWS instead of Oracle
+
+Read on 1 January 2027 from the pages of AWS that are linked here. Nobody has tried this at AWS yet, and the names of buttons can change. What this part does not name is the same as at Oracle, and so are all scripts.
+
+| | At AWS |
+|---|---|
+| User | `ubuntu`, [as at Oracle](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/managing-users.html) |
+| Firewall in front of the server | A "security group". A new one [lets nothing in and everything out](https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html). |
+| Address | The ordinary public address [changes when the server is stopped and started](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-instance-addressing.html). An "Elastic IP" [stays](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html). |
+| Email | [Port 25 is blocked](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-resource-limits.html). Tabbas uses 587 or 465, which that page does not name. `sudo tabbas test-email` shows whether it works. |
+| Disk | It is [deleted together with the server](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configure-root-volume-delete-on-termination.html), unless you change that |
+| Idle servers | Section 16 is only about Oracle |
+
+**What it costs.** Nothing here is promised to be free. You pay for the server, for the disk also while the server is stopped, and for the address: [0.005 dollars an hour](https://aws.amazon.com/vpc/pricing/), about 3.60 dollars in 30 days. The t4g servers are made for short bursts of work. If the processor is busy for long, [more is added to the bill](https://aws.amazon.com/ec2/instance-types/t4/), 0.04 dollars an hour for each processor. So make a [budget with an alert](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html) first.
+
+**In place of section 4, the server.** In the AWS console, choose a region near your users at the top right, and open **EC2**.
+
+1. Under **Key Pairs**, choose **Import key pair** and paste what `cat ~/.ssh/tabbas.pub` shows on your Mac.
+2. Press **Launch instance**. Name: `tabbas`.
+3. Image: **Ubuntu Server 24.04 LTS** from Canonical, architecture **64-bit (Arm)**.
+4. Type: **t4g.medium** (2 processors, 4 GB). **t4g.small** (2 GB) is enough for about 20 testers, see "How much memory it needs" in section 19.
+5. Key pair: the one from step 1.
+6. Disk: 20 GB or more. In its details, turn off that it is deleted on termination, and turn on encryption.
+7. In the advanced details, set the metadata version to **V2 only**, and leave the IAM role empty. Then the server has no rights in your AWS account that somebody could steal. The firewall of Tabbas also keeps the two sites away from the address where such rights are handed out.
+8. Launch it.
+
+**In place of section 5, the doors.** Give the security group of the server three rules for incoming traffic, each from `0.0.0.0/0`: TCP port `22`, `80` and `443`. No other port. Leave the rule for outgoing traffic as it is.
+
+**The fixed address, before section 6.** Under **Elastic IPs**, allocate an address and associate it with the server. Use this one for the DNS record and in `~/.ssh/config`. If you delete the server one day, release the address too, because it [costs money also without a server](https://aws.amazon.com/vpc/pricing/).
+
+Then go on with the end of section 4 ("Now tell your Mac about the server"), and with section 6.
+
+**A bigger disk later.** Make a backup, enlarge the volume in the console, and restart the server. Ubuntu should then use the new room by itself. If `df -h /` does not show it, [these two commands](https://docs.aws.amazon.com/ebs/latest/userguide/recognize-expanded-volume-linux.html) help.
+
+**You cannot log in any more.** AWS has a serial console, but it [is off at first and needs a user with a password](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configure-access-to-serial-console.html), and Tabbas has none. Another way is to [attach the disk to a second server](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/TroubleshootingInstancesConnecting.html) and repair it there. Usually a new server from your backup (section 15) is easier.
+
+**Your AWS account is a key to the server.** Whoever gets into it can reach the disk, and perhaps log in: Ubuntu's image at AWS [comes with EC2 Instance Connect](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-connect-set-up.html), which lets people with the right to do so in with a key of the moment. Protect the account with a second factor.
+
 ## 18. If something goes wrong
 
 1. `sudo tabbas status` says which part has a problem.
@@ -587,7 +625,7 @@ Then connect as `ubuntu` in a new window **before** you close this one. The thir
 4. `sudo tabbas back` takes the version before.
 5. `sudo reboot` restarts the server. Everything starts by itself.
 
-**You cannot log in any more:** in the Oracle console, open your instance and look for the "console connection". It works without SSH.
+**You cannot log in any more:** in the Oracle console, open your instance and look for the "console connection". It works without SSH. For AWS see section 17.
 
 **You think somebody broke in:** stop the sites with `sudo systemctl stop tabbas-web tabbas-admin caddy`, fetch the backups, and set up a new server (section 15) with a new SSH key. Do not bring the old keys: leave out step 4, change the email password at your provider, and make the admins new with `sudo tabbas admin reset-phone` and `reset-password`.
 
@@ -636,12 +674,14 @@ All steps on the server were tried on a virtual machine with Ubuntu 24.04 on ARM
 
 The download of the CERT list was tried on a second such machine with 2 cores and 4 GB, with invented names and a stand-in for CERT Polska's server on the machine itself: an update from the version before, the first download, an unchanged list, failed and cut-off downloads, a full folder, a stopped timer, a copy that is too old, a refused list that was left and then accepted, a window closed in the middle of that, a restart, going back a version and forward again, switching it off, and removing it. A program with the limits of the job tried to reach everything that it must not reach, and could not.
 
+For AWS, a third such machine with 2 cores and 4 GB began like a new server there: the user `ubuntu` and no firewall rules. Tried were the setup twice, confirming it from a second connection, the first version, a restart, and a bigger disk, which Ubuntu used by itself. A stand-in for the address where AWS hands out credentials, over IPv4 and IPv6, could not be reached by the two sites or by the user of the download.
+
 If the whole disk is full, PostgreSQL stops and does not start by itself. Make room, then run `sudo systemctl start postgresql@16-main`.
 
 **Not tested:**
 
-- a real server at Oracle or anywhere else, and the pages of the Oracle console
-- the real server and the real list of CERT Polska
+- a real server at Oracle, AWS or anywhere else, and the pages of their consoles
+- the download of the real CERT Polska list on a server. It was downloaded once, by hand, on a Mac.
 - a real certificate from Let's Encrypt. The test machine made its own.
 - Intel or AMD servers
 - a real email provider, Backblaze B2 and healthchecks.io. Small stand-ins took their place.
