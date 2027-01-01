@@ -1,0 +1,10 @@
+[Unit]
+Description=Tabbas, CERT Polska Warning List every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnCalendar=*:0/5
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

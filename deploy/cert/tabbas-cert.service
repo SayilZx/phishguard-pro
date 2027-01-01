@@ -1,0 +1,54 @@
+[Unit]
+Description=Tabbas, download of the CERT Polska Warning List
+After=network-online.target tabbas-egress.service
+Wants=network-online.target
+# Without the rules about where it may connect to, it does not start
+Requires=tabbas-egress.service
+# A version of the app from before this job: then nothing happens, and watch.sh says so
+ConditionPathExists=/opt/tabbas/current/app/scripts/cert_download.py
+
+[Service]
+Type=oneshot
+User=tabbas-cert
+Group=tabbas-cert
+WorkingDirectory=/opt/tabbas/current/app
+# The Python of the system without any package.  It reads no settings and no keys.
+ExecStart=/usr/bin/python3.11 -E -s -B scripts/cert_download.py /var/lib/tabbas-cert
+TimeoutStartSec=120
+Nice=10
+
+MemoryMax=300M
+TasksMax=10
+LimitCORE=0
+LimitFSIZE=25M
+
+# It may write its own folder and nothing else, and run nothing from there
+ProtectSystem=strict
+ReadWritePaths=/var/lib/tabbas-cert
+NoExecPaths=/var/lib/tabbas-cert
+InaccessiblePaths=-/etc/tabbas -/opt/tabbas/shared -/run/postgresql -/var/lib/postgresql -/var/backups/tabbas
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+# No AF_UNIX: so it reaches neither the database nor Redis nor the two sites
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RemoveIPC=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+UMask=0022

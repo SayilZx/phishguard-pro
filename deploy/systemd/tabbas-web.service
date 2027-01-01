@@ -21,6 +21,7 @@ Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OMP_NUM_THREADS=1
 EnvironmentFile=/etc/tabbas/web-settings.env
 EnvironmentFile=/etc/tabbas/shared-keys.env
 EnvironmentFile=-/etc/tabbas/email.env
+EnvironmentFile=-/etc/tabbas/cert-list.env
 Restart=always
 RestartSec=5
 # A stop waits for open requests and for emails that are on their way

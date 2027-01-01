@@ -161,9 +161,112 @@ def test_the_two_sites_only_differ_where_they_must():
     """So that a stricter setting is never forgotten for one of them."""
     def rest(site: str) -> list[str]:
         differ = ("Description", "After", "Wants", "User", "Group", "SupplementaryGroups", "ExecStart", "RuntimeDirectory=",
-                  "Environment", "MemoryMax", "TasksMax")
+                  "Environment=", "MemoryMax", "TasksMax", "EnvironmentFile=/", "EnvironmentFile=-/etc/tabbas/cert-list.env")
         return [line for line in _read(f"systemd/tabbas-{site}.service").splitlines() if not line.startswith(differ)]
     assert rest("web") == rest("admin")
+
+
+def _rules(name: str) -> set[str]:
+    return {line for line in _read(name).splitlines() if re.match(r"(Protect|Restrict|Private|NoNew|Capab|Lock|MemoryDeny|RemoveIPC|SystemCall)", line)}
+
+
+def test_the_download_may_do_less_than_a_site():
+    unit = _read("cert/tabbas-cert.service")
+    allowed = {"SystemCallFilter=@chown", "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6"}
+    assert _rules("systemd/tabbas-web.service") - _rules("cert/tabbas-cert.service") == allowed
+    for line in ("User=tabbas-cert", "Requires=tabbas-egress.service", "RestrictAddressFamilies=AF_INET AF_INET6", "LimitCORE=0",
+                 "ReadWritePaths=/var/lib/tabbas-cert", "NoExecPaths=/var/lib/tabbas-cert"):
+        assert f"\n{line}\n" in unit, line
+    assert "EnvironmentFile" not in unit and "SupplementaryGroups" not in unit and "venv" not in unit
+    hidden = re.search(r"^InaccessiblePaths=(.+)$", unit, re.MULTILINE)[1].split()
+    assert {"-/etc/tabbas", "-/run/postgresql", "-/var/lib/postgresql", "-/var/backups/tabbas"} <= set(hidden)
+
+
+def test_nobody_gets_the_download_without_asking_for_it():
+    """setup.sh installs what is in systemd/, and keeps the job up to date only where it is already."""
+    assert not list(UNITS.glob("tabbas-cert*"))
+    assert "set_up_cert() {\n    if cert_is_here; then put_cert_parts; fi\n}" in _read("parts/cert.sh")
+    assert "CERT" not in _read("server.conf.example") and "CERT" not in _read("parts/services.sh")
+
+
+def test_what_the_download_needs_goes_to_the_server():
+    parts = re.search(r"^PARTS=\((.+?)\)$", _read("mac/release.sh"), re.MULTILINE | re.DOTALL)[1]
+    assert "scripts/cert_download.py" in parts and "scripts/cert_list.py" in parts
+
+
+def _egress(command: str, *ports: str) -> list[str]:
+    text = _read("egress.sh")
+    script = text[text.index("INSIDE_iptables="):text.index("# fill_chain")]
+    return _bash(script + '\nrules "${@:1}"', command, *ports).splitlines()
+
+
+@pytest.mark.parametrize("command, ranges", [
+    ("iptables", ["10.0.0.0/8", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"]),
+    ("ip6tables", ["::1/128", "fc00::/7", "fe80::/10"])])
+def test_the_download_reaches_only_https_outside(command, ranges):
+    rules = _egress(command, "download")
+    assert rules[-2:] == ["-p tcp --dport 443 -j ACCEPT", "-j REJECT"]
+    open_rules = [rule for rule in rules[:-2] if rule.endswith("ACCEPT")]
+    assert open_rules == ([f"-d 127.0.0.53/32 -p {kind} --dport 53 -j ACCEPT" for kind in ("udp", "tcp")] if command == "iptables" else [])
+    assert "-o lo -j REJECT" in rules and all(f"-d {place} -j REJECT" in rules for place in ranges)
+
+
+def test_the_rules_of_the_two_sites_are_as_they_were():
+    assert _egress("iptables", "43", "587") == _egress("ip6tables", "43", "587") == [
+        "-o lo -j ACCEPT", "-p udp --dport 53 -j ACCEPT", "-p tcp --dport 53 -j ACCEPT", "-p tcp --dport 43 -j ACCEPT",
+        "-p tcp --dport 587 -j ACCEPT", "-j REJECT"]
+
+
+CERT_LIST = """. "$1/cert-list.sh"; CERT_TIMER=$2/timer CERT_SWITCH=$2/switch CERT_FOLDER=$2/list
+need_answers() { :; }; put() { cat >"$1"; }; version_has_it() { [[ ! -e $2/old-version ]]; }
+systemctl() { echo "systemctl $*" >>"$FOLDER/ran"; if [[ $1 == is-active || $1 == is-enabled ]]; then [[ -e $FOLDER/running ]]; fi; }
+list_tool() { echo "tool $1" >>"$FOLDER/ran"; if [[ $1 == check && -e $FOLDER/words ]]; then cat "$FOLDER/words"; fi; [[ $1 != usable || -e $FOLDER/usable ]]; }
+"""
+
+
+def _cert_list(folder: Path, command: str, there: str) -> subprocess.CompletedProcess:
+    for name in there.split():
+        (folder / name).write_text("The CERT list is 13 hours old.\n" if name == "words" else "")
+    script = CERT_LIST.replace("$2/old-version", "$FOLDER/old-version")
+    return _run(script + command, DEPLOY, folder, FOLDER=str(folder))
+
+
+@pytest.mark.parametrize("there, works, words", [
+    ("timer running usable", True, "uses the list from now on"), ("running usable", False, "cert-list start"),
+    ("timer usable", False, "downloads are stopped"), ("timer running", False, "no list that can be used"),
+    ("timer running usable old-version", False, "has no CERT list")])
+def test_the_list_is_only_switched_on_if_it_is_there(tmp_path, there, works, words):
+    result = _cert_list(tmp_path, "on", there)
+    assert (result.returncode == 0) == works == (tmp_path / "switch").exists() and words in result.stdout + result.stderr
+    if works:
+        assert (tmp_path / "switch").read_text() == f"CERT_WARNING_LIST=on\nCERT_WARNING_LIST_FOLDER={tmp_path}/list\n"
+
+
+def test_a_site_that_does_not_answer_with_the_list_gets_it_taken_away(tmp_path):
+    result = _cert_list(tmp_path, 'need_answers() { [[ ! -e $CERT_SWITCH ]] || stop "no answer"; }; on', "timer running usable")
+    assert result.returncode == 1 and "it is off again" in result.stderr and not (tmp_path / "switch").exists()
+
+
+def test_off_stops_the_downloads_too(tmp_path):
+    assert _cert_list(tmp_path, "off", "timer running usable switch").returncode == 0
+    ran = (tmp_path / "ran").read_text()
+    assert not (tmp_path / "switch").exists()
+    assert "disable --quiet --now tabbas-cert.timer" in ran and "restart tabbas-web" in ran
+
+
+@pytest.mark.parametrize("there, words", [
+    ("", ""), ("timer", ""), ("timer running", ""), ("timer running words", "The CERT list is 13 hours old."), ("timer words", ""),
+    ("timer switch", "The download of the CERT list is stopped."), ("switch", "its download is not set up"),
+    ("timer running switch old-version", "has no CERT list")])
+def test_what_the_alert_about_the_list_says(tmp_path, there, words):
+    result = _cert_list(tmp_path, "check", there)
+    assert result.returncode == 0, result.stderr
+    assert (words in result.stdout) if words else result.stdout == ""
+
+
+def test_one_missed_download_is_no_alert():
+    text = _read("watch.sh")
+    assert '$1 != "tabbas-cert.service"' in text and re.search(r"^CHECKS=\(.*\bcert-list\b", text, re.MULTILINE | re.DOTALL)
 
 
 def test_caddy_keeps_the_admin_site_inside_and_logs_no_request():

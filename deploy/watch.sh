@@ -64,7 +64,8 @@ check_services() {
         tabbas-backup.timer unattended-upgrades; do
         is_running "$unit" || printf '%s is not running. ' "$unit"
     done
-    systemctl list-units --failed --plain --no-legend | awk '{ printf "%s has failed. ", $1 }'
+    # One download of the CERT list that failed is no problem, see check_cert-list
+    systemctl list-units --failed --plain --no-legend | awk '$1 != "tabbas-cert.service" { printf "%s has failed. ", $1 }'
 }
 
 check_public-site() {
@@ -113,6 +114,8 @@ check_egress() {
     if [[ -n $words ]]; then say "${words}Run: sudo systemctl reload tabbas-egress"; fi
 }
 
+check_cert-list() { "$TABBAS_LIB/cert-list.sh" check; }
+
 check_crash-dumps() {
     [[ $(sysctl -n kernel.core_pattern) == '|/bin/false' ]] ||
         printf 'The memory of a program that crashes would be saved, with secrets in it. Run: sudo tabbas setup '
@@ -147,7 +150,7 @@ check_restart() {
 }
 
 CHECKS=(disk memory backup upload services public-site admin-site certificate admin-certificate firewall egress
-    crash-dumps updates restart old-database)
+    cert-list crash-dumps updates restart old-database)
 
 # Every check runs, also after one that failed.  A check that breaks is a problem too.
 run_checks() {

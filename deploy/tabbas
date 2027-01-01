@@ -14,7 +14,7 @@ sudo tabbas ...
 
   Looking
     status                is everything well?
-    logs [web|admin|caddy|database|backup|watch|try|release|restore]
+    logs [web|admin|caddy|database|backup|watch|cert|try|release|restore]
                           the last lines of a log, without a name: of both sites
     versions              the versions of the app on this server
     backups               the backups on this server
@@ -28,6 +28,13 @@ sudo tabbas ...
     backup-place          enter the key of the second place for backups
     keep-ssh              confirm the new SSH settings, from a second window
     keep-firewall         confirm the new firewall, from a second window
+
+  Warning list of CERT Polska
+    cert-list status      is it used, and how old is the copy?
+    cert-list start       download it every 5 minutes, without using it yet
+    cert-list on | off    use it on the public site, or stop that and the downloads
+    cert-list review      look at a list that was refused because too much changed
+    cert-list remove      take away the download and its copy
 
   Admins
     admin create | list | reset-password | reset-phone | turn-off
@@ -83,7 +90,7 @@ logs() {
     local units
     case ${1:-} in
         '') units=(-u tabbas-web -u tabbas-admin) ;;
-        web | admin | backup | watch) units=(-u "tabbas-$1") ;;
+        web | admin | backup | watch | cert) units=(-u "tabbas-$1") ;;
         try) units=(-u 'tabbas-try-*') ;;
         caddy) units=(-u caddy) ;;
         database) units=(-u 'postgresql*' -t postgres) ;;
@@ -288,6 +295,7 @@ case $command in
     install-release) exec "$TABBAS_LIB/release.sh" install "$@" ;;
     restart) need_current; systemctl restart tabbas-web tabbas-admin; say "Restarted." ;;
     backup) exec "$TABBAS_LIB/backup.sh" make manual ;;
+    cert-list) exec "$TABBAS_LIB/cert-list.sh" "$@" ;;
     backups) exec "$TABBAS_LIB/backup.sh" list ;;
     send-backup) exec "$TABBAS_LIB/backup.sh" send "$@" ;;
     restore-test) exec "$TABBAS_LIB/restore-test.sh" "$@" ;;

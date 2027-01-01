@@ -11,6 +11,7 @@ PARTS=(admin backend config data frontend requirements-server.txt CREDITS.md
     deploy/gunicorn_web.py deploy/gunicorn_admin.py deploy/sql
     scripts/admin_accounts.py scripts/migrate_database.py scripts/create_token.py
     scripts/check_models.py scripts/check_health.py
+    scripts/cert_download.py scripts/cert_list.py
     ':(exclude)data/raw' ':(exclude)*.csv')
 
 need_server release.sh "${1:-}"

@@ -81,6 +81,7 @@ step "Redis: counts tries and checks"
 set_up_redis
 step "The two sites: settings, keys and services"
 set_up_services
+set_up_cert
 step "Caddy: https, and the way to the admin site"
 set_up_caddy
 step "Backups every night, checks every 15 minutes"
