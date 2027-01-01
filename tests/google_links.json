@@ -1,0 +1,410 @@
+{
+ "about": "Invented links and what may be sent to Google of each: one entry for each place that programs read in it, the browser's first. Without :// an entry is the reason why nothing is sent.",
+ "links": [
+  {
+   "link": "https://shop.example/login",
+   "sent": [
+    "https://shop.example/login"
+   ]
+  },
+  {
+   "link": "https://Shop.Example:8443/Login?next=/account#top",
+   "sent": [
+    "https://shop.example/Login"
+   ]
+  },
+  {
+   "link": "https://ada:geheim@shop.example/account/",
+   "sent": [
+    "https://shop.example/account/"
+   ]
+  },
+  {
+   "link": "https://shop.example/reset-password/9f3kQ7vT2mXw8LpZ",
+   "sent": [
+    "https://shop.example/reset-password/"
+   ]
+  },
+  {
+   "link": "https://shop.example/reset-password?token=9f3kQ7vT2mXw8LpZ",
+   "sent": [
+    "https://shop.example/reset-password"
+   ]
+  },
+  {
+   "link": "https://team.example/invite/ada-schmidt-x82k",
+   "sent": [
+    "https://team.example/invite/"
+   ]
+  },
+  {
+   "link": "https://team.example/join/BLUE-HORSE-7",
+   "sent": [
+    "https://team.example/join/"
+   ]
+  },
+  {
+   "link": "https://shop.example/orders/100482/invoice.html",
+   "sent": [
+    "https://shop.example/orders/"
+   ]
+  },
+  {
+   "link": "https://shop.example/users/ada.schmidt@mail.example/settings",
+   "sent": [
+    "https://shop.example/users/"
+   ]
+  },
+  {
+   "link": "https://shop.example/unsubscribe/ada.schmidt%40mail.example",
+   "sent": [
+    "https://shop.example/"
+   ]
+  },
+  {
+   "link": "https://shop.example/users/ada-schmidt/photos",
+   "sent": [
+    "https://shop.example/users/"
+   ]
+  },
+  {
+   "link": "https://shop.example/call/+44-7700-900123",
+   "sent": [
+    "https://shop.example/"
+   ]
+  },
+  {
+   "link": "https://shop.example/track/447700900123",
+   "sent": [
+    "https://shop.example/track/"
+   ]
+  },
+  {
+   "link": "https://docs.google.com/document/d/1AbCinventedXyZ/edit",
+   "sent": [
+    "only-service"
+   ]
+  },
+  {
+   "link": "https://acme-invented.sharepoint.com/:w:/s/hr/EaBcInvented",
+   "sent": [
+    "https://acme-invented.sharepoint.com/"
+   ]
+  },
+  {
+   "link": "https://www.dropbox.com/scl/fi/inv3nted/salaries.pdf?rlkey=abc",
+   "sent": [
+    "only-service"
+   ]
+  },
+  {
+   "link": "https://bit.ly/3InvEnt",
+   "sent": [
+    "short-link"
+   ]
+  },
+  {
+   "link": "https://shop.example/%6C%6F%67%69%6E",
+   "sent": [
+    "https://shop.example/login"
+   ]
+  },
+  {
+   "link": "https://shop.example/%256C%256Fgin/verify",
+   "sent": [
+    "https://shop.example/login/verify"
+   ]
+  },
+  {
+   "link": "https://shop.example/a/../login//verify/",
+   "sent": [
+    "https://shop.example/login/verify/"
+   ]
+  },
+  {
+   "link": "https://shop.example/login%3Femail%3Dada@mail.example",
+   "sent": [
+    "https://shop.example/"
+   ]
+  },
+  {
+   "link": "https://münchen-shop.example/anmelden",
+   "sent": [
+    "https://xn--mnchen-shop-thb.example/"
+   ]
+  },
+  {
+   "link": "https://shop.example/hilfe/überweisung",
+   "sent": [
+    "https://shop.example/"
+   ]
+  },
+  {
+   "link": "https://раураӏ.example/login",
+   "sent": [
+    "https://xn--80aa0cbo65f.example/login"
+   ]
+  },
+  {
+   "link": "https://paypal.com@evil.example/login",
+   "sent": [
+    "https://evil.example/login"
+   ]
+  },
+  {
+   "link": "https://paypal.com%40evil.example/login",
+   "sent": [
+    "https://evil.example/login"
+   ]
+  },
+  {
+   "link": "https://paypal.com\\@evil.example/login",
+   "sent": [
+    "https://paypal.com/",
+    "https://evil.example/login"
+   ]
+  },
+  {
+   "link": "https://9f3kq7vt2mxw8lpzab.files.example/view",
+   "sent": [
+    "code-in-name"
+   ]
+  },
+  {
+   "link": "http://intranet/login",
+   "sent": [
+    "private"
+   ]
+  },
+  {
+   "link": "https://payroll.corp/login",
+   "sent": [
+    "private"
+   ]
+  },
+  {
+   "link": "https://printer.local/status",
+   "sent": [
+    "private"
+   ]
+  },
+  {
+   "link": "http://192.168.1.20/admin",
+   "sent": [
+    "private"
+   ]
+  },
+  {
+   "link": "http://3232235796/admin",
+   "sent": [
+    "private"
+   ]
+  },
+  {
+   "link": "http://203.0.113.7/login",
+   "sent": [
+    "private"
+   ]
+  },
+  {
+   "link": "http://8.8.4.4/login/x7Kq2",
+   "sent": [
+    "http://8.8.4.4/login/"
+   ]
+  },
+  {
+   "link": "http://[2001:db8::5]/login",
+   "sent": [
+    "private"
+   ]
+  },
+  {
+   "link": "http://[::ffff:192.168.1.20]/admin",
+   "sent": [
+    "private"
+   ]
+  },
+  {
+   "link": "http://[64:ff9b::c0a8:114]/admin",
+   "sent": [
+    "private"
+   ]
+  },
+  {
+   "link": "http://[2606:4700:4700::1111]/verify/ada",
+   "sent": [
+    "http://[2606:4700:4700::1111]/verify/"
+   ]
+  },
+  {
+   "link": "ada.schmidt@mail.example",
+   "sent": [
+    "no-web-link"
+   ]
+  },
+  {
+   "link": "tel:+447700900123",
+   "sent": [
+    "no-web-link"
+   ]
+  },
+  {
+   "link": "https://shop.example/redirect?url=https://evil.example/login",
+   "sent": [
+    "https://shop.example/"
+   ]
+  },
+  {
+   "link": "https://sites.google.com/view/ada-shop",
+   "sent": [
+    "only-service"
+   ]
+  },
+  {
+   "link": "https://ada-shop.netlify.app/login",
+   "sent": [
+    "https://ada-shop.netlify.app/login"
+   ]
+  },
+  {
+   "link": "https://shop.example/wp-content/plugins/x9z/login.php",
+   "sent": [
+    "https://shop.example/wp-content/plugins/"
+   ]
+  },
+  {
+   "link": "https://shop.example/session;jsessionid=8F3A/login",
+   "sent": [
+    "https://shop.example/"
+   ]
+  },
+  {
+   "link": "https://evil.example\\@paypal.com/login",
+   "sent": [
+    "https://evil.example/",
+    "https://paypal.com/login"
+   ]
+  },
+  {
+   "link": "https://evil.example\\@shop.example/verify?x=1",
+   "sent": [
+    "https://evil.example/",
+    "https://shop.example/verify"
+   ]
+  },
+  {
+   "link": "https://shop.example/a\\@evil.example/login",
+   "sent": [
+    "https://shop.example/"
+   ]
+  },
+  {
+   "link": "https://evil.example/login\\@paypal.com/verify",
+   "sent": [
+    "https://evil.example/login/"
+   ]
+  },
+  {
+   "link": "https://evil.example:443\\@paypal.com:8443/login/x7Kq2",
+   "sent": [
+    "https://evil.example/",
+    "https://paypal.com/login/"
+   ]
+  },
+  {
+   "link": "https://ada:geheim@evil.example\\@paypal.com/login",
+   "sent": [
+    "https://evil.example/",
+    "https://paypal.com/login"
+   ]
+  },
+  {
+   "link": "https:\\\\evil.example\\@paypal.com\\login",
+   "sent": [
+    "https://evil.example/",
+    "https://paypal.com/login"
+   ]
+  },
+  {
+   "link": "https://bit.ly\\@evil.example/login",
+   "sent": [
+    "short-link",
+    "https://evil.example/login"
+   ]
+  },
+  {
+   "link": "https://evil.example\\@bit.ly/3InvEnt",
+   "sent": [
+    "https://evil.example/",
+    "short-link"
+   ]
+  },
+  {
+   "link": "https://evil.example\\@192.168.1.20/admin",
+   "sent": [
+    "https://evil.example/",
+    "private"
+   ]
+  },
+  {
+   "link": "http://192.168.1.20\\@evil.example/login",
+   "sent": [
+    "private",
+    "http://evil.example/login"
+   ]
+  },
+  {
+   "link": "https://evil.example\\@docs.google.com/document/d/1AbC/edit",
+   "sent": [
+    "https://evil.example/",
+    "https://docs.google.com/document/"
+   ]
+  },
+  {
+   "link": "https://evil.example\\\\@paypal.com/login",
+   "sent": [
+    "https://evil.example/",
+    "https://paypal.com/login"
+   ]
+  },
+  {
+   "link": "https://evil.example\\%40paypal.com/login",
+   "sent": [
+    "https://evil.example/",
+    "https://paypal.com/login"
+   ]
+  },
+  {
+   "link": "evil.example\\@paypal.com/login",
+   "sent": [
+    "http://evil.example/",
+    "http://paypal.com/login"
+   ]
+  },
+  {
+   "link": "https://evil.example\\@paypal.com\\@other.example/login",
+   "sent": [
+    "https://evil.example/",
+    "https://other.example/login"
+   ]
+  },
+  {
+   "link": "https://shop.example:443@evil.example/login",
+   "sent": [
+    "https://evil.example/login"
+   ]
+  },
+  {
+   "link": "ftp://shop.example/login",
+   "sent": [
+    "no-web-link"
+   ]
+  },
+  {
+   "link": "https://ada-schmidt.blog.example/about",
+   "sent": [
+    "https://ada-schmidt.blog.example/about"
+   ]
+  }
+ ]
+}
