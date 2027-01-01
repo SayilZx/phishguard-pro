@@ -697,7 +697,10 @@ class KnownListAccountUsage(Base):
 
 
 class KnownListCounts(Base):
-    """What went wrong or was not sent, by day (UTC) and kind.  Nothing about who or which link."""
+    """
+    What went wrong or was not sent, by day (UTC) and kind.  For the CERT list also matches, and kinds
+    that begin with "now-" for numbers of that day's list.  Nothing about who or which link.
+    """
 
     __tablename__ = "known_list_counts"
 
@@ -712,7 +715,7 @@ class KnownListState(Base):
     How the check stands, for the admin site.
 
     state     "off" | "stand-in" | "on"
-    problem   One of PROBLEMS in backend/known_lists/switch.py, never a value of a setting.
+    problem   One of PROBLEMS in backend/known_lists/switch.py or cert/switch.py, never a value of a setting.
     """
 
     __tablename__ = "known_list_state"

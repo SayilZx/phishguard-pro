@@ -153,6 +153,21 @@ Off by default, and production refuses to switch it on for now. The whole design
 | `backend/known_lists/tables.py`, `backend/known_lists/upkeep.py` | Hashes, counts and matches, and once a minute the deletion of what has run out. |
 | `backend/known_lists/check.py`, `backend/known_lists/pages.py`, `backend/known_lists/wording.py` | What scans and the history use, the choice of a person, and every text. |
 
+### The CERT Polska Warning List
+
+Off by default, and `on` is refused until there is a job that downloads the list. The whole design is in [known_lists.md](known_lists.md).
+
+| File | What it does |
+|---|---|
+| `backend/known_lists/cert/switch.py` | Its settings. A mistake in them turns this list off and nothing else. |
+| `backend/known_lists/cert/fetch.py` | The download, with the standard library only. Locked: it has never asked the real address. |
+| `backend/known_lists/cert/list_file.py` | Checks a list and replaces the file in one step, refuses too large a change, and lets a person accept one. |
+| `backend/known_lists/cert/held_back.py`, `backend/known_lists/cert/shared_services.json` | Entries that don't count, because they would hit everybody on a shared service or a company's own site. |
+| `backend/known_lists/cert/links.py` | The sites that a link or a message can lead to. |
+| `backend/known_lists/cert/reader.py` | The copy in memory, until it is 24 hours old. |
+| `backend/known_lists/cert/check.py`, `backend/known_lists/cert/wording.py` | What scans, the history and the admin site use, and every text. |
+| `scripts/cert_list.py` | Shows the list in use and a refused one, accepts that one, and makes lists of invented entries. |
+
 ### API Layer
 
 | File | Purpose |
@@ -826,7 +841,7 @@ How often a limit refused a request: `day` (in UTC), `kind` (`checks`, `api`, `t
 
 ### Tables for the check against Google's list
 
-`known_list_usage`, `known_list_account_usage`, `known_list_counts`, `known_list_state` and `known_list_matches`, and the column `google_check` of `users` (null = not asked yet). What each holds and for how long is in section 5 of [known_lists.md](known_lists.md). They are empty while the check is off, apart from one row of state and earlier totals.
+`known_list_usage`, `known_list_account_usage`, `known_list_counts`, `known_list_state` and `known_list_matches`, and the column `google_check` of `users` (null = not asked yet). What each holds and for how long is in section 5 of [known_lists.md](known_lists.md). They are empty while the check is off, apart from one row of state and earlier totals. The CERT list uses `known_list_state` and `known_list_counts` too, under names of its own.
 
 ### Tables of the admin site
 

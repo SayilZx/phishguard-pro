@@ -1,13 +1,16 @@
-# The check against Google's list
+# Lists of others
 
-This is the approved design of the check against Google Web Risk, and what of it is built. It is
-written so that later stages need no other notes.
+Tabbas can look for a link on two lists of others: Google Web Risk (sections 1 to 11) and the CERT Polska
+Warning List (sections 12 to 22). Both are off. This is the approved design of both, and what of it is
+built. It is written so that later stages need no other notes.
 
 | Stage | What | State |
 |---|---|---|
 | 2 | Everything inside the public site, with invented answers from a stand-in | Built, off by default |
-| 3 | Lists that are kept on our own server | Not designed here, needs its own decision |
-| 4 | A small service of its own that alone holds the key and talks to Google | Not built, needs its own decision |
+| 3 | The CERT Polska Warning List as a copy on our own server, with invented entries | Built, off by default |
+| 4 | A small service of its own that alone holds the key and talks to Google, and the job that downloads the CERT list | Not built, needs its own decision |
+
+# The check against Google's list
 
 **No link has ever been sent to Google by this project.** The client for Google is written and was
 tested only against a server on the same computer.
@@ -261,3 +264,239 @@ Questions for Google that are still open:
 The database needs step 11 of `scripts/migrate_database.py`, also while the check is off.
 `--undo-known-lists delete-known-lists` takes it back. Then everybody's choice is gone, and after
 another update everybody is asked again.
+
+# The CERT Polska Warning List
+
+This is the approved design of stage 3. CERT Polska publishes a list of dangerous sites. Tabbas keeps
+a copy on its own server and looks there. Nobody is asked about a link, and nothing about a person,
+a link or a message leaves the server.
+
+**The real list has never been downloaded by this feature.** So far there are only invented entries.
+The link model was partly trained and tested on this list, see `CREDITS.md`. So a match says nothing
+about how good the model is, and no number about our accuracy has changed because of it.
+
+## 12. Terms and format, as read on 1 January 2027
+
+- The [page about the list](https://cert.pl/en/warning-list/) allows any use, also commercial. So everybody
+  gets the results, also with a token. Nobody promises that the list is right or complete.
+- Naming the source is not required, and it must not look as if CERT Polska worked with us or approved
+  of us. We name the list, link to its page, use no logo, and say that we aren't connected.
+- The [specification, version 2.3](https://hole.cert.pl/schema/certpl_lista_ostrzezen_api_v2.pdf) (Polish):
+  `domains.txt` has one active name on each line. Names under an entry count too, the name above it
+  doesn't. Names that were removed must stop counting. It asks for a download every 5 minutes.
+
+## 13. Settings
+
+| Name | Values | Standard |
+|---|---|---|
+| `CERT_WARNING_LIST` | `off`, `stand-in`, `on` | `off` |
+| `CERT_WARNING_LIST_FOLDER` | the full path of the folder with the list | empty |
+
+- **`on` is refused everywhere** until stage 4 brings the download job (`HAS_JOB` in `fetch.py`).
+- `stand-in` uses only a file that is marked as invented, and production refuses it. `on` uses only a
+  file that is marked as real.
+- A mistake here turns this list off and nothing else. It never touches the Google check or stops the app.
+- While it is off there is no field in the API and nothing on the public pages. The admin overview has one
+  line, "CERT list: off".
+
+To try it on your own computer: make an empty folder and a text file with one invented name on each
+line, run `python scripts/cert_list.py invent FOLDER NAMES.txt`, and set the two lines in `.env`.
+
+## 14. The download
+
+`fetch.py` uses only Python's standard library and nothing of the app. So in stage 4 it can run as a user of
+its own, without the database, the keys or any link of a person. It asks one fixed https address and
+follows no redirect. It takes only status 200 with plain, uncompressed text. The length has to be stated, or
+the text comes in pieces with a proper end. It stops after 10 seconds without data, after 60 seconds in
+all, and above 20 MB. If the clock of the server and ours differ by more than 10 minutes, or the server
+sends no time, the download is refused.
+
+## 15. The file
+
+`list_file.py` checks the text: valid UTF-8, at most 500,000 names, repeats count once. A line that is no name,
+such as an IP address or a very long line, is skipped. If more than 1% of the lines are like that, the whole
+list is refused. The new file is written beside the old one, saved to disk, read back, and put in its place in one
+step. Until then the old one stays. Only one program at a time can do this.
+
+**When too much changes.** Two limits hold for every new list:
+
+| Compared with | Refused if |
+|---|---|
+| The list in use | More than 10% of its names are gone, or more than 10% of the new list is new. If the list in use is over 7 days old, 20% may be new |
+| The list from about a day earlier | More than 20% of its names are gone, or more than 20% of the new list is new |
+
+- The second limit stops many small changes in a row. For it, a copy is kept about every 3 hours. The newest one that is
+  at least 24 hours old is used.
+- **If there is no copy from a day earlier**, the oldest copy there is takes its place. So the limit holds from
+  the first list on.
+- A first list with fewer than 10,000 names is refused.
+- What the limits can't stop: a change of just under 20% every day, or wrong names in small numbers.
+
+**If a real large change is refused**, the last refused list is kept, never more than one, and the admin site
+shows the numbers. Nothing is accepted without a person:
+
+1. `python scripts/cert_list.py status FOLDER` shows the numbers and a short fingerprint of the names.
+2. `python scripts/cert_list.py accept FOLDER FINGERPRINT` asks for the number of names. If another
+   list was refused since then, it stops and says so. With a download every 5 minutes that can happen: run
+   `status` again.
+3. The accepted list keeps the time of its download, so accepting never makes it look newer. Both
+   limits count from it.
+
+## 16. The copy in memory
+
+- `reader.py` takes only a normal file in the folder: no link to another file, and never more than the size limit, also
+  if the file grows while it is read. Every name, the number of names and the checksum are checked again.
+- A thread looks for a new file every 30 seconds and loads it beside the old copy. No restart is needed.
+- A missing, damaged or wrong new file changes nothing: the good copy stays until it is 24 hours old.
+- **Age:** 24 hours from the start of the last successful download. A copy from the future isn't used. The time that the site
+  has been running counts too, so turning the clock back can't keep an old copy alive. One gap is left: if the clock is
+  turned back and the site restarts, a copy can be used for too long by that amount.
+
+## 17. Which links match
+
+The same reading of links as for Google decides what the site is. Invented entries here:
+`shop-pay.example`, `login.bank-help.example`, `www.club.example`, `münchen-shop.example`, `ada-shop.netlify.app`, `netlify.app`, `host.example`, `home.pl`, `serwer123456.home.pl`. `tests/cert_links.json` has the same table, and the tests check it.
+
+| # | Link | Result |
+|---|---|---|
+| 1 | `https://shop-pay.example/login` | Match |
+| 2 | `https://www.shop-pay.example` | Match, under `shop-pay.example` |
+| 3 | `https://pay.eu.shop-pay.example/x` | Match, under `shop-pay.example` |
+| 4 | `https://login.bank-help.example` | Match |
+| 5 | `https://bank-help.example` | No, the name above an entry |
+| 6 | `https://mail.bank-help.example` | No, a neighbour of an entry |
+| 7 | `https://club.example` | No, only www.club.example is an entry |
+| 8 | `https://notshop-pay.example` | No, only the ending is alike |
+| 9 | `https://shop-pay.example.safe.example` | No, the entry is only in front |
+| 10 | `https://shop-pay.example.com` | No, another site |
+| 11 | `https://SHOP-PAY.Example/LOGIN` | Match: capitals |
+| 12 | `https://shop-pay.example./login` | Match: a dot at the end |
+| 13 | `https://shop-pay.example:8443/login` | Match: a port |
+| 14 | `shop-pay.example/login` | Match: no https:// |
+| 15 | `https://münchen-shop.example` | Match: international name |
+| 16 | `https://xn--mnchen-shop-thb.example` | Match: its other spelling |
+| 17 | `https://shop%2Dpay.example` | Match: a coded character |
+| 18 | `https://ｓｈｏｐ-ｐａｙ.example` | Match: wide letters |
+| 19 | `http://203.0.113.7/login` | No, an IP address, and the list holds names |
+| 20 | `http://3405803783/login` | No, the same IP address as one number |
+| 21 | `https://paypal.com@shop-pay.example` | Match: bait before the @ |
+| 22 | `https://shop-pay.example@paypal.com` | No, it opens paypal.com |
+| 23 | `https://shop-pay.example\@paypal.com` | Match: what browsers open |
+| 24 | `https://paypal.com\@shop-pay.example` | Match: what some other programs open |
+| 25 | `https://paypal.com%40shop-pay.example` | Match: a disguised @ |
+| 26 | `https://bit.ly/3InvEnt` | No, a short link: we can't see where it goes |
+| 27 | `https://safe.example/go?url=https://shop-pay.example` | No, only the site itself counts |
+| 28 | `https://ada-shop.netlify.app` | Match: one customer of a shared service |
+| 29 | `https://ben-shop.netlify.app` | No, the entry netlify.app is held back |
+| 30 | `ada@shop-pay.example` | Not looked up, an email address |
+| 31 | `https://ben.host.example/x` | Match, under `host.example` |
+| 32 | `https://www.serwer123456.home.pl` | Match, under `serwer123456.home.pl`: one customer of a shared service |
+| 33 | `https://serwer777777.home.pl` | No, the entry home.pl is held back |
+
+**Entries that are held back.** They would hit everybody on a shared service or a company's own site:
+
+- endings that many sites share, such as `com.pl` or `github.io`, from the Public Suffix List that is packaged
+  with tldextract. Nothing is downloaded while the site runs.
+- shared and short-link services from our other lists, and the main sites and own names of known companies
+- the services below. That copy of the Public Suffix List (April 2025) doesn't have them, also not in its private part.
+  For home.pl it has only `homesklep.pl`.
+
+The name of one customer there still counts, such as `serwer123456.home.pl`.
+
+| Service | Names | Where it says that customers get their own names |
+|---|---|---|
+| home.pl | `home.pl` | [page](https://pomoc.home.pl/baza-wiedzy/darmowa-domena-na-serwerze-home-pl-i-inne-domeny) |
+| IdoSell | `iai-shop.com` | [page](https://www.idosell.com/pl/infrastruktura-serwerowa-idosell/domeny-jak-je-zainstalowac/) |
+| InfinityFree | `great-site.net` | [page](https://www.infinityfree.com/) |
+| InfinityFree | `gamer.gd`, `gt.tc`, `infinityfree.me`, `page.gd`, `xo.je` | [page](https://forum.infinityfree.com/t/5-new-subdomain-options-are-now-available/113878) |
+| InfinityFree | `free.je`, `freedev.app`, `freehosting.dev`, `freepage.cc`, `gamer.free`, `howto.rocks`, `ifree.page`, `infy.click`, `nfy.fyi`, `site.je` | [page](https://forum.infinityfree.com/t/11-new-free-subdomain-options-now-available/118868) |
+| AwardSpace | `atwebpages.com`, `myartsonline.com`, `onlinewebshop.net` | [page](https://www.awardspace.com/kb/register-subdomain/) |
+| x10Hosting | `x10.bz`, `x10.mx`, `x10.network` | [page](https://x10hosting.com/) |
+| Tiiny Host | `tiiny.site` | [page](https://tiiny.host/docs/human/quickstart/) |
+| Bolt | `bolt.host` | [page](https://support.bolt.new/bolt-cloud/hosting) |
+| beehiiv | `beehiiv.com` | [page](https://www.beehiiv.com/support/article/12999491162391-understanding-domains-in-beehiiv) |
+| Kajabi | `mykajabi.com` | [page](https://help.kajabi.com/en/articles/17175055-kajabi-default-subdomain-vs-custom-domain) |
+| Podia | `podia.com` | [page](https://www.podia.com/features) |
+| systeme.io | `systeme.io` | [page](https://systeme.io/free-dns-setup) |
+
+Another service that isn't on any of these lists is not protected.
+
+## 18. Results
+
+A match shows High risk. Our own score, what is saved, and the numbers of low, medium and high in the admin site stay
+those of our own check. A review by an admin never hides a match.
+
+| Case | Where it shows |
+|---|---|
+| Match | First result, details, scans, API |
+| No match: "That doesn't show that the link is safe." | Only the details and the API, so that it can't sound reassuring |
+| Too old, or no usable copy: "That says nothing about the link." | First result, details, API |
+
+- If the entry is a name above the one in the link, the text says so: "ben.host.example is under host.example, which is
+  on the CERT Polska Warning List".
+- With Google's list and this one there are two boxes, and the title is that of this list. When Google's match
+  ends, only its box goes. High risk stays.
+- Invented entries carry "Test result, not from CERT Polska", and never the name or the link of the real list.
+- In the API, `known_lists.cert.state` is `match`, `no_match`, `unavailable` (`reason`: `too-old`, `missing` or `failed`) or
+  `not_checked` (no web link was entered). `site` is the site of the link, `entry` the name on the list, and `list_from`
+  when the download began.
+
+**The history looks again.** We don't save whether a site was on the list. So a saved scan shows what the list says now, and a
+note says that. Of a message only the first 1,000 characters are saved. Later links, and a last word that may be
+cut, aren't looked up again.
+
+**When our own check can't run**, the answer is 503 as before, and nothing is saved. A person who enters a link that is on
+the list sees only "This couldn't be finished" and that this is not a sign that it is safe. They don't learn that the link is on the list.
+Recommended for later: show the warning of the list then, and say beside it that our own check didn't run, without a score
+and without saving a scan. That needs its own decision, because it changes what the API answers.
+
+## 19. Numbers for the admin site
+
+Two tables of the Google check are used again, under the names `cert` and `cert-test`. `known_list_state` has one row: the state, what is wrong and
+from when our copy is. `known_list_counts` has the number of matches and of checks without a usable copy for each day,
+and the numbers of names now. Nothing in them says which link or whose it was. There is no change to the database.
+
+## 20. Speed and memory
+
+Measured on a Mac with an M5 processor and invented names. A rented server is slower.
+
+| | 130,000 names | 500,000 names |
+|---|---|---|
+| File | 3 MB | 11 MB |
+| Memory for one copy | 13 MB | 52 MB |
+| Most memory while a new copy is loaded | 32 MB | 125 MB |
+| Loading, in the background | 1.2 seconds | 4.6 seconds |
+| Reading one link and looking it up | 0.01 ms | 0.01 ms |
+| A message of 10,000 characters | 6 ms | 7 ms |
+| Longest wait of a lookup while a new copy loads | 4 ms | 11 to 156 ms |
+
+**A server with 2 GB of memory is not tested.** `hosting.md` asks for at least 4 GB.
+
+## 21. Before real use (stage 4)
+
+1. The download job: a user of its own, its timer (every 5 minutes), its rights on the folder, and a firewall that lets only this user out to the
+   one address. Then, and not before, `HAS_JOB = True`.
+2. The memory limits. They were not changed in stage 3. To decide:
+   - Is 2 GB for the public site (`MemoryMax` in `tabbas-web.service`) right? On a server with 2 GB it protects nothing, because
+     the site may take all of it.
+   - How much do the admin site (700 MB now), the database, the Google service and the download job get, and do they fit together?
+   - What is the smallest server that we support? It has to be measured with the real list, while a new copy loads and links are checked.
+   - What should happen first when memory runs short: should the site restart, or do without the list?
+3. Who gets to know when a list is refused or too old.
+4. Not known until the first real download: how many names there are, how international names are written, if there are IP addresses or whole
+   services among them, and if the server states the length, its time, and whether anything changed. Without the last one, every
+   5 minutes is about 1 GB a day.
+
+## 22. The files
+
+| File in `backend/known_lists/cert/` | Job |
+|---|---|
+| `fetch.py` | The download, locked |
+| `list_file.py` | Checks a list and replaces the file, both limits, accepting |
+| `switch.py` | The settings |
+| `held_back.py`, `shared_services.json` | Entries that don't count |
+| `links.py` | The sites that a link or a message can lead to |
+| `reader.py` | The copy in memory |
+| `check.py`, `wording.py` | What the rest of the app uses, and all texts |
+
+`scripts/cert_list.py` is the program for a person.

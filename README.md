@@ -207,6 +207,10 @@ You can see only your own scans, and say only about those if the result was righ
 
 Tabbas can also ask Google Web Risk whether a link is on its lists, for people who agree to it. This is **off**, and production refuses to switch it on until a separate service holds the key. No link has ever been sent to Google. To try the pages on your own computer, set `GOOGLE_WEB_RISK=stand-in` in `.env`: nothing is sent, and invented links such as `https://deceptive.example/login` get results that say "Test result, not from Google". The design, what would be sent and what is kept are in [docs/known_lists.md](docs/known_lists.md).
 
+## The CERT Polska Warning List
+
+Tabbas can also look for a link in its own copy of the CERT Polska Warning List. Nothing is sent to anyone for this. It is **off**, and switching it on is refused until there is a job that downloads the list. So far there are only invented entries, and their results say "Test result, not from CERT Polska". The link model was partly trained and tested on this list, so a match doesn't show how good the model is. Tabbas isn't connected with or endorsed by CERT Polska. How to try it, and the design, are in [docs/known_lists.md](docs/known_lists.md).
+
 ## Admin site
 
 A separate app for the people who run Tabbas. The public site has no link to it and none of its pages. It shows numbers about the site, finds one account by its whole email address, and can pause, limit or delete it. It also looks after keys for organisations, shows what people said about links, can correct the result of a site, and makes invitations for signing up. Every search and every change goes into a log that the site can't edit. Admins never see there what people checked.
