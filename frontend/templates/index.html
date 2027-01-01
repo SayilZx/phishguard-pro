@@ -38,7 +38,7 @@
         <div class="phone"><div class="phone__speaker"></div><div class="phone__title">Messages</div></div>
         {{ card(0, "Parcel service", "We couldn't deliver your parcel. Pay the fee here:", "parcel.example.", "pay-now.example", "High risk", "high") }}
         {{ card(1, "Your bank", "New sign-in on your account. Was this you?", "bank.example@", "verify-account.example", "High risk", "high", true) }}
-        {{ card(2, "Ada", "Here's the jollof recipe I told you about:", "www.", "recipes.example", "No strong warning signs", "low") }}
+        {{ card(2, "Ada", "Here's the jollof recipe I told you about:", "www.", "recipes.example", "We found no strong warning signs", "low") }}
       </div>
       <button type="button" class="text-button" id="deck-pause" hidden>Pause the examples</button>
     </div>
@@ -97,7 +97,7 @@
   {% if tested %}
   <div>
     {{ dots(tested.caught, tested.caught ~ " of 100 dots filled", "amber") }}
-    <p class="limits__result">{% if rules_version %}On its own, the link model{% else %}It{% endif %} warned about {{ tested.caught }} in 100 of the phishing links and missed the rest. A low score doesn't prove a link is safe.</p>
+    <p class="limits__result">{% if rules_version %}On its own, the link model{% else %}It{% endif %} warned about {{ tested.caught }} in 100 of the phishing links and missed the rest. Low risk doesn't prove a link is safe.</p>
   </div>
   <div>
     {{ dots(tested.false_alarms, tested.false_alarms ~ " of 100 dots filled", "white") }}
@@ -111,7 +111,7 @@
   {% endif %}
   {% elif has_score %}
   <div>
-    <p class="limits__result">It misses some phishing links, and it warns about some genuine ones. A low score doesn't prove a link is safe, and a warning is a reason to check.</p>
+    <p class="limits__result">It misses some phishing links, and it warns about some genuine ones. Low risk doesn't prove a link is safe, and a warning is a reason to check.</p>
   </div>
   {% endif %}
 </section>
@@ -126,7 +126,7 @@
 </section>
 
 <section class="call">
-  <h2>{{ "With an invitation, get" if invite_only and not account else "Get" }} a risk score and keep your scans in one place</h2>
+  <h2>{{ "With an invitation, get" if invite_only and not account else "Get" }} a risk level and keep your scans in one place</h2>
   <a class="button button--dark call__button" href="/check">Check a link</a>
 </section>
 {% endblock %}

@@ -1,6 +1,6 @@
 # Tabbas
 
-Tabbas checks links before you open them. Paste a link to see the real site it goes to, get a risk score and read what we noticed, in plain words. It never opens the link.
+Tabbas checks links before you open them. Paste a link to see the real site it goes to, get a risk level and read what we noticed, in plain words. It never opens the link.
 
 It misses some phishing links and warns about some genuine ones, so a low score does not prove that a link is safe. [What the tests showed](#test-results-and-what-they-mean) has the figures.
 
