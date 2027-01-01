@@ -76,7 +76,7 @@ def status(folder: str) -> None:
     print(f"Refused: {of['now']:,} names, download began {_when(found.fetched_at)}, fingerprint {found.fingerprint}\n"
           f"  before {of['before']:,}, gone {of['gone']:,}, new {of['added']:,}\n"
           f"  since about a day ago: gone {of['day_gone']:,}, new {of['day_added']:,}\n"
-          f"To use it: python scripts/cert_list.py accept {folder} {found.fingerprint}")
+          f"To look at it and decide: sudo tabbas cert-list review, or python scripts/cert_list.py review {folder}")
 
 
 def accept(folder: str, fingerprint: str) -> None:

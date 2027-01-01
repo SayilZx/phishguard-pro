@@ -502,6 +502,9 @@ Measured on a Mac with an M5 processor and invented names. A rented server is sl
 | A message of 10,000 characters | 6 ms | 7 ms |
 | Longest wait of a lookup while a new copy loads | 4 ms | 11 to 156 ms |
 
+The download job is a program of its own that runs for some seconds. On a virtual machine with Ubuntu on ARM it used up to 94 MB with
+100,000 names and 290 MB with 500,000. Its limit is 400 MB.
+
 **A server with 2 GB of memory is not tested.** `hosting.md` asks for at least 4 GB.
 
 ## 21. Before real use (stage 4)

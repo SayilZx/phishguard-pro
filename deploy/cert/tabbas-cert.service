@@ -17,7 +17,8 @@ ExecStart=/usr/bin/python3.11 -E -s -B scripts/cert_download.py /var/lib/tabbas-
 TimeoutStartSec=120
 Nice=10
 
-MemoryMax=300M
+# Measured: 94 MB with 100,000 names and 290 MB with 500,000, the most that is taken
+MemoryMax=400M
 TasksMax=10
 LimitCORE=0
 LimitFSIZE=25M

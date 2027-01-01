@@ -621,9 +621,14 @@ With 16 threads and a WHOIS that never answers in time, it was 5 checks a second
 
 All steps on the server were tried on a virtual machine with Ubuntu 24.04 on ARM, 1 core and 6 GB: the setup twice, restarts, releases, a release with a damaged model file, going back, backups, the restore test, moving the data, the alarms, a run of the automatic updates, and the firewall with rules written after those that Oracle publishes. Releases were also cut off in the middle, by killing them, by cutting the SSH connection, and by a restart without warning like a loss of power. Restores were cut off by killing them and by stopping PostgreSQL. The 10 minutes to confirm new settings were shortened to 20 seconds for the test.
 
+The download of the CERT list was tried on a second such machine with 2 cores and 4 GB, with invented names and a stand-in for CERT Polska's server on the machine itself: an update from the version before, the first download, an unchanged list, failed and cut-off downloads, a full folder, a stopped timer, a copy that is too old, a refused list that was left and then accepted, a window closed in the middle of that, a restart, going back a version and forward again, switching it off, and removing it. A program with the limits of the job tried to reach everything that it must not reach, and could not.
+
+If the whole disk is full, PostgreSQL stops and does not start by itself. Make room, then run `sudo systemctl start postgresql@16-main`.
+
 **Not tested:**
 
 - a real server at Oracle or anywhere else, and the pages of the Oracle console
+- the real server and the real list of CERT Polska
 - a real certificate from Let's Encrypt. The test machine made its own.
 - Intel or AMD servers
 - a real email provider, Backblaze B2 and healthchecks.io. Small stand-ins took their place.
