@@ -585,13 +585,26 @@ async function submitScan(payload, google = null) {
   } catch (err) {
     // Signed out, or the page is too old: it has to be opened again
     if (err.status === 401 || err.status === 403) keepTypedLink();
-    showProblem(err);
+    if (err.warning) showWarningOnly(err.warning, payload);
+    else showProblem(err);
   } finally {
     clearTimeout(slowTimer);
     byId('scan-wait').hidden = true;
     button.disabled = false;
     stopWaiting(KIND_BUTTONS[currentKind()]);
   }
+}
+
+/** Our own check could not run, but a warning list has the link.  There is no score, and nothing was saved. */
+function showWarningOnly(warning, payload) {
+  const scan = normaliseScan({ ...warning, verdict: 'HIGH_RISK', url_scanned: payload.url || null, has_message: Boolean(payload.message) });
+  shownScanId = null;
+  showVerdict(scan);
+  byId('summary').replaceChildren(...whyNodes(scan), make('p', 'partial', "This result wasn't saved. Try again later for our own check."));
+  byId('summary').hidden = false;
+  byId('noticed').hidden = true;
+  byId('limits').hidden = true;
+  document.querySelectorAll('.recent__row').forEach(row => row.setAttribute('aria-pressed', 'false'));
 }
 
 function renderResultCard(data) {

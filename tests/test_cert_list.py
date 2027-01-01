@@ -215,16 +215,66 @@ def test_no_usable_list(cert_app, person, names, age, reason):  # noqa: F811
     assert answer["verdict"] == answer["own_verdict"] and counts() == {reason: 1}
 
 
-def test_our_own_check_cannot_run(cert_app, person):  # noqa: F811
-    """As before this list: 503, nothing saved, and nothing about the list."""
+NOT_DONE = "The scan could not be completed: no trained model was able to analyse this input. This is not a sign that it is safe."
+
+
+def without_our_check(application):
+    attach_models(application, FakeUrlModel(RuntimeError("no model")), None)
+
+
+@pytest.mark.parametrize("sent, asked, title, start", [
+    ({"url": LISTED}, ["url"], "Don't open this link", "It's on a warning list, so treat it as dangerous."),
+    ({"message": f"Pay at {LISTED}"}, ["message"], "Don't open any link in this message",
+     "A link in this message is on a warning list, so treat the message as dangerous."),
+    ({"url": LISTED, "message": "Hello"}, ["url", "message"], "Don't open this link", "It's on a warning list, so treat it as dangerous.")])
+def test_our_own_check_cannot_run_but_the_list_has_it(cert_app, person, sent, asked, title, start):  # noqa: F811
+    """Still 503 with all that was there before.  The warning is added, without a verdict or a score, and nothing is saved."""
+    application = cert_app("on")
+    ada = person(application)
+    without_our_check(application)
+    answer = scan(ada, **sent)
+    body = answer.get_json()
+    assert answer.status_code == 503 and set(body) == {"error", "details", "guidance", "known_lists"}
+    assert body["error"] == NOT_DONE and body["details"] == {"checks_requested": asked, "checks_failed": asked}
+    assert body["guidance"] == {"code": "ON_A_LIST", "title": title, "steps": [],
+                                "text": f"{start} Our own check didn't run, so there is no score."}
+    assert set(body["known_lists"]) == {"cert"} and body["known_lists"]["cert"]["state"] == "match"
+    assert "reaches" not in body["known_lists"]["cert"]
+    assert count_rows("scan_records") == 0
+
+
+def test_our_own_check_cannot_run_with_invented_entries(cert_app, person):  # noqa: F811
     application = cert_app()
     ada = person(application)
-    attach_models(application, FakeUrlModel(RuntimeError("no model")), None)
-    for answer in (scan(ada, url=LISTED), scan(ada, message=f"Pay at {LISTED}")):
-        assert answer.status_code == 503 and "known_lists" not in answer.get_json()
-        assert answer.get_json()["error"] == (
-            "The scan could not be completed: no trained model was able to analyse this input. This is not a sign that it is safe.")
-    assert count_rows("scan_records") == 0
+    without_our_check(application)
+    assert scan(ada, url=LISTED).get_json()["guidance"]["text"] == (
+        "This is a test result. It's on an invented test list. Our own check didn't run, so there is no score.")
+
+
+@pytest.mark.parametrize("names, age", [(ENTRIES, {"hours": 1}), (ENTRIES, {"hours": 25}), (None, None)])
+def test_our_own_check_cannot_run_and_no_list_has_it(cert_app, person, names, age):  # noqa: F811
+    """Byte for byte the answer of before: no match, a list that is too old, and no list."""
+    application = cert_app(names=names, age=age)
+    ada = person(application)
+    without_our_check(application)
+    link = FREE if age == {"hours": 1} else LISTED
+    with_list = scan(ada, url=link)
+    application.extensions["cert_list"] = (Switch(), None)
+    without = scan(ada, url=link)
+    assert (with_list.status_code, with_list.data) == (without.status_code, without.data)
+    assert without.status_code == 503 and without.get_json() == {
+        "error": NOT_DONE, "details": {"checks_requested": ["url"], "checks_failed": ["url"]}}
+
+
+def test_somebody_who_was_paused_meanwhile_gets_no_warning(cert_app, person, monkeypatch):  # noqa: F811
+    from backend.api import routes
+
+    application = cert_app()
+    ada = person(application)
+    without_our_check(application)
+    monkeypatch.setattr(routes, "is_paused_now", lambda session, user_id: True)
+    answer = scan(ada, url=LISTED)
+    assert answer.status_code == 403 and "known_lists" not in answer.get_json()
 
 
 @pytest.mark.parametrize("broken", ["sites_of", "entry_for", "usable", "count"])
@@ -398,6 +448,21 @@ def test_what_turns_it_off(mode, folder, live, problem):
     assert read_switch({"CERT_WARNING_LIST": mode, "CERT_WARNING_LIST_FOLDER": folder}, live) == Switch(problem=problem)
 
 
+def test_on_needs_a_folder_of_the_job_that_the_site_cannot_write(cert_folder, monkeypatch):  # noqa: F811
+    """On a real server it belongs to the user tabbas-cert.  Here that user is invented."""
+    env = {"CERT_WARNING_LIST": "on", "CERT_WARNING_LIST_FOLDER": str(cert_folder)}
+    assert read_switch(env, True).problem == "needs-job"                    # there is no such user
+    monkeypatch.setattr(switch.fetch, "_user_id", lambda: cert_folder.stat().st_uid)
+    assert read_switch(env, True).problem == "needs-job"                    # we could write there
+    cert_folder.chmod(0o555)
+    try:
+        assert read_switch(env, True) == Switch("on", None, str(cert_folder))
+        monkeypatch.setattr(switch.fetch, "_user_id", lambda: cert_folder.stat().st_uid + 1)
+        assert read_switch(env, True).problem == "needs-job"
+    finally:
+        cert_folder.chmod(0o755)
+
+
 def test_a_folder_in_use():
     assert read_switch({"CERT_WARNING_LIST": " Stand-In ", "CERT_WARNING_LIST_FOLDER": "/x"}, False) == Switch("stand-in", None, "/x")
 
@@ -452,21 +517,6 @@ def test_it_says_what_is_wrong_with_the_settings(admin, problem):
     text = overview(admin)
     assert "CERT list: off. " in text and "Something is wrong" not in text
     assert problem != "needs-job" or "The CERT list needs its download job, which runs only on a server." in text
-def test_on_needs_a_folder_of_the_job_that_the_site_cannot_write(cert_folder, monkeypatch):  # noqa: F811
-    """On a real server it belongs to the user tabbas-cert.  Here that user is invented."""
-    env = {"CERT_WARNING_LIST": "on", "CERT_WARNING_LIST_FOLDER": str(cert_folder)}
-    assert read_switch(env, True).problem == "needs-job"                    # there is no such user
-    monkeypatch.setattr(switch.fetch, "_user_id", lambda: cert_folder.stat().st_uid)
-    assert read_switch(env, True).problem == "needs-job"                    # we could write there
-    cert_folder.chmod(0o555)
-    try:
-        assert read_switch(env, True) == Switch("on", None, str(cert_folder))
-        monkeypatch.setattr(switch.fetch, "_user_id", lambda: cert_folder.stat().st_uid + 1)
-        assert read_switch(env, True).problem == "needs-job"
-    finally:
-        cert_folder.chmod(0o755)
-
-
 
 
 def test_every_problem_has_words():

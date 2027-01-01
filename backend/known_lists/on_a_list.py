@@ -33,8 +33,11 @@ FOUND = "found"                 # medium or high, because of warning signs
 NOTHING = "nothing"             # low, and everything was checked
 INCOMPLETE = "incomplete"       # something was not checked, and nothing was found in the rest
 UNKNOWN = "unknown"             # medium, from before we saved why
+NOT_RUN = "not-run"             # it could not run at all, so there is no score and nothing is saved
 
 TITLE, TITLE_OF_MESSAGE = "Don't open this link", "Don't open any link in this message"
+
+_MISSING = {INCOMPLETE: " Our own check wasn't complete.", NOT_RUN: " Our own check didn't run, so there is no score."}
 
 _IS_ON = {BROWSER: "it's on", OTHER: "a site it can open is on", MESSAGE: "a link in it is on"}
 _IS_ON_ALONE = {BROWSER: "It's on", OTHER: "A site that this link can open is on", MESSAGE: "A link in this message is on"}
@@ -67,15 +70,13 @@ def _sentence(own: str, where: str, is_cert: bool) -> str:
         return f"Our own check didn't {'catch' if is_cert else 'flag'} this, but {_IS_ON[where]} a warning list, {so}."
     if own == FOUND:
         return f"Our own check also found warning signs, and {_IS_ON[where]} a warning list, {so}."
-    missing = " Our own check wasn't complete." if own == INCOMPLETE else ""
-    return f"{_IS_ON_ALONE[where]} a warning list, {so}.{missing}"
+    return f"{_IS_ON_ALONE[where]} a warning list, {so}.{_MISSING.get(own, '')}"
 
 
 def _test_sentence(own: str, where: str) -> str:
     start = {NOTHING: f"Our own check didn't catch this, but {_IS_ON[where]}",
              FOUND: f"Our own check also found warning signs, and {_IS_ON[where]}"}.get(own, _IS_ON_ALONE[where])
-    missing = " Our own check wasn't complete." if own == INCOMPLETE else ""
-    return f"This is a test result. {start} an invented test list.{missing}"
+    return f"This is a test result. {start} an invented test list.{_MISSING.get(own, '')}"
 
 
 def _known_phishing(where: Optional[str], has_message: bool) -> str:
@@ -95,7 +96,7 @@ def guidance_on_lists(google: Optional[dict], cert: Optional[dict], own: str, *,
     Args:
         google, cert: What the lists say, None while one is off.  For the time after Google's answer has ended,
                       leave out ``google``.
-        own:          See own_result().
+        own:          See own_result(), or NOT_RUN.
     """
     matches = [(says, is_cert) for says, is_cert in ((cert, True), (google, False)) if is_match(says)]
     if not matches:

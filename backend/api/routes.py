@@ -27,7 +27,8 @@ Scan pipeline (POST /api/v1/scan)
      (backend/link_rules) then add facts about the link, and change its score only
      if a committed record approves them.
   3. If message provided → approved DistilBERT classifier, on the same scale.
-  4. If neither check was completed by a trained model → 503, nothing saved.
+  4. If neither check was completed by a trained model → 503, nothing saved.  If the
+     CERT list has the link, that answer also carries its warning, without a score.
   5. If message provided → its links get the link model from their text alone (no
      WHOIS, no DNS, never opened) and the same link rules, and the rules in
      backend/message_checks run.
@@ -86,7 +87,7 @@ from backend.extensions import client_ip, limiter
 from backend.known_lists import check as known_lists
 from backend.known_lists import wording as wording_of_lists
 from backend.known_lists.cert import check as cert_list
-from backend.known_lists.on_a_list import for_answer, guidance_on_lists, is_match, own_result
+from backend.known_lists.on_a_list import NOT_RUN, for_answer, guidance_on_lists, is_match, own_result
 from backend.link_rules.before_at import readable
 from backend.link_rules.rules import Facts, Judged, judge
 from backend.message_checks.run import check_contents, check_result, rule_result
@@ -403,6 +404,23 @@ def _known_lists(google_says: Optional[dict], cert_says: Optional[dict], level: 
     return lists
 
 
+def _with_list_warning(refusal: tuple, scan_req: ScanRequest) -> Optional[tuple]:
+    """
+    Our own check could not run, but the CERT list has the link: the same answer, with the warning of
+    the list added to it.  It has no verdict and no score, and nothing is saved.  None without a match.
+    """
+    cert = cert_list.of(current_app)
+    says = cert.of_scan(scan_req.url, scan_req.message) if cert else None
+    if not is_match(says):
+        return None
+    with get_db() as session:
+        if is_paused_now(session, g.api_consumer["owner"].get("user_id")):
+            return refuse_paused()
+    response, status = refusal
+    return jsonify({**response.get_json(), "guidance": guidance_on_lists(None, says, NOT_RUN, has_message=bool(scan_req.message)),
+                    "known_lists": {"cert": for_answer(says)}}), status
+
+
 def _message_model_is_loaded() -> bool:
     classifier = current_app.config.get("NLP_CLASSIFIER")
     return bool(classifier and classifier.is_loaded
@@ -594,12 +612,13 @@ def scan():
         # ── Fail safely: no analysis means no verdict ────────────────────────
         if not completed:
             log.error("Scan refused: none of the requested checks could be completed.")
-            return _error(
+            refusal = _error(
                 "The scan could not be completed: no trained model was able to "
                 "analyse this input. This is not a sign that it is safe.",
                 503,
                 {"checks_requested": requested, "checks_failed": failed},
             )
+            return _with_list_warning(refusal, scan_req) or refusal
 
         url_score = url_data["url_score"] if url_data else None
         nlp_score = nlp_data["nlp_score"] if nlp_data else None

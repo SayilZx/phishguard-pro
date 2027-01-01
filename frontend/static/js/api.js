@@ -80,7 +80,10 @@ async function _request(path, options = {}) {
 
   if (!response.ok) {
     if (response.status === 401) PhishSession.forgetResult();
-    throw _apiError(response.status, _errorMessage(response, data), data?.details || null);
+    const err = _apiError(response.status, _errorMessage(response, data), data?.details || null);
+    // Our own check could not run, but a warning list has the link
+    if (data?.guidance && data.known_lists) err.warning = { guidance: data.guidance, known_lists: data.known_lists };
+    throw err;
   }
 
   return data;

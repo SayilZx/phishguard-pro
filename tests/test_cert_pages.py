@@ -131,11 +131,24 @@ def test_corrections_and_the_list(running, person, open_page):  # noqa: F811
     assert page.locator("#summary .cert-warning").count() == 1
 
 
-def test_our_own_check_cannot_run(running, person, open_page):  # noqa: F811
-    """As before this list.  Nothing is said about the list, see docs/known_lists.md."""
+@running_with(mode="on")
+@SIZES
+def test_our_own_check_cannot_run(running, person, open_page, width):  # noqa: F811
+    """A listed link gets the warning without a score.  Any other link gets the answer of before."""
     attach_models(running, FakeUrlModel(RuntimeError("no model")), None)
-    page = open_page("/check", account=person(running), width=390)
+    page = open_page("/check", account=person(running), width=width)
     scan_link(page, LISTED)
+    page.wait_for_selector("#verdict-title:text-is(\"Don't open this link\")")
+    assert page.inner_text("#verdict-lead") == (
+        "High risk\n\nIt's on a warning list, so treat it as dangerous. Our own check didn't run, so there is no score.")
+    assert "shop-pay.example" in page.inner_text("#verdict-link")
+    text = page.inner_text("#summary")
+    assert "CERT Polska, a national cyber security team in Poland, lists this site." in text
+    assert "This result wasn't saved. Try again later for our own check." in text
+    assert "See every check" not in text and not page.is_visible("#noticed") and not page.is_visible("#limits")
+    check_looks(page)
+    page.fill("#url-input", FREE)
+    page.click("#scan-submit")
     page.wait_for_selector('#verdict-title:has-text("This couldn\'t be finished")')
     text = page.inner_text("#verdict")
     assert "no trained model was able to analyse this input. This is not a sign that it is safe." in text
